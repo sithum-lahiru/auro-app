@@ -29,6 +29,8 @@ auro/
   packs/       privacy-act-starter/ template/
   proto/       hook to Authorizer contract
   python/      connect/ evidence/ redact/ teams-bot/
+  scripts/     checks shared by CI, git hooks and skills
+  tests/       acceptance/
 ```
 
 - **Tooling:** each language keeps its native tools: one Go module at the root, one uv workspace, and one Yarn workspace for the console and TypeSpec. A root Makefile calls each. CI runs jobs by path. mise pins every toolchain.

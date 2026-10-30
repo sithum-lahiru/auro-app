@@ -16,6 +16,7 @@ Accepted
 | Task runner | Make |
 | Plans | OpenSpec, as a development tool only, with `OPENSPEC_TELEMETRY=0` set in `.mise.toml` |
 | Stacked PRs | GitHub's `gh stack` extension for GitHub CLI |
+| Git hooks | lefthook, because it doesn't need Node |
 | JavaScript | Yarn 4 and Biome |
 | Database | Postgres 16 in every environment |
 | Local | Docker Compose |

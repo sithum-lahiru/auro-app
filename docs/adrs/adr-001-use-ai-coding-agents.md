@@ -25,6 +25,7 @@ ADR-007 covers how a change moves from idea to merge, and ADR-008 covers how it'
 
 - `AGENTS.md` and `CLAUDE.md` hold the architecture, conventions, commands and do-nots.
 - `.claude/skills/` holds repo skills, and `.claude/agents/` holds repo agents.
+- `.claude/settings.json` and `.claude/hooks/` set hard limits on what an agent can do.
 - Skills help, and automated checks enforce. A rule that must hold lives in CI, CODEOWNERS or repository rulesets. A skill catches problems earlier and explains them.
 
 ## Overrides

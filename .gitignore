@@ -1,0 +1,13 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Claude Code, personal and working files
+.claude/settings.local.json
+.claude/reviews/
+.claude/worktrees/
+
+
+# OS
+.DS_Store

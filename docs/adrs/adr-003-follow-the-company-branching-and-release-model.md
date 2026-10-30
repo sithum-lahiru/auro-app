@@ -21,7 +21,9 @@ Auro follows Type B's Environments and Code Management Strategy, with the differ
 | `<ticket>/<dev>/<Description>-<Segment>` | A plan or sub PR branch, such as `AURO-42/kishon/Approvals-Plan` | Deleted on merge |
 | `release-X.Y.Z`, `hotfix-X.Y.Z` | Frozen branches, the only ones deployed beyond DAE | Only the tech lead creates them. After that, pull requests only |
 
-Commit messages and pull request titles start with the Plane ticket ID.
+Pull request titles follow Conventional Commits, with the Plane ticket ID as the scope, such as `feat(AURO-42): add approvals inbox`. CI checks them with `scripts/check-pr-title.sh`, which the self-review skill also runs. The squash merge makes the title the commit message on the target branch, which is how a ticket ID reaches every commit on `develop`.
+
+Commit messages on working branches follow Conventional Commits. This isn't enforced: `CLAUDE.md` and `AGENTS.md` tell AI tools to use the format.
 
 ### Branch names
 

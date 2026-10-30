@@ -1,0 +1,19 @@
+# The tech lead reviews request-path code, contracts and repo controls.
+# Everything else needs one approval from someone who isn't the author.
+# Add the approvals package here once it exists.
+
+/cmd/authorizer/                  @mthahzan
+/cmd/hooks/                       @mthahzan
+/internal/decisionlog/            @mthahzan
+/internal/identity/               @mthahzan
+/internal/policy/                 @mthahzan
+/config/agentgateway/             @mthahzan
+/proto/                           @mthahzan
+/.github/                         @mthahzan
+/.claude/settings.json            @mthahzan
+/.claude/hooks/                   @mthahzan
+/docs/adrs/                       @mthahzan
+/openspec/changes/*/tests.lock    @mthahzan
+/tests/acceptance/                @mthahzan
+/lefthook.yml                     @mthahzan
+/scripts/                         @mthahzan

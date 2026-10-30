@@ -1,0 +1,16 @@
+# Python
+
+One uv workspace with four services: `connect`, `evidence`, `redact` and `teams-bot`. See ADR-005, ADR-009, ADR-022 and ADR-025.
+
+## Rules
+
+- **Python never touches Go-owned tables.** Read and write through the Auro API.
+- **Shared models are generated.** Don't redeclare one, and don't edit generated code.
+- **Vendor code stays in its service.** `connect` holds one adapter per vendor, mapping vendor fields onto Auro's vocabulary (ADR-009).
+- **No content in logs.** No prompts, payloads, tokens or personal information.
+- **Connect handles limits.** Expect throttling, and expect audit records 60 to 90 minutes after an interaction.
+- **The Teams bot checks every invoke:** issuer, audience, signing keys and `serviceUrl`. Each approval is bound to its intended approver, because cards can be forwarded.
+
+## Tools
+
+Use uv, ruff, pyright and pytest. Run `make check` from the repo root.

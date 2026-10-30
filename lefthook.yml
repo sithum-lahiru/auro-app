@@ -1,0 +1,21 @@
+# Fast local checks. CI enforces the same rules with the same scripts.
+pre-commit:
+  parallel: true
+  commands:
+    gofmt:
+      glob: "*.go"
+      run: gofmt -w {staged_files}
+      stage_fixed: true
+    ruff:
+      glob: "*.py"
+      run: uv run ruff format {staged_files}
+      stage_fixed: true
+    biome:
+      glob: "console/**/*.{ts,tsx,css}"
+      run: yarn biome format --write {staged_files}
+      stage_fixed: true
+
+pre-push:
+  commands:
+    branch-name:
+      run: scripts/check-branch.sh

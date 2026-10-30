@@ -1,0 +1,44 @@
+# OpenSpec project config. See ADR-007 for the process these rules serve.
+schema: spec-driven
+
+context: |
+  Auro is a control plane for AI, deployed in each client's own cloud.
+  Go runs the Authorizer, registry, hooks and CLI. Python runs Connect, Evidence, Redact and the Teams bot.
+  The console is a Vite React app embedded in the Go registry binary.
+  Contracts are TypeSpec and .proto. Decisions and their reasons are in docs/adrs/.
+  Vendor specifics stay in adapters, and rules never name a vendor.
+  Demo data is the fictional Northwind Housing Agency. Real data never appears in a plan.
+  The integration branch is develop, not main. Plans merge into a feature branch, not develop.
+
+rules:
+  proposal:
+    - State the problem, who has it, and why now
+    - List explicit non-goals
+    - 'Make the first line of the proposal exactly "Tier: T1" or "Tier: T2", then say why further down'
+    - Give the blast radius - modules, tables, endpoints, jobs and flags touched
+  design:
+    - Show interfaces as a TypeSpec or .proto diff, never as prose
+    - Give each data change with its migration, backfill and rollback
+    - State the test strategy - what locked tests cover and what needs a human walkthrough
+    - Fill in non-functional requirements for performance, security, accessibility and privacy, or mark each N/A
+    - Include rollout and rollback, observability, and risks
+    - Add any stop-and-amend items specific to this plan
+    - Include an "I'm not sure about" section. Ask the developer what belongs there and never invent it
+    - For T1, keep the whole plan to one screen and include only what applies
+  specs:
+    - Write acceptance criteria as WHEN and THEN scenarios
+    - Each criterion must be testable by a machine or a scripted walkthrough
+  tasks:
+    - Order tasks foundations first, such as schema, then API, then UI
+    - Keep each group under 600 changed lines, so it can become one sub PR
+
+operations:
+  apply:
+    guidance:
+      - The developer implements and owns every line. Pair with them rather than generating whole modules
+      - Log any difference from the plan in deviations.md with its severity
+      - Stop on anything in the stop-and-amend list in CLAUDE.md
+      - Never edit locked tests
+  archive:
+    guidance:
+      - Archive inside the final PR into develop, never as a separate change

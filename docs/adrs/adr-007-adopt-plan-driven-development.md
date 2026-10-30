@@ -95,7 +95,7 @@ Each engineer has one plan in implementation, and at most two approved plans que
 | When | What we turn on |
 |---|---|
 | Sprint 0 | Tiers, plan template, plan PRs, stop-and-amend list, deviation log, AI-assist norms |
-| Sprint 1 | Fidelity and adversarial agents on every PR, and locked tests on T2 |
+| Sprint 1 | Fidelity and adversarial agents in `/review-pr` on final PRs, and locked tests on T2 |
 | Sprint 2 | Review packet, walkthrough scripts, coverage on changed lines |
 | Sprints 3 and 4 | Mutation testing on the policy engine |
 

@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "microsoft-learn": {
+      "type": "http",
+      "url": "https://learn.microsoft.com/api/mcp"
+    },
+    "plane": {
+      "command": "uvx",
+      "args": ["plane-mcp-server==0.3.5", "stdio"],
+      "env": {
+        "PLANE_API_KEY": "${PLANE_API_KEY}",
+        "PLANE_WORKSPACE_SLUG": "${PLANE_WORKSPACE_SLUG}",
+        "PLANE_BASE_URL": "${PLANE_BASE_URL:-https://plane.typeb-lab.online}"
+      }
+    }
+  }
+}
