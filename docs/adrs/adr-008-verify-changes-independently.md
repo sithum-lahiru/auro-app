@@ -21,7 +21,7 @@ Code is checked by something that didn't write it.
 ### Locked tests
 
 - Tests sit at the contract level, such as HTTP, gRPC and policy allow/deny cases. Console behaviour is covered by walkthroughs.
-- The tests are the first commit of the implementation, on the feature branch when there is one, and `tests.lock` in the change folder records their hashes.
+- The tests are the first commit on the feature branch after the plan merges, and `tests.lock` in the change folder records their hashes.
 - They sit behind an acceptance build tag or marker, so sub PRs still pass. CI runs them on the PR into `develop`, where the whole change is present.
 - CI fails if a locked file changes, and CODEOWNERS gives the tech lead `tests.lock`.
 - Neither the developer nor their AI edits locked tests. If a test can't pass, that's a deviation, resolved by amending the plan and rerunning the test author.
@@ -44,12 +44,14 @@ Checks are layered by where a PR is going, and CI tells them apart by its target
 | Check | Sub PR into a feature branch | PR into `develop` |
 |---|---|---|
 | Lint, types, unit tests, generated code, secret scan | Yes | Yes |
-| 600-line cap | Yes | Single PRs only, not final PRs |
-| Dependency scan, migration order, locked tests | No | Yes |
-| Fidelity and adversarial agents | No | Yes |
-| Every sub PR was approved | No | Final PRs only |
+| 600-line cap | Yes | Only when there were no sub PRs |
+| Dependency scan, migration order | No | Yes |
+| The feature branch has a plan | Yes | Planned work |
+| Locked tests | No | T2 |
+| Fidelity and adversarial agents | No | Planned work |
+| The plan PR and every sub PR were approved, and the tech lead approved any T2 plan | No | Planned work |
 
-The last check exists because a ruleset can't tell a feature branch from a sub PR branch by name, so it can't require those approvals itself.
+The approval check exists because a ruleset can't tell a feature branch from a plan or sub PR branch by name, so it can't require those approvals itself.
 
 Sprint 2 adds coverage on changed lines to PRs into `develop`. Sprints 3 and 4 add mutation testing on the policy engine.
 

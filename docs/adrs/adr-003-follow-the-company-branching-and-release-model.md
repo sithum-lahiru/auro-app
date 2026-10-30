@@ -17,8 +17,8 @@ Auro follows Type B's Environments and Code Management Strategy, with the differ
 | Branch | Purpose | Rules |
 |---|---|---|
 | `develop` | Default branch, deploys to DAE | Pull request, one approval, squash merge, linear history, up to date before merge |
-| `<ticket>/<dev>/<Description>` | Feature work, such as `AURO-42/kishon/Approvals` | Deleted on merge |
-| `<ticket>/<dev>/<Description>-<Segment>` | A sub PR or plan branch, such as `AURO-42/kishon/Approvals-API` | Deleted on merge |
+| `<ticket>/<dev>/<Description>` | Feature branch, such as `AURO-42/kishon/Approvals` | Deleted on merge |
+| `<ticket>/<dev>/<Description>-<Segment>` | A plan or sub PR branch, such as `AURO-42/kishon/Approvals-Plan` | Deleted on merge |
 | `release-X.Y.Z`, `hotfix-X.Y.Z` | Frozen branches, the only ones deployed beyond DAE | Only the tech lead creates them. After that, pull requests only |
 
 Commit messages and pull request titles start with the Plane ticket ID.
@@ -49,11 +49,12 @@ Bot branches, such as Dependabot's and the backport workflow's, are exempt.
 
 ### Feature branches and stacked PRs
 
-- A change that fits in one PR goes straight to `develop`.
-- Larger work uses a feature branch. Sub PRs target it as a stack, and a final PR takes it into `develop`.
-- The final PR squash-merges, so each ticket is one commit on `develop`.
-- A feature branch holds one ticket and lasts days, not weeks. Merge `develop` into it daily.
-- Shared foundations that others depend on, such as schema migrations and API contracts, land on `develop` first in their own PR.
+- T0 changes have no plan, and go straight to `develop` in one PR.
+- Planned work starts on a feature branch from `develop`, and the plan merges into it first (ADR-007).
+- Small work is committed directly on the feature branch. Large work uses sub PRs that target it as a stack.
+- A final PR takes the feature branch into `develop`. It squash-merges, so each ticket, plan and code together, is one commit on `develop`.
+- A feature branch holds one ticket and lasts days, not weeks. Merge `develop` into it daily, and before implementation starts.
+- Shared foundations that others depend on, such as schema migrations and API contracts, land on `develop` first under their own ticket.
 
 ADR-007 sets the PR size limit, and ADR-008 sets the checks for each kind of PR.
 
