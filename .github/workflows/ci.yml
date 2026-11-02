@@ -1,8 +1,11 @@
 name: CI
 
-# Bootstrap workflow from AURO-68. AURO-69 replaces it with path-filtered jobs,
-# SBOM, Trivy and the ADR-008 gates. Every action is pinned to a commit SHA,
-# because a moved tag runs someone else's code in CI (ADR-006).
+# One workflow for every pull request (ADR-008). `changes` and `kind` decide which
+# gates apply. Each gate is a job behind `if:`, not a workflow behind `paths:`,
+# because a skipped job still reports and a filtered-out workflow does not, which
+# would break required checks once the org can require them. Every action is
+# pinned to a commit SHA, because a moved tag runs someone else's code in CI
+# (ADR-006).
 on:
   pull_request:
 
@@ -12,10 +15,119 @@ concurrency:
 
 permissions:
   contents: read
+  pull-requests: read
+
+env:
+  # Jobs on one host share Trivy's cache directory, and its scan cache takes an
+  # exclusive lock, so parallel scans would time out on each other. The
+  # vulnerability database still caches on disk.
+  TRIVY_CACHE_BACKEND: memory
 
 jobs:
-  check:
-    name: check
+  changes:
+    name: changes
+    runs-on: [self-hosted, Linux]
+    outputs:
+      go: ${{ steps.filter.outputs.go }}
+      python: ${{ steps.filter.outputs.python }}
+      console: ${{ steps.filter.outputs.console }}
+      generated: ${{ steps.filter.outputs.generated }}
+      images: ${{ steps.filter.outputs.images }}
+      tooling: ${{ steps.filter.outputs.tooling }}
+    steps:
+      # On pull_request the filter reads the changed files from the API, so this
+      # job needs no checkout. `generated` lists the generators' inputs as well
+      # as their output, so a generator bump reruns the comparison.
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            go:
+              - 'cmd/**'
+              - 'internal/**'
+              - 'go.mod'
+              - 'go.sum'
+              - '.golangci.yml'
+            python:
+              - 'python/**'
+            console:
+              - 'console/**'
+              - 'package.json'
+              - 'yarn.lock'
+              - '.yarnrc.yml'
+              - 'biome.json'
+            generated:
+              - 'api/**'
+              - 'proto/**'
+              - 'go.mod'
+              - 'yarn.lock'
+              - 'python/uv.lock'
+              - 'console/src/routes/**'
+              - 'console/orval.config.ts'
+              - 'console/vite.config.ts'
+              - 'internal/api/generated/**'
+              - 'internal/generated/**'
+              - 'console/src/shared/api/**'
+              - 'console/src/generated/**'
+              - 'python/models/src/auro_models/generated/**'
+            images:
+              - '**/Dockerfile'
+              - '.dockerignore'
+            tooling:
+              - '.github/**'
+              - 'scripts/**'
+              - '.mise.toml'
+              - 'Makefile'
+              - 'make/**'
+
+  kind:
+    name: kind
+    runs-on: [self-hosted, Linux]
+    outputs:
+      kind: ${{ steps.kind.outputs.kind }}
+      change: ${{ steps.kind.outputs.change }}
+      tier: ${{ steps.kind.outputs.tier }}
+      had_sub_prs: ${{ steps.kind.outputs.had_sub_prs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          # The runners are persistent hosts, so mise's own directory is the cache.
+          cache: false
+
+      - id: kind
+        name: Classify the PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          kind=$(scripts/ci/pr-kind.sh "$GITHUB_BASE_REF" "$GITHUB_HEAD_REF")
+          change=$(scripts/ci/change-for-branch.sh "$GITHUB_HEAD_REF")
+          # A bad tier line leaves `tier` empty and is the plan gate's to report.
+          tier=""
+          if [ -n "$change" ]; then
+            tier=$(scripts/ci/plan-tier.sh "$change" || true)
+          fi
+          merged=$(gh pr list --repo "$GITHUB_REPOSITORY" --base "$GITHUB_HEAD_REF" \
+            --state merged --limit 1 --json number --jq length)
+          had_sub_prs=false
+          if [ "$merged" -gt 0 ]; then
+            had_sub_prs=true
+          fi
+          {
+            echo "kind=$kind"
+            echo "change=$change"
+            echo "tier=$tier"
+            echo "had_sub_prs=$had_sub_prs"
+          } >>"$GITHUB_OUTPUT"
+          echo "kind=$kind change=$change tier=$tier had_sub_prs=$had_sub_prs"
+
+  repo:
+    name: repo
+    needs: [kind]
     runs-on: [self-hosted, Linux]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,28 +138,309 @@ jobs:
       - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
         with:
           version: 2026.10.25
-          # The runners are persistent hosts, so mise's own directory is the cache.
           cache: false
 
       - name: Branch name
-        env:
-          HEAD_REF: ${{ github.head_ref }}
-        run: scripts/check-branch.sh "$HEAD_REF"
-
-      - name: PR title
-        # Dependabot titles carry no Plane scope; AURO-69 moves this exemption
-        # into the script.
-        if: github.actor != 'dependabot[bot]'
-        env:
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: scripts/check-pr-title.sh "$PR_TITLE"
+        run: scripts/check-branch.sh "$GITHUB_HEAD_REF"
 
       - name: PR size
-        # Final PRs into develop skip the cap; AURO-69 refines this by PR kind.
-        if: github.base_ref != 'develop'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: scripts/check-pr-size.sh "origin/$BASE_REF"
+        # ADR-007: plan PRs have no cap, and a PR into develop keeps it only when
+        # nothing was merged into its feature branch first.
+        if: needs.kind.outputs.kind == 'sub' || (needs.kind.outputs.kind != 'plan' && needs.kind.outputs.had_sub_prs != 'true')
+        run: scripts/check-pr-size.sh "origin/$GITHUB_BASE_REF"
 
-      - name: make check
-        run: make check
+      - name: Workflow lint
+        # actionlint uses shellcheck and pyflakes only when a host happens to have
+        # them, so both are off and the result is the same on every runner.
+        run: actionlint -shellcheck= -pyflakes=
+
+  go:
+    name: go
+    needs: [changes]
+    if: needs.changes.outputs.go == 'true' || needs.changes.outputs.tooling == 'true'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: Docker is available
+        run: docker info
+
+      - name: make check-go
+        run: make check-go
+
+  python:
+    name: python
+    needs: [changes]
+    if: needs.changes.outputs.python == 'true' || needs.changes.outputs.tooling == 'true'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: make check-python
+        run: make check-python
+
+  console:
+    name: console
+    needs: [changes]
+    if: needs.changes.outputs.console == 'true' || needs.changes.outputs.tooling == 'true'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: make check-console
+        run: make check-console
+
+  generated:
+    name: generated
+    needs: [changes]
+    if: needs.changes.outputs.generated == 'true' || needs.changes.outputs.tooling == 'true'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: make check-generated
+        run: make check-generated
+
+  secret-scan:
+    name: secret-scan
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: Secret scan
+        run: trivy fs --scanners secret --secret-config trivy-secret.yaml --exit-code 1 .
+
+  images:
+    name: images
+    needs: [changes, kind]
+    if: >-
+      needs.changes.outputs.images == 'true' ||
+      needs.changes.outputs.tooling == 'true' ||
+      needs.kind.outputs.kind == 'final' ||
+      needs.kind.outputs.kind == 't0'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - id: tag
+        name: Name this run's images
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          echo "sha12=${HEAD_SHA:0:12}" >>"$GITHUB_OUTPUT"
+          echo "IMAGE_TAG=ci-${HEAD_SHA:0:12}" >>"$GITHUB_ENV"
+
+      # Nothing here pushes. Only the deploy workflow pushes images (AURO-70).
+      - name: make images
+        run: make images IMAGE_TAG="$IMAGE_TAG"
+
+      # Listed once, so an image that vanishes mid-run fails the step that needs
+      # it, rather than dropping out of a loop that then passes.
+      - name: List this run's images
+        run: |
+          images=$(docker images --filter "reference=registry.typeb-lab.online/auro-*:$IMAGE_TAG" --format '{{.Repository}}:{{.Tag}}' | tr '\n' ' ')
+          echo "CI_IMAGES=$images" >>"$GITHUB_ENV"
+
+      - name: SBOM per image
+        if: github.base_ref == 'develop'
+        run: |
+          mkdir -p sbom
+          for image in $CI_IMAGES; do
+            name=${image##*/}
+            syft "$image" --quiet --output "spdx-json=sbom/${name%:*}.spdx.json"
+          done
+
+      - name: Upload the SBOMs
+        if: github.base_ref == 'develop'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-${{ steps.tag.outputs.sha12 }}
+          path: sbom/
+          retention-days: 30
+          if-no-files-found: error
+
+      # --ignore-unfixed keeps an unfixable CRITICAL in a base package from
+      # blocking every PR into develop. The summary and the SBOM still show it.
+      - name: Scan the images
+        if: github.base_ref == 'develop'
+        run: |
+          status=0
+          for image in $CI_IMAGES; do
+            {
+              echo "### $image"
+              echo '```'
+              trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format table "$image"
+              echo '```'
+            } >>"$GITHUB_STEP_SUMMARY"
+            trivy image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "$image" || status=1
+          done
+          exit "$status"
+
+      # Only this run's tag: another PR's images may be in use on this host. The
+      # tag step's outcome guards the filter, because an empty tag matches more.
+      - name: Remove this run's images
+        if: always() && steps.tag.outcome == 'success'
+        run: |
+          docker images --filter "reference=registry.typeb-lab.online/auro-*:$IMAGE_TAG" --format '{{.Repository}}:{{.Tag}}' |
+            xargs -r docker rmi --force
+
+  dependencies:
+    name: dependencies
+    needs: [kind]
+    if: needs.kind.outputs.kind == 'final' || needs.kind.outputs.kind == 't0'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: Dependency scan
+        # A fresh checkout has no node_modules or virtualenv, so this reads
+        # go.mod, python/uv.lock and yarn.lock. Trivy leaves Yarn's dev packages
+        # out by default, and the console's whole build toolchain is dev packages.
+        run: trivy fs --scanners vuln --severity CRITICAL --include-dev-deps --exit-code 1 .
+
+  plan:
+    name: plan
+    needs: [kind]
+    if: needs.kind.outputs.kind != 't0'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # check-has-plan.sh reads the base branch's tip.
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: The work has a plan
+        env:
+          KIND: ${{ needs.kind.outputs.kind }}
+        run: scripts/ci/check-has-plan.sh "$KIND" "$GITHUB_BASE_REF" "$GITHUB_HEAD_REF"
+
+  approvals:
+    name: approvals
+    needs: [kind]
+    if: needs.kind.outputs.kind == 'final'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: Every PR behind this one was approved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TECH_LEAD: ${{ vars.TECH_LEAD }}
+          TIER: ${{ needs.kind.outputs.tier }}
+        run: scripts/ci/check-approvals.sh "$GITHUB_HEAD_REF" "$TIER"
+
+  migrations:
+    name: migrations
+    needs: [kind]
+    if: needs.kind.outputs.kind == 'final' || needs.kind.outputs.kind == 't0'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # check-migration-order.sh reads develop's tip and the merge base.
+          fetch-depth: 0
+
+      - name: Migrations sort after develop
+        run: scripts/check-migration-order.sh origin/develop
+
+  locked-tests:
+    name: locked-tests
+    needs: [kind]
+    if: needs.kind.outputs.kind == 'final' && needs.kind.outputs.tier == 'T2'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: Locked tests are unchanged
+        env:
+          CHANGE: ${{ needs.kind.outputs.change }}
+        run: |
+          # An archived folder carries a date prefix the change's name doesn't.
+          name=$(basename "$CHANGE")
+          scripts/check-locked-tests.sh "${name#[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-}"
+
+      - name: Go acceptance tests
+        # go test fails when the pattern matches nothing, which is a change with
+        # only Python tests.
+        run: |
+          if [ -n "$(find tests/acceptance -name '*_test.go' -print -quit)" ]; then
+            go test -tags acceptance ./tests/acceptance/...
+          fi
+
+      - name: Python acceptance tests
+        # The tests sit outside the uv workspace under python/, so uv runs from
+        # there, loads its pytest config and names their path. pytest exits 5
+        # when it collects nothing, so the guard skips a change with only Go
+        # tests, and Python tests with no acceptance marker still fail.
+        run: |
+          if [ -n "$(find tests/acceptance -name '*.py' -print -quit)" ]; then
+            uv --directory python run --all-packages pytest -c pyproject.toml -m acceptance ../tests/acceptance
+          fi

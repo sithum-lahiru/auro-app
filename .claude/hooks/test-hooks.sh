@@ -44,6 +44,7 @@ e=.claude/hooks/guard-edit.sh
 for p in \
   /r/docs/pack/Auro_Architecture.md /r/tests/acceptance/auro-1/a_test.go \
   /r/openspec/changes/auro-1-x/tests.lock /r/api/openapi/auro.yaml \
+  /r/openspec/changes/archive/2026-11-30-auro-1-x/tests.lock \
   /r/console/src/shared/api/model/x.ts /r/internal/generated/q.go; do
   run "$e" "$(edit_json "$p")" 2 "block: $p"
 done

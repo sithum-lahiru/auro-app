@@ -18,7 +18,7 @@ case "$path" in
     echo "Blocked: docs/pack is the received pack, and it's never edited. Record changes in an ADR." >&2
     exit 2
     ;;
-  */tests/acceptance/* | */openspec/changes/*/tests.lock)
+  */tests/acceptance/* | */openspec/changes/*/tests.lock | */openspec/changes/archive/*/tests.lock)
     echo "Blocked: locked tests are never edited. If one can't pass, log a deviation and amend the plan (ADR-008)." >&2
     exit 2
     ;;

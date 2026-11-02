@@ -40,6 +40,7 @@
       "Edit(/docs/pack/**)",
       "Edit(/tests/acceptance/**)",
       "Edit(/openspec/changes/*/tests.lock)",
+      "Edit(/openspec/changes/archive/*/tests.lock)",
       "Read(./.env)",
       "Read(./.env.*)",
       "Read(**/.env)"

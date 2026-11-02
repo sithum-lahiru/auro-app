@@ -75,13 +75,25 @@ Stop and amend on any of these: a new dependency, a schema or public interface c
 
 Local checks and CI run the same scripts, so what passes on your laptop passes in CI. No gate uses AI.
 
-| Check | Where it runs |
-|---|---|
-| `gofmt`, `ruff format`, `biome format` on staged files | lefthook, before each commit |
-| `make check-branch` | lefthook before each push, and CI |
-| `make check` (lint, types, unit tests, generated code) | You, before a PR, and CI on every PR |
-| `scripts/check-pr-size.sh <base>` | Sub PRs and final PRs with no sub PRs |
-| Dependency scan, migration order, locked tests, approvals on the plan and sub PRs | CI on PRs into `develop` |
+lefthook runs `gofmt`, `ruff format` and `biome format` on staged files before each commit, and `make check-branch` before each push. Run `make check` yourself before a PR.
+
+CI runs on every PR and works out its kind from the base and head branches (ADR-008). A **plan** PR comes from a `-Plan` branch into a feature branch, and a **sub** PR is any other PR into a feature branch. A **final** PR goes into `develop` from a branch whose ticket has a change folder, and a **T0** PR goes into `develop` from a branch whose ticket has none. A job that doesn't apply shows as skipped.
+
+| Job | What it checks | Runs on |
+|---|---|---|
+| `changes`, `kind` | Which paths changed, and the PR's kind | Every PR |
+| `pr-title` | The title; bot branches are exempt | Every PR, and again when the title is edited |
+| `repo` | The branch name, the workflow lint and the 600-line cap | Every PR. The cap applies to sub PRs, and to final or T0 PRs with nothing merged into their branch |
+| `go`, `python`, `console`, `generated` | `make check-go`, `make check-python`, `make check-console`, `make check-generated` | Any PR that changes their paths or the tooling |
+| `secret-scan` | Secrets anywhere in the tree | Every PR |
+| `images` | `make images`, never pushed. On PRs into `develop`, also an SBOM per image in the run's `sbom-<sha12>` artifact and a scan that fails on a fixed CRITICAL | Any PR that changes a Dockerfile or the tooling, and every final and T0 PR |
+| `plan` | The plan is on the base branch; a plan PR also has to validate | Plan, sub and final PRs |
+| `approvals` | Every PR merged into the feature branch, the plan PR included, was approved by someone other than its author, and the tech lead approved any T2 plan | Final PRs |
+| `dependencies` | No CRITICAL vulnerability in `go.mod`, `uv.lock` or `yarn.lock` | Final and T0 PRs |
+| `migrations` | New migrations sort after the newest on `develop` | Final and T0 PRs |
+| `locked-tests` | `tests.lock` matches and the acceptance suites pass | T2 final PRs |
+
+The org's GitHub plan offers no branch protection on a private repository, so a red check doesn't stop the merge button yet. The rule below still applies.
 
 ## Reviews
 

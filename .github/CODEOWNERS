@@ -14,6 +14,7 @@
 /.claude/hooks/                   @mthahzan
 /docs/adrs/                       @mthahzan
 /openspec/changes/*/tests.lock    @mthahzan
+/openspec/changes/archive/*/tests.lock  @mthahzan
 /tests/acceptance/                @mthahzan
 /lefthook.yml                     @mthahzan
 /scripts/                         @mthahzan

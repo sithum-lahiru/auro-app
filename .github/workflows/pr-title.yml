@@ -1,0 +1,24 @@
+name: PR title
+
+# Apart from ci.yml because a title edit fires only `edited`, and fixing a title
+# should not rerun every gate. The title reaches the script through env, never
+# interpolated into the command, because a PR title is untrusted input.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-title:
+    name: pr-title
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: scripts/check-pr-title.sh "$PR_TITLE" "$HEAD_REF"
