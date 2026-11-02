@@ -1,4 +1,5 @@
-# Go (ADR-004): one module at the root, gofmt, go vet, golangci-lint, go test.
+# Go (ADR-004): one module at the root, go mod tidy, gofmt, go vet,
+# golangci-lint, go test.
 CHECKS += check-go
 FMTS += fmt-go
 
@@ -11,7 +12,9 @@ GO_LDFLAGS := -s -w -X $(GO_MODULE)/internal/buildinfo.Version=$(GO_VERSION) -X 
 
 .PHONY: check-go fmt-go build-go
 
-check-go: ## Go: gofmt, go vet, golangci-lint and go test
+check-go: ## Go: go mod tidy, gofmt, go vet, golangci-lint and go test
+	@echo "==> go mod tidy"
+	@if ! go mod tidy -diff; then echo "go.mod or go.sum is not tidy. Run: go mod tidy"; exit 1; fi
 	@echo "==> gofmt"
 	@unformatted=$$(gofmt -l $(GO_DIRS)); if [ -n "$$unformatted" ]; then echo "$$unformatted"; echo "Not gofmt-ed. Run: make fmt"; exit 1; fi
 	@echo "==> go vet"

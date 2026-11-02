@@ -14,6 +14,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The default skips every `// indirect` line in go.mod, and that includes
+    # the modules behind the tool block.
+    allow:
+      - dependency-type: all
     groups:
       go-minor-and-patch:
         update-types: [minor, patch]
