@@ -1,0 +1,85 @@
+{
+  "realm": "auro",
+  "displayName": "Auro (DAE)",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Runs Auro: issuers, policy packs and settings."
+      },
+      {
+        "name": "approver",
+        "description": "Approves the decisions that wait for a person."
+      },
+      {
+        "name": "auditor",
+        "description": "Reads the decision list and evidence packs."
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "auro-registry",
+      "name": "Auro registry",
+      "description": "The Go server's confidential client. It signs people in and keeps the session; the browser never holds a token (ADR-015).",
+      "protocol": "openid-connect",
+      "enabled": true,
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_AURO_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "${AURO_PUBLIC_URL}",
+      "baseUrl": "/",
+      "redirectUris": ["${AURO_PUBLIC_URL}/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "post.logout.redirect.uris": "${AURO_PUBLIC_URL}/*",
+        "pkce.code.challenge.method": "S256"
+      }
+    }
+  ],
+  "users": [
+    {
+      "id": "a0000000-0000-4000-8000-000000000001",
+      "username": "maya.chen",
+      "email": "maya.chen@northwind.example",
+      "firstName": "Maya",
+      "lastName": "Chen",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${KEYCLOAK_DAE_USER_PASSWORD}", "temporary": false }],
+      "realmRoles": ["admin"]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "username": "jordan.blake",
+      "email": "jordan.blake@northwind.example",
+      "firstName": "Jordan",
+      "lastName": "Blake",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${KEYCLOAK_DAE_USER_PASSWORD}", "temporary": false }],
+      "realmRoles": ["approver"]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000003",
+      "username": "priya.nair",
+      "email": "priya.nair@northwind.example",
+      "firstName": "Priya",
+      "lastName": "Nair",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${KEYCLOAK_DAE_USER_PASSWORD}", "temporary": false }],
+      "realmRoles": ["auditor"]
+    }
+  ]
+}

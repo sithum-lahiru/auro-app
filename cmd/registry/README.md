@@ -27,7 +27,7 @@ make build-console build-go
 make check-go
 ```
 
-The console handler's tests are in `internal/console`. This directory has none yet.
+The health check's tests are here, and the console handler's are in `internal/console`.
 
 ## Image
 
@@ -35,3 +35,5 @@ The console handler's tests are in `internal/console`. This directory has none y
 make image-registry
 docker run --rm -p 127.0.0.1:8080:8080 registry.typeb-lab.online/auro-registry:dev
 ```
+
+The image has no shell, so Compose checks it with `/registry -healthcheck`. That calls `/healthz` on the `ADDR` port through `127.0.0.1`, and exits 0 only on a 200.

@@ -1,6 +1,6 @@
 # Keycloak realm
 
-`auro-realm.json` is imported on every `make up` (ADR-012). It is the laptop and DAE identity provider; the demo uses Entra.
+`auro-realm.json` is imported on every `make up` (ADR-012). It is the laptop identity provider. DAE has its own `auro-realm.dae.json`, covered in [docs/DEPLOYMENT.md](../../docs/DEPLOYMENT.md), because this file has a known password and no TLS. The demo uses Entra.
 
 | What | Value |
 |---|---|
@@ -17,4 +17,4 @@ Fictional Northwind Housing Agency staff, all with the password `northwind-dev`.
 | `jordan.blake` | `approver` | `a0000000-0000-4000-8000-000000000002` |
 | `priya.nair` | `auditor` | `a0000000-0000-4000-8000-000000000003` |
 
-Change the file, not the running realm: `make down && make up` imports it again. Nothing in it is real.
+Change the file, not the running realm: `make down && make up` imports it again. Make any role, client or user change in `auro-realm.dae.json` too. Nothing in either file is real.

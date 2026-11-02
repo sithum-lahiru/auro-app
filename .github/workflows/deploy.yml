@@ -1,0 +1,192 @@
+name: Deploy
+
+# Nothing deploys automatically (ADR-003). A person dispatches this from the
+# branch being deployed: it builds the images, gates them with Syft and Trivy,
+# pushes them, asks Coolify to pull, and passes only once the environment reports
+# the version it built. Runtime secrets live in Coolify, and this never sees them.
+# Every action is pinned to a commit SHA, and each one is already in ci.yml, so
+# deploying trusts nothing new (ADR-006). docs/DEPLOYMENT.md is the runbook.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Environment to deploy to. Its GitHub environment holds the Coolify values
+        type: choice
+        options:
+          - dae
+        default: dae
+      deploy:
+        description: Ask Coolify to redeploy. Untick for the first run, before the Coolify resource exists
+        type: boolean
+        default: true
+
+# One run per environment. A deploy isn't cancelled halfway through a push.
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  ENVIRONMENT: ${{ inputs.environment }}
+  REGISTRY: registry.typeb-lab.online
+  DOCKER_DEFAULT_PLATFORM: linux/amd64
+  # Jobs on one host share Trivy's cache directory, and its scan cache takes an
+  # exclusive lock. See ci.yml.
+  TRIVY_CACHE_BACKEND: memory
+
+jobs:
+  deploy:
+    name: deploy
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 45
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          cache: false
+
+      # A tag can share a branch's name, so only a branch counts.
+      - name: Check the branch and name this build
+        run: |
+          if [ "$GITHUB_REF_TYPE" != branch ]; then
+            echo "Deploy from a branch, not the $GITHUB_REF_TYPE $GITHUB_REF_NAME." >&2
+            exit 1
+          fi
+          meta=$(scripts/ci/deploy-meta.sh "$ENVIRONMENT" "$GITHUB_REF_NAME" "$GITHUB_SHA")
+          echo "IMAGE_TAG=$(sed -n 's/^sha12=//p' <<<"$meta")" >>"$GITHUB_ENV"
+          echo "VERSION=$(sed -n 's/^version=//p' <<<"$meta")" >>"$GITHUB_ENV"
+
+      # Before the build, so a missing value can't leave pushed images and a moved
+      # environment tag on a run that never reaches Coolify.
+      - name: Check the values this deploy needs
+        env:
+          DEPLOY: ${{ inputs.deploy }}
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+          COOLIFY_WEBHOOK_URL: ${{ vars.COOLIFY_WEBHOOK_URL }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          AURO_PUBLIC_URL: ${{ vars.AURO_PUBLIC_URL }}
+          KEYCLOAK_PUBLIC_URL: ${{ vars.KEYCLOAK_PUBLIC_URL }}
+        run: |
+          : "${REGISTRY_USERNAME:?Set the REGISTRY_USERNAME repo secret}"
+          : "${REGISTRY_PASSWORD:?Set the REGISTRY_PASSWORD repo secret}"
+          if [ "$DEPLOY" = true ]; then
+            : "${COOLIFY_WEBHOOK_URL:?Set COOLIFY_WEBHOOK_URL on the GitHub environment}"
+            : "${COOLIFY_API_TOKEN:?Set COOLIFY_API_TOKEN on the GitHub environment}"
+            : "${AURO_PUBLIC_URL:?Set AURO_PUBLIC_URL on the GitHub environment}"
+            : "${KEYCLOAK_PUBLIC_URL:?Set KEYCLOAK_PUBLIC_URL on the GitHub environment}"
+          fi
+
+      - name: Build the images
+        run: |
+          make images image-keycloak REGISTRY="$REGISTRY" IMAGE_TAG="$IMAGE_TAG" \
+            GO_VERSION="$VERSION" GO_COMMIT="$GITHUB_SHA"
+
+      # Eight images, or a target that built nothing would pass unnoticed.
+      - name: List this run's images
+        run: |
+          repos=$(docker images --filter "reference=$REGISTRY/auro-*:$IMAGE_TAG" --format '{{.Repository}}' | sort -u)
+          count=$(wc -l <<<"$repos")
+          if [ "$count" -ne 8 ]; then
+            echo "Expected 8 images, found $count: $repos" >&2
+            exit 1
+          fi
+          echo "REPOS=$(tr '\n' ' ' <<<"$repos")" >>"$GITHUB_ENV"
+
+      - name: SBOM per image
+        run: |
+          mkdir -p sbom
+          for repo in $REPOS; do
+            syft "$repo:$IMAGE_TAG" --quiet --output "spdx-json=sbom/${repo##*/}.spdx.json"
+          done
+
+      - name: Upload the SBOMs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-deploy-${{ env.IMAGE_TAG }}
+          path: sbom/
+          retention-days: 90
+          if-no-files-found: error
+
+      # The same gate as ci.yml, and nothing has been pushed yet.
+      - name: Scan the images
+        run: |
+          status=0
+          for repo in $REPOS; do
+            {
+              echo "### $repo:$IMAGE_TAG"
+              echo '```'
+              trivy image --quiet --scanners vuln --severity HIGH,CRITICAL --format table "$repo:$IMAGE_TAG"
+              echo '```'
+            } >>"$GITHUB_STEP_SUMMARY"
+            trivy image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "$repo:$IMAGE_TAG" || status=1
+          done
+          exit "$status"
+
+      # A temporary config, because these hosts are shared and persistent and the
+      # login must not outlive the run.
+      - name: Log in to the registry
+        env:
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+        run: |
+          config=$(mktemp -d)
+          echo "DOCKER_CONFIG=$config" >>"$GITHUB_ENV"
+          printf '%s' "$REGISTRY_PASSWORD" |
+            DOCKER_CONFIG=$config docker login "$REGISTRY" --username "$REGISTRY_USERNAME" --password-stdin
+
+      # The moving tag goes last, so a failed push leaves it on the last good build.
+      - name: Push the images
+        run: |
+          for repo in $REPOS; do
+            docker tag "$repo:$IMAGE_TAG" "$repo:$VERSION"
+            docker push --quiet "$repo:$IMAGE_TAG"
+            docker push --quiet "$repo:$VERSION"
+          done
+          for repo in $REPOS; do
+            docker tag "$repo:$IMAGE_TAG" "$repo:$ENVIRONMENT"
+            docker push --quiet "$repo:$ENVIRONMENT"
+          done
+          echo "Pushed \`$VERSION\`, \`$IMAGE_TAG\` and \`$ENVIRONMENT\` for: $REPOS" >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Ask Coolify to redeploy
+        if: inputs.deploy
+        env:
+          COOLIFY_WEBHOOK_URL: ${{ vars.COOLIFY_WEBHOOK_URL }}
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+        run: |
+          curl -sS --fail-with-body -X POST "$COOLIFY_WEBHOOK_URL" -H "Authorization: Bearer $COOLIFY_API_TOKEN"
+
+      - name: Check the environment reports this version
+        if: inputs.deploy
+        env:
+          AURO_PUBLIC_URL: ${{ vars.AURO_PUBLIC_URL }}
+          KEYCLOAK_PUBLIC_URL: ${{ vars.KEYCLOAK_PUBLIC_URL }}
+        run: |
+          scripts/ci/deploy-verify.sh "$AURO_PUBLIC_URL" "$KEYCLOAK_PUBLIC_URL/realms/auro" "$VERSION" |
+            tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Only this run's tags: another run's images may be in use on this host.
+      - name: Remove this run's images and login
+        if: always()
+        run: |
+          for tag in "${IMAGE_TAG:-}" "${VERSION:-}" "$ENVIRONMENT"; do
+            if [ -n "$tag" ]; then
+              docker images --filter "reference=$REGISTRY/auro-*:$tag" --format '{{.Repository}}:{{.Tag}}' |
+                xargs -r docker rmi --force
+            fi
+          done
+          if [ -n "${DOCKER_CONFIG:-}" ]; then
+            rm -rf "$DOCKER_CONFIG"
+          fi

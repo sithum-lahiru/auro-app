@@ -42,6 +42,7 @@ updates:
     directories:
       - /cmd/*
       - /python/*
+      - /deploy/keycloak
     schedule:
       interval: weekly
     groups:

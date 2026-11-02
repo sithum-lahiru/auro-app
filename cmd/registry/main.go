@@ -11,6 +11,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -26,17 +27,27 @@ const service = "registry"
 
 func main() {
 	version := flag.Bool("version", false, "print the version and exit")
+	check := flag.Bool("healthcheck", false, "call this server's /healthz, exit 0 on a 200 and 1 otherwise")
 	flag.Parse()
 	if *version {
 		fmt.Println(buildinfo.String(service))
 		return
 	}
 
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	addr := os.Getenv("ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:8080" // the image sets ADDR=:8080
 	}
+
+	if *check {
+		if err := healthcheck(addr); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
@@ -68,4 +79,25 @@ func healthz(w http.ResponseWriter, _ *http.Request) {
 		Service: service,
 		Version: buildinfo.Version,
 	})
+}
+
+// healthcheck calls this server's own /healthz through the loopback interface.
+// The image has no shell or curl, so Compose runs the binary with -healthcheck.
+func healthcheck(addr string) error {
+	_, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return fmt.Errorf("ADDR %q: %w", addr, err)
+	}
+
+	client := http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get("http://" + net.JoinHostPort("127.0.0.1", port) + "/healthz")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	if resp.StatusCode != http.StatusOK {
+		return fmt.Errorf("/healthz answered %d", resp.StatusCode)
+	}
+	return nil
 }

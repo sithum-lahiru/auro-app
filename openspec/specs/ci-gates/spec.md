@@ -171,7 +171,7 @@ The `images` job SHALL build every image without pushing it, SHALL upload an SPD
 #### Scenario: an SBOM per image
 
 - **WHEN** a PR into `develop` runs
-- **THEN** the run's Artifacts hold `sbom-<sha12>` with `auro-<svc>.spdx.json` for all seven images, each with a non-empty `packages` list, kept for 30 days
+- **THEN** the run's Artifacts hold `sbom-<sha12>` with `auro-<svc>.spdx.json` for the seven shipped images and `auro-keycloak`, each with a non-empty `packages` list, kept for 30 days
 
 #### Scenario: a CRITICAL in an image
 

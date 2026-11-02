@@ -1,0 +1,98 @@
+# DAE on Coolify (ADR-003, ADR-006). Point a Coolify Docker Compose resource at
+# this file on `develop`. Coolify pulls the images deploy.yml pushed and never
+# builds on the host. docs/DEPLOYMENT.md is the runbook, and every value here is
+# listed in coolify.env.example.
+#
+# Authorizer, hooks and teams-bot are pushed but not run: they exit straight away
+# until their tickets land, and a restart policy would loop them. Postgres is a
+# native Coolify resource, so it gets backups and survives a redeploy. Enable
+# Connect To Predefined Network so Keycloak can reach it.
+#
+# Required values use ${VAR:?message}, so a missing one fails the deploy instead
+# of starting a service with an empty string.
+services:
+  registry:
+    image: registry.typeb-lab.online/auro-registry:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
+    # Without this Docker keeps the tag it has on disk, and Coolify reports a
+    # successful deploy of the old build.
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "8080"
+    healthcheck:
+      # The image has no shell, so the binary checks itself.
+      test: ["CMD", "/registry", "-healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  keycloak:
+    image: registry.typeb-lab.online/auro-keycloak:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: ${KEYCLOAK_DB_URL:?set to the JDBC URL of the keycloak database in the Coolify Postgres}
+      KC_DB_USERNAME: ${KEYCLOAK_DB_USERNAME:?set to the keycloak database login}
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?set to the keycloak database password}
+      # The issuer. Changing it later orphans every identity under the old one.
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?set to the auth domain as an https URL}
+      # Coolify's proxy ends TLS and forwards plain HTTP.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?set the first admin login}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set the first admin password}
+      # Read by the realm file, once, on its first import.
+      AURO_PUBLIC_URL: ${AURO_PUBLIC_URL:?set to the console domain as an https URL}
+      KEYCLOAK_AURO_CLIENT_SECRET: ${KEYCLOAK_AURO_CLIENT_SECRET:?set the registry client secret}
+      KEYCLOAK_DAE_USER_PASSWORD: ${KEYCLOAK_DAE_USER_PASSWORD:?set the Northwind users password}
+    healthcheck:
+      # The image has no curl; bash answers the management port directly.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": *\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+  connect:
+    image: registry.typeb-lab.online/auro-connect:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  evidence:
+    image: registry.typeb-lab.online/auro-evidence:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  redact:
+    image: registry.typeb-lab.online/auro-redact:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

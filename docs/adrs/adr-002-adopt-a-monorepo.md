@@ -22,7 +22,7 @@ auro/
   config/      agentgateway/ keycloak/ openfga/ otel/
   console/     Vite React app, embedded in the registry binary
   demo/        northwind/
-  deploy/      compose/ helm/ tofu/
+  deploy/      compose/ keycloak/ helm/ tofu/
   docs/        adrs/ pack/
   internal/    decisionlog/ fga/ identity/ jobs/ policy/ telemetry/
   openspec/    specs/ changes/

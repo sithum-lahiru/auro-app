@@ -114,6 +114,7 @@ Nothing deploys automatically. Every deployment is a manual workflow dispatch ru
 - [CLAUDE.md](CLAUDE.md) and the area files in `internal/`, `console/` and `python/`: the rules people and coding agents both follow.
 - [CONTRIBUTING.md](CONTRIBUTING.md): how a change moves from ticket to merge.
 - [docs/REVIEWING.md](docs/REVIEWING.md): the standard every review is held to.
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): how to set up, deploy and roll back DAE.
 
 Docs stay short, and diagrams are hand-built SVGs.
 
