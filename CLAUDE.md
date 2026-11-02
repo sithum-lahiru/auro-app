@@ -25,7 +25,11 @@ The ADRs in [docs/adrs/](docs/adrs/README.md) are the record of what was decided
 | `make up` | Start the local stack |
 | `make check` | Lint, types and unit tests, the same as a sub PR's CI |
 | `make check-branch` | Check the branch name |
+| `make fmt` | Format every language |
 | `make generate` | Regenerate everything from TypeSpec and `.proto` |
+| `make images` | Build the seven images locally, never pushed |
+| `make down` | Stop the local stack; `VOLUMES=1` drops the database too |
+| `make e2e` | Playwright smoke tests against the Vite dev server, local only |
 | `make db-reset` | Rebuild the local database from migrations and seed data |
 | `make migration-renumber` | Move this branch's migrations to the current time |
 

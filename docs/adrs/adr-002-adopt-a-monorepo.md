@@ -28,7 +28,7 @@ auro/
   openspec/    specs/ changes/
   packs/       privacy-act-starter/ template/
   proto/       hook to Authorizer contract
-  python/      connect/ evidence/ redact/ teams-bot/
+  python/      connect/ evidence/ redact/ teams-bot/ models/ (generated Pydantic types)
   scripts/     checks shared by CI, git hooks and skills
   tests/       acceptance/
 ```

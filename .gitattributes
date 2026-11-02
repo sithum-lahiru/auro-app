@@ -1,0 +1,11 @@
+# Generated paths (ADR-014): collapsed in review and never edited by hand.
+api/openapi/** linguist-generated=true
+api/jsonschema/** linguist-generated=true
+internal/api/generated/** linguist-generated=true
+internal/generated/** linguist-generated=true
+console/src/shared/api/** linguist-generated=true
+console/src/generated/** linguist-generated=true
+python/models/src/auro_models/generated/** linguist-generated=true
+go.sum linguist-generated=true
+python/uv.lock linguist-generated=true
+yarn.lock linguist-generated=true

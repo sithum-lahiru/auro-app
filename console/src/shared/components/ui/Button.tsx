@@ -1,0 +1,24 @@
+import { Button as AriaButton, type ButtonProps as AriaButtonProps } from "react-aria-components";
+
+export type ButtonVariant = "primary" | "secondary" | "danger";
+
+/**
+ * Screens pick a variant; they never pass a class string or a style (ADR-016).
+ * React Aria supplies the behaviour and the data-* states the classes key on.
+ */
+export type ButtonProps = Omit<AriaButtonProps, "className" | "style"> & {
+  variant?: ButtonVariant;
+};
+
+const base =
+  "inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors outline-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-focus-visible:ring-2 data-focus-visible:ring-accent data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
+
+const variants: Record<ButtonVariant, string> = {
+  primary: "bg-accent text-accent-ink data-hovered:bg-accent/90 data-pressed:bg-accent/80",
+  secondary: "border border-line bg-surface text-ink data-hovered:bg-canvas data-pressed:bg-line",
+  danger: "bg-danger text-danger-ink data-hovered:bg-danger/90 data-pressed:bg-danger/80",
+};
+
+export function Button({ variant = "primary", ...props }: ButtonProps) {
+  return <AriaButton {...props} className={`${base} ${variants[variant]}`} />;
+}

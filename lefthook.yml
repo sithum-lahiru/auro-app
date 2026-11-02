@@ -1,17 +1,29 @@
 # Fast local checks. CI enforces the same rules with the same scripts.
+# Generated paths are skipped: the generators format their own output, and
+# a hook that rewrote it would make check-generated fail.
 pre-commit:
   parallel: true
   commands:
     gofmt:
       glob: "*.go"
+      exclude:
+        - "internal/api/generated/**"
+        - "internal/generated/**"
       run: gofmt -w {staged_files}
       stage_fixed: true
     ruff:
+      # The uv workspace root is python/pyproject.toml, so uv runs from there.
+      root: "python/"
       glob: "*.py"
+      exclude:
+        - "python/models/src/auro_models/generated/**"
       run: uv run ruff format {staged_files}
       stage_fixed: true
     biome:
       glob: "console/**/*.{ts,tsx,css}"
+      exclude:
+        - "console/src/shared/api/**"
+        - "console/src/generated/**"
       run: yarn biome format --write {staged_files}
       stage_fixed: true
 

@@ -8,6 +8,38 @@
 .claude/reviews/
 .claude/worktrees/
 
+# Go
+bin/
+coverage.out
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+.yarn/cache/
+.yarn/install-state.gz
+.yarn/unplugged/
+.yarn/build-state.yml
+
+# Build output. The console build is embedded from internal/console/dist and
+# only its .gitkeep is tracked.
+console/dist/
+internal/console/dist/*
+!internal/console/dist/.gitkeep
+coverage/
+
+# Local tool overrides
+.mise.local.toml
 
 # OS
 .DS_Store
+
+# Playwright output (console/e2e)
+console/test-results/
+console/playwright-report/
+console/blob-report/

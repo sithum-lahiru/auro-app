@@ -1,0 +1,21 @@
+# Images build from the repo root (ADR-006). Keep the context to sources:
+# no dependencies, no build output, no secrets, no docs.
+.git
+.github
+.claude
+bin/
+**/node_modules/
+**/.venv/
+**/__pycache__/
+**/.pytest_cache/
+.ruff_cache/
+console/dist/
+console/test-results/
+console/playwright-report/
+internal/console/dist/*
+!internal/console/dist/.gitkeep
+docs/
+openspec/
+*.md
+.env
+.env.*

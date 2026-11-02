@@ -1,0 +1,59 @@
+# uv workspace root for the Python services (ADR-005). The members are the
+# services under python/<svc>/; each declares only its own dependencies, and
+# the shared tool config lives here. Pins are exact (ADR-006) and Dependabot's
+# uv ecosystem bumps them. The interpreter is the one mise installs, never a
+# uv download, so every machine runs the same Python.
+[project]
+name = "auro-python"
+version = "0.0.0"
+description = "Workspace root for Auro's Python services"
+requires-python = "==3.13.*"
+dependencies = []
+
+[dependency-groups]
+dev = [
+  "ruff==0.17.3",
+  # The nodejs extra bundles pyright's own Node, so the Python check never
+  # reaches for the console's toolchain.
+  "pyright[nodejs]==1.1.414",
+  "pytest==9.2.0",
+  # Generates python/models from the API contract (ADR-014).
+  "datamodel-code-generator==0.87.0",
+  # FastAPI's TestClient is built on httpx2 since Starlette 1.10.
+  "httpx2==2.16.0",
+]
+
+[tool.uv]
+package = false
+python-preference = "only-system"
+
+[tool.uv.workspace]
+members = ["connect", "evidence", "redact", "teams-bot", "models"]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+extend-exclude = ["**/generated"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "S", "RUF"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["auro_connect", "auro_evidence", "auro_redact", "auro_teams_bot", "auro_models"]
+
+[tool.ruff.lint.per-file-ignores]
+"*/tests/*" = ["S101"]
+
+[tool.pyright]
+pythonVersion = "3.13"
+typeCheckingMode = "strict"
+include = ["connect", "evidence", "redact", "teams-bot", "models"]
+exclude = ["**/generated"]
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["connect/tests", "evidence/tests", "redact/tests", "teams-bot/tests"]
+# Four services each have tests/test_health.py; importlib mode keeps the
+# module names from colliding.
+addopts = "--import-mode=importlib"

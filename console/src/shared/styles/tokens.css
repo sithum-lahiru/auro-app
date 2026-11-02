@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/* The one token file (ADR-016). Tailwind's default palette is removed below,
+   so a class like bg-blue-500 does not exist: screens use these tokens, and
+   variants live inside the primitives. Fonts are the system stack, because the
+   console runs inside a client's boundary and fetches nothing from outside. */
+@theme {
+  --color-*: initial;
+  --color-canvas: oklch(98% 0.003 250);
+  --color-surface: oklch(100% 0 0);
+  --color-line: oklch(90% 0.006 250);
+  --color-ink: oklch(22% 0.02 260);
+  --color-ink-muted: oklch(50% 0.015 260);
+  --color-accent: oklch(52% 0.16 255);
+  --color-accent-ink: oklch(100% 0 0);
+  --color-danger: oklch(55% 0.2 25);
+  --color-danger-ink: oklch(100% 0 0);
+
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+  }
+}

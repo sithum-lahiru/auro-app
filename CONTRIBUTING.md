@@ -6,7 +6,7 @@ This is how work moves in Auro. The decisions behind it are in the ADRs, and [CL
 
 1. Read [CLAUDE.md](CLAUDE.md), then the `CLAUDE.md` in each area you touch: `internal/`, `console/` and `python/`.
 2. Read the ADRs for that area. The index is [docs/adrs/README.md](docs/adrs/README.md).
-3. Run `mise install`, `lefthook install` and `gh extension install github/gh-stack`. The Claude hooks need `jq`, which mise provides.
+3. Activate mise in your shell, as the [README](README.md#getting-started) shows. Then run `mise install`, `lefthook install` and `gh extension install github/gh-stack`. The Claude hooks need `jq`, which mise provides.
 4. Open the repo in Claude Code. The skills, agents and hooks in `.claude/` load on their own. Plane's MCP server needs `PLANE_API_KEY` and `PLANE_WORKSPACE_SLUG` in your shell, and it is read-only here.
 
 ## The rules that always hold

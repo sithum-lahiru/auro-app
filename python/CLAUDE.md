@@ -1,6 +1,6 @@
 # Python
 
-One uv workspace with four services: `connect`, `evidence`, `redact` and `teams-bot`. See ADR-005, ADR-009, ADR-022 and ADR-025.
+One uv workspace with four services, `connect`, `evidence`, `redact` and `teams-bot`, plus `models`, the Pydantic types generated from the API contract that all four import. See ADR-005, ADR-009, ADR-014, ADR-022 and ADR-025.
 
 ## Rules
 
@@ -13,4 +13,4 @@ One uv workspace with four services: `connect`, `evidence`, `redact` and `teams-
 
 ## Tools
 
-Use uv, ruff, pyright and pytest. Run `make check` from the repo root.
+Use uv, ruff, pyright and pytest. Run `make check` from the repo root; `make check-python` and `make fmt-python` run only this workspace. A bare `uv` command runs from `python/`, or from the root with `--directory python`.

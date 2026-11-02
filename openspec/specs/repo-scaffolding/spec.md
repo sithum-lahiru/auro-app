@@ -1,0 +1,114 @@
+# repo-scaffolding Specification
+
+## Purpose
+
+What the repository's scaffold guarantees on every laptop and runner (AURO-68, ADR-002, ADR-006): every toolchain pinned and installed by mise, one `make check` across Go, Python and the console, generated code that comes only from the generators, console rules held by lint, one image per shipped service, a one-command local stack, a bootstrap CI workflow on every pull request, and dependencies watched by Dependabot.
+
+## Requirements
+
+### Requirement: Toolchains are pinned and installable
+
+`.mise.toml` SHALL pin every toolchain the repository needs (go, python, node, uv, yarn, lefthook, jq, golangci-lint, buf, openspec) to an exact version, and a fresh clone SHALL get all of them from `mise install`.
+
+#### Scenario: fresh clone
+
+- **WHEN** a fresh clone runs `mise install` and `lefthook install`
+- **THEN** both exit 0 and `mise ls --current` lists every tool in `.mise.toml` as installed
+
+### Requirement: One check runs every language
+
+`make check` SHALL run lint, types and unit tests for Go, Python and the console, plus the generated-code check, and SHALL exit non-zero if any of them fails.
+
+#### Scenario: green on a fresh clone
+
+- **WHEN** `make check` runs on a fresh clone after `mise install`
+- **THEN** it exits 0 and its output shows gofmt, go vet, golangci-lint and go test; uv sync, ruff check, ruff format, pyright and pytest for all four services; biome ci, tsc, vitest and vite build
+
+#### Scenario: a failing language fails the check
+
+- **WHEN** a Go test is made to fail and `make check` runs
+- **THEN** it exits non-zero
+
+#### Scenario: the languages run apart
+
+- **WHEN** `make check-go`, `make check-python`, `make check-console` and `make check-generated` run one at a time
+- **THEN** each exits 0 without invoking the other languages' toolchains
+
+### Requirement: Generated code comes only from the generators
+
+`make generate` SHALL produce every generated path from `api/typespec`, `proto/` and the generator configs, and `make check` SHALL fail when a generated path is dirty, untracked or hand-edited.
+
+#### Scenario: generate is idempotent
+
+- **WHEN** `make generate` runs twice
+- **THEN** after the second run `git status --porcelain` is empty for `api/openapi`, `api/jsonschema`, `internal/api/generated`, `internal/generated`, `console/src/shared/api`, `console/src/generated` and `python/models/src/auro_models/generated`
+
+#### Scenario: a hand edit is caught
+
+- **WHEN** one line under `api/openapi/` is changed by hand and `make check` runs
+- **THEN** `check-generated` exits non-zero naming the dirty path
+
+### Requirement: Console rules are enforced by lint
+
+Biome SHALL fail on a `style` prop, on `react-aria-components` imported outside `console/src/shared/components/ui/`, and on the generated API client imported outside `services/` and `hooks/` folders.
+
+#### Scenario: a primitive outside the ui folder
+
+- **WHEN** a file under `console/src/features/` imports `react-aria-components` and `make check-console` runs
+- **THEN** biome exits non-zero on that import
+
+#### Scenario: an inline style
+
+- **WHEN** a component sets a `style` prop and `make check-console` runs
+- **THEN** biome exits non-zero on that prop
+
+### Requirement: Every shipped service has an image
+
+`make images` SHALL build one image per shipped service, named `registry.typeb-lab.online/auro-<service>:dev`, from a Dockerfile beside the service, with base images pinned by digest, and SHALL never push.
+
+#### Scenario: seven images
+
+- **WHEN** `make images` runs
+- **THEN** `docker image ls` lists `auro-authorizer`, `auro-registry`, `auro-hooks`, `auro-connect`, `auro-evidence`, `auro-redact` and `auro-teams-bot` tagged `:dev`, and `docker run --rm registry.typeb-lab.online/auro-registry:dev -version` prints a version and a commit
+
+#### Scenario: the registry image carries the console
+
+- **WHEN** the registry image runs
+- **THEN** a request to the console's fixed path returns the built `index.html`
+
+### Requirement: The local stack starts with one command
+
+`make up` SHALL start Postgres 16 and Keycloak from `deploy/compose/compose.yaml`, import the `auro` realm from `config/keycloak/auro-realm.json` on first start, and fail fast on a missing required variable.
+
+#### Scenario: up on a laptop
+
+- **WHEN** `.env` is copied from `deploy/.env.example` and `make up` runs on a laptop with Docker
+- **THEN** `docker compose ps` shows `postgres` and `keycloak` healthy and `http://127.0.0.1:8081/realms/auro/.well-known/openid-configuration` returns an issuer ending in `/realms/auro`
+
+#### Scenario: a missing variable
+
+- **WHEN** a required variable is removed from `.env` and `make up` runs
+- **THEN** Compose exits non-zero naming the variable
+
+### Requirement: A bootstrap workflow runs the checks on every pull request
+
+`.github/workflows/ci.yml` SHALL run on pull requests on `[self-hosted, Linux]`, with every action pinned to a commit SHA, and SHALL run `scripts/check-branch.sh`, `scripts/check-pr-title.sh`, `scripts/check-pr-size.sh` and `make check`.
+
+#### Scenario: green sub PR
+
+- **WHEN** a sub PR of this change opens
+- **THEN** the `CI / check` job runs and reports success
+
+#### Scenario: a bad branch name
+
+- **WHEN** a draft PR opens from a branch named `wrong-name`
+- **THEN** the job fails on `check-branch.sh`
+
+### Requirement: Dependencies are watched
+
+`.github/dependabot.yml` SHALL cover `github-actions`, `docker`, `gomod`, `uv` and `npm` weekly, with minor and patch updates grouped.
+
+#### Scenario: a valid Dependabot config
+
+- **WHEN** the file is on the default branch
+- **THEN** the repository's Dependabot page lists the five ecosystems with no configuration error

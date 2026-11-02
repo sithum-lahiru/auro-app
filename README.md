@@ -53,11 +53,20 @@ One repository holds everything Type B builds for Auro (ADR-002). Directories ap
 
 You need Docker, [mise](https://mise.jdx.dev/) for every toolchain, and the GitHub CLI with the `gh stack` extension. Local runs on Docker Compose with Keycloak as the identity provider.
 
+Activate mise once before you start, so `make` and everything it calls use the versions in `.mise.toml`. Without it, macOS uses its own `make` 3.81 and `buf` isn't found. For zsh, add this line to `~/.zshrc` and open a new terminal. `mise help activate` has the line for other shells.
+
+```bash
+eval "$(mise activate zsh)"
+```
+
+Then set up the repo:
+
 ```bash
 git clone https://github.com/Type-B-Digital/auro.git
 cd auro
 mise install
 lefthook install
+cp deploy/.env.example .env
 make up
 ```
 
@@ -66,11 +75,26 @@ make up
 | `make up` | Start the local stack |
 | `make check` | Lint, types and unit tests, the same as a sub PR's CI |
 | `make check-branch` | Check the branch name |
+| `make fmt` | Format every language |
 | `make generate` | Regenerate everything from TypeSpec and `.proto` |
+| `make images` | Build the seven images locally, never pushed |
+| `make down` | Stop the local stack; `VOLUMES=1` drops the database too |
+| `make e2e` | Playwright smoke tests against the Vite dev server, local only |
 | `make db-reset` | Rebuild the local database from migrations and the Northwind seed data |
 | `make migration-renumber` | Move this branch's migrations to the current time |
 
-The Makefile, `.mise.toml`, `deploy/` and CI are Sprint 0 work. Until they land, these commands are the agreed interface rather than something you can run. Local values go in `.env`, copied from `deploy/.env.example`. No secret goes in the repository.
+The `db-*` targets land with AURO-67; until then they are the agreed interface rather than something you can run. Local values go in `.env`, copied from `deploy/.env.example`; the stack refuses to start without the required ones. No secret goes in the repository.
+
+### Running each app
+
+| App | Runs at | Details |
+|---|---|---|
+| Local stack | Postgres on `5432`, Keycloak on `8081` | [deploy/compose](deploy/compose/README.md) |
+| Registry | `http://127.0.0.1:8080` | [cmd/registry](cmd/registry/README.md) |
+| Console | `http://localhost:5173` | [console](console/README.md) |
+| Connect, Evidence, Redact | `http://127.0.0.1:8000`, set by `PORT` | [connect](python/connect/README.md), [evidence](python/evidence/README.md), [redact](python/redact/README.md) |
+| Authorizer, Hooks, Teams bot | No port yet: each logs one line and exits | [authorizer](cmd/authorizer/README.md), [hooks](cmd/hooks/README.md), [teams-bot](python/teams-bot/README.md) |
+| `auro` CLI | Your shell | [cmd/auro](cmd/auro/README.md) |
 
 ## Environments and releases
 

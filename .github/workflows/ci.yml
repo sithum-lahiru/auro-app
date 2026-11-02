@@ -1,0 +1,53 @@
+name: CI
+
+# Bootstrap workflow from AURO-68. AURO-69 replaces it with path-filtered jobs,
+# SBOM, Trivy and the ADR-008 gates. Every action is pinned to a commit SHA,
+# because a moved tag runs someone else's code in CI (ADR-006).
+on:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # check-pr-size.sh needs the merge base with the target branch.
+          fetch-depth: 0
+
+      - uses: jdx/mise-action@6612f0ef07ed2a736cd1e00a94a065522dd41195 # v5.2.5
+        with:
+          version: 2026.10.25
+          # The runners are persistent hosts, so mise's own directory is the cache.
+          cache: false
+
+      - name: Branch name
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: scripts/check-branch.sh "$HEAD_REF"
+
+      - name: PR title
+        # Dependabot titles carry no Plane scope; AURO-69 moves this exemption
+        # into the script.
+        if: github.actor != 'dependabot[bot]'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: scripts/check-pr-title.sh "$PR_TITLE"
+
+      - name: PR size
+        # Final PRs into develop skip the cap; AURO-69 refines this by PR kind.
+        if: github.base_ref != 'develop'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/check-pr-size.sh "origin/$BASE_REF"
+
+      - name: make check
+        run: make check

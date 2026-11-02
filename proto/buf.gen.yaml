@@ -1,0 +1,12 @@
+# Generates Go into internal/generated/hookpb through the go.mod tool
+# directives, so the plugin versions are pinned with everything else.
+# Run from the repo root: buf generate proto --template proto/buf.gen.yaml
+version: v2
+clean: true
+plugins:
+  - local: ["go", "tool", "protoc-gen-go"]
+    out: internal/generated
+    opt: module=github.com/Type-B-Digital/auro/internal/generated
+  - local: ["go", "tool", "protoc-gen-go-grpc"]
+    out: internal/generated
+    opt: module=github.com/Type-B-Digital/auro/internal/generated

@@ -1,0 +1,24 @@
+# golangci-lint v2 (ADR-004). The standard set plus the formatters gofmt already
+# enforces; generated paths are excluded here and in the edit guards.
+version: "2"
+
+linters:
+  default: standard
+  exclusions:
+    generated: lax
+    paths:
+      - internal/generated
+      - internal/api/generated
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/Type-B-Digital/auro
+  exclusions:
+    paths:
+      - internal/generated
+      - internal/api/generated

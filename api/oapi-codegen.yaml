@@ -1,0 +1,13 @@
+# oapi-codegen (ADR-004, ADR-014): Go types and a net/http server for the Auro
+# API, from api/openapi/openapi.yaml. Run through `make generate`.
+package: generated
+output: internal/api/generated/api.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true
+  embedded-spec: true
+output-options:
+  # Shared models exist before the operations that use them, so keep schemas
+  # no path references yet.
+  skip-prune: true

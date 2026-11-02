@@ -1,0 +1,141 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.4/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": [
+      "console/**",
+      "api/typespec/**",
+      "!**/generated/**",
+      "!console/src/shared/api/**",
+      "!**/*.md"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "tailwind": {
+    "stylesheet": "console/src/shared/styles/tokens.css"
+  },
+  "overrides": [
+    {
+      "includes": ["console/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noInlineStyles": "error"
+          },
+          "nursery": {
+            "useTailwindSortedClasses": {
+              "level": "error",
+              "fix": "safe"
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "console/src/**",
+        "!console/src/shared/components/ui/**",
+        "!console/src/**/services/**",
+        "!console/src/**/hooks/**",
+        "!console/src/**/*.test.ts",
+        "!console/src/**/*.test.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-aria-components": "React Aria is imported only in shared/components/ui. Use a primitive from there (ADR-016)."
+                },
+                "patterns": [
+                  {
+                    "group": ["**/shared/api", "**/shared/api/**"],
+                    "message": "The generated client is imported only from services and hooks (ADR-017)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "console/src/**/services/**",
+        "console/src/**/hooks/**",
+        "console/src/**/*.test.ts",
+        "console/src/**/*.test.tsx",
+        "!console/src/shared/components/ui/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "react-aria-components": "React Aria is imported only in shared/components/ui. Use a primitive from there (ADR-016)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["console/src/shared/components/ui/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/shared/api", "**/shared/api/**"],
+                    "message": "Primitives render props; they never touch the API (ADR-017)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

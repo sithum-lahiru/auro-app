@@ -1,0 +1,14 @@
+# TypeSpec is the source for the Auro API (ADR-014). Both emitters write into
+# api/, where the Go, console and Python generators read from, and the output
+# is committed so reviewers read plain YAML.
+emit:
+  - "@typespec/openapi3"
+  - "@typespec/json-schema"
+options:
+  "@typespec/openapi3":
+    emitter-output-dir: "{project-root}/../openapi"
+    output-file: "openapi.yaml"
+    file-type: "yaml"
+  "@typespec/json-schema":
+    emitter-output-dir: "{project-root}/../jsonschema"
+    file-type: "json"

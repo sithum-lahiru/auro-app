@@ -1,0 +1,23 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "Health.json",
+    "type": "object",
+    "properties": {
+        "status": {
+            "type": "string",
+            "const": "ok"
+        },
+        "service": {
+            "type": "string"
+        },
+        "version": {
+            "type": "string"
+        }
+    },
+    "required": [
+        "status",
+        "service",
+        "version"
+    ],
+    "description": "What a service reports at its health endpoint. The operations arrive with\neach service's own ticket; the model is here so every generator has one\ntype to emit, which is what keeps `make generate` honest."
+}

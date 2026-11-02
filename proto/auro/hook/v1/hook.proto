@@ -1,0 +1,8 @@
+// The hook to Authorizer contract (ADR-004). The messages and the service
+// arrive with the Authorizer ticket; this file fixes the package and the Go
+// import path.
+syntax = "proto3";
+
+package auro.hook.v1;
+
+option go_package = "github.com/Type-B-Digital/auro/internal/generated/hookpb;hookpb";

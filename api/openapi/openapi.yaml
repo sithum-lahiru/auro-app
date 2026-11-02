@@ -1,0 +1,31 @@
+openapi: 3.0.0
+info:
+  title: Auro API
+  version: 0.0.0
+  description: |-
+    The Auro API: the one way in for the console, the CLI and the Python
+    services (ADR-014). Operations and models arrive with their own tickets;
+    this file fixes the namespace and the emitters.
+tags: []
+paths: {}
+components:
+  schemas:
+    Health:
+      type: object
+      required:
+        - status
+        - service
+        - version
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        service:
+          type: string
+        version:
+          type: string
+      description: |-
+        What a service reports at its health endpoint. The operations arrive with
+        each service's own ticket; the model is here so every generator has one
+        type to emit, which is what keeps `make generate` honest.

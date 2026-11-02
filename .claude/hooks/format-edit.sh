@@ -12,7 +12,8 @@ case "$path" in
     command -v gofmt >/dev/null && gofmt -w "$path"
     ;;
   *.py)
-    command -v uv >/dev/null && uv run --quiet ruff format --quiet "$path"
+    # The uv workspace root is python/pyproject.toml, not the repo root.
+    command -v uv >/dev/null && uv run --quiet --project python ruff format --quiet "$path"
     ;;
   */console/*.ts | */console/*.tsx | */console/*.css)
     command -v yarn >/dev/null && yarn biome format --write "$path" >/dev/null 2>&1

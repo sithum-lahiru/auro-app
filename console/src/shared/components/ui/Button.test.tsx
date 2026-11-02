@@ -1,0 +1,37 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { Button } from "./Button";
+
+describe("Button", () => {
+  it("calls onPress when pressed", async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    render(<Button onPress={onPress}>Approve</Button>);
+
+    await user.click(screen.getByRole("button", { name: "Approve" }));
+
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while disabled", async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    render(
+      <Button isDisabled onPress={onPress}>
+        Approve
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Approve" });
+
+    expect(button).toBeDisabled();
+    await user.click(button);
+    expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it("takes its classes from the variant", () => {
+    render(<Button variant="danger">Deny</Button>);
+
+    expect(screen.getByRole("button", { name: "Deny" })).toHaveClass("bg-danger");
+  });
+});
