@@ -1,0 +1,7 @@
+# Toolchain versions (ADR-006). Run: mise install
+[tools]
+node = "24"
+"npm:@fission-ai/openspec" = "1.16.0"
+
+[env]
+OPENSPEC_TELEMETRY = "0"
