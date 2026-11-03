@@ -38,7 +38,7 @@ Read `docs/REVIEWING.md` and the `CLAUDE.md` for each area touched. Check these 
 | Area | Check |
 |---|---|
 | Any | Branch name, the right base branch, no real data, no secrets, no content in logs |
-| Go | Default to deny, claims read through `internal/identity`, decision records through `internal/decisionlog` |
+| Go | Default to deny, claims read through `internal/identity`, decision records through `internal/decisionlog`, logic in the area and not in `internal/api` or `cmd` (ADR-028) |
 | Hook | No database, Graph, Purview or model call while answering |
 | Vendor code | Stays in an adapter, and no vendor name in a rule |
 | Migrations | Sorted after `develop`, safe on a populated database |

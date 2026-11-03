@@ -4,6 +4,29 @@ version: "2"
 
 linters:
   default: standard
+  enable:
+    - depguard
+  settings:
+    depguard:
+      # Layers (ADR-028). A new package under internal/ gets both rules by
+      # default; an exception is named here, where a reviewer sees it.
+      rules:
+        transport-only:
+          files:
+            - "**/internal/**"
+            - "!**/internal/api/**"
+          deny:
+            - pkg: github.com/Type-B-Digital/auro/internal/api
+              desc: Dependencies point from internal/api to the areas, never back (ADR-028).
+        no-http-in-domain:
+          files:
+            - "**/internal/**"
+            - "!**/internal/api/**"
+            - "!**/internal/console/**"
+            - "!**/internal/identity/**"
+          deny:
+            - pkg: net/http
+              desc: A domain package takes and returns plain values; HTTP stays in internal/api (ADR-028).
   exclusions:
     generated: lax
     paths:

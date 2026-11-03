@@ -34,6 +34,7 @@ The rules for these records are in [ADR-000](adr-000-record-architecture-decisio
 | [025](adr-025-build-a-custom-teams-bot-for-approvals.md) | Build a Custom Teams Bot for Approvals | None | T-005 |
 | [026](adr-026-put-the-policy-test-runner-in-the-go-cli.md) | Put the Policy Test Runner in the Go CLI | None | D-005 |
 | [027](adr-027-use-postgres-for-background-jobs.md) | Use Postgres for Background Jobs | None | None |
+| [028](adr-028-go-package-architecture-pattern.md) | Go Package Architecture Pattern | None | None |
 
 ## Planned
 
