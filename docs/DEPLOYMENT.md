@@ -36,7 +36,7 @@ Do these in order, because later steps depend on earlier ones.
    psql -U postgres -c "CREATE DATABASE keycloak OWNER keycloak"
    ```
 
-   Then create Auro's database, run the bootstrap in it, and create the login the `migrate` service uses, the same way. The bootstrap is `internal/db/bootstrap.sql`: open `psql` on the new database and paste the file in. It is safe to run again. The migrate login's password goes into `AURO_MIGRATE_DATABASE_URL` in step 6.
+   Then create Auro's database, run the bootstrap in it, and create the login the `migrate` service uses, the same way. The bootstrap is `internal/db/bootstrap.sql`: open `psql` on the new database, paste the file in, then quit with `\q` before the next command. It is safe to run again. The migrate login's password goes into `AURO_MIGRATE_DATABASE_URL` in step 6.
 
    ```bash
    psql -U postgres -c "CREATE DATABASE auro"
