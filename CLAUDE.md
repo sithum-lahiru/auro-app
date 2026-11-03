@@ -30,6 +30,7 @@ The ADRs in [docs/adrs/](docs/adrs/README.md) are the record of what was decided
 | `make images` | Build the seven images locally, never pushed |
 | `make down` | Stop the local stack; `VOLUMES=1` drops the database too |
 | `make e2e` | Playwright smoke tests against the Vite dev server, local only |
+| `make db-migrate` | Run pending migrations against the local database |
 | `make db-reset` | Rebuild the local database from migrations and seed data |
 | `make migration-renumber` | Move this branch's migrations to the current time |
 

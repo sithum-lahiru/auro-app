@@ -21,6 +21,7 @@ import (
 	"github.com/Type-B-Digital/auro/internal/api/generated"
 	"github.com/Type-B-Digital/auro/internal/buildinfo"
 	"github.com/Type-B-Digital/auro/internal/console"
+	"github.com/Type-B-Digital/auro/internal/db"
 )
 
 const service = "registry"
@@ -28,9 +29,20 @@ const service = "registry"
 func main() {
 	version := flag.Bool("version", false, "print the version and exit")
 	check := flag.Bool("healthcheck", false, "call this server's /healthz, exit 0 on a 200 and 1 otherwise")
+	migrate := flag.Bool("migrate", false, "run the database migrations as AURO_MIGRATE_DATABASE_URL and exit")
 	flag.Parse()
 	if *version {
 		fmt.Println(buildinfo.String(service))
+		return
+	}
+
+	// Before anything else reads configuration, because the migrate service holds
+	// only AURO_MIGRATE_DATABASE_URL (AURO-67).
+	if *migrate {
+		if err := runMigrate(os.Getenv("AURO_MIGRATE_DATABASE_URL")); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -69,6 +81,17 @@ func main() {
 		logger.Error("server stopped", "err", err)
 		os.Exit(1)
 	}
+}
+
+// runMigrate runs the pending migrations. The image has no shell, so the one-shot
+// migrate service runs them through this binary.
+func runMigrate(url string) error {
+	if url == "" {
+		return errors.New("AURO_MIGRATE_DATABASE_URL is not set")
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return db.Migrate(ctx, url)
 }
 
 // healthz answers with the contract's Health model (ADR-014).

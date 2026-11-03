@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="1050" viewBox="0 0 1320 1050" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<title>Auro data model: eight schemas, what writes each one, and how decisions point at the rest</title>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#5F5E5A"/></marker><marker id="arrL" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#9FE1CB"/></marker></defs>
+<rect width="1320" height="1050" fill="#FFFFFF"/>
+<text x="40" y="34" font-size="13" fill="#888780">Auro · data model · one Postgres database, eight schemas</text>
+<rect x="470" y="23" width="14" height="14" rx="3" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="490" y="34" font-size="12" fill="#5F5E5A">apply writes, from the policy repo</text>
+<rect x="726.8" y="23" width="14" height="14" rx="3" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="746.8" y="34" font-size="12" fill="#5F5E5A">the kernel writes at runtime</text>
+<rect x="946.4" y="23" width="14" height="14" rx="3" fill="#FAEEDA" stroke="#FAC775"/>
+<text x="966.4" y="34" font-size="12" fill="#5F5E5A">adapters write, through the API</text>
+<rect x="1184.6" y="23" width="14" height="14" rx="3" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="1204.6" y="34" font-size="12" fill="#5F5E5A">link or extension</text>
+<rect x="40" y="56" width="436" height="790" rx="14" fill="#F7F7F5" stroke="#D9D7CF"/>
+<text x="56" y="78" font-size="11" font-weight="600" letter-spacing="1.2" fill="#888780">REGISTRY · inventory and the rules as last applied</text>
+<rect x="276" y="92" width="188" height="91" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="288" y="113" font-size="13" font-weight="600" fill="#534AB7">apply</text>
+<text x="288" y="132" font-size="12" fill="#26215C">commit_sha · ref · repo</text>
+<text x="288" y="149" font-size="12" fill="#26215C">applied_by · started · finished</text>
+<text x="288" y="166" font-size="12" fill="#26215C">status · summary</text>
+<rect x="276" y="195" width="188" height="91" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="288" y="216" font-size="13" font-weight="600" fill="#534AB7">principal</text>
+<text x="288" y="235" font-size="12" fill="#26215C">type · key · display_name</text>
+<text x="288" y="252" font-size="12" fill="#26215C">source · status · owner</text>
+<text x="288" y="269" font-size="12" fill="#26215C">attributes · first_seen_at</text>
+<rect x="276" y="298" width="188" height="91" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="288" y="319" font-size="13" font-weight="600" fill="#534AB7">resource</text>
+<text x="288" y="338" font-size="12" fill="#26215C">type · key · system</text>
+<text x="288" y="355" font-size="12" fill="#26215C">data_classes[] · residency</text>
+<text x="288" y="372" font-size="12" fill="#26215C">coverage[] · owner · status</text>
+<rect x="276" y="401" width="188" height="91" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="288" y="422" font-size="13" font-weight="600" fill="#534AB7">rule</text>
+<text x="288" y="441" font-size="12" fill="#26215C">key · origin · action · effect</text>
+<text x="288" y="458" font-size="12" fill="#26215C">condition · description</text>
+<text x="288" y="475" font-size="12" fill="#26215C">content_hash · status</text>
+<rect x="276" y="504" width="188" height="91" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="288" y="525" font-size="13" font-weight="600" fill="#534AB7">policy</text>
+<text x="288" y="544" font-size="12" fill="#26215C">key · origin · status</text>
+<text x="288" y="561" font-size="12" fill="#26215C">version · base_version</text>
+<text x="288" y="578" font-size="12" fill="#26215C">maps_to[] · content_hash</text>
+<rect x="56" y="92" width="184" height="57" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="68" y="113" font-size="13" font-weight="600" fill="#0F6E56">principal_identity</text>
+<text x="68" y="132" font-size="12" fill="#04342C">issuer · subject · kind</text>
+<path d="M243 108 L258 108 L258 215 L273 215" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<rect x="56" y="157" width="184" height="74" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="68" y="178" font-size="13" font-weight="600" fill="#534AB7">group</text>
+<text x="68" y="197" font-size="12" fill="#26215C">key · display_name</text>
+<text x="68" y="214" font-size="12" fill="#26215C">source · status</text>
+<rect x="56" y="239" width="184" height="57" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="68" y="260" font-size="13" font-weight="600" fill="#534AB7">group_mapping</text>
+<text x="68" y="279" font-size="12" fill="#26215C">issuer · claim_value</text>
+<rect x="56" y="304" width="184" height="57" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="68" y="325" font-size="13" font-weight="600" fill="#0F6E56">group_member</text>
+<text x="68" y="344" font-size="12" fill="#04342C">principal · source · seen_at</text>
+<rect x="56" y="369" width="184" height="30" rx="8" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="66" y="388" font-size="12"><tspan font-weight="600" fill="#534AB7">model</tspan><tspan dx="8" fill="#26215C" font-size="11">family · version · region</tspan></text>
+<path d="M243 384 L258 384 L258 314 L273 314" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<rect x="56" y="407" width="184" height="30" rx="8" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="66" y="426" font-size="12"><tspan font-weight="600" fill="#534AB7">tool</tspan><tspan dx="8" fill="#26215C" font-size="11">connector · tool_name</tspan></text>
+<path d="M243 422 L258 422 L258 328 L273 328" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<rect x="56" y="445" width="184" height="91" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="68" y="466" font-size="13" font-weight="600" fill="#534AB7">model_approval</text>
+<text x="68" y="485" font-size="12" fill="#26215C">status · allowed_classes[]</text>
+<text x="68" y="502" font-size="12" fill="#26215C">conditions · review_by</text>
+<text x="68" y="519" font-size="12" fill="#26215C">effective_from · to</text>
+<path d="M243 461 L258 461 L258 342 L273 342" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<rect x="56" y="544" width="184" height="74" rx="10" fill="#FAEEDA" stroke="#FAC775"/>
+<text x="68" y="565" font-size="13" font-weight="600" fill="#854F0B">label</text>
+<text x="68" y="584" font-size="12" fill="#412402">vendor · account · external_id</text>
+<text x="68" y="601" font-size="12" fill="#412402">name · priority · parent</text>
+<rect x="56" y="626" width="184" height="57" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="68" y="647" font-size="13" font-weight="600" fill="#534AB7">label_mapping</text>
+<text x="68" y="666" font-size="12" fill="#26215C">external_id → data_class</text>
+<path d="M96 625 L96 618" fill="none" stroke="#9FE1CB" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrL)"/>
+<rect x="56" y="691" width="184" height="57" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="68" y="712" font-size="13" font-weight="600" fill="#5F5E5A">policy_rule</text>
+<text x="68" y="731" font-size="12" fill="#2C2C2A">policy · rule · position</text>
+<path d="M243 707 L258 707 L258 520 L273 520" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<rect x="56" y="756" width="184" height="57" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="68" y="777" font-size="13" font-weight="600" fill="#5F5E5A">policy_scope</text>
+<text x="68" y="796" font-size="12" fill="#2C2C2A">target_kind · target</text>
+<path d="M243 772 L258 772 L258 534 L273 534" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<rect x="500" y="56" width="330" height="790" rx="14" fill="#F7F7F5" stroke="#D9D7CF"/>
+<text x="516" y="78" font-size="11" font-weight="600" letter-spacing="1.2" fill="#888780">DECISIONS · the log, insert only</text>
+<rect x="516" y="92" width="298" height="382" rx="10" fill="#085041" stroke="#085041"/>
+<text x="528" y="113" font-size="13" font-weight="600" fill="#9FE1CB">decision</text>
+<text x="528" y="132" font-size="12" fill="#FFFFFF">at · seq · entry_point · kind</text>
+<text x="528" y="150" font-size="12" fill="#FFFFFF">actor → principal</text>
+<text x="528" y="168" font-size="12" fill="#FFFFFF">on_behalf_of → principal</text>
+<text x="528" y="186" font-size="12" fill="#FFFFFF">identification: signed | asserted | observed</text>
+<text x="528" y="204" font-size="12" fill="#FFFFFF">action · resource → resource</text>
+<text x="528" y="222" font-size="12" fill="#FFFFFF">routed_to → resource</text>
+<text x="528" y="240" font-size="12" fill="#FFFFFF">data_classes[]</text>
+<text x="528" y="258" font-size="12" fill="#FFFFFF">result · reason · reason_code</text>
+<text x="528" y="276" font-size="12" fill="#FFFFFF">winning_rule → rule</text>
+<text x="528" y="294" font-size="12" fill="#FFFFFF">winning_policy → policy</text>
+<text x="528" y="312" font-size="12" fill="#FFFFFF">matched[] {rule, policy, effect}</text>
+<text x="528" y="330" font-size="12" fill="#FFFFFF">apply → apply · failure</text>
+<text x="528" y="348" font-size="12" fill="#FFFFFF">approval → approval</text>
+<text x="528" y="366" font-size="12" fill="#FFFFFF">supersedes → decision</text>
+<text x="528" y="384" font-size="12" fill="#FFFFFF">interaction → interaction</text>
+<text x="528" y="402" font-size="12" fill="#FFFFFF">trace_id · latency_ms · usage</text>
+<text x="528" y="420" font-size="12" fill="#FFFFFF">refs {vendor join keys}</text>
+<text x="528" y="438" font-size="12" fill="#FFFFFF">findings {field names, hashes, domains}</text>
+<text x="528" y="456" font-size="12" fill="#FFFFFF">prev_hash · hash</text>
+<text x="516" y="496" font-size="11" fill="#5F5E5A">Partitioned by month on at. Roles get insert and select;</text>
+<text x="516" y="511" font-size="11" fill="#5F5E5A">a trigger refuses update and delete.</text>
+<text x="516" y="526" font-size="11" fill="#5F5E5A">No table has a foreign key to this one.</text>
+<text x="516" y="541" font-size="11" fill="#5F5E5A">A correction is a new row that supersedes the old.</text>
+<rect x="516" y="570" width="298" height="227" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="528" y="591" font-size="13" font-weight="600" fill="#5F5E5A">scene 2 as one row</text>
+<text x="528" y="610" font-size="12" fill="#2C2C2A">entry_point: hook · kind: decision</text>
+<text x="528" y="627" font-size="12" fill="#2C2C2A">actor: Applicant helper (vendor_agent)</text>
+<text x="528" y="644" font-size="12" fill="#2C2C2A">on_behalf_of: a Finance user (person)</text>
+<text x="528" y="661" font-size="12" fill="#2C2C2A">identification: asserted</text>
+<text x="528" y="678" font-size="12" fill="#2C2C2A">action: call · resource: the send-email tool</text>
+<text x="528" y="695" font-size="12" fill="#2C2C2A">data_classes: {pii} · result: deny</text>
+<text x="528" y="712" font-size="12" fill="#2C2C2A">winning_rule: rule 4</text>
+<text x="528" y="729" font-size="12" fill="#2C2C2A">winning_policy: Privacy Act starter</text>
+<text x="528" y="746" font-size="12" fill="#2C2C2A">apply: the apply record in force</text>
+<text x="528" y="763" font-size="12" fill="#2C2C2A">refs: correlation, conversation and plan ids</text>
+<text x="528" y="780" font-size="12" fill="#2C2C2A">findings: field names and the recipient domain</text>
+<path d="M513 146 L488 146 L488 215 L467 215" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M513 164 L488 164 L488 221 L467 221" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M513 200 L488 200 L488 318 L467 318" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M513 218 L488 218 L488 324 L467 324" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M513 272 L488 272 L488 421 L467 421" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M513 290 L488 290 L488 524 L467 524" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M513 326 L488 326 L488 112 L467 112" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M817 356 L836 356 L836 370 L817 370" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="854" y="56" width="426" height="268" rx="14" fill="#F7F7F5" stroke="#D9D7CF"/>
+<text x="870" y="78" font-size="11" font-weight="600" letter-spacing="1.2" fill="#888780">APPROVALS · pending decisions waiting for a person</text>
+<rect x="870" y="92" width="196" height="142" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="882" y="113" font-size="13" font-weight="600" fill="#0F6E56">approval</text>
+<text x="882" y="132" font-size="12" fill="#04342C">status · requested · expires</text>
+<text x="882" y="149" font-size="12" fill="#04342C">actor · on_behalf_of</text>
+<text x="882" y="166" font-size="12" fill="#04342C">action · resource</text>
+<text x="882" y="183" font-size="12" fill="#04342C">rule · policy · apply</text>
+<text x="882" y="200" font-size="12" fill="#04342C">decided_by · decided_at · note</text>
+<text x="882" y="217" font-size="12" fill="#04342C">context · pending_decision</text>
+<rect x="1094" y="92" width="196" height="30" rx="8" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="1104" y="111" font-size="12"><tspan font-weight="600" fill="#0F6E56">approver</tspan><tspan dx="8" fill="#04342C" font-size="11">the pool · principal</tspan></text>
+<path d="M1091 107 L1069 107" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<rect x="1094" y="136" width="196" height="74" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="1106" y="157" font-size="13" font-weight="600" fill="#0F6E56">token</text>
+<text x="1106" y="176" font-size="12" fill="#04342C">token_hash · issued · expires</text>
+<text x="1106" y="193" font-size="12" fill="#04342C">used_at · used_by_decision</text>
+<path d="M1091 152 L1069 152" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<rect x="1094" y="220" width="196" height="74" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="1106" y="241" font-size="13" font-weight="600" fill="#0F6E56">notification</text>
+<text x="1106" y="260" font-size="12" fill="#04342C">approver · channel · sent</text>
+<text x="1106" y="277" font-size="12" fill="#04342C">refs · response</text>
+<path d="M1091 236 L1069 236" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<path d="M817 344 L840 344 L840 112 L867 112" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="854" y="340" width="426" height="356" rx="14" fill="#F7F7F5" stroke="#D9D7CF"/>
+<text x="870" y="362" font-size="11" font-weight="600" letter-spacing="1.2" fill="#888780">CONNECT · state for adapters that read vendor APIs</text>
+<rect x="870" y="376" width="394" height="30" rx="8" fill="#FAEEDA" stroke="#FAC775"/>
+<text x="880" y="395" font-size="12"><tspan font-weight="600" fill="#854F0B">source</tspan><tspan dx="8" fill="#412402" font-size="11">vendor · kind · account · cursor · config</tspan></text>
+<rect x="870" y="412" width="394" height="30" rx="8" fill="#FAEEDA" stroke="#FAC775"/>
+<text x="880" y="431" font-size="12"><tspan font-weight="600" fill="#854F0B">sync_run</tspan><tspan dx="8" fill="#412402" font-size="11">source · job · started · finished · status · counts</tspan></text>
+<path d="M900 411 L900 409" fill="none" stroke="#9FE1CB" stroke-width="1.5" marker-end="url(#arrL)"/>
+<rect x="870" y="458" width="394" height="142" rx="10" fill="#FAEEDA" stroke="#FAC775"/>
+<text x="882" y="479" font-size="13" font-weight="600" fill="#854F0B">interaction</text>
+<text x="882" y="498" font-size="12" fill="#412402">vendor · account · thread_ref · message_ref</text>
+<text x="882" y="515" font-size="12" fill="#412402">agent → principal · person → principal · occurred_at</text>
+<text x="882" y="532" font-size="12" fill="#412402">status: provisional | confirmed | unmatched | unverified</text>
+<text x="882" y="549" font-size="12" fill="#412402">match_method: ids | user_time | none</text>
+<text x="882" y="566" font-size="12" fill="#412402">items[] {ref, resource, labels_at_read, label_at_check}</text>
+<text x="882" y="583" font-size="12" fill="#412402">provisional_decision · confirmed_decision</text>
+<text x="870" y="622" font-size="11" fill="#5F5E5A">Upserted by Connect through the API on the vendor keys.</text>
+<text x="870" y="637" font-size="11" fill="#5F5E5A">Each pass appends a decision row; the second supersedes the first.</text>
+<path d="M817 380 L840 380 L840 478 L867 478" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="854" y="712" width="426" height="134" rx="14" fill="#F7F7F5" stroke="#D9D7CF"/>
+<text x="870" y="734" font-size="11" font-weight="600" letter-spacing="1.2" fill="#888780">AUTH · console sessions</text>
+<rect x="870" y="748" width="394" height="74" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="882" y="769" font-size="13" font-weight="600" fill="#0F6E56">session</text>
+<text x="882" y="788" font-size="12" fill="#04342C">principal · identity · roles[] · created · expires · last_seen</text>
+<text x="882" y="805" font-size="12" fill="#04342C">data (never an IdP token) · id is a hash of the cookie</text>
+<rect x="40" y="866" width="400" height="160" rx="14" fill="#F7F7F5" stroke="#D9D7CF"/>
+<text x="56" y="888" font-size="11" font-weight="600" letter-spacing="1.2" fill="#888780">JOBS · ADR-027</text>
+<rect x="56" y="902" width="368" height="91" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="68" y="923" font-size="13" font-weight="600" fill="#0F6E56">job</text>
+<text x="68" y="942" font-size="12" fill="#04342C">kind · payload · idempotency_key</text>
+<text x="68" y="959" font-size="12" fill="#04342C">run_at · status · attempts · max_attempts</text>
+<text x="68" y="976" font-size="12" fill="#04342C">locked_by · locked_until · last_error</text>
+<rect x="460" y="866" width="820" height="160" rx="14" fill="#F7F7F5" stroke="#D9D7CF"/>
+<text x="476" y="888" font-size="11" font-weight="600" letter-spacing="1.2" fill="#888780">EVIDENCE · thin until Sprint 3</text>
+<rect x="476" y="902" width="392" height="91" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="488" y="923" font-size="13" font-weight="600" fill="#0F6E56">pack</text>
+<text x="488" y="942" font-size="12" fill="#04342C">pack_key · period_start · period_end · status</text>
+<text x="488" y="959" font-size="12" fill="#04342C">storage_key · sha256 · manifest</text>
+<text x="488" y="976" font-size="12" fill="#04342C">requested_by · apply · job</text>
+<rect x="888" y="902" width="376" height="91" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="900" y="923" font-size="13" font-weight="600" fill="#0F6E56">access_review</text>
+<text x="900" y="942" font-size="12" fill="#04342C">period_start · period_end · status</text>
+<text x="900" y="959" font-size="12" fill="#04342C">reviewer · signed_off_at · snapshot_key</text>
+<text x="900" y="976" font-size="12" fill="#04342C">pack</text>
+</svg>

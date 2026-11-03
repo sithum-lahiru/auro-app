@@ -73,3 +73,11 @@ func TestHealthcheckRefusesABadAddr(t *testing.T) {
 		t.Fatalf("got %v, want an error naming the address", err)
 	}
 }
+
+// An empty URL would make pgx fall back to its defaults and connect somewhere.
+func TestMigrateRefusesAnEmptyURL(t *testing.T) {
+	err := runMigrate("")
+	if err == nil || !strings.Contains(err.Error(), "AURO_MIGRATE_DATABASE_URL") {
+		t.Fatalf("got %v, want an error naming AURO_MIGRATE_DATABASE_URL", err)
+	}
+}

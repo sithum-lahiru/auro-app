@@ -6,17 +6,34 @@
 # Authorizer, hooks and teams-bot are pushed but not run: they exit straight away
 # until their tickets land, and a restart policy would loop them. Postgres is a
 # native Coolify resource, so it gets backups and survives a redeploy. Enable
-# Connect To Predefined Network so Keycloak can reach it.
+# Connect To Predefined Network so Keycloak and migrate can reach it.
 #
 # Required values use ${VAR:?message}, so a missing one fails the deploy instead
 # of starting a service with an empty string.
 services:
+  # Runs the migrations from the registry's image and tag, then exits (AURO-67).
+  # The registry starts only once it has exited 0, so a failed migration fails the
+  # deploy's version check. No other service holds the migrate login.
+  migrate:
+    image: registry.typeb-lab.online/auro-registry:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
+    pull_policy: always
+    restart: "no"
+    # The image's entrypoint is /registry, so it is cleared for the command to run
+    # as written. Kept, it would make -migrate an argument and start the server.
+    entrypoint: []
+    command: ["/registry", "-migrate"]
+    environment:
+      AURO_MIGRATE_DATABASE_URL: ${AURO_MIGRATE_DATABASE_URL:?set to the auro database URL for auro_migrate_login in the Coolify Postgres}
+
   registry:
     image: registry.typeb-lab.online/auro-registry:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
     # Without this Docker keeps the tag it has on disk, and Coolify reports a
     # successful deploy of the old build.
     pull_policy: always
     restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     expose:
       - "8080"
     healthcheck:

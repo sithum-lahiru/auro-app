@@ -1,0 +1,9 @@
+0e8a64cdb15c122783f86719ce4e767f243ad9f4f444335e08b4c44db07afd35  tests/acceptance/auro-67-data-model/constraints_test.go
+6ef757657e80915eacbe0a19bec624ebf550b3f5e23caf7c974ee5ac20c91104  tests/acceptance/auro-67-data-model/contract_test.go
+d1a42b283118c77f5055d93a4f4a3ba373312237ff597480806d90ae9b07cc09  tests/acceptance/auro-67-data-model/decision_log_test.go
+3c606516b7b88034ecd844cf486eb8721442bae7c10cce7ada176c71e807bc4b  tests/acceptance/auro-67-data-model/deploy_flow_test.go
+ae4a674f54f7afda78f3890388a4557ff914162fcd4b6eaf45df6a1f97ac2547  tests/acceptance/auro-67-data-model/grants_test.go
+a86da3c8dd3125fe3206c750c2dd7f6a25b9e09f11fb0ca940f360550d3689ab  tests/acceptance/auro-67-data-model/helpers_test.go
+c383e9cf98c0c8a8dd9d22d0facc2bb3855a363143f43ce2ab7892fb014f69ab  tests/acceptance/auro-67-data-model/observed_test.go
+bd0693e5bd23193eac561e8abd6915b666cf62e5bfad4de0c1d5a0a63452bd0b  tests/acceptance/auro-67-data-model/schemas_test.go
+dc81a1eaf682b01116db9ca96dd41897e73c1fa7506a8176da9d9b2154dd5ed6  tests/acceptance/auro-67-data-model/seed_test.go

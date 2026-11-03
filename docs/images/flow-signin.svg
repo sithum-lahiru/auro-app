@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1036" height="1302" viewBox="0 0 1036 1302" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<defs><marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 z" fill="#5F5E5A"/></marker></defs>
+<rect width="1036" height="1302" fill="#fff"/>
+<text x="36" y="38" font-size="19" font-weight="700" fill="#2C2C2A">Console sign-in: a person becomes a principal and a session</text>
+<text x="36" y="60" font-size="12" fill="#888780">Setup flow. Login happens in Go (ADR-015); the browser holds an opaque cookie; no IdP token is stored (ADR-012).</text>
+<path d="M124.0,154 L124.0,1188" stroke="#C9C7BF" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M312.0,154 L312.0,1188" stroke="#C9C7BF" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M500.0,154 L500.0,1188" stroke="#C9C7BF" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M800.0,154 L800.0,1188" stroke="#C9C7BF" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="38" y="104" width="172" height="50" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="124.0" y="125" font-size="13" font-weight="700" fill="#5F5E5A" text-anchor="middle">Browser</text>
+<text x="124.0" y="142" font-size="11" fill="#2C2C2A" text-anchor="middle">head of AI</text>
+<rect x="226" y="104" width="172" height="50" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="312.0" y="125" font-size="13" font-weight="700" fill="#534AB7" text-anchor="middle">registry binary</text>
+<text x="312.0" y="142" font-size="11" fill="#26215C" text-anchor="middle">console + API</text>
+<rect x="414" y="104" width="172" height="50" rx="10" fill="#FAEEDA" stroke="#FAC775"/>
+<text x="500.0" y="125" font-size="13" font-weight="700" fill="#854F0B" text-anchor="middle">IdP</text>
+<text x="500.0" y="142" font-size="11" fill="#412402" text-anchor="middle">Entra, or Keycloak in dev</text>
+<rect x="602" y="104" width="396" height="50" rx="10" fill="#085041" stroke="#085041"/>
+<text x="800.0" y="125" font-size="13" font-weight="700" fill="#9FE1CB" text-anchor="middle">Postgres</text>
+<text x="800.0" y="142" font-size="11" fill="#FFFFFF" text-anchor="middle">registry, auth</text>
+<rect x="160" y="180" width="116" height="18" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="192" font-size="12" fill="#2C2C2A" text-anchor="middle">GET /, no cookie</text>
+<path d="M124.0,206 L312.0,206" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="206" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="209.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<rect x="141" y="228" width="155" height="18" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="240" font-size="12" fill="#2C2C2A" text-anchor="middle">redirect to the issuer</text>
+<path d="M312.0,254 L124.0,254" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="283" y="276" width="57" height="18" fill="#fff" opacity="0.92"/>
+<text x="312.0" y="288" font-size="12" fill="#2C2C2A" text-anchor="middle">sign in</text>
+<path d="M124.0,302 L500.0,302" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="302" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="305.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<rect x="293" y="324" width="38" height="18" fill="#fff" opacity="0.92"/>
+<text x="312.0" y="336" font-size="12" fill="#2C2C2A" text-anchor="middle">code</text>
+<path d="M500.0,350 L124.0,350" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="163" y="372" width="109" height="18" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="384" font-size="12" fill="#2C2C2A" text-anchor="middle">callback {code}</text>
+<path d="M124.0,398 L312.0,398" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="398" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="401.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<rect x="345" y="420" width="122" height="18" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="432" font-size="12" fill="#2C2C2A" text-anchor="middle">exchange the code</text>
+<path d="M312.0,446 L500.0,446" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="446" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="449.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<rect x="293" y="468" width="226" height="18" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="480" font-size="12" fill="#2C2C2A" text-anchor="middle">id token: iss, sub, groups, roles</text>
+<path d="M500.0,494 L312.0,494" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<path d="M312.0,522 L334.0,522 L334.0,538 L314.0,538" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="522" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="525.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<rect x="340" y="514" width="297" height="32" fill="#fff" opacity="0.92"/>
+<text x="344.0" y="526" font-size="12" fill="#2C2C2A" text-anchor="start">verify the signature against the issuer file</text>
+<text x="344.0" y="540" font-size="12" fill="#2C2C2A" text-anchor="start">map claims per issuer (ADR-012)</text>
+<rect x="606" y="568" width="388" height="44" rx="8" fill="#F1EFE8" stroke="#D3D1C7" stroke-width="1"/>
+<text x="984" y="582" font-size="9" font-weight="700" letter-spacing="1" fill="#5F5E5A" text-anchor="end">SELECT</text>
+<text x="616" y="582" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#5F5E5A">registry.principal_identity</text>
+<text x="616" y="596" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#2C2C2A">where issuer = iss and subject = sub</text>
+<path d="M312.0,580 L604,580" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="580" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="583.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<rect x="606" y="628" width="388" height="132" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="984" y="642" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">INSERT</text>
+<text x="616" y="642" font-size="10.5" font-style="italic" fill="#888780">first sign-in only: unknown actors get a row</text>
+<text x="616" y="656" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">registry.principal</text>
+<text x="616" y="670" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">type = person, source = observed</text>
+<text x="616" y="684" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">key = null, display_name from the claim</text>
+<text x="616" y="698" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">first_seen_at = now()</text>
+<text x="616" y="716" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">registry.principal_identity</text>
+<text x="616" y="730" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">issuer, subject, kind = oidc</text>
+<text x="616" y="744" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">source = observed</text>
+<path d="M312.0,640 L604,640" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="640" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="643.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<rect x="606" y="776" width="388" height="100" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="984" y="790" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">UPSERT</text>
+<text x="616" y="790" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">registry.group_member</text>
+<text x="616" y="804" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">for each groups claim value:</text>
+<text x="616" y="818" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">  group_mapping (issuer, claim_value) → group_id</text>
+<text x="616" y="832" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">replace the rows with source = observed</text>
+<text x="616" y="846" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">and issuer = iss; seen_at = now()</text>
+<text x="616" y="860" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">a claim value with no mapping is ignored</text>
+<path d="M312.0,788 L604,788" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="788" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="791.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<rect x="606" y="892" width="388" height="100" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="984" y="906" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">INSERT</text>
+<text x="616" y="906" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">auth.session</text>
+<text x="616" y="920" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">id = sha256(cookie value)</text>
+<text x="616" y="934" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">principal_id, identity_id</text>
+<text x="616" y="948" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">roles = app roles from the token</text>
+<text x="616" y="962" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">expires_at</text>
+<text x="616" y="976" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">data = {csrf}; never an IdP token</text>
+<path d="M312.0,904 L604,904" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="904" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="907.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">9</text>
+<rect x="134" y="1008" width="168" height="32" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="1020" font-size="12" fill="#2C2C2A" text-anchor="middle">Set-Cookie: opaque value</text>
+<text x="218.0" y="1034" font-size="12" fill="#2C2C2A" text-anchor="middle">+ the console</text>
+<path d="M312.0,1048 L124.0,1048" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="125" y="1070" width="187" height="18" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="1082" font-size="12" fill="#2C2C2A" text-anchor="middle">every later request: cookie</text>
+<path d="M124.0,1096 L312.0,1096" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="1096" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="1099.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">10</text>
+<rect x="606" y="1118" width="388" height="58" rx="8" fill="#F1EFE8" stroke="#D3D1C7" stroke-width="1"/>
+<text x="984" y="1132" font-size="9" font-weight="700" letter-spacing="1" fill="#5F5E5A" text-anchor="end">SELECT</text>
+<text x="616" y="1132" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#5F5E5A">auth.session → registry.principal</text>
+<text x="616" y="1146" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#2C2C2A">then selects on registry,</text>
+<text x="616" y="1160" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#2C2C2A">decisions and approvals</text>
+<path d="M312.0,1130 L604,1130" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="1130" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="1133.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">11</text>
+<text x="36" y="1202" font-size="11" font-weight="700" letter-spacing="1" fill="#888780">NOTES</text>
+<text x="36" y="1220" font-size="11.5" fill="#2C2C2A">•  Each sign-in replaces the person's observed memberships for that issuer, so a removal in Entra takes effect at the next sign-in. Declared memberships from</text>
+<text x="48" y="1236" font-size="11.5" fill="#2C2C2A">the repo are untouched.</text>
+<text x="36" y="1258" font-size="11.5" fill="#2C2C2A">•  The same Entra object id is the subject Connect and the hook see for this person, so the console user and the observed user are one principal.</text>
+</svg>

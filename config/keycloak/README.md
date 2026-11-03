@@ -9,7 +9,7 @@
 | Client | `auro-registry`, confidential; its secret is `KEYCLOAK_AURO_CLIENT_SECRET` from `.env` |
 | Admin console | `http://127.0.0.1:8081/admin/`, with `KEYCLOAK_ADMIN_USER` and `KEYCLOAK_ADMIN_PASSWORD` from `.env` |
 
-Fictional Northwind Housing Agency staff, all with the password `northwind-dev`. The UUIDs are fixed so `demo/northwind/seed.sql` (AURO-67) can link them to Entra identities.
+Fictional Northwind Housing Agency staff, all with the password `northwind-dev`. The UUIDs are fixed because `demo/northwind/seed.sql` (AURO-67) uses them as the seeded people's subjects, so a seeded person who signs in meets their own row and groups. Changing a user's id means changing the seed too.
 
 | User | Role | Subject |
 |---|---|---|

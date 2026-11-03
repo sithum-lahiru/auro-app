@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1224" height="2316" viewBox="0 0 1224 2316" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<defs><marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 z" fill="#5F5E5A"/></marker></defs>
+<rect width="1224" height="2316" fill="#fff"/>
+<text x="36" y="38" font-size="19" font-weight="700" fill="#2C2C2A">Scene 1: Copilot activity read from Microsoft's compliance APIs</text>
+<text x="36" y="60" font-size="12" fill="#888780">Connect path (CN-001). Python reads Microsoft; Go owns every table; Python reaches them only through the API (ADR-005).</text>
+<text x="36" y="75" font-size="12" fill="#888780">Two speeds: the interaction export within minutes gives a provisional row, the Purview audit about an hour and a half later confirms or retracts it.</text>
+<path d="M124.0,154 L124.0,2164" stroke="#C9C7BF" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M312.0,154 L312.0,2164" stroke="#C9C7BF" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M500.0,154 L500.0,2164" stroke="#C9C7BF" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M688.0,154 L688.0,2164" stroke="#C9C7BF" stroke-width="1" stroke-dasharray="3 4"/>
+<path d="M988.0,154 L988.0,2164" stroke="#C9C7BF" stroke-width="1" stroke-dasharray="3 4"/>
+<rect x="38" y="104" width="172" height="50" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="124.0" y="125" font-size="13" font-weight="700" fill="#534AB7" text-anchor="middle">registry binary</text>
+<text x="124.0" y="142" font-size="11" fill="#26215C" text-anchor="middle">jobs + API</text>
+<rect x="226" y="104" width="172" height="50" rx="10" fill="#E1F5EE" stroke="#9FE1CB"/>
+<text x="312.0" y="125" font-size="13" font-weight="700" fill="#0F6E56" text-anchor="middle">Connect</text>
+<text x="312.0" y="142" font-size="11" fill="#04342C" text-anchor="middle">Python, Microsoft adapter</text>
+<rect x="414" y="104" width="172" height="50" rx="10" fill="#FAEEDA" stroke="#FAC775"/>
+<text x="500.0" y="125" font-size="13" font-weight="700" fill="#854F0B" text-anchor="middle">Microsoft APIs</text>
+<text x="500.0" y="142" font-size="11" fill="#412402" text-anchor="middle">Graph export, Purview</text>
+<rect x="602" y="104" width="172" height="50" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="688.0" y="125" font-size="13" font-weight="700" fill="#534AB7" text-anchor="middle">Authorizer</text>
+<text x="688.0" y="142" font-size="11" fill="#26215C" text-anchor="middle">evaluates observations</text>
+<rect x="790" y="104" width="396" height="50" rx="10" fill="#085041" stroke="#085041"/>
+<text x="988.0" y="125" font-size="13" font-weight="700" fill="#9FE1CB" text-anchor="middle">Postgres</text>
+<text x="988.0" y="142" font-size="11" fill="#FFFFFF" text-anchor="middle">connect, registry, decisions</text>
+<rect x="36" y="182" width="1152" height="22" rx="6" fill="#F1EFE8"/>
+<text x="48" y="197" font-size="11" font-weight="700" letter-spacing="0.6" fill="#888780">Every run</text>
+<rect x="794" y="216" width="388" height="104" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="1172" y="230" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">INSERT</text>
+<text x="804" y="230" font-size="10.5" font-style="italic" fill="#888780">open the run</text>
+<text x="804" y="244" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">jobs.job</text>
+<text x="804" y="258" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">claim: kind = connect.sync, payload = {source_id}</text>
+<text x="804" y="276" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">connect.sync_run</text>
+<text x="804" y="290" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">status = running</text>
+<text x="804" y="304" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">cursor_before = connect.source.cursor</text>
+<path d="M124.0,228 L792,228" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="228" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="231.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+<rect x="86" y="336" width="265" height="18" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="348" font-size="12" fill="#2C2C2A" text-anchor="middle">run {vendor, kind, account_ref, cursor}</text>
+<path d="M124.0,362 L312.0,362" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="362" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="365.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<rect x="36" y="386" width="1152" height="22" rx="6" fill="#F1EFE8"/>
+<text x="48" y="401" font-size="11" font-weight="700" letter-spacing="0.6" fill="#888780">Labels source</text>
+<rect x="325" y="420" width="161" height="18" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="432" font-size="12" fill="#2C2C2A" text-anchor="middle">list sensitivity labels</text>
+<path d="M312.0,446 L500.0,446" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="446" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="449.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+<rect x="290" y="468" width="232" height="18" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="480" font-size="12" fill="#2C2C2A" text-anchor="middle">labels: id, name, priority, parent</text>
+<path d="M500.0,494 L312.0,494" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="147" y="516" width="142" height="18" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="528" font-size="12" fill="#2C2C2A" text-anchor="middle">PUT /labels, a batch</text>
+<path d="M312.0,542 L124.0,542" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="542" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="545.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+<rect x="794" y="564" width="388" height="100" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="1172" y="578" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">UPSERT</text>
+<text x="804" y="578" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">registry.label</text>
+<text x="804" y="592" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">upsert (vendor, account_ref, external_id)</text>
+<text x="804" y="606" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">name, priority, parent_id, last_seen_at</text>
+<text x="804" y="620" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">not returned any more → retired_at</text>
+<text x="804" y="634" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">declared label_mapping joins on the same</text>
+<text x="804" y="648" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">  three columns; never on the name</text>
+<path d="M124.0,576 L792,576" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="576" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="579.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">5</text>
+<rect x="36" y="682" width="1152" height="22" rx="6" fill="#F1EFE8"/>
+<text x="48" y="697" font-size="11" font-weight="700" letter-spacing="0.6" fill="#888780">Interaction export source: the fast one</text>
+<rect x="261" y="716" width="291" height="18" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="728" font-size="12" fill="#2C2C2A" text-anchor="middle">Copilot interaction export since the cursor</text>
+<path d="M312.0,742 L500.0,742" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="742" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="745.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+<rect x="300" y="764" width="213" height="32" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="776" font-size="12" fill="#2C2C2A" text-anchor="middle">sessionId, id, user oid, agent,</text>
+<text x="406.0" y="790" font-size="12" fill="#2C2C2A" text-anchor="middle">time, referenced files</text>
+<path d="M500.0,804 L312.0,804" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="316" y="826" width="180" height="18" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="838" font-size="12" fill="#2C2C2A" text-anchor="middle">current label of each file</text>
+<path d="M312.0,852 L500.0,852" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="852" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="855.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">7</text>
+<rect x="355" y="874" width="103" height="18" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="886" font-size="12" fill="#2C2C2A" text-anchor="middle">label_at_check</text>
+<path d="M500.0,900 L312.0,900" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="86" y="922" width="265" height="32" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="934" font-size="12" fill="#2C2C2A" text-anchor="middle">PUT /interactions</text>
+<text x="218.0" y="948" font-size="12" fill="#2C2C2A" text-anchor="middle">keyed by vendor, account, sessionId, id</text>
+<path d="M312.0,962 L124.0,962" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="962" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="965.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">8</text>
+<rect x="794" y="984" width="388" height="128" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="1172" y="998" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">UPSERT</text>
+<text x="804" y="998" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">connect.interaction</text>
+<text x="804" y="1012" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">upsert (vendor, account_ref, thread_ref, message_ref)</text>
+<text x="804" y="1026" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">person_id ← principal_identity (Entra, oid)</text>
+<text x="804" y="1040" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">  unknown → observed person</text>
+<text x="804" y="1054" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">agent_id = Microsoft 365 Copilot, a vendor_agent</text>
+<text x="804" y="1068" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">occurred_at</text>
+<text x="804" y="1082" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">items = [{ref, resource_id, label_at_check}]</text>
+<text x="804" y="1096" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">status = provisional, match_method = none</text>
+<path d="M124.0,996 L792,996" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="996" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="999.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">9</text>
+<rect x="219" y="1128" width="375" height="32" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="1140" font-size="12" fill="#2C2C2A" text-anchor="middle">gRPC Evaluate observation {actor, person, action = read,</text>
+<text x="406.0" y="1154" font-size="12" fill="#2C2C2A" text-anchor="middle">resource, label ids, interaction_id}</text>
+<path d="M124.0,1168 L688.0,1168" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="1168" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="1171.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">10</text>
+<path d="M688.0,1196 L710.0,1196 L710.0,1212 L690.0,1212" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="688.0" cy="1196" r="9" fill="#5F5E5A"/>
+<text x="688.0" y="1199.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">11</text>
+<rect x="716" y="1188" width="239" height="32" fill="#fff" opacity="0.92"/>
+<text x="720.0" y="1200" font-size="12" fill="#2C2C2A" text-anchor="start">data classes ← label_mapping</text>
+<text x="720.0" y="1214" font-size="12" fill="#2C2C2A" text-anchor="start">engine → result; deny means flagged</text>
+<rect x="794" y="1242" width="388" height="128" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="1172" y="1256" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">INSERT</text>
+<text x="804" y="1256" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">decisions.decision</text>
+<text x="804" y="1270" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">entry_point = connect, kind = observation</text>
+<text x="804" y="1284" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">identification = observed</text>
+<text x="804" y="1298" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">actor_id = Copilot, on_behalf_of_id = the person</text>
+<text x="804" y="1312" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">action = read, resource_id = the site, a data_source</text>
+<text x="804" y="1326" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">data_classes = {pii}, result = deny</text>
+<text x="804" y="1340" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">interaction_id, refs = {thread, message}</text>
+<text x="804" y="1354" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">findings = {label_ids, provisional = true}</text>
+<path d="M688.0,1254 L792,1254" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="688.0" cy="1254" r="9" fill="#5F5E5A"/>
+<text x="688.0" y="1257.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">12</text>
+<rect x="364" y="1386" width="83" height="18" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="1398" font-size="12" fill="#2C2C2A" text-anchor="middle">decision_id</text>
+<path d="M688.0,1412 L124.0,1412" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="794" y="1434" width="388" height="44" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="1172" y="1448" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">UPDATE</text>
+<text x="804" y="1448" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">connect.interaction</text>
+<text x="804" y="1462" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">provisional_decision_id</text>
+<path d="M124.0,1446 L792,1446" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="1446" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="1449.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">13</text>
+<rect x="125" y="1494" width="187" height="18" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="1506" font-size="12" fill="#2C2C2A" text-anchor="middle">done {cursor_after, counts}</text>
+<path d="M312.0,1520 L124.0,1520" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="794" y="1542" width="388" height="90" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="1172" y="1556" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">UPDATE</text>
+<text x="804" y="1556" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">connect.sync_run</text>
+<text x="804" y="1570" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">status = succeeded, cursor_after</text>
+<text x="804" y="1584" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">records_read, records_written, decisions_written</text>
+<text x="804" y="1602" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">connect.source</text>
+<text x="804" y="1616" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">cursor = cursor_after, only on success</text>
+<path d="M124.0,1554 L792,1554" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="1554" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="1557.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">14</text>
+<rect x="36" y="1650" width="1152" height="22" rx="6" fill="#F1EFE8"/>
+<text x="48" y="1665" font-size="11" font-weight="700" letter-spacing="0.6" fill="#888780">Audit source: about 60 to 90 minutes later</text>
+<rect x="267" y="1684" width="278" height="18" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="1696" font-size="12" fill="#2C2C2A" text-anchor="middle">Purview audit: CopilotInteraction records</text>
+<path d="M312.0,1710 L500.0,1710" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="1710" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="1713.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">15</text>
+<rect x="290" y="1732" width="232" height="32" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="1744" font-size="12" fill="#2C2C2A" text-anchor="middle">ThreadId, Messages[].Id,</text>
+<text x="406.0" y="1758" font-size="12" fill="#2C2C2A" text-anchor="middle">AccessedResources + labels at read</text>
+<path d="M500.0,1772 L312.0,1772" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+<rect x="108" y="1794" width="219" height="18" fill="#fff" opacity="0.92"/>
+<text x="218.0" y="1806" font-size="12" fill="#2C2C2A" text-anchor="middle">PUT /interactions, the same keys</text>
+<path d="M312.0,1820 L124.0,1820" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="312.0" cy="1820" r="9" fill="#5F5E5A"/>
+<text x="312.0" y="1823.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">16</text>
+<rect x="794" y="1842" width="388" height="86" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="1172" y="1856" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">UPDATE</text>
+<text x="804" y="1856" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">connect.interaction</text>
+<text x="804" y="1870" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">found by the same four columns</text>
+<text x="804" y="1884" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">items[].labels_at_read</text>
+<text x="804" y="1898" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">match_method = ids, status = confirmed</text>
+<text x="804" y="1912" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">confirmed_at</text>
+<path d="M124.0,1854 L792,1854" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="1854" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="1857.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">17</text>
+<rect x="277" y="1944" width="258" height="32" fill="#fff" opacity="0.92"/>
+<text x="406.0" y="1956" font-size="12" fill="#2C2C2A" text-anchor="middle">Evaluate again with labels_at_read</text>
+<text x="406.0" y="1970" font-size="12" fill="#2C2C2A" text-anchor="middle">{supersedes = provisional_decision_id}</text>
+<path d="M124.0,1984 L688.0,1984" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="1984" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="1987.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">18</text>
+<rect x="794" y="2006" width="388" height="86" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="1172" y="2020" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">INSERT</text>
+<text x="804" y="2020" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">decisions.decision</text>
+<text x="804" y="2034" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">kind = observation</text>
+<text x="804" y="2048" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">supersedes_id = the provisional row</text>
+<text x="804" y="2062" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">result recomputed: confirm or retract the flag</text>
+<text x="804" y="2076" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">findings = {label_ids, provisional = false}</text>
+<path d="M688.0,2018 L792,2018" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="688.0" cy="2018" r="9" fill="#5F5E5A"/>
+<text x="688.0" y="2021.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">19</text>
+<rect x="794" y="2108" width="388" height="44" rx="8" fill="#E1F5EE" stroke="#9FE1CB" stroke-width="1"/>
+<text x="1172" y="2122" font-size="9" font-weight="700" letter-spacing="1" fill="#0F6E56" text-anchor="end">UPDATE</text>
+<text x="804" y="2122" font-size="12" font-weight="700" font-family="SF Mono, Menlo, Consolas, monospace" fill="#0F6E56">connect.interaction</text>
+<text x="804" y="2136" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#04342C">confirmed_decision_id</text>
+<path d="M124.0,2120 L792,2120" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<circle cx="124.0" cy="2120" r="9" fill="#5F5E5A"/>
+<text x="124.0" y="2123.5" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">20</text>
+<text x="36" y="2178" font-size="11" font-weight="700" letter-spacing="1" fill="#888780">NOTES</text>
+<text x="36" y="2196" font-size="11.5" fill="#2C2C2A">•  No matching ids → status = unmatched. Same person within about two minutes → match_method = user_time, never shown as confirmed. Microsoft does not promise the join; it is unverified</text>
+<text x="48" y="2212" font-size="11.5" fill="#2C2C2A">until the demo tenant shows it.</text>
+<text x="36" y="2234" font-size="11.5" fill="#2C2C2A">•  The unique keys make a rerun from an old cursor harmless. The console shows the last row of each chain; the evidence pack shows both.</text>
+<text x="36" y="2256" font-size="11.5" fill="#2C2C2A">•  The registry binary hands every observation to the Authorizer over gRPC and keeps the interaction's pointers, so one engine evaluates everything and internal/decisionlog stays the one</text>
+<text x="48" y="2272" font-size="11.5" fill="#2C2C2A">writer.</text>
+</svg>

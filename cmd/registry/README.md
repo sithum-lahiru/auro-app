@@ -21,6 +21,17 @@ make build-console build-go
 
 `go run ./cmd/registry` skips the build, but `/` answers 404 until `internal/console/dist` holds a console build.
 
+## Migrate
+
+`registry -migrate` runs the pending database migrations and exits. It reads only `AURO_MIGRATE_DATABASE_URL`, a login that holds `auro_migrate`, and it runs before anything else reads configuration. The image has no shell, so this is how the one-shot `migrate` service runs migrations on DAE.
+
+On a laptop, use the make targets, which read `.env`:
+
+```bash
+make db-migrate   # pending migrations only
+make db-reset     # recreate the database, bootstrap, logins, migrate, seed
+```
+
 ## Test
 
 ```bash
