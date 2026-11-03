@@ -30,4 +30,6 @@ pre-commit:
 pre-push:
   commands:
     branch-name:
-      run: scripts/check-branch.sh
+      # git lists the refs being pushed on stdin.
+      use_stdin: true
+      run: scripts/check-pushed-branches.sh

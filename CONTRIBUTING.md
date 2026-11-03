@@ -75,7 +75,7 @@ Stop and amend on any of these: a new dependency, a schema or public interface c
 
 Local checks and CI run the same scripts, so what passes on your laptop passes in CI. No gate uses AI.
 
-lefthook runs `gofmt`, `ruff format` and `biome format` on staged files before each commit, and `make check-branch` before each push. Run `make check` yourself before a PR.
+lefthook runs `gofmt`, `ruff format` and `biome format` on staged files before each commit, and checks the name of each branch you push. Run `make check` yourself before a PR.
 
 CI runs on every PR and works out its kind from the base and head branches (ADR-008). A **plan** PR comes from a `-Plan` branch into a feature branch, and a **sub** PR is any other PR into a feature branch. A **final** PR goes into `develop` from a branch whose ticket has a change folder, and a **T0** PR goes into `develop` from a branch whose ticket has none. A job that doesn't apply shows as skipped.
 
