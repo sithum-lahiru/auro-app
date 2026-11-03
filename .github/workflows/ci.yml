@@ -420,20 +420,30 @@ jobs:
           version: 2026.10.25
           cache: false
 
-      - name: Locked tests are unchanged
+      - id: change
+        name: Name the change
         env:
           CHANGE: ${{ needs.kind.outputs.change }}
         run: |
           # An archived folder carries a date prefix the change's name doesn't.
           name=$(basename "$CHANGE")
-          scripts/check-locked-tests.sh "${name#[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-}"
+          echo "name=${name#[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]-}" >>"$GITHUB_OUTPUT"
+
+      - name: Locked tests are unchanged
+        env:
+          CHANGE: ${{ steps.change.outputs.name }}
+        run: scripts/check-locked-tests.sh "$CHANGE"
 
       - name: Go acceptance tests
+        # Only this change's suite runs, because a later change may rightly alter
+        # what an earlier one locked, and it can't edit those tests (ADR-008).
         # go test fails when the pattern matches nothing, which is a change with
         # only Python tests.
+        env:
+          CHANGE: ${{ steps.change.outputs.name }}
         run: |
-          if [ -n "$(find tests/acceptance -name '*_test.go' -print -quit)" ]; then
-            go test -tags acceptance ./tests/acceptance/...
+          if [ -n "$(find "tests/acceptance/$CHANGE" -name '*_test.go' -print -quit)" ]; then
+            go test -tags acceptance "./tests/acceptance/$CHANGE/..."
           fi
 
       - name: Python acceptance tests
@@ -441,7 +451,9 @@ jobs:
         # there, loads its pytest config and names their path. pytest exits 5
         # when it collects nothing, so the guard skips a change with only Go
         # tests, and Python tests with no acceptance marker still fail.
+        env:
+          CHANGE: ${{ steps.change.outputs.name }}
         run: |
-          if [ -n "$(find tests/acceptance -name '*.py' -print -quit)" ]; then
-            uv --directory python run --all-packages pytest -c pyproject.toml -m acceptance ../tests/acceptance
+          if [ -n "$(find "tests/acceptance/$CHANGE" -name '*.py' -print -quit)" ]; then
+            uv --directory python run --all-packages pytest -c pyproject.toml -m acceptance "../tests/acceptance/$CHANGE"
           fi

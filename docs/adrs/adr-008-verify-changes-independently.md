@@ -22,7 +22,7 @@ Code is checked by something that didn't write it. All agent work runs in people
 
 - Tests sit at the contract level, such as HTTP, gRPC and policy allow/deny cases. Console behaviour is covered by walkthroughs.
 - The plan's reviewer runs `/tests-from-plan`, never the implementer. It writes them to `tests/acceptance/<change>/` from a temporary worktree that holds only plans, contracts and tests. They are the first commit on the feature branch after the plan merges, and `tests.lock` in the change folder records their hashes.
-- They sit behind an acceptance build tag or marker, so sub PRs still pass. CI runs them on the PR into `develop`, where the whole change is present.
+- They sit behind an acceptance build tag or marker, so sub PRs still pass. CI runs a change's own tests on its PR into `develop`, where the whole change is present, and not after that change merges. A later change may rightly alter what an earlier one locked, and it can't edit those tests.
 - CI fails if a locked file changes, and CODEOWNERS gives the tech lead `tests.lock`.
 - Neither the developer nor their AI edits locked tests. If a test can't pass, that's a deviation, resolved by amending the plan and rerunning the test author.
 
@@ -77,6 +77,7 @@ An agent that helped write the code shares its assumptions. Seeing only the plan
 - Isolation is softer than a sandbox: an agent with read access could look beyond its inputs. Fresh context and instructions keep it independent, not a technical barrier.
 - Agents raise false positives, which take time to answer.
 - The test lock adds friction when a plan turns out to be wrong.
+- Locked tests aren't regression tests. Once a change merges, nothing runs its suite again, so a later change can break that contract unnoticed. T1 changes never ran locked tests anyway, and unit tests in `make check` run on every PR.
 
 ## Alternatives Considered
 
@@ -84,3 +85,4 @@ An agent that helped write the code shares its assumptions. Seeing only the plan
 - Review by the same session that wrote the code: rejected, because it isn't independent.
 - Running the agents in CI: rejected, because we won't hold API keys or sign anyone in on the CI server. It would have given a hard gate and stricter isolation.
 - Mutation testing across all three languages before the demo: rejected as too costly for now.
+- Running every locked suite on every T2 final PR, and retiring a suite once its change is archived: rejected. A change archives in its own final PR, the one PR that has to run its suite, so retiring takes a later PR that deletes locked files, and the next T2 change fails until that PR merges. In the end no old suite runs either way.

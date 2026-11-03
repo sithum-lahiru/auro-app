@@ -223,7 +223,7 @@ The `migrations` job SHALL fail a PR into `develop` that adds a migration older 
 
 ### Requirement: Locked tests are checked where the change lives
 
-`scripts/check-locked-tests.sh` SHALL find `tests.lock` in the active change folder or under `archive/`, SHALL fail a T2 change that has none, and the `locked-tests` job SHALL run the acceptance suites on T2 final PRs.
+`scripts/check-locked-tests.sh` SHALL find `tests.lock` in the active change folder or under `archive/`, SHALL fail a T2 change that has none, and the `locked-tests` job SHALL run only that change's acceptance suites on its T2 final PR.
 
 #### Scenario: an archived lock
 
@@ -247,8 +247,18 @@ The `migrations` job SHALL fail a PR into `develop` that adds a migration older 
 
 #### Scenario: the suites run on T2 final PRs
 
-- **WHEN** a final PR's change is T2
-- **THEN** `locked-tests` runs the script, then `go test -tags acceptance ./tests/acceptance/...` and `pytest -m acceptance` over `tests/acceptance/` through the uv workspace, skipping a suite with no files
+- **WHEN** a final PR's change is T2, and its folder is `openspec/changes/archive/2026-11-30-auro-99-probe`
+- **THEN** `locked-tests` runs the script with `auro-99-probe`, then `go test -tags acceptance ./tests/acceptance/auro-99-probe/...` and `pytest -m acceptance` over `tests/acceptance/auro-99-probe/` through the uv workspace
+
+#### Scenario: other changes' suites don't run
+
+- **WHEN** `tests/acceptance/` also holds an earlier change's suite, and the final PR's own change has no folder there
+- **THEN** neither the Go step nor the Python step runs a test, and both pass
+
+#### Scenario: a change with tests in one language
+
+- **WHEN** the change's folder holds `*_test.go` files and no `*.py` file, or the other way round
+- **THEN** the step for the missing language runs nothing and passes
 
 #### Scenario: T1 final PRs skip the suites
 
