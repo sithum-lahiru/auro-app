@@ -18,10 +18,9 @@ services:
     image: registry.typeb-lab.online/auro-registry:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
     pull_policy: always
     restart: "no"
-    # The image's entrypoint is /registry, so it is cleared for the command to run
-    # as written. Kept, it would make -migrate an argument and start the server.
-    entrypoint: []
-    command: ["/registry", "-migrate"]
+    # The image's entrypoint is /registry, so the command is only its flag. An
+    # empty entrypoint list doesn't survive Coolify's rewrite of this file.
+    command: ["-migrate"]
     environment:
       AURO_MIGRATE_DATABASE_URL: ${AURO_MIGRATE_DATABASE_URL:?set to the auro database URL for auro_migrate_login in the Coolify Postgres}
 
