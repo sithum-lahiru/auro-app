@@ -15,8 +15,10 @@ paths=(
   python/models/src/auro_models/generated
 )
 
+# Each area's sqlc output is found afresh, so a new area's is checked too.
 snapshot() {
-  find "${paths[@]}" -type f 2>/dev/null | sort | while IFS= read -r file; do
+  { find "${paths[@]}" -type f 2>/dev/null; find internal -path '*/internal/queries/*' -type f; } |
+    sort | while IFS= read -r file; do
     printf '%s  %s\n' "$(git hash-object "$file")" "$file"
   done
 }

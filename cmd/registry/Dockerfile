@@ -37,7 +37,11 @@ LABEL org.opencontainers.image.source="https://github.com/Type-B-Digital/auro" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${COMMIT}"
 COPY --from=build /out/registry /registry
-ENV ADDR=:8080
+# The issuer file names its URL and secret by env var and holds no secret, like
+# the Keycloak image's realm. A client's deployment mounts its own over it.
+COPY config/identity/issuers.yaml /etc/auro/issuers.yaml
+ENV ADDR=:8080 \
+    AURO_ISSUERS_FILE=/etc/auro/issuers.yaml
 EXPOSE 8080
 USER nonroot:nonroot
 ENTRYPOINT ["/registry"]

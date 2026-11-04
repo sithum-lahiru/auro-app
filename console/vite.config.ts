@@ -22,10 +22,19 @@ export default defineConfig({
     emptyOutDir: true,
   },
   server: {
-    // The Go server owns login and the session cookie, so the dev server
-    // proxies /api to it (ADR-015).
+    // Cookies are scoped to the host, and the realm's redirect URIs name
+    // 127.0.0.1, so the dev server never answers as localhost.
+    host: "127.0.0.1",
+    port: 5173,
+    strictPort: true,
+    // The Go server owns sign-in and the session cookie, so the dev server
+    // proxies /api and /auth/ to it (ADR-015). The string form would rewrite
+    // the Host header to 127.0.0.1:8080. The object form keeps the browser's,
+    // so when Go's cross-origin check falls back to comparing Origin with
+    // Host, both say 127.0.0.1:5173.
     proxy: {
-      "/api": "http://127.0.0.1:8080",
+      "/api": { target: "http://127.0.0.1:8080", changeOrigin: false },
+      "/auth/": { target: "http://127.0.0.1:8080", changeOrigin: false },
     },
   },
 });

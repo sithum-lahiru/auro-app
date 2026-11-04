@@ -68,7 +68,13 @@ mise install
 lefthook install
 cp deploy/.env.example .env
 make up
+make db-reset
+yarn install --immutable
+make build-console
+make run-registry
 ```
+
+Then open `http://127.0.0.1:8080` and sign in as `maya.chen`, `jordan.blake` or `priya.nair`, all with `northwind-dev`: fictional Northwind staff, one per role ([config/keycloak](config/keycloak/README.md)).
 
 | Command | Use it for |
 |---|---|
@@ -82,6 +88,8 @@ make up
 | `make e2e` | Playwright smoke tests against the Vite dev server, local only |
 | `make db-migrate` | Run pending migrations against the local database |
 | `make db-reset` | Rebuild the local database from migrations and the Northwind seed data |
+| `make run-registry` | Run the registry on `127.0.0.1:8080` with the values in `.env` |
+| `make e2e-sign-in` | The sign-in walkthrough on the local Keycloak, local only |
 | `make migration-renumber` | Move this branch's migrations to the current time |
 
 The `db-*` targets need the local stack up. Local values go in `.env`, copied from `deploy/.env.example`; the stack refuses to start without the required ones. No secret goes in the repository.
@@ -92,7 +100,7 @@ The `db-*` targets need the local stack up. Local values go in `.env`, copied fr
 |---|---|---|
 | Local stack | Postgres on `5432`, Keycloak on `8081` | [deploy/compose](deploy/compose/README.md) |
 | Registry | `http://127.0.0.1:8080` | [cmd/registry](cmd/registry/README.md) |
-| Console | `http://localhost:5173` | [console](console/README.md) |
+| Console | `http://127.0.0.1:5173` | [console](console/README.md) |
 | Connect, Evidence, Redact | `http://127.0.0.1:8000`, set by `PORT` | [connect](python/connect/README.md), [evidence](python/evidence/README.md), [redact](python/redact/README.md) |
 | Authorizer, Hooks, Teams bot | No port yet: each logs one line and exits | [authorizer](cmd/authorizer/README.md), [hooks](cmd/hooks/README.md), [teams-bot](python/teams-bot/README.md) |
 | `auro` CLI | Your shell | [cmd/auro](cmd/auro/README.md) |

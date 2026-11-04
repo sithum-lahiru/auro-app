@@ -1,5 +1,47 @@
-import { createRootRoute, Outlet } from "@tanstack/react-router";
+import type { QueryClient } from "@tanstack/react-query";
+import {
+  createRootRouteWithContext,
+  type ErrorComponentProps,
+  Outlet,
+  useRouter,
+} from "@tanstack/react-router";
+import { SessionFrame } from "../features/session";
+import { EmptyState } from "../shared/components/layout/EmptyState";
+import { Button } from "../shared/components/ui";
+import { meQueryOptions } from "../shared/hooks/use-me-query";
+import { isSessionEnded } from "../shared/services/query-client";
 
-// The frame around every screen arrives with the first feature. Until then
-// the root route only places the matched page.
-export const Route = createRootRoute({ component: Outlet });
+// Every screen needs the signed-in person, so nothing renders until /api/me
+// answers. A cached answer is used at once and checked again in the
+// background, so navigating notices an ended session without waiting for it.
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
+  beforeLoad: async ({ context }) => {
+    await context.queryClient.ensureQueryData({ ...meQueryOptions(), revalidateIfStale: true });
+  },
+  component: RootPage,
+  errorComponent: RootError,
+});
+
+function RootPage() {
+  return (
+    <SessionFrame>
+      <Outlet />
+    </SessionFrame>
+  );
+}
+
+function RootError(props: ErrorComponentProps) {
+  const router = useRouter();
+  if (isSessionEnded(props.error)) {
+    return null; // the QueryClient is already sending the browser to sign in
+  }
+  return (
+    <main className="px-6 py-8">
+      <EmptyState
+        title="Auro couldn't load"
+        description="It didn't get an answer about who you are. Try again in a minute."
+        action={<Button onPress={() => router.invalidate()}>Try again</Button>}
+      />
+    </main>
+  );
+}

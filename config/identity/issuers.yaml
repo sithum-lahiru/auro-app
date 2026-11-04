@@ -1,0 +1,14 @@
+# The issuers the registry signs people in with (AURO_ISSUERS_FILE, AURO-71).
+# Laptops and DAE share this file: KEYCLOAK_PUBLIC_URL gives the address, and the
+# secret comes from the env var it names, never from here. A client's deployment
+# mounts its own file over this one. issuers.example.yaml shows other issuers.
+login: keycloak
+issuers:
+  keycloak:
+    url: ${KEYCLOAK_PUBLIC_URL}/realms/auro
+    client_id: auro-registry
+    scopes: [openid, profile]
+    credential: { kind: secret, env: KEYCLOAK_AURO_CLIENT_SECRET }
+    # The realm has no groups. The Northwind seed maps the role values to its
+    # groups, so groups are read from the roles claim too.
+    claims: { subject: sub, name: name, roles: roles, groups: roles }

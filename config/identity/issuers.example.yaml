@@ -1,0 +1,39 @@
+# Every field the issuer file takes, with one block per kind of issuer Auro has
+# been tried with. It's parsed in the identity package's tests, so it can't drift
+# from the code. Everything here is fictional.
+#
+# login        The one issuer people sign in with.
+# url          The issuer, exactly as its tokens' iss says. ${NAME} reads an env
+#              var. https://, or http:// only on 127.0.0.1 or localhost.
+# client_id    Auro's client at that issuer.
+# scopes       Must include openid.
+# credential   kind: secret reads the client secret from the env var named by env.
+#              kind: assertion is ADR-013's federated credential. It parses, and
+#              the registry refuses to sign in with it until it's built.
+# claims       The issuer's names for Auro's claims. Only subject is required.
+login: keycloak
+issuers:
+  # The laptop realm, config/keycloak/auro-realm.json.
+  keycloak:
+    url: ${KEYCLOAK_PUBLIC_URL}/realms/auro
+    client_id: auro-registry
+    scopes: [openid, profile]
+    credential: { kind: secret, env: KEYCLOAK_AURO_CLIENT_SECRET }
+    claims: { subject: sub, name: name, roles: roles, groups: roles }
+
+  # Authentik puts group names in groups, and has no roles claim of its own.
+  authentik:
+    url: https://auth.northwind.test/application/o/auro/
+    client_id: auro-registry
+    scopes: [openid, profile]
+    credential: { kind: secret, env: AUTHENTIK_AURO_CLIENT_SECRET }
+    claims: { subject: sub, name: name, roles: groups, groups: groups }
+
+  # Entra: oid is the person, because sub differs per app. Roles are the app's
+  # roles, and groups are object IDs, missing when someone is in too many.
+  entra:
+    url: https://login.microsoftonline.com/${ENTRA_TENANT_ID}/v2.0
+    client_id: 00000000-0000-4000-8000-00000000a071
+    scopes: [openid, profile]
+    credential: { kind: assertion }
+    claims: { subject: oid, name: name, roles: roles, groups: groups }

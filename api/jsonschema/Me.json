@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "Me.json",
+    "type": "object",
+    "properties": {
+        "displayName": {
+            "type": "string"
+        },
+        "roles": {
+            "type": "array",
+            "items": {
+                "$ref": "Role.json"
+            }
+        }
+    },
+    "required": [
+        "displayName",
+        "roles"
+    ],
+    "description": "The signed-in person, for the console's header and role checks."
+}

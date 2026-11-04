@@ -1,0 +1,35 @@
+# sqlc (ADR-004, ADR-028): typed Go for each area's queries, checked against the
+# migrations. Run through `make generate`. Each area's queries.sql is the source,
+# and its internal/queries is generated and never edited.
+version: "2"
+overrides:
+  go:
+    overrides:
+      - db_type: uuid
+        go_type: github.com/google/uuid.UUID
+      - db_type: timestamptz
+        go_type: time.Time
+      - db_type: timestamptz
+        nullable: true
+        go_type:
+          import: time
+          type: Time
+          pointer: true
+sql:
+  - engine: postgresql
+    schema: internal/db/migrations
+    queries: internal/registry/queries.sql
+    gen:
+      go: &go
+        package: queries
+        out: internal/registry/internal/queries
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: internal/db/migrations
+    queries: internal/auth/queries.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/auth/internal/queries

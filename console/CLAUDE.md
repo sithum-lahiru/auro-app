@@ -42,6 +42,12 @@ Ask: if I sent this URL to a colleague, should they see the same thing? If yes, 
 - Search text a user typed can go in the URL. Anything the app writes itself is an ID or a fixed value, never a name, record content or a token.
 - A link to something the viewer can't see shows the denied state with its plain reason.
 
+## Session
+
+- The signed-in person comes from `useMeQuery` in `shared/hooks/`. The root route loads it before any screen renders, so a Section can count on it.
+- A query that answers 401 sends the browser to sign in and back. The `QueryClient` in `shared/services/query-client.ts` does it, so no Section handles it.
+- A write that answers 401 keeps what the person typed. Its Section checks `isSessionEnded(error)` and shows `SessionEnded`.
+
 ## Styling
 
 - Tailwind v4 is the only styling system, with tokens in one file.

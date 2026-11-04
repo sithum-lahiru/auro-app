@@ -13,7 +13,7 @@ changed=$(git diff --numstat "$(git merge-base "$base" HEAD)" HEAD -- . \
   ':(exclude)go.sum' \
   ':(exclude)api/openapi/**' ':(exclude)api/jsonschema/**' \
   ':(exclude)console/src/shared/api/**' \
-  ':(exclude)**/generated/**' |
+  ':(exclude)**/generated/**' ':(exclude)internal/*/internal/queries/**' |
   awk '$1 != "-" { total += $1 + $2 } END { print total + 0 }')
 
 if [ "$changed" -gt "$cap" ]; then

@@ -9,6 +9,7 @@ pre-commit:
       exclude:
         - "internal/api/generated/**"
         - "internal/generated/**"
+        - "internal/*/internal/queries/**"
       run: gofmt -w {staged_files}
       stage_fixed: true
     ruff:

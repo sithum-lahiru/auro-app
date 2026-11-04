@@ -1,12 +1,11 @@
 // Command registry serves the Auro API, approvals and the console (ADR-002, ADR-015).
 //
-// The API and approvals arrive with their tickets. Today it serves the health
-// endpoint and the embedded console, which is what the image has to prove.
+// It signs people in to the console and serves /api/ to them, with the health
+// endpoint beside them. Approvals arrive with their ticket.
 package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -18,9 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Type-B-Digital/auro/internal/api/generated"
 	"github.com/Type-B-Digital/auro/internal/buildinfo"
-	"github.com/Type-B-Digital/auro/internal/console"
 	"github.com/Type-B-Digital/auro/internal/db"
 )
 
@@ -61,11 +58,16 @@ func main() {
 
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", healthz)
-	mux.Handle("GET "+console.Path, console.Handler())
+	// Serving needs a complete configuration. Anything missing or wrong stops the
+	// binary here, naming it, so a deployment never serves an open console.
+	handler, pool, err := newHandler(os.Getenv, logger)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "registry:", err)
+		os.Exit(1)
+	}
+	defer pool.Close()
 
-	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -79,6 +81,7 @@ func main() {
 	logger.Info("listening", "service", service, "addr", addr, "version", buildinfo.Version, "commit", buildinfo.Commit)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		logger.Error("server stopped", "err", err)
+		pool.Close()
 		os.Exit(1)
 	}
 }
@@ -92,16 +95,6 @@ func runMigrate(url string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return db.Migrate(ctx, url)
-}
-
-// healthz answers with the contract's Health model (ADR-014).
-func healthz(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(generated.Health{
-		Status:  generated.Ok,
-		Service: service,
-		Version: buildinfo.Version,
-	})
 }
 
 // healthcheck calls this server's own /healthz through the loopback interface.

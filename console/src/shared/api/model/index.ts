@@ -10,3 +10,6 @@
 
 export * from './health.ts';
 export * from './healthStatus.ts';
+export * from './me.ts';
+export * from './problem.ts';
+export * from './role.ts';

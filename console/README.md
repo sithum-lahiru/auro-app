@@ -1,6 +1,6 @@
 # Console
 
-A Vite React app, built to static files and embedded in the registry binary (ADR-015, ADR-016, ADR-017). Today it has one page, "Nothing to show yet". The rules are in [CLAUDE.md](CLAUDE.md).
+A Vite React app, built to static files and embedded in the registry binary (ADR-015, ADR-016, ADR-017). It loads only for a signed-in person, in a frame with their name, roles and Sign out, around one page, "Nothing to show yet". The rules are in [CLAUDE.md](CLAUDE.md).
 
 ## Run
 
@@ -11,7 +11,7 @@ yarn install --immutable
 yarn workspace auro-console dev
 ```
 
-Open `http://localhost:5173/`. The dev server proxies `/api` to the registry on `127.0.0.1:8080`, so start the [registry](../cmd/registry/README.md) too once a page calls the API. No page does yet.
+Open `http://127.0.0.1:5173/`, not `localhost`, because cookies are scoped to the host. The dev server proxies `/api` and `/auth/` to the registry on `127.0.0.1:8080`, so start the [registry](../cmd/registry/README.md) first, with `make run-registry AURO_PUBLIC_URL=http://127.0.0.1:5173`, so sign-in comes back to 5173. The Go server handles sign-in and holds the session; the console only asks `/api/me` who you are.
 
 ## Test
 
@@ -19,7 +19,8 @@ Open `http://localhost:5173/`. The dev server proxies `/api` to the registry on 
 |---|---|
 | `yarn workspace auro-console run test` | Vitest |
 | `yarn workspace auro-console run typecheck` | `tsc --noEmit` |
-| `make e2e` | Playwright against the dev server, local only. It installs Chromium the first time |
+| `make e2e` | Playwright smoke tests against the dev server, with `/api/me` stubbed, local only. It installs Chromium the first time |
+| `make e2e-sign-in` | The sign-in walkthrough on the local Keycloak, against `ORIGIN`: `http://127.0.0.1:8080` by default, or `http://127.0.0.1:5173` with the dev server. The registry's `AURO_PUBLIC_URL` must match, so restart it between the two |
 | `make check-console` | Everything CI runs for the console |
 
 ## Build

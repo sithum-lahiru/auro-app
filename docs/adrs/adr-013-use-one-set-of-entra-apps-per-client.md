@@ -19,6 +19,8 @@ Each client's tenant gets its own set of single-tenant Entra apps.
 | Copilot Studio hook | Lets Copilot Studio get a token for the hook | Microsoft-defined federated credential |
 | Teams bot | Azure Bot identity | Single-tenant, or a user-assigned managed identity |
 
+The console app has one exception: the laptop sign-in test ADR-012 asks for. A laptop has no federated token, so the demo tenant's console app gets a time-boxed secret for that test only, removed afterwards. No deployed console uses a secret.
+
 We ship the registrations as code with a documented admin-consent step, and we keep the app instance property lock on.
 
 ## Overrides

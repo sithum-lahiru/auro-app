@@ -36,7 +36,7 @@ Do these in order, because later steps depend on earlier ones.
    psql -U postgres -c "CREATE DATABASE keycloak OWNER keycloak"
    ```
 
-   Then create Auro's database, run the bootstrap in it, and create the login the `migrate` service uses, the same way. The bootstrap is `internal/db/bootstrap.sql`: open `psql` on the new database, paste the file in, then quit with `\q` before the next command. It is safe to run again. The migrate login's password goes into `AURO_MIGRATE_DATABASE_URL` in step 6.
+   Then create Auro's database, run the bootstrap in it, and create the logins the `migrate` and `registry` services use, the same way. The bootstrap is `internal/db/bootstrap.sql`: open `psql` on the new database, paste the file in, then quit with `\q` before the next command. It is safe to run again. In step 6, the migrate login's password goes into `AURO_MIGRATE_DATABASE_URL`, and the registry login's into `DATABASE_URL`.
 
    ```bash
    psql -U postgres -c "CREATE DATABASE auro"
@@ -54,10 +54,18 @@ Do these in order, because later steps depend on earlier ones.
    psql -U postgres -c '\password auro_migrate_login'
    ```
 
-   No service connects to `auro` yet. Each service's login comes with the ticket that gives it a database URL.
+   ```bash
+   psql -U postgres -c "CREATE ROLE auro_registry_login LOGIN IN ROLE auro_registry"
+   ```
+
+   ```bash
+   psql -U postgres -c '\password auro_registry_login'
+   ```
+
+   Each other service's login comes with the ticket that gives it a database URL.
 
 5. **The Compose resource.** Create a Docker Compose resource called `auro-dae`, pointed at this repo, `develop` and `deploy/compose/coolify.yaml`. Enable Connect To Predefined Network so Keycloak and `migrate` can reach Postgres. Pick the Docker Compose build pack at the start: it can't be changed later, and a Dockerfile build pack fails on this file.
-6. **Values.** Paste `deploy/compose/coolify.env.example` into the resource's environment variables, mark the secrets as secret, and replace every `change-me` value. `AURO_MIGRATE_DATABASE_URL` carries the migrate login's password and the same host as `KEYCLOAK_DB_URL`. Keep a copy of each secret in Vaultwarden.
+6. **Values.** Paste `deploy/compose/coolify.env.example` into the resource's environment variables, mark the secrets as secret, and replace every `change-me` value. `AURO_MIGRATE_DATABASE_URL` and `DATABASE_URL` carry the two logins' passwords and the same host as `KEYCLOAK_DB_URL`. Keep a copy of each secret in Vaultwarden.
 7. **Domains.** Check DNS for both domains, then assign `https://auro-dae.typeb-lab.online:8080` to `registry` and `https://auro-dae-auth.typeb-lab.online:8080` to `keycloak`. Coolify generates the routes and the TLS certificates. The auth domain must be right before the first deploy, because it becomes the issuer.
 8. **The deploy values in GitHub.** On the `dae` environment, add the secret `COOLIFY_API_TOKEN` and the variables `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL` and `KEYCLOAK_PUBLIC_URL`. The webhook URL is `https://<coolify-host>/api/v1/deploy?uuid=<resource-uuid>&force=true`, and the last variable is the origin only, with no `/realms/auro`.
 9. **First deploy.** Run the workflow from `develop` with `deploy` ticked. `migrate` runs first and then shows as exited, which is expected.
@@ -80,9 +88,24 @@ DAE was set up before `migrate` existed. Do this once, before the first deploy t
 
 Delete this section once DAE has its database.
 
+## Adding sign-in to the running DAE
+
+The registry signs people in from AURO-71 on. Do this once, before the first deploy that carries it. Without `DATABASE_URL` that deploy fails, because `coolify.yaml` and the registry both refuse to start without it. Without the login, the registry starts but every sign-in fails. Neither serves an open console.
+
+1. In the Postgres terminal, create the registry login, as in step 4.
+2. Add `DATABASE_URL` to the `auro-dae` resource as a secret, as in step 6.
+3. In Keycloak's admin console, make the realm match `config/keycloak/auro-realm.dae.json`, because DAE imported its realm before these settings existed (see [Keycloak's realm](#keycloaks-realm)). In realm `auro`, open the client `auro-registry`:
+   - **Valid redirect URIs:** only `https://auro-dae.typeb-lab.online/auth/callback`.
+   - **Valid post logout redirect URIs:** only `https://auro-dae.typeb-lab.online/`.
+   - **Web origins:** none.
+   - **Client scopes, `auro-registry-dedicated`, Add mapper, By configuration, User Realm Role:** name and token claim name `roles`, Multivalued on, Add to ID token on, and Add to access token, userinfo and token introspection off.
+4. Deploy, as in [Releasing](#releasing).
+
+Sign-in also needs Keycloak answering on DAE, which is AURO-2's fix. Until then `/auth/login` answers 503, and everything else that needs a session sends the browser there. Delete this section once DAE signs people in.
+
 ## Releasing
 
-The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first.
+The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first, and the first that carries sign-in needs [Adding sign-in to the running DAE](#adding-sign-in-to-the-running-dae).
 
 Run **Actions, Deploy, Run workflow** from the branch being deployed, or:
 
@@ -115,7 +138,7 @@ curl -s https://auro-dae-auth.typeb-lab.online/realms/auro/.well-known/openid-co
 curl -sI https://auro-dae.typeb-lab.online/
 ```
 
-Expect the run's version from `/healthz`, the auth domain followed by `/realms/auro` as the issuer, and a 200 with `text/html` from `/`.
+Expect the run's version from `/healthz`, the auth domain followed by `/realms/auro` as the issuer, and a 302 from `/` to `/auth/login?return_to=%2F`, because the console needs a session.
 
 ## Rolling back
 
@@ -140,4 +163,4 @@ Don't change `KEYCLOAK_PUBLIC_URL` once people have signed in. It is the issuer,
 | `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL`, `KEYCLOAK_PUBLIC_URL` | GitHub `dae` environment variables | No |
 | Everything in `deploy/compose/coolify.env.example` | The Coolify resource | Those marked `SECRET` |
 
-The runner never sees a runtime secret or a database credential. Only `migrate` holds `AURO_MIGRATE_DATABASE_URL`.
+The runner never sees a runtime secret or a database credential. Only `migrate` holds `AURO_MIGRATE_DATABASE_URL`, and only `registry` holds `DATABASE_URL`.

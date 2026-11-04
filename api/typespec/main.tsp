@@ -26,3 +26,29 @@ model Health {
   service: string;
   version: string;
 }
+
+/** What a signed-in person may do in Auro. A closed set: anything else an issuer sends is dropped. */
+enum Role {
+  admin,
+  approver,
+  auditor,
+}
+
+/** The signed-in person, for the console's header and role checks. */
+model Me {
+  displayName: string;
+  roles: Role[];
+}
+
+/** Every refusal and failure. title is plain language a person can read; there is no raw code. */
+@error
+model Problem {
+  @statusCode status: 400 | 401 | 403 | 404 | 409 | 500 | 503;
+  title: string;
+  detail?: string;
+}
+
+/** Who is signed in. Answers 401 without a session. */
+@route("/api/me")
+@get
+op getMe(): Me | Problem;

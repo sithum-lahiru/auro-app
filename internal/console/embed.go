@@ -16,25 +16,41 @@ import (
 var dist embed.FS
 
 // Path is where the registry serves the console: the root, fixed at build
-// time (ADR-006). /api and /healthz are registered first, so they win.
+// time (ADR-006). /api/, /auth/ and /healthz are more specific patterns, so they win.
 const Path = "/"
 
-// Handler serves the embedded console build.
-func Handler() http.Handler {
+// Handler serves the embedded console build. gate wraps the shell, the one branch
+// that needs a session: files in the build, and missing ones under assets/, don't.
+func Handler(gate func(http.Handler) http.Handler) http.Handler {
 	sub, err := fs.Sub(dist, "dist")
 	if err != nil {
 		panic(err) // dist is embedded above, so this is a build error, not a runtime one
 	}
-	return handler(sub)
+	return handler(sub, gate)
 }
 
 // handler serves fsys. A path that is not a file falls back to index.html, so
 // a direct load of a console route reaches the router (ADR-017). Hashed files
-// under assets/ never change, and the shell is never cached.
-func handler(fsys fs.FS) http.Handler {
+// under assets/ never change, and the shell is never cached or framed.
+func handler(fsys fs.FS, gate func(http.Handler) http.Handler) http.Handler {
 	files := http.FileServerFS(fsys)
+	shell := gate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isFile(fsys, "index.html") {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		http.ServeFileFS(w, r, fsys, "index.html")
+	}))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Referrer-Policy", "no-referrer")
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			http.Error(w, http.StatusText(http.StatusMethodNotAllowed), http.StatusMethodNotAllowed)
+			return
+		}
 		name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 		switch {
 		case name != "" && isFile(fsys, name):
@@ -42,11 +58,10 @@ func handler(fsys fs.FS) http.Handler {
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			}
 			files.ServeHTTP(w, r)
-		case isFile(fsys, "index.html"):
-			w.Header().Set("Cache-Control", "no-cache")
-			http.ServeFileFS(w, r, fsys, "index.html")
+		case strings.HasPrefix(name, "assets/"):
+			http.NotFound(w, r) // a stale or mistyped asset, which the shell can't stand in for
 		default:
-			http.NotFound(w, r)
+			shell.ServeHTTP(w, r)
 		}
 	})
 }

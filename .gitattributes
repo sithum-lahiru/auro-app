@@ -3,6 +3,7 @@ api/openapi/** linguist-generated=true
 api/jsonschema/** linguist-generated=true
 internal/api/generated/** linguist-generated=true
 internal/generated/** linguist-generated=true
+internal/*/internal/queries/** linguist-generated=true
 console/src/shared/api/** linguist-generated=true
 console/src/generated/** linguist-generated=true
 python/models/src/auro_models/generated/** linguist-generated=true

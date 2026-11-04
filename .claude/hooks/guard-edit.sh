@@ -22,7 +22,7 @@ case "$path" in
     echo "Blocked: locked tests are never edited. If one can't pass, log a deviation and amend the plan (ADR-008)." >&2
     exit 2
     ;;
-  */api/openapi/* | */api/jsonschema/* | */console/src/shared/api/* | */generated/*)
+  */api/openapi/* | */api/jsonschema/* | */console/src/shared/api/* | */generated/* | */internal/queries/*)
     echo "Blocked: this file is generated. Change the source, then run 'make generate'." >&2
     exit 2
     ;;

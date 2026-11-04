@@ -10,6 +10,7 @@ import (
 	"compress/flate"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -34,6 +35,27 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for Role.
+const (
+	Admin    Role = "admin"
+	Approver Role = "approver"
+	Auditor  Role = "auditor"
+)
+
+// Valid indicates whether the value is a known member of the Role enum.
+func (e Role) Valid() bool {
+	switch e {
+	case Admin:
+		return true
+	case Approver:
+		return true
+	case Auditor:
+		return true
+	default:
+		return false
+	}
+}
+
 // Health What a service reports at its health endpoint. The operations arrive with
 // each service's own ticket; the model is here so every generator has one
 // type to emit, which is what keeps `make generate` honest.
@@ -46,8 +68,26 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// Me The signed-in person, for the console's header and role checks.
+type Me struct {
+	DisplayName string `json:"displayName"`
+	Roles       []Role `json:"roles"`
+}
+
+// Problem Every refusal and failure. title is plain language a person can read; there is no raw code.
+type Problem struct {
+	Detail *string `json:"detail,omitempty"`
+	Title  string  `json:"title"`
+}
+
+// Role What a signed-in person may do in Auro. A closed set: anything else an issuer sends is dropped.
+type Role string
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+
+	// (GET /api/me)
+	GetMe(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -58,6 +98,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetMe operation middleware
+func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 type UnescapedCookieParamError struct {
 	ParamName string
@@ -173,11 +227,141 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		}
 	}
 
+	wrapper := ServerInterfaceWrapper{
+		Handler:            si,
+		HandlerMiddlewares: options.Middlewares,
+		ErrorHandlerFunc:   options.ErrorHandlerFunc,
+	}
+
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/me", wrapper.GetMe)
+
 	return m
+}
+
+type GetMeRequestObject struct {
+}
+
+type GetMeResponseObject interface {
+	VisitGetMeResponse(w http.ResponseWriter) error
+}
+
+type GetMe200JSONResponse Me
+
+func (response GetMe200JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe400JSONResponse Problem
+
+func (response GetMe400JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe401JSONResponse Problem
+
+func (response GetMe401JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe403JSONResponse Problem
+
+func (response GetMe403JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe404JSONResponse Problem
+
+func (response GetMe404JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe409JSONResponse Problem
+
+func (response GetMe409JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe500JSONResponse Problem
+
+func (response GetMe500JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe503JSONResponse Problem
+
+func (response GetMe503JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+
+	// (GET /api/me)
+	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -219,18 +403,48 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// GetMe operation middleware
+func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
+	var request GetMeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMe(ctx, request.(GetMeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMeResponseObject); ok {
+		if err := validResponse.VisitGetMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // Base64 encoded, compressed with deflate, json marshaled OpenAPI spec.
 // Stored as a slice of fixed-width chunks rather than one concatenated
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"ZJFRi1M/EMW/ypCX/1+4loo+3X0q+uCC4CKCD1bYeO/pZmzvTMxMW8vS7y5Jt7uVvk1CzpmT83sMg05Z",
-	"BeIW+sdgQ8IU2/gRceOpTiNsKJydVUIfvqXoFMlQdjyACrIWN4pO7EapqQgyZmXxGX1NIM0oscqNYim8",
-	"A+3Z01IQh3Q2+s9I90LOwxp+Q55Ak47YEFfTAjIl7FAO9ACpdlooRSMVLMUPGeRKmNg72iceUtXta9Q1",
-	"kI3up7jGWYp7Siown4Uu5FLjOeNUwClNHatp6IN5YXkIxy6YR9+2V5DtFPrvQdfhR3f9cIdirawrk2MX",
-	"Cn5vuWCs+ifH7nnti/bFV3/+wuDhWMUsK71GUjtebIvS4u62b9WpgPbxQCy00tKuBhXTDbp2eP/plqKM",
-	"bb47eFJZylMGo/8XH768nr9592pGny/IyXgi8g/E6sDlAp3dLMUTG614A1rxH1jbInGC5TjgeW+F5ShW",
-	"ITj7pv71/IuLIvown81n89qrZkjMHPrwtl11IUdPlcjx+HcA",
+	"3FRNjxtFEP0rpQYJkCa2l2wOTE4WIFiJhVWExIFFSqX72dPxTHXT1WNjRfvfUffYu0tslAtc7IvLVtfH",
+	"e/VefTA2DDEIJKtpPxi1HQau4Y/gPnclclCbfMw+iGnNbx1nYlKkrbeghBhSVuJMPit1NYsgLgYveUa/",
+	"dqAQkbikK3FKfgva+dzdC9h2x0JfKIWdUPZ2g/yacgcagkNPvhRNIA2ELdKe1pBSLiTqWCkI7iXvIygH",
+	"wuBzQ7vO267k7cqoGyAqvR14g2Mq3lIXBJpnpjExlfGyx0TANE0JS1HTGs3Jy9o8NEYz57G+goyDaX83",
+	"YWP+aE4fbpG0knVS5KExCX+OPsGV/EPF5rHtU+5T3fDuPWwudW9xuo7Cr/q1wL3wQhFJgzS0CqlSaINo",
+	"6Au5HdghEYujFHqQ7WA3ekqA8xp73v/Mw3kSSnJ96DOGGnyesDKt+Wz+JKX5QUfzN6FHyTqU4ZR4f8LC",
+	"85bHBufg36XwrsdwysH3VRcJq1G5rxBX7PsxYUbZ5x5FC7FnL9SzrEdeg/hAFVkWSmBXJZfqUwmUeEc2",
+	"OJzhB5l9f5aa2uvTS5+enQNY2fpXw320ZBp4Ty6QF1qOKcxoSbYPCkeK3BLLPnde1oReQSzkVUckUojT",
+	"gtKlECNcQXiUM7vBi2kMx5jCFqmEo/M5pDMyL7C8rMJ5SZaRaHl301YZBgHteF9m/UiZTf3x7U83dW0l",
+	"vtvnLsi9HCyh9OXyuzcvFlfXX83ol2eHRNx0IP5xU0oFn55dEn19L7nzSivfg1b+L2jtIjxAI1s89i23",
+	"IyNVSxw2aY4onvmyNYvZYrYo6woRwtGb1rysfzUmcu6qSuYc/Xxy0Br53E5D2cG0U/Iyo6XoDknpenFV",
+	"kYRxurJaupaZHo/ojTOt+QH5troFGoPopM2vF4vyZYNkSO3KMfbe1rT5e51O0uTNTzn3FtOKT1dbtAzN",
+	"9frqaC3gioweGnP9H/Y/mv3MEP+n3SuKq4tA8fIiUFxfBIpvLgDFq4tw96sL8EX9/D0A",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

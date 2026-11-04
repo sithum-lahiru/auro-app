@@ -10,7 +10,7 @@ GO_VERSION ?= 0.0.0-develop.$(shell git rev-parse --short=12 HEAD)
 GO_COMMIT ?= $(shell git rev-parse HEAD)
 GO_LDFLAGS := -s -w -X $(GO_MODULE)/internal/buildinfo.Version=$(GO_VERSION) -X $(GO_MODULE)/internal/buildinfo.Commit=$(GO_COMMIT)
 
-.PHONY: check-go fmt-go build-go
+.PHONY: check-go fmt-go build-go generate-sql run-registry
 
 check-go: ## Go: go mod tidy, gofmt, go vet, golangci-lint and go test
 	@echo "==> go mod tidy"
@@ -26,6 +26,14 @@ check-go: ## Go: go mod tidy, gofmt, go vet, golangci-lint and go test
 
 fmt-go:
 	@gofmt -w $(GO_DIRS)
+
+run-registry: .env ## Go: run the registry on 127.0.0.1:8080 with the values in .env
+	@scripts/run-registry.sh
+
+# Each area's queries.sql becomes its internal/queries package (ADR-028).
+generate-sql:
+	@echo "==> sqlc"
+	@go tool sqlc generate
 
 build-go: ## Go: build every binary into bin/ with version and commit set
 	@mkdir -p bin

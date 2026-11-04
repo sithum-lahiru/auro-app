@@ -39,12 +39,29 @@
       "serviceAccountsEnabled": false,
       "rootUrl": "${AURO_PUBLIC_URL}",
       "baseUrl": "/",
-      "redirectUris": ["${AURO_PUBLIC_URL}/*"],
-      "webOrigins": ["+"],
+      "redirectUris": ["${AURO_PUBLIC_URL}/auth/callback"],
+      "webOrigins": [],
       "attributes": {
-        "post.logout.redirect.uris": "${AURO_PUBLIC_URL}/*",
+        "post.logout.redirect.uris": "${AURO_PUBLIC_URL}/",
         "pkce.code.challenge.method": "S256"
-      }
+      },
+      "protocolMappers": [
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "false"
+          }
+        }
+      ]
     }
   ],
   "users": [

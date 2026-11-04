@@ -20,7 +20,7 @@ Packages are organised by area, not by layer. There are no `controllers/`, `serv
 ## Rules
 
 - **Standard library first.** Use `net/http`, and generated server code from `oapi-codegen`. A new dependency is a stop-and-amend item.
-- **SQL stays visible.** Queries go through `sqlc`, and connections through `pgx`.
+- **SQL stays visible.** Queries go through `sqlc`, and connections through `pgx`. An area's SQL is its `queries.sql`, which `make generate` turns into `internal/<area>/internal/queries`.
 - **One decision engine.** Hook endpoints are thin translators: they authenticate the vendor, map the payload, call the Authorizer over gRPC and return the vendor's format. They hold no copy of the rules.
 - **Identity goes through `internal/identity`.** Never read `oid`, `sub` or `roles` directly. A principal is one Auro ID with one or more issuer-plus-subject identities.
 - **Decision records go through `internal/decisionlog`.** Nothing else writes to that table.
@@ -41,3 +41,5 @@ The hook has a hard deadline of 700 to 800 ms and a target of 300 ms at p95. Whi
 ## Tests
 
 Use standard `testing`, plus testcontainers against real Postgres. Tests assert behaviour, not implementation.
+
+A store's tests run as the service's own role through `dbtest.PoolAs`, so its grants and row-level security apply. A fake for tests lives in an `<area>test` package that only tests import, such as `internal/auth/authtest`.

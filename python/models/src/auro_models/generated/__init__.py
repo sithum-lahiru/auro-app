@@ -14,3 +14,19 @@ class Health(BaseModel):
     status: Status
     service: str
     version: str
+
+
+class Problem(BaseModel):
+    title: str
+    detail: str | None = None
+
+
+class Role(StrEnum):
+    admin = "admin"
+    approver = "approver"
+    auditor = "auditor"
+
+
+class Me(BaseModel):
+    displayName: str
+    roles: list[Role]

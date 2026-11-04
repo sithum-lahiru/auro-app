@@ -16,6 +16,11 @@ export default defineConfig({
       mock: {
         generators: [{ type: "msw" }],
       },
+      // Without this, a 401 comes back as data and Query sees a success. With
+      // it, any status that isn't ok throws, so the console can react to it.
+      override: {
+        fetch: { forceSuccessResponse: true },
+      },
       clean: true,
     },
   },

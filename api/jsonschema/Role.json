@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "Role.json",
+    "type": "string",
+    "enum": [
+        "admin",
+        "approver",
+        "auditor"
+    ],
+    "description": "What a signed-in person may do in Auro. A closed set: anything else an issuer sends is dropped."
+}

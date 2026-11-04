@@ -45,10 +45,10 @@ for p in \
   /r/docs/pack/Auro_Architecture.md /r/tests/acceptance/auro-1/a_test.go \
   /r/openspec/changes/auro-1-x/tests.lock /r/api/openapi/auro.yaml \
   /r/openspec/changes/archive/2026-11-30-auro-1-x/tests.lock \
-  /r/console/src/shared/api/model/x.ts /r/internal/generated/q.go; do
+  /r/console/src/shared/api/model/x.ts /r/internal/generated/q.go /r/internal/auth/internal/queries/db.go; do
   run "$e" "$(edit_json "$p")" 2 "block: $p"
 done
-for p in /r/docs/adrs/README.md /r/internal/policy/a.go /r/console/src/features/x.ts /r/openspec/changes/auro-1-x/design.md \
+for p in /r/docs/adrs/README.md /r/internal/policy/a.go /r/internal/auth/queries.sql /r/console/src/features/x.ts /r/openspec/changes/auro-1-x/design.md \
   /r/.claude/worktrees/tests-auro-1-x/tests/acceptance/auro-1-x/a_test.go; do
   run "$e" "$(edit_json "$p")" 0 "allow: $p"
 done

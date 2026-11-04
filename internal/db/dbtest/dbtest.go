@@ -3,6 +3,7 @@
 package dbtest
 
 import (
+	"context"
 	"crypto/rand"
 	"fmt"
 	"os"
@@ -86,6 +87,27 @@ func (d *DB) AsRole(t testing.TB, role string, fn func(tx pgx.Tx) error) error {
 		t.Fatalf("set role %s: %v", role, err)
 	}
 	return fn(tx)
+}
+
+// PoolAs opens a pool whose every connection runs SET ROLE role first, so its
+// grants and row-level security apply, as they do to that service's login. It
+// closes when the test ends.
+func (d *DB) PoolAs(t testing.TB, role string) *pgxpool.Pool {
+	t.Helper()
+	cfg, err := pgxpool.ParseConfig(d.URL)
+	if err != nil {
+		t.Fatalf("parse the pool config: %v", err)
+	}
+	cfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		_, err := conn.Exec(ctx, "SET ROLE "+pgx.Identifier{role}.Sanitize())
+		return err
+	}
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatalf("open a pool as %s: %v", role, err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
 }
 
 // Seed loads demo/northwind/seed.sql on a new connection as auro_migrate, and fails

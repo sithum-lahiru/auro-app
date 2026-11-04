@@ -6,7 +6,7 @@
 # Authorizer, hooks and teams-bot are pushed but not run: they exit straight away
 # until their tickets land, and a restart policy would loop them. Postgres is a
 # native Coolify resource, so it gets backups and survives a redeploy. Enable
-# Connect To Predefined Network so Keycloak and migrate can reach it.
+# Connect To Predefined Network so Keycloak, migrate and the registry can reach it.
 #
 # Required values use ${VAR:?message}, so a missing one fails the deploy instead
 # of starting a service with an empty string.
@@ -36,6 +36,14 @@ services:
         condition: service_completed_successfully
     expose:
       - "8080"
+    # Sign-in (AURO-71). The registry stops at start-up, naming the value, if any
+    # is missing. The image's issuer file reads the two KEYCLOAK_ values, and the
+    # registry reaches Keycloak at its public URL, as a browser does.
+    environment:
+      AURO_PUBLIC_URL: ${AURO_PUBLIC_URL:?set to the console domain as an https URL}
+      KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:?set to the auth domain as an https URL}
+      KEYCLOAK_AURO_CLIENT_SECRET: ${KEYCLOAK_AURO_CLIENT_SECRET:?set the registry client secret}
+      DATABASE_URL: ${DATABASE_URL:?set to the auro database URL for auro_registry_login in the Coolify Postgres}
     healthcheck:
       # The image has no shell, so the binary checks itself.
       test: ["CMD", "/registry", "-healthcheck"]

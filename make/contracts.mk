@@ -7,7 +7,7 @@ OPENAPI := api/openapi/openapi.yaml
 
 .PHONY: generate generate-api generate-go generate-console generate-python generate-proto check-generated
 
-generate: generate-api generate-go generate-console generate-python generate-proto ## Regenerate everything from TypeSpec and .proto
+generate: generate-api generate-go generate-sql generate-console generate-python generate-proto ## Regenerate everything from TypeSpec, .proto and each area's queries.sql
 
 generate-api:
 	@echo "==> tsp compile"

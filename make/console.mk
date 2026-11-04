@@ -6,7 +6,10 @@ FMTS += fmt-console
 
 CONSOLE_DIST := internal/console/dist
 
-.PHONY: check-console fmt-console build-console e2e
+.PHONY: check-console fmt-console build-console e2e e2e-sign-in
+
+# The origin e2e-sign-in runs against. The registry's AURO_PUBLIC_URL must match.
+ORIGIN ?= http://127.0.0.1:8080
 
 check-console: ## Console: yarn install --immutable, biome ci, tsc --noEmit, vitest run and vite build
 	@echo "==> yarn install"
@@ -29,4 +32,8 @@ build-console: ## Console: build into internal/console/dist
 
 e2e: ## Console: Playwright smoke tests against the Vite dev server (local only; installs Chromium once)
 	@yarn workspace auro-console exec playwright install chromium
-	@yarn workspace auro-console run e2e
+	@yarn workspace auro-console run e2e --project=smoke
+
+e2e-sign-in: ## Console: the sign-in walkthrough on the local Keycloak, against ORIGIN (default 8080; 5173 for Vite)
+	@yarn workspace auro-console exec playwright install chromium
+	@AURO_E2E_ORIGIN=$(ORIGIN) yarn workspace auro-console run e2e --project=sign-in

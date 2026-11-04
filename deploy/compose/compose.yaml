@@ -36,6 +36,9 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?KEYCLOAK_ADMIN_PASSWORD is required. Copy deploy/.env.example to .env}
       KC_HEALTH_ENABLED: "true"
       KC_HTTP_PORT: "8080"
+      # Fixes the issuer. In dev mode it otherwise follows the Host header, and
+      # the issuer keys every identity, including the seed's (AURO-71).
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://127.0.0.1:8081}
       # Read by the realm file for the registry's client secret.
       KEYCLOAK_AURO_CLIENT_SECRET: ${KEYCLOAK_AURO_CLIENT_SECRET:?KEYCLOAK_AURO_CLIENT_SECRET is required. Copy deploy/.env.example to .env}
     ports:
