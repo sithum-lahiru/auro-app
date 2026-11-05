@@ -232,6 +232,10 @@ jobs:
           version: 2026.10.25
           cache: false
 
+      # Needs origin/develop and the merge base, which fetch-depth 0 brings.
+      - name: make check-breaking
+        run: make check-breaking
+
       - name: make check-generated
         run: make check-generated
 

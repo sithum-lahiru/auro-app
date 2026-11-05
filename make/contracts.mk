@@ -1,11 +1,15 @@
 # Contracts (ADR-014, ADR-004): TypeSpec is the source for the Auro API and
 # buf builds the hook .proto. `generate` runs the generators in dependency
 # order; `check-generated` runs them again and fails on any difference.
-CHECKS += check-generated
+# `check-breaking` holds the .proto to growing only.
+CHECKS += check-generated check-breaking
 
 OPENAPI := api/openapi/openapi.yaml
+# The branch is compared with where it left develop, so only its own diff
+# counts, and a field it added can still change before it reaches develop.
+BREAKING_BASE ?= origin/develop
 
-.PHONY: generate generate-api generate-go generate-console generate-python generate-proto check-generated
+.PHONY: generate generate-api generate-go generate-console generate-python generate-proto check-generated check-breaking
 
 generate: generate-api generate-go generate-sql generate-console generate-python generate-proto ## Regenerate everything from TypeSpec, .proto and each area's queries.sql
 
@@ -41,3 +45,9 @@ generate-proto:
 
 check-generated: ## Contracts: regenerate and fail if a generated path differs
 	@scripts/check-generated.sh
+
+# buf's FILE rules come from proto/buf.yaml. A file or package the base doesn't
+# have yet has nothing to break, so it passes.
+check-breaking: ## Contracts: fail if proto/ breaks what develop already has
+	@echo "==> buf breaking"
+	@base=$$(git merge-base $(BREAKING_BASE) HEAD) && buf breaking proto --against ".git#ref=$$base,subdir=proto"
