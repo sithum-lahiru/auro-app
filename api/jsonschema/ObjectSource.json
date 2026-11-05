@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ObjectSource.json",
+    "type": "string",
+    "enum": [
+        "declared",
+        "observed",
+        "seeded"
+    ],
+    "description": "vocab.object_source"
+}

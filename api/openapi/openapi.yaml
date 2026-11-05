@@ -4,11 +4,11 @@ info:
   version: 0.0.0
   description: |-
     The Auro API: the one way in for the console, the CLI and the Python
-    services (ADR-014). Operations and models arrive with their own tickets;
-    this file fixes the namespace and the emitters.
+    services (ADR-014). Every operation is under /api/v1 and follows ADR-030.
+    Operations and models arrive with their own tickets.
 tags: []
 paths:
-  /api/me:
+  /api/v1/me:
     get:
       operationId: getMe
       description: Who is signed in. Answers 401 without a session.
@@ -20,50 +20,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Me'
-        '400':
-          description: Every refusal and failure. title is plain language a person can read; there is no raw code.
+        default:
+          description: A Problem, as application/problem+json with any status.
           content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '401':
-          description: Every refusal and failure. title is plain language a person can read; there is no raw code.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '403':
-          description: Every refusal and failure. title is plain language a person can read; there is no raw code.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '404':
-          description: Every refusal and failure. title is plain language a person can read; there is no raw code.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '409':
-          description: Every refusal and failure. title is plain language a person can read; there is no raw code.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '500':
-          description: Every refusal and failure. title is plain language a person can read; there is no raw code.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '503':
-          description: Every refusal and failure. title is plain language a person can read; there is no raw code.
-          content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
 components:
   schemas:
+    Action:
+      type: string
+      enum:
+        - invoke
+        - read
+        - write
+        - call
+        - export
+      description: vocab.action
+    DataClass:
+      type: string
+      enum:
+        - phi
+        - pii
+        - pci
+        - internal
+        - public
+      description: vocab.data_class
+    Effect:
+      type: string
+      enum:
+        - allow
+        - deny
+        - require_approval
+        - route
+        - redact
+      description: vocab.effect
+    EntryPoint:
+      type: string
+      enum:
+        - gateway
+        - hook
+        - connect
+      description: vocab.entry_point
     Health:
       type: object
       required:
@@ -83,6 +81,13 @@ components:
         What a service reports at its health endpoint. The operations arrive with
         each service's own ticket; the model is here so every generator has one
         type to emit, which is what keeps `make generate` honest.
+    Identification:
+      type: string
+      enum:
+        - signed
+        - asserted
+        - observed
+      description: vocab.identification
     Me:
       type: object
       required:
@@ -96,16 +101,60 @@ components:
           items:
             $ref: '#/components/schemas/Role'
       description: The signed-in person, for the console's header and role checks.
+    ObjectSource:
+      type: string
+      enum:
+        - declared
+        - observed
+        - seeded
+      description: vocab.object_source
+    PrincipalType:
+      type: string
+      enum:
+        - person
+        - app
+        - agent
+        - vendor_agent
+      description: vocab.principal_type
     Problem:
       type: object
       required:
+        - status
         - title
       properties:
+        type:
+          type: string
+          description: A stable name for code to branch on, such as no-session. Never shown to a person.
+        status:
+          type: integer
+          format: int32
+          minimum: 400
+          maximum: 599
+          description: The HTTP status, repeated in the body.
         title:
           type: string
         detail:
           type: string
-      description: Every refusal and failure. title is plain language a person can read; there is no raw code.
+      description: |-
+        Every refusal and failure (ADR-030). It is the default response of every
+        operation, so no operation lists its own error codes. title is one plain
+        sentence a person can read. Nothing in it comes from a request value, a
+        prompt, a payload or personal information.
+    ResourceType:
+      type: string
+      enum:
+        - model
+        - data_source
+        - tool
+        - system
+      description: vocab.resource_type. `model` is a TypeSpec keyword, so it is escaped.
+    Result:
+      type: string
+      enum:
+        - allow
+        - deny
+        - pending
+      description: vocab.result
     Role:
       type: string
       enum:
@@ -113,3 +162,7 @@ components:
         - approver
         - auditor
       description: 'What a signed-in person may do in Auro. A closed set: anything else an issuer sends is dropped.'
+    uuid:
+      type: string
+      format: uuid
+      description: 'An Auro id: a UUIDv7 made in Go (docs/data-model.md).'

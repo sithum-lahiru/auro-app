@@ -18,7 +18,110 @@ import (
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	openapi_types "github.com/oapi-codegen/runtime/types"
 )
+
+// Defines values for Action.
+const (
+	Call   Action = "call"
+	Export Action = "export"
+	Invoke Action = "invoke"
+	Read   Action = "read"
+	Write  Action = "write"
+)
+
+// Valid indicates whether the value is a known member of the Action enum.
+func (e Action) Valid() bool {
+	switch e {
+	case Call:
+		return true
+	case Export:
+		return true
+	case Invoke:
+		return true
+	case Read:
+		return true
+	case Write:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DataClass.
+const (
+	Internal DataClass = "internal"
+	Pci      DataClass = "pci"
+	Phi      DataClass = "phi"
+	Pii      DataClass = "pii"
+	Public   DataClass = "public"
+)
+
+// Valid indicates whether the value is a known member of the DataClass enum.
+func (e DataClass) Valid() bool {
+	switch e {
+	case Internal:
+		return true
+	case Pci:
+		return true
+	case Phi:
+		return true
+	case Pii:
+		return true
+	case Public:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Effect.
+const (
+	EffectAllow           Effect = "allow"
+	EffectDeny            Effect = "deny"
+	EffectRedact          Effect = "redact"
+	EffectRequireApproval Effect = "require_approval"
+	EffectRoute           Effect = "route"
+)
+
+// Valid indicates whether the value is a known member of the Effect enum.
+func (e Effect) Valid() bool {
+	switch e {
+	case EffectAllow:
+		return true
+	case EffectDeny:
+		return true
+	case EffectRedact:
+		return true
+	case EffectRequireApproval:
+		return true
+	case EffectRoute:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EntryPoint.
+const (
+	Connect EntryPoint = "connect"
+	Gateway EntryPoint = "gateway"
+	Hook    EntryPoint = "hook"
+)
+
+// Valid indicates whether the value is a known member of the EntryPoint enum.
+func (e EntryPoint) Valid() bool {
+	switch e {
+	case Connect:
+		return true
+	case Gateway:
+		return true
+	case Hook:
+		return true
+	default:
+		return false
+	}
+}
 
 // Defines values for HealthStatus.
 const (
@@ -29,6 +132,117 @@ const (
 func (e HealthStatus) Valid() bool {
 	switch e {
 	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Identification.
+const (
+	IdentificationAsserted Identification = "asserted"
+	IdentificationObserved Identification = "observed"
+	IdentificationSigned   Identification = "signed"
+)
+
+// Valid indicates whether the value is a known member of the Identification enum.
+func (e Identification) Valid() bool {
+	switch e {
+	case IdentificationAsserted:
+		return true
+	case IdentificationObserved:
+		return true
+	case IdentificationSigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ObjectSource.
+const (
+	ObjectSourceDeclared ObjectSource = "declared"
+	ObjectSourceObserved ObjectSource = "observed"
+	ObjectSourceSeeded   ObjectSource = "seeded"
+)
+
+// Valid indicates whether the value is a known member of the ObjectSource enum.
+func (e ObjectSource) Valid() bool {
+	switch e {
+	case ObjectSourceDeclared:
+		return true
+	case ObjectSourceObserved:
+		return true
+	case ObjectSourceSeeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrincipalType.
+const (
+	Agent       PrincipalType = "agent"
+	App         PrincipalType = "app"
+	Person      PrincipalType = "person"
+	VendorAgent PrincipalType = "vendor_agent"
+)
+
+// Valid indicates whether the value is a known member of the PrincipalType enum.
+func (e PrincipalType) Valid() bool {
+	switch e {
+	case Agent:
+		return true
+	case App:
+		return true
+	case Person:
+		return true
+	case VendorAgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResourceType.
+const (
+	DataSource ResourceType = "data_source"
+	Model      ResourceType = "model"
+	System     ResourceType = "system"
+	Tool       ResourceType = "tool"
+)
+
+// Valid indicates whether the value is a known member of the ResourceType enum.
+func (e ResourceType) Valid() bool {
+	switch e {
+	case DataSource:
+		return true
+	case Model:
+		return true
+	case System:
+		return true
+	case Tool:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Result.
+const (
+	ResultAllow   Result = "allow"
+	ResultDeny    Result = "deny"
+	ResultPending Result = "pending"
+)
+
+// Valid indicates whether the value is a known member of the Result enum.
+func (e Result) Valid() bool {
+	switch e {
+	case ResultAllow:
+		return true
+	case ResultDeny:
+		return true
+	case ResultPending:
 		return true
 	default:
 		return false
@@ -56,6 +270,18 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Action vocab.action
+type Action string
+
+// DataClass vocab.data_class
+type DataClass string
+
+// Effect vocab.effect
+type Effect string
+
+// EntryPoint vocab.entry_point
+type EntryPoint string
+
 // Health What a service reports at its health endpoint. The operations arrive with
 // each service's own ticket; the model is here so every generator has one
 // type to emit, which is what keeps `make generate` honest.
@@ -68,25 +294,52 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// Identification vocab.identification
+type Identification string
+
 // Me The signed-in person, for the console's header and role checks.
 type Me struct {
 	DisplayName string `json:"displayName"`
 	Roles       []Role `json:"roles"`
 }
 
-// Problem Every refusal and failure. title is plain language a person can read; there is no raw code.
+// ObjectSource vocab.object_source
+type ObjectSource string
+
+// PrincipalType vocab.principal_type
+type PrincipalType string
+
+// Problem Every refusal and failure (ADR-030). It is the default response of every
+// operation, so no operation lists its own error codes. title is one plain
+// sentence a person can read. Nothing in it comes from a request value, a
+// prompt, a payload or personal information.
 type Problem struct {
 	Detail *string `json:"detail,omitempty"`
-	Title  string  `json:"title"`
+
+	// Status The HTTP status, repeated in the body.
+	Status int32  `json:"status"`
+	Title  string `json:"title"`
+
+	// Type A stable name for code to branch on, such as no-session. Never shown to a person.
+	Type *string `json:"type,omitempty"`
 }
+
+// ResourceType vocab.resource_type. `model` is a TypeSpec keyword, so it is escaped.
+type ResourceType string
+
+// Result vocab.result
+type Result string
 
 // Role What a signed-in person may do in Auro. A closed set: anything else an issuer sends is dropped.
 type Role string
 
+// Uuid An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+type Uuid = openapi_types.UUID
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
-	// (GET /api/me)
+	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
 }
 
@@ -233,7 +486,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetMe)
 
 	return m
 }
@@ -259,100 +512,19 @@ func (response GetMe200JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
-type GetMe400JSONResponse Problem
-
-func (response GetMe400JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
+type GetMedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
 }
 
-type GetMe401JSONResponse Problem
-
-func (response GetMe401JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+func (response GetMedefaultApplicationProblemPlusJSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetMe403JSONResponse Problem
-
-func (response GetMe403JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetMe404JSONResponse Problem
-
-func (response GetMe404JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetMe409JSONResponse Problem
-
-func (response GetMe409JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetMe500JSONResponse Problem
-
-func (response GetMe500JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetMe503JSONResponse Problem
-
-func (response GetMe503JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(503)
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -360,7 +532,7 @@ func (response GetMe503JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
-	// (GET /api/me)
+	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
 }
 
@@ -432,19 +604,28 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

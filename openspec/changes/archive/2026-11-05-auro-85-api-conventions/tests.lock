@@ -1,0 +1,7 @@
+02a39269ac13eaa7ba2ada13c6ed3d2fd7c8e41660f48e6286f6a91af7f1e76f  tests/acceptance/auro-85-api-conventions/console_login_test.go
+3cb39a8ca90faeacd0e5a7c4d9f232f16982a0c18307bc06ad519e08ebc7d326  tests/acceptance/auro-85-api-conventions/contract_test.go
+58a49d9f67fa8780e0e8821cfb3012d7629d4475adbdc66752cb1705b57cfae8  tests/acceptance/auro-85-api-conventions/errors_test.go
+9ea74d197a867259ea3167f7db6f27118858ad3618d7255a7f3fd6d681a61397  tests/acceptance/auro-85-api-conventions/harness_test.go
+fc54dbebeb4ddd594c0e5da35c9baba0583a07e81bb25997a303322648eee533  tests/acceptance/auro-85-api-conventions/headers_test.go
+68acf9dda9853e8ba602142512f5a8eb457d50649d629b6f51445646460a5ff2  tests/acceptance/auro-85-api-conventions/logs_test.go
+4a0f9b71b09742f38a32be5fd9d2080d707d0e7dc7b6adff885027c2df33fbce  tests/acceptance/auro-85-api-conventions/paths_test.go

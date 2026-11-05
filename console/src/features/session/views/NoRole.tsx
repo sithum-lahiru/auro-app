@@ -2,7 +2,7 @@ import { EmptyState } from "../../../shared/components/layout/EmptyState";
 
 /**
  * The denied state for a person who can sign in but has no role yet. The API
- * answers them only at /api/me, so there is nothing else to show.
+ * answers them only at /api/v1/me, so there is nothing else to show.
  */
 export function NoRole() {
   return (

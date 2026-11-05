@@ -11,7 +11,7 @@ import { Button } from "../shared/components/ui";
 import { meQueryOptions } from "../shared/hooks/use-me-query";
 import { isSessionEnded } from "../shared/services/query-client";
 
-// Every screen needs the signed-in person, so nothing renders until /api/me
+// Every screen needs the signed-in person, so nothing renders until /api/v1/me
 // answers. A cached answer is used at once and checked again in the
 // background, so navigating notices an ended session without waiting for it.
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({

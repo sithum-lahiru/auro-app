@@ -11,7 +11,7 @@ yarn install --immutable
 yarn workspace auro-console dev
 ```
 
-Open `http://127.0.0.1:5173/`, not `localhost`, because cookies are scoped to the host. The dev server proxies `/api` and `/auth/` to the registry on `127.0.0.1:8080`, so start the [registry](../cmd/registry/README.md) first, with `make run-registry AURO_PUBLIC_URL=http://127.0.0.1:5173`, so sign-in comes back to 5173. The Go server handles sign-in and holds the session; the console only asks `/api/me` who you are.
+Open `http://127.0.0.1:5173/`, not `localhost`, because cookies are scoped to the host. The dev server proxies `/api` and `/auth/` to the registry on `127.0.0.1:8080`, so start the [registry](../cmd/registry/README.md) first, with `make run-registry AURO_PUBLIC_URL=http://127.0.0.1:5173`, so sign-in comes back to 5173. The Go server handles sign-in and holds the session; the console only asks `/api/v1/me` who you are.
 
 ## Test
 
@@ -19,7 +19,7 @@ Open `http://127.0.0.1:5173/`, not `localhost`, because cookies are scoped to th
 |---|---|
 | `yarn workspace auro-console run test` | Vitest |
 | `yarn workspace auro-console run typecheck` | `tsc --noEmit` |
-| `make e2e` | Playwright smoke tests against the dev server, with `/api/me` stubbed, local only. It installs Chromium the first time |
+| `make e2e` | Playwright smoke tests against the dev server, with `/api/v1/me` stubbed, local only. It installs Chromium the first time |
 | `make e2e-sign-in` | The sign-in walkthrough on the local Keycloak, against `ORIGIN`: `http://127.0.0.1:8080` by default, or `http://127.0.0.1:5173` with the dev server. The registry's `AURO_PUBLIC_URL` must match, so restart it between the two |
 | `make check-console` | Everything CI runs for the console |
 

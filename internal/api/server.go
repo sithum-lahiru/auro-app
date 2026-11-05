@@ -5,10 +5,11 @@
 package api
 
 import (
-	"encoding/json"
 	"log/slog"
 	"net/http"
 	"strings"
+
+	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/Type-B-Digital/auro/internal/api/generated"
 	"github.com/Type-B-Digital/auro/internal/auth"
@@ -34,13 +35,15 @@ var _ generated.StrictServerInterface = (*Server)(nil)
 
 // NewHandler is the registry's whole mux. Routes register by path, not "GET /", because
 // "GET /" beside "/api/" panics at startup; the console checks its own method.
-// /api/me and /api/ are separate patterns on one generated handler, so the one API
-// route a session with no roles reaches is visible here.
+// /api/v1/me and /api/ are separate patterns on one generated handler, so the one API
+// route a session with no roles reaches is visible here. Both start with apiRequest,
+// and check the session and role before the contract, so a caller with no session
+// can't map the API by its 404s and 405s.
 func NewHandler(cfg Config, svc *auth.Service, srv *Server) http.Handler {
 	h := newRoutes(cfg, svc)
 	csrf := http.NewCrossOriginProtection()
 	csrf.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		writeProblem(w, http.StatusForbidden, "This request came from another site, so Auro refused it.")
+		writeProblem(w, http.StatusForbidden, typeCrossOrigin, "This request came from another site, so Auro refused it.")
 	}))
 	api := h.apiHandler(srv)
 
@@ -49,27 +52,42 @@ func NewHandler(cfg Config, svc *auth.Service, srv *Server) http.Handler {
 	mux.HandleFunc("GET /auth/login", h.login)
 	mux.HandleFunc("GET /auth/callback", h.callback)
 	mux.Handle("POST /auth/logout", csrf.Handler(http.HandlerFunc(h.logout)))
-	mux.Handle("/api/me", csrf.Handler(noStore(h.requireSession(api))))
-	mux.Handle("/api/", csrf.Handler(h.requireSession(requireAnyRole(api))))
+	mux.Handle("/api/v1/me", h.apiRequest(csrf.Handler(h.requireSession(api))))
+	mux.Handle("/api/", h.apiRequest(csrf.Handler(h.requireSession(requireAnyRole(api)))))
 	mux.Handle(console.Path, console.Handler(h.redirectWithoutSession))
 	return mux
 }
 
-// apiHandler is the generated handler on srv. A request it can't read answers a
-// 400 Problem, and a failure a 500 Problem with the error logged, so no error's
-// text reaches the browser.
+// apiHandler is the generated handler on srv, behind validate on the embedded
+// contract (ADR-030). A request it can't read answers a 400 Problem, and a failure
+// a 500 Problem with the error logged, so no error's text reaches the browser.
 func (h *routes) apiHandler(srv generated.StrictServerInterface) http.Handler {
 	badRequest := func(w http.ResponseWriter, _ *http.Request, _ error) {
-		writeProblem(w, http.StatusBadRequest, "Auro couldn't read this request.")
+		writeProblem(w, http.StatusBadRequest, typeInvalidRequest, "Auro couldn't read this request.")
 	}
 	strict := generated.NewStrictHandlerWithOptions(srv, nil, generated.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: badRequest,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			h.log.Error("api.failed", "path", r.URL.Path, "err", err)
-			writeProblem(w, http.StatusInternalServerError, "Something went wrong in Auro. Try again in a minute.")
+			h.log.Error("api.failed", "request_id", requestIDFrom(r.Context()), "path", r.URL.Path, "err", err)
+			writeProblem(w, http.StatusInternalServerError, typeInternal, "Something went wrong in Auro. Try again in a minute.")
 		},
 	})
-	return generated.HandlerWithOptions(strict, generated.StdHTTPServerOptions{ErrorHandlerFunc: badRequest})
+	checked, err := validate(embeddedContract(), generated.HandlerWithOptions(strict, generated.StdHTTPServerOptions{ErrorHandlerFunc: badRequest}))
+	if err != nil {
+		panic(err)
+	}
+	return checked
+}
+
+// embeddedContract is the contract compiled into the binary. Only a bad build can
+// fail to load or route it, so NewHandler panics rather than return an error, and
+// TestTheEmbeddedContractRoutes loads it on every make check.
+func embeddedContract() *openapi3.T {
+	spec, err := generated.GetSpec()
+	if err != nil {
+		panic("api: the embedded contract doesn't load: " + err.Error())
+	}
+	return spec
 }
 
 // routes holds what the sign-in routes and the session middleware share.
@@ -92,27 +110,7 @@ func newRoutes(cfg Config, svc *auth.Service) *routes {
 	return h
 }
 
-// noStore wraps a handler whose answers are about one person: no cache keeps them,
-// and no Referer carries the URL away.
-func noStore(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		private(w.Header())
-		next.ServeHTTP(w, r)
-	})
-}
-
 func private(h http.Header) {
 	h.Set("Cache-Control", "no-store")
 	h.Set("Referrer-Policy", "no-referrer")
-}
-
-// writeProblem answers the contract's Problem. The body carries status too, because
-// the emitted JSON Schema requires it there.
-func writeProblem(w http.ResponseWriter, status int, title string) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(struct {
-		Status int `json:"status"`
-		generated.Problem
-	}{status, generated.Problem{Title: title}})
 }

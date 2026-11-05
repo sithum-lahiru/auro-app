@@ -3,15 +3,26 @@
  * Do not edit manually.
  * Auro API
  * The Auro API: the one way in for the console, the CLI and the Python
- * services (ADR-014). Operations and models arrive with their own tickets;
- * this file fixes the namespace and the emitters.
+ * services (ADR-014). Every operation is under /api/v1 and follows ADR-030.
+ * Operations and models arrive with their own tickets.
  * OpenAPI spec version: 0.0.0
  */
 
 /**
- * Every refusal and failure. title is plain language a person can read; there is no raw code.
+ * Every refusal and failure (ADR-030). It is the default response of every
+ * operation, so no operation lists its own error codes. title is one plain
+ * sentence a person can read. Nothing in it comes from a request value, a
+ * prompt, a payload or personal information.
  */
 export interface Problem {
+  /** A stable name for code to branch on, such as no-session. Never shown to a person. */
+  type?: string;
+  /**
+     * The HTTP status, repeated in the body.
+     * @minimum 400
+     * @maximum 599
+     */
+  status: number;
   title: string;
   detail?: string;
 }

@@ -1,6 +1,6 @@
 # Registry
 
-The Auro API, sign-in, approvals and the console it serves (ADR-002, ADR-015). Today it signs people in to the console (AURO-71) and serves `/api/me` and `/healthz`. Approvals arrive with their ticket.
+The Auro API, sign-in, approvals and the console it serves (ADR-002, ADR-015). Today it signs people in to the console (AURO-71) and serves `/api/v1/me` and `/healthz`. Approvals arrive with their ticket.
 
 ## Run
 

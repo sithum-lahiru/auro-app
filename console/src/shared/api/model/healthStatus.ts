@@ -3,8 +3,8 @@
  * Do not edit manually.
  * Auro API
  * The Auro API: the one way in for the console, the CLI and the Python
- * services (ADR-014). Operations and models arrive with their own tickets;
- * this file fixes the namespace and the emitters.
+ * services (ADR-014). Every operation is under /api/v1 and follows ADR-030.
+ * Operations and models arrive with their own tickets.
  * OpenAPI spec version: 0.0.0
  */
 

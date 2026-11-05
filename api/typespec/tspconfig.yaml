@@ -12,3 +12,6 @@ options:
   "@typespec/json-schema":
     emitter-output-dir: "{project-root}/../jsonschema"
     file-type: "json"
+linter:
+  extends:
+    - "@typespec/http/all"

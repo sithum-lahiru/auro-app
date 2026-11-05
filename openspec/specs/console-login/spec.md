@@ -1,7 +1,7 @@
 # console-login Specification
 
 ## Purpose
-What console sign-in guarantees (AURO-71, ADR-012, ADR-015, ADR-028): the registry refuses to serve without a complete configuration; a person signs in through one OIDC issuer with the code flow, PKCE, state and nonce, and only a valid ID token makes a session; each sign-in resolves to one principal by issuer and subject; sessions live in Postgres as a hash of the cookie, for 8 hours at most and 1 hour idle, and hold no token; the API answers 401 without a session and 403 without a role, except at `/api/me`; and the logs carry principal IDs and fixed reason codes only.
+What console sign-in guarantees (AURO-71, ADR-012, ADR-015, ADR-028): the registry refuses to serve without a complete configuration; a person signs in through one OIDC issuer with the code flow, PKCE, state and nonce, and only a valid ID token makes a session; each sign-in resolves to one principal by issuer and subject; sessions live in Postgres as a hash of the cookie, for 8 hours at most and 1 hour idle, and hold no token; the API answers 401 without a session and 403 without a role, except at `/api/v1/me`; and the logs carry principal IDs and fixed reason codes only.
 
 ## Requirements
 
@@ -256,7 +256,7 @@ The session SHALL hold only `admin`, `approver` and `auditor`, read from the iss
 #### Scenario: no roles
 
 - **WHEN** the roles claim is absent
-- **THEN** the sign-in succeeds with empty roles, and `/api/me` reports `roles: []`
+- **THEN** the sign-in succeeds with empty roles, and `/api/v1/me` reports `roles: []`
 
 #### Scenario: the claim's name is per issuer
 
@@ -285,17 +285,17 @@ The session cookie SHALL be an opaque random value, the database SHALL hold only
 #### Scenario: absolute expiry
 
 - **WHEN** `expires_at` has passed and the cookie is used
-- **THEN** `/api/me` answers 401
+- **THEN** `/api/v1/me` answers 401
 
 #### Scenario: idle expiry
 
 - **WHEN** `last_seen_at` is over one hour old and the cookie is used
-- **THEN** `/api/me` answers 401
+- **THEN** `/api/v1/me` answers 401
 
 #### Scenario: a retired principal mid-session
 
 - **WHEN** the principal is retired after sign-in
-- **THEN** `/api/me` answers 401 on the next request
+- **THEN** `/api/v1/me` answers 401 on the next request
 
 #### Scenario: last seen is throttled
 
@@ -310,26 +310,26 @@ The session cookie SHALL be an opaque random value, the database SHALL hold only
 #### Scenario: the database fails
 
 - **WHEN** reading the session fails with a database error, such as `SELECT` on `auth.session` revoked from `auro_registry`
-- **THEN** `/api/me` answers 503 with no `Location` header and a JSON body with `status` 503 and a `title`, and the response doesn't clear the cookie
+- **THEN** `/api/v1/me` answers 503 with no `Location` header and an `application/problem+json` body with `type` `unavailable`, `status` 503 and a `title`, and the response doesn't clear the cookie
 
 ### Requirement: Routes refuse what they should
 
-The API SHALL answer 401 without a session and never redirect, a session with no roles SHALL reach nothing under `/api/` except `/api/me`, the shell SHALL need a session, and public routes SHALL stay public.
+The API SHALL answer 401 without a session and never redirect, a session with no roles SHALL reach nothing under `/api/` except `/api/v1/me`, the shell SHALL need a session, and public routes SHALL stay public.
 
 #### Scenario: the API without a session
 
-- **WHEN** `/api/me` or `/api/anything` is requested with no cookie
-- **THEN** the response is 401 with no `Location` header, and a JSON body with `status` 401 and a `title`
+- **WHEN** `/api/v1/me` or `/api/v1/anything` is requested with no cookie
+- **THEN** the response is 401 with no `Location` header, and an `application/problem+json` body with `type` `no-session`, `status` 401 and a `title`
 
 #### Scenario: an unknown API path with a session
 
-- **WHEN** a browser signed in with a role requests `/api/does-not-exist`
-- **THEN** it answers 404, not `index.html`
+- **WHEN** a browser signed in with a role requests `/api/v1/does-not-exist`
+- **THEN** it answers 404 with an `application/problem+json` body with `type` `not-found`, `status` 404 and a `title`, not `index.html`
 
 #### Scenario: the API with no roles
 
-- **WHEN** a browser signed in with empty roles requests `/api/does-not-exist`
-- **THEN** it answers 403 with a JSON body with `status` 403 and a `title`, not 404
+- **WHEN** a browser signed in with empty roles requests `/api/v1/does-not-exist`
+- **THEN** it answers 403 with an `application/problem+json` body with `type` `no-role`, `status` 403 and a `title`, not 404
 
 #### Scenario: the shell with no roles
 
@@ -368,21 +368,21 @@ The API SHALL answer 401 without a session and never redirect, a session with no
 
 #### Scenario: a cross-site write
 
-- **WHEN** a POST to `/auth/logout` or `/api/me` carries `Sec-Fetch-Site: cross-site` and a valid session cookie
-- **THEN** it answers 403, and the session row remains
+- **WHEN** a POST to `/auth/logout` or `/api/v1/me` carries `Sec-Fetch-Site: cross-site` and a valid session cookie
+- **THEN** it answers 403 with an `application/problem+json` body with `type` `cross-origin`, `status` 403 and a `title`, and the session row remains
 
 ### Requirement: The API says who is signed in
 
-`GET /api/me` SHALL return the session's person and roles, and SHALL never be cached.
+`GET /api/v1/me` SHALL return the session's person and roles, and SHALL never be cached.
 
 #### Scenario: signed in
 
-- **WHEN** a person with display name "Maya Chen" and role `admin` requests `/api/me`
+- **WHEN** a person with display name "Maya Chen" and role `admin` requests `/api/v1/me`
 - **THEN** it answers 200 with `{"displayName": "Maya Chen", "roles": ["admin"]}` and `Cache-Control: no-store`
 
 #### Scenario: no name known
 
-- **WHEN** a person who has only ever signed in with no `name` claim requests `/api/me`
+- **WHEN** a person who has only ever signed in with no `name` claim requests `/api/v1/me`
 - **THEN** `displayName` is their subject, and their `registry.principal.display_name` is null
 
 ### Requirement: Sign-out ends both sessions
@@ -392,7 +392,7 @@ The API SHALL answer 401 without a session and never redirect, a session with no
 #### Scenario: signing out
 
 - **WHEN** a signed-in browser posts to `/auth/logout` from the same origin
-- **THEN** the `auth.session` row is gone, the cookie is cleared, and the response is 303 to the issuer's end-session endpoint with `client_id` and `post_logout_redirect_uri`, and the old cookie then gets 401 from `/api/me`
+- **THEN** the `auth.session` row is gone, the cookie is cleared, and the response is 303 to the issuer's end-session endpoint with `client_id` and `post_logout_redirect_uri`, and the old cookie then gets 401 from `/api/v1/me`
 
 #### Scenario: signing out with no session
 
@@ -464,5 +464,5 @@ The console SHALL load only with a known user, send the person to sign in when t
 
 #### Scenario: no roles (unit test)
 
-- **WHEN** `/api/me` reports `roles: []` in a Vitest test with MSW
+- **WHEN** `/api/v1/me` reports `roles: []` in a Vitest test with MSW
 - **THEN** the console shows the denied state with its plain reason

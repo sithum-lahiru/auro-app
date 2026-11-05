@@ -100,8 +100,8 @@ func TestCookiesOnHTTPS(t *testing.T) {
 	if c := cookie(cb, "__Host-auro_session"); c == nil || !c.Secure || c.Path != "/" {
 		t.Errorf("the session cookie is %+v", c)
 	}
-	if resp := b.get("/api/me"); resp.StatusCode != http.StatusOK {
-		t.Errorf("/api/me answered %d with the __Host- cookie", resp.StatusCode)
+	if resp := b.get("/api/v1/me"); resp.StatusCode != http.StatusOK {
+		t.Errorf("/api/v1/me answered %d with the __Host- cookie", resp.StatusCode)
 	}
 }
 

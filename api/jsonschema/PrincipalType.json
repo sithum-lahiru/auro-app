@@ -1,0 +1,12 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PrincipalType.json",
+    "type": "string",
+    "enum": [
+        "person",
+        "app",
+        "agent",
+        "vendor_agent"
+    ],
+    "description": "vocab.principal_type"
+}

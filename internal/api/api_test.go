@@ -120,15 +120,19 @@ func wantProblem(t *testing.T, resp *http.Response, status int) {
 	if resp.StatusCode != status {
 		t.Fatalf("answered %d, want %d", resp.StatusCode, status)
 	}
+	if got := resp.Header.Get("Content-Type"); got != "application/problem+json" {
+		t.Errorf("the %d's Content-Type is %q, want application/problem+json", status, got)
+	}
 	var p struct {
+		Type   string `json:"type"`
 		Status int    `json:"status"`
 		Title  string `json:"title"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&p); err != nil {
 		t.Fatalf("the %d isn't JSON: %v", status, err)
 	}
-	if p.Status != status || p.Title == "" {
-		t.Errorf("the body is %+v, want status %d and a title", p, status)
+	if p.Type == "" || p.Status != status || p.Title == "" {
+		t.Errorf("the body is %+v, want a type, status %d and a title", p, status)
 	}
 	if loc := resp.Header.Get("Location"); loc != "" {
 		t.Errorf("the %d redirects to %q", status, loc)
@@ -142,40 +146,65 @@ func TestTheAPI(t *testing.T) {
 	noRoles.signIn(t)
 
 	t.Run("without a session", func(t *testing.T) {
-		for _, path := range []string{"/api/me", "/api/anything"} {
+		for _, path := range []string{"/api/v1/me", "/api/v1/anything"} {
 			wantProblem(t, f.browser().get(path), http.StatusUnauthorized)
 		}
 	})
 	t.Run("me", func(t *testing.T) {
-		resp := admin.get("/api/me")
-		wantPrivate(t, "/api/me", resp)
+		resp := admin.get("/api/v1/me")
+		wantPrivate(t, "/api/v1/me", resp)
 		if got := strings.TrimSpace(body(t, resp)); got != `{"displayName":"Maya Chen","roles":["admin"]}` {
-			t.Errorf("/api/me answered %d %s", resp.StatusCode, got)
+			t.Errorf("/api/v1/me answered %d %s", resp.StatusCode, got)
 		}
 	})
 	t.Run("me with no roles", func(t *testing.T) {
-		if got := strings.TrimSpace(body(t, noRoles.get("/api/me"))); got != `{"displayName":"Maya Chen","roles":[]}` {
-			t.Errorf("/api/me answered %s", got)
+		if got := strings.TrimSpace(body(t, noRoles.get("/api/v1/me"))); got != `{"displayName":"Maya Chen","roles":[]}` {
+			t.Errorf("/api/v1/me answered %s", got)
 		}
 	})
 	t.Run("an unknown path", func(t *testing.T) {
-		if resp := admin.get("/api/does-not-exist"); resp.StatusCode != http.StatusNotFound {
-			t.Errorf("answered %d, want 404", resp.StatusCode)
-		}
-		wantProblem(t, noRoles.get("/api/does-not-exist"), http.StatusForbidden)
+		wantProblem(t, admin.get("/api/v1/does-not-exist"), http.StatusNotFound)
+		wantProblem(t, admin.get("/api/me"), http.StatusNotFound)
+		wantProblem(t, noRoles.get("/api/v1/does-not-exist"), http.StatusForbidden)
 	})
 	t.Run("a write to me", func(t *testing.T) {
-		if resp := admin.post("/api/me"); resp.StatusCode != http.StatusMethodNotAllowed {
-			t.Errorf("answered %d, want 405", resp.StatusCode)
+		resp := admin.post("/api/v1/me")
+		if got := resp.Header.Get("Allow"); got != "GET" {
+			t.Errorf("Allow is %q, want GET", got)
+		}
+		wantProblem(t, resp, http.StatusMethodNotAllowed)
+	})
+	t.Run("a request id and one log line", func(t *testing.T) {
+		resp := admin.do(http.MethodGet, "/api/v1/anything?tenant=northwind-housing", http.Header{"X-Request-Id": {"northwind-supplied-id"}})
+		wantPrivate(t, "a 404", resp)
+		id := resp.Header.Get("X-Request-Id")
+		if id == "" || id == "northwind-supplied-id" {
+			t.Fatalf("X-Request-Id is %q", id)
+		}
+		var lines []map[string]any
+		for _, e := range f.events(t, "api.request") {
+			if e["request_id"] == id {
+				lines = append(lines, e)
+			}
+		}
+		if len(lines) != 1 {
+			t.Fatalf("%d api.request lines for %s, want 1", len(lines), id)
+		}
+		e := lines[0]
+		if e["method"] != "GET" || e["path"] != "/api/v1/anything" || e["status"] != float64(http.StatusNotFound) || e["principal_id"] == nil {
+			t.Errorf("the line is %v", e)
+		}
+		if strings.Contains(f.logs.String(), "northwind-housing") || strings.Contains(f.logs.String(), "northwind-supplied-id") {
+			t.Error("the log holds the query string or the client's request id")
 		}
 	})
 	t.Run("a cross-site write", func(t *testing.T) {
-		resp := admin.do(http.MethodPost, "/api/me", http.Header{"Sec-Fetch-Site": {"cross-site"}})
+		resp := admin.do(http.MethodPost, "/api/v1/me", http.Header{"Sec-Fetch-Site": {"cross-site"}})
 		wantProblem(t, resp, http.StatusForbidden)
 	})
 	t.Run("the database fails", func(t *testing.T) {
 		f.store.Fail(errors.New("permission denied for table session"))
-		resp := admin.get("/api/me")
+		resp := admin.get("/api/v1/me")
 		f.store.Fail(nil)
 		wantProblem(t, resp, http.StatusServiceUnavailable)
 		if len(resp.Cookies()) != 0 {
@@ -184,8 +213,8 @@ func TestTheAPI(t *testing.T) {
 		if got := f.events(t, "api.session_failed"); len(got) != 1 || got[0]["err"] == nil {
 			t.Errorf("api.session_failed lines: %v", got)
 		}
-		if resp := admin.get("/api/me"); resp.StatusCode != http.StatusOK {
-			t.Errorf("afterwards /api/me answered %d", resp.StatusCode)
+		if resp := admin.get("/api/v1/me"); resp.StatusCode != http.StatusOK {
+			t.Errorf("afterwards /api/v1/me answered %d", resp.StatusCode)
 		}
 	})
 }

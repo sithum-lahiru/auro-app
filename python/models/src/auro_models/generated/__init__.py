@@ -3,7 +3,38 @@
 
 from __future__ import annotations
 from enum import StrEnum
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, RootModel, conint
+from uuid import UUID
+
+
+class Action(StrEnum):
+    invoke = "invoke"
+    read = "read"
+    write = "write"
+    call = "call"
+    export = "export"
+
+
+class DataClass(StrEnum):
+    phi = "phi"
+    pii = "pii"
+    pci = "pci"
+    internal = "internal"
+    public = "public"
+
+
+class Effect(StrEnum):
+    allow = "allow"
+    deny = "deny"
+    require_approval = "require_approval"
+    route = "route"
+    redact = "redact"
+
+
+class EntryPoint(StrEnum):
+    gateway = "gateway"
+    hook = "hook"
+    connect = "connect"
 
 
 class Status(StrEnum):
@@ -16,15 +47,58 @@ class Health(BaseModel):
     version: str
 
 
+class Identification(StrEnum):
+    signed = "signed"
+    asserted = "asserted"
+    observed = "observed"
+
+
+class ObjectSource(StrEnum):
+    declared = "declared"
+    observed = "observed"
+    seeded = "seeded"
+
+
+class PrincipalType(StrEnum):
+    person = "person"
+    app = "app"
+    agent = "agent"
+    vendor_agent = "vendor_agent"
+
+
 class Problem(BaseModel):
+    type: str | None = Field(
+        None,
+        description="A stable name for code to branch on, such as no-session. Never shown to a person.",
+    )
+    status: conint(ge=400, le=599) = Field(
+        ..., description="The HTTP status, repeated in the body."
+    )
     title: str
     detail: str | None = None
+
+
+class ResourceType(StrEnum):
+    model = "model"
+    data_source = "data_source"
+    tool = "tool"
+    system = "system"
+
+
+class Result(StrEnum):
+    allow = "allow"
+    deny = "deny"
+    pending = "pending"
 
 
 class Role(StrEnum):
     admin = "admin"
     approver = "approver"
     auditor = "auditor"
+
+
+class Uuid(RootModel[UUID]):
+    root: UUID = Field(..., description="An Auro id: a UUIDv7 made in Go (docs/data-model.md).")
 
 
 class Me(BaseModel):

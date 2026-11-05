@@ -2,8 +2,10 @@
 # Everything else needs one approval from someone who isn't the author.
 # Add the approvals package here once it exists.
 
+/api/                             @mthahzan
 /cmd/authorizer/                  @mthahzan
 /cmd/hooks/                       @mthahzan
+/internal/api/                    @mthahzan
 /internal/decisionlog/            @mthahzan
 /internal/identity/               @mthahzan
 /internal/policy/                 @mthahzan

@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 // The console renders only for a signed-in person, and the dev server has no
-// Go server behind it here, so /api/me is answered in the browser.
+// Go server behind it here, so /api/v1/me is answered in the browser.
 test.beforeEach(async ({ page }) => {
-  await page.route("**/api/me", (route) =>
+  await page.route("**/api/v1/me", (route) =>
     route.fulfill({ json: { displayName: "Maya Chen", roles: ["admin"] } }),
   );
 });
@@ -17,8 +17,12 @@ test("the console loads at /", async ({ page }) => {
 });
 
 test("without a session, the console sends the browser to sign in and back", async ({ page }) => {
-  await page.route("**/api/me", (route) =>
-    route.fulfill({ status: 401, json: { status: 401, title: "Sign in to use Auro." } }),
+  await page.route("**/api/v1/me", (route) =>
+    route.fulfill({
+      status: 401,
+      contentType: "application/problem+json",
+      body: JSON.stringify({ type: "no-session", status: 401, title: "Sign in to use Auro." }),
+    }),
   );
   await page.route("**/auth/login?*", (route) =>
     route.fulfill({ contentType: "text/html", body: "<h1>The issuer</h1>" }),

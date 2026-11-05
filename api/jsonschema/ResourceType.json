@@ -1,0 +1,12 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ResourceType.json",
+    "type": "string",
+    "enum": [
+        "model",
+        "data_source",
+        "tool",
+        "system"
+    ],
+    "description": "vocab.resource_type. `model` is a TypeSpec keyword, so it is escaped."
+}

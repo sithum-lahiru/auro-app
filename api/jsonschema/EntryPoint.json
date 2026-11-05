@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "EntryPoint.json",
+    "type": "string",
+    "enum": [
+        "gateway",
+        "hook",
+        "connect"
+    ],
+    "description": "vocab.entry_point"
+}

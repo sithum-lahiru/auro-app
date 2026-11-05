@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "Result.json",
+    "type": "string",
+    "enum": [
+        "allow",
+        "deny",
+        "pending"
+    ],
+    "description": "vocab.result"
+}

@@ -27,6 +27,7 @@ Packages are organised by area, not by layer. There are no `controllers/`, `serv
 - **Background work goes through `internal/jobs`.** A queue never sits between a request and its answer.
 - **Default to deny.** On the request path, an error or a missing rule never becomes an allow unless a named failure rule says so.
 - **Logs use `slog` and carry no content.** No prompts, payloads, tokens or personal information.
+- **The API follows ADR-030.** Every error is a Problem with a type, from `writeProblem`, or from `problem` in a handler's own default response. A handler never clamps a value, because `validate` has already refused what the contract refuses.
 
 ## The hook
 

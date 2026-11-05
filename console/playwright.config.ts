@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // Page-layer tests (ADR-017). `make e2e` runs the smoke project against the Vite
-// dev server, with /api/me stubbed; the self-hosted runner has no browser
+// dev server, with /api/v1/me stubbed; the self-hosted runner has no browser
 // libraries, so they stay outside `make check` until it does. `make e2e-sign-in`
 // runs the sign-in project on the local stack's real Keycloak, once per origin:
 // AURO_E2E_ORIGIN picks it, and the registry's AURO_PUBLIC_URL must match.

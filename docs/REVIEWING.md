@@ -54,6 +54,10 @@ A point with neither is a question, or it's dropped. Say which gates you ran, at
 ### Contract and generated code
 - An API change starts in TypeSpec, and nothing generated is edited by hand.
 - Interfaces match what the plan says, exactly.
+- Operations follow ADR-030. Each returns `| ProblemResponse` and lists no error code of its own, and a list is a `Page` with `...PageParams`.
+- Nothing clamps a value the contract refuses. It's a 400.
+- A Problem's title and detail hold no request value, prompt, payload or personal information.
+- A new enum value matches a `vocab.*` migration.
 
 ### Request path
 - Default to deny: an error, timeout or missing rule never becomes an allow unless a named failure rule says so.

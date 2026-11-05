@@ -3,8 +3,8 @@
  * Do not edit manually.
  * Auro API
  * The Auro API: the one way in for the console, the CLI and the Python
- * services (ADR-014). Operations and models arrive with their own tickets;
- * this file fixes the namespace and the emitters.
+ * services (ADR-014). Every operation is under /api/v1 and follows ADR-030.
+ * Operations and models arrive with their own tickets.
  * OpenAPI spec version: 0.0.0
  */
 import {
@@ -27,6 +27,16 @@ import type {
   Problem
 } from '../model';
 
+export type HTTPStatusCode1xx = 100 | 101 | 102 | 103;
+export type HTTPStatusCode2xx = 200 | 201 | 202 | 203 | 204 | 205 | 206 | 207;
+export type HTTPStatusCode3xx = 300 | 301 | 302 | 303 | 304 | 305 | 307 | 308;
+export type HTTPStatusCode4xx = 400 | 401 | 402 | 403 | 404 | 405 | 406 | 407 | 408 | 409 | 410 | 411 | 412 | 413 | 414 | 415 | 416 | 417 | 418 | 419 | 420 | 421 | 422 | 423 | 424 | 426 | 428 | 429 | 431 | 451;
+export type HTTPStatusCode5xx = 500 | 501 | 502 | 503 | 504 | 505 | 507 | 511;
+export type HTTPStatusCodes = HTTPStatusCode1xx | HTTPStatusCode2xx | HTTPStatusCode3xx | HTTPStatusCode4xx | HTTPStatusCode5xx;
+
+
+
+
 const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKey: K } => {
   const result = { queryKey } as T & { queryKey: K };
   for (const key of Object.keys(query)) {
@@ -47,45 +57,15 @@ export type getMeResponse200 = {
   status: 200
 }
 
-export type getMeResponse400 = {
+export type getMeResponseDefault = {
   data: Problem
-  status: 400
-}
-
-export type getMeResponse401 = {
-  data: Problem
-  status: 401
-}
-
-export type getMeResponse403 = {
-  data: Problem
-  status: 403
-}
-
-export type getMeResponse404 = {
-  data: Problem
-  status: 404
-}
-
-export type getMeResponse409 = {
-  data: Problem
-  status: 409
-}
-
-export type getMeResponse500 = {
-  data: Problem
-  status: 500
-}
-
-export type getMeResponse503 = {
-  data: Problem
-  status: 503
+  status: Exclude<HTTPStatusCodes, 200>
 }
 
 export type getMeResponseSuccess = (getMeResponse200) & {
   headers: Headers;
 };
-export type getMeResponseError = (getMeResponse400 | getMeResponse401 | getMeResponse403 | getMeResponse404 | getMeResponse409 | getMeResponse500 | getMeResponse503) & {
+export type getMeResponseError = (getMeResponseDefault) & {
   headers: Headers;
 };
 
@@ -94,7 +74,7 @@ export const getGetMeUrl = () => {
 
 
 
-  return `/api/me`
+  return `/api/v1/me`
 }
 
 /**
@@ -131,7 +111,7 @@ export const getMe = async ( options?: RequestInit): Promise<getMeResponseSucces
 
 export const getGetMeQueryKey = () => {
     return [
-    `/api/me`
+    `/api/v1/me`
     ] as const;
     }
 

@@ -10,6 +10,7 @@ Run commands from the repo root through `make`, or use `yarn` here for console-o
 - **The browser never holds a token.** The Go server handles login. Never add auth logic here, and never store a token in the browser.
 - **The console never enforces permissions.** It hides what a role can't do, and the Go API refuses it.
 - **Types come from the contract.** Never redeclare a generated type, and never edit `shared/api/`.
+- **Lists and errors follow ADR-030.** A list uses its operation's generated `use<Op>Infinite` hook, with `nextCursor` as the next page. A Section reads a failure through `shared/services/api-error.ts`, and shows the Problem's `title`.
 
 ## Layers
 
@@ -32,8 +33,8 @@ Ask: if I sent this URL to a colleague, should they see the same thing? If yes, 
 
 | State | Where it lives |
 |---|---|
-| Filters, search text, sort, page, tab, selected item, open panel | URL search params, owned by the Page |
-| Server data, and the current user from `/api/me` | TanStack Query |
+| Filters, search text, sort, tab, selected item, open panel | URL search params, owned by the Page. The cursor stays out, so a reload starts at the first page |
+| Server data, and the current user from `/api/v1/me` | TanStack Query |
 | Open dropdown, unsaved form text, toast | Local component or Container state |
 
 - There is no global client store.

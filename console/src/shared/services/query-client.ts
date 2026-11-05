@@ -1,13 +1,6 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
+import { statusOf } from "./api-error";
 import { signIn } from "./sign-in";
-
-/** The HTTP status the generated client puts on what it throws, if any. */
-function statusOf(error: unknown): number | undefined {
-  if (typeof error === "object" && error !== null && "status" in error) {
-    return typeof error.status === "number" ? error.status : undefined;
-  }
-  return undefined;
-}
 
 /** Whether a request failed because the session ended: the API answered 401. */
 export function isSessionEnded(error: unknown) {

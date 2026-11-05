@@ -3,13 +3,23 @@
  * Do not edit manually.
  * Auro API
  * The Auro API: the one way in for the console, the CLI and the Python
- * services (ADR-014). Operations and models arrive with their own tickets;
- * this file fixes the namespace and the emitters.
+ * services (ADR-014). Every operation is under /api/v1 and follows ADR-030.
+ * Operations and models arrive with their own tickets.
  * OpenAPI spec version: 0.0.0
  */
 
+export * from './action.ts';
+export * from './dataClass.ts';
+export * from './effect.ts';
+export * from './entryPoint.ts';
 export * from './health.ts';
 export * from './healthStatus.ts';
+export * from './identification.ts';
 export * from './me.ts';
+export * from './objectSource.ts';
+export * from './principalType.ts';
 export * from './problem.ts';
+export * from './resourceType.ts';
+export * from './result.ts';
 export * from './role.ts';
+export * from './uuid.ts';

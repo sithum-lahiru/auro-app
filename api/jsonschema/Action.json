@@ -1,0 +1,13 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "Action.json",
+    "type": "string",
+    "enum": [
+        "invoke",
+        "read",
+        "write",
+        "call",
+        "export"
+    ],
+    "description": "vocab.action"
+}

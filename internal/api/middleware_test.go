@@ -11,7 +11,7 @@ import (
 )
 
 func TestSessionCaller(t *testing.T) {
-	r := httptest.NewRequest("GET", "/api/me", nil)
+	r := httptest.NewRequest("GET", "/api/v1/me", nil)
 	if _, _, ok := SessionCaller(r); ok {
 		t.Error("a request with no session has a caller")
 	}

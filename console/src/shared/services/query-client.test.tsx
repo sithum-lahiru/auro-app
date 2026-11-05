@@ -23,7 +23,7 @@ const problem = (status: number) =>
 
 describe("createQueryClient", () => {
   it("sends the browser to sign in when a query answers 401", async () => {
-    server.use(http.get("*/api/me", () => problem(401)));
+    server.use(http.get("*/api/v1/me", () => problem(401)));
     const client = createQueryClient();
 
     await expect(client.fetchQuery(meQueryOptions())).rejects.toSatisfy(isSessionEnded);
@@ -31,7 +31,7 @@ describe("createQueryClient", () => {
   });
 
   it("leaves other failures where they are", async () => {
-    server.use(http.get("*/api/me", () => problem(403)));
+    server.use(http.get("*/api/v1/me", () => problem(403)));
     const client = createQueryClient();
 
     await expect(client.fetchQuery(meQueryOptions())).rejects.toBeInstanceOf(Error);
