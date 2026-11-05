@@ -19,13 +19,13 @@ The Authorizer, registry, hook endpoint and CLI are written in Go, as four binar
 | Hook to Authorizer | Our own `.proto`, built with `buf` |
 | Database | `pgx`, `sqlc` and `goose`, with timestamp-named migrations |
 | Sign-in | `golang.org/x/oauth2` and `go-oidc`, with sessions in Postgres |
-| Relationships | The OpenFGA Go SDK |
+| Policy rules | `cedar-go`, in process (ADR-029) |
 | Logging | `slog` |
 | CLI | `cobra`, released with GoReleaser |
 | Lint | `golangci-lint` |
 | Tests | Standard `testing`, plus testcontainers |
 
-The policy engine is decided in a separate ADR.
+ADR-029 chose Cedar for policy rules. Relationships, such as group membership and an agent's owner, are Cedar entities loaded from the registry, so there's no separate relationship store. The OpenFGA Go SDK was listed here for relationships until 5 Nov 2026.
 
 ### Migrations
 

@@ -4,7 +4,7 @@ Draft for team review, 31 October 2026, revised 2 November with the walkthroughs
 
 This note describes the Postgres database the Go services own: what is in it, who writes each part, and the rules every migration follows. The decisions behind it were made on 31 October and will be recorded in an ADR; until then this note is the record. AURO-67 turns it into migrations, its `contract.sql` is the exact DDL, and the API contracts in TypeSpec follow these shapes. The tables below are pseudo-DDL for reading: where they differ from the contract, the contract is right.
 
-It does not describe the policy engine's own store, Langfuse's database, or what goes into object storage. See "What is not here".
+It does not describe the policy engine's working set, Langfuse's database, or what goes into object storage. See "What is not here".
 
 ## Principles
 
@@ -14,7 +14,7 @@ It does not describe the policy engine's own store, Langfuse's database, or what
 4. **Identifiers are UUIDv7, generated in Go.** Postgres 16 has no native generator. Declared objects also carry a `key`, the slug from the repo, so people and YAML can refer to them. Decisions reference the UUID, so a rename never breaks history.
 5. **The apply record is the version.** Each `auro apply` writes one row with the commit it applied, who ran it and when. Every decision carries that row's id. A policy's own version number and its Auro library base version are labels shown in the console, not something the log relies on.
 6. **One decision log, append-only, metadata only.** Every entry point writes the same row shape (ADR-009, ADR-021, ADR-022). Nothing updates or deletes a row. A later correction is a new row that names the row it supersedes. The table is partitioned by month from the first migration.
-7. **The engine's store is derived.** Whichever engine A-007 picks, its working set is generated from the registry at apply and can be rebuilt from it. Nothing treats it as the truth.
+7. **The engine's working set is derived.** Cedar's policies and entities (ADR-029) are generated from the registry at apply and can be rebuilt from it. Nothing treats them as the truth.
 8. **Vendors stay in adapters (ADR-009).** No core table has a column named for a vendor. Vendor identifiers live in three places only: identity rows, the label catalogue, and `refs` JSON on decisions, interactions and notifications.
 9. **No tenant column (ADR-011).** One deployment per client.
 10. **One schema per area, one database role per service.** The ownership rules in the `CLAUDE.md` files become grants the database enforces.
@@ -547,7 +547,7 @@ The list is a select on the log that shows the last row of each chain. A pack is
 
 ## What is not here
 
-- **The engine's store.** OpenFGA keeps its own database; Cedar would hold compiled policies in memory. Either is rebuilt from `registry` at apply.
+- **The engine's working set.** Cedar's compiled policies and entities live in each Authorizer's memory (ADR-029), rebuilt from `registry` at apply.
 - **Langfuse.** Traces live in Langfuse's own database and are linked by `trace_id`.
 - **Object storage.** Evidence files, access review snapshots and the nightly log archive. Only their keys and hashes are in Postgres.
 - **The policy YAML and its tests.** They live in the client's repo. The registry holds the result of applying them, not the files.
@@ -556,7 +556,7 @@ The list is a select on the log that shows the last row of each chain. A pack is
 
 ## Open points
 
-- **A-007** decides how `registry` is projected into the engine, not what the tables are.
+- **The projection into Cedar.** ADR-029 chose the engine. How `registry` becomes Cedar policies and entities is left to the planned ADR on writing policies in YAML.
 - **The Connect join** stays `unverified` until the thread and message ids are seen to line up on the demo tenant.
 - **Hook fixtures** captured in Sprint 0 settle what goes into `refs` and `findings` for hook rows.
 - **Behaviour when Auro is down** (planned ADR) settles when `failure` is true and what `reason` says.

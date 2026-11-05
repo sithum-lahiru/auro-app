@@ -25,7 +25,7 @@ The Authorizer evaluates policy rules with Cedar, using cedar-go in process. Thi
 - **The schema guards the rules.** Policies and entities are validated against a Cedar schema at load and in CI. A rule that matches no `auro test-policy` case also fails CI.
 - **Decisions name their rule.** The IDs of the deciding policies go in the decision record's rule field (ADR-022).
 
-This ADR doesn't decide whether OpenFGA stays for relationships (ADR-004).
+Relationships, such as group membership and an agent's owner, are Cedar entities too, so Auro has no separate relationship store (ADR-004).
 
 ## Rationale
 

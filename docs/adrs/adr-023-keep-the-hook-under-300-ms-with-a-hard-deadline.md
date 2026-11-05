@@ -27,5 +27,4 @@ Microsoft waits under one second, including network and TLS, and then applies th
 
 - Policy must be in memory, so every replica has to pick up changes (ADR-027).
 - The hook can't do slow checks, such as large attachment analysis, without a size cap.
-- OpenFGA is database-backed, so relationship checks on this path are measured in A-007.
 - The DNS move on Thu 26 Nov is a planned step, and it leaves one day before the first rehearsal.

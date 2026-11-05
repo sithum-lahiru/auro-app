@@ -242,7 +242,7 @@ def flow_apply():
                     ("registry.policy_rule / policy_scope / group_mapping / label_mapping",
                      ["rebuilt from the YAML"])],
             header="one transaction: a failed apply changes nothing")
-    f.selfstep("reg", "project the registry into the engine's\nworking set (the mechanism is A-007)")
+    f.selfstep("reg", "project the registry into Cedar's\npolicies and entities (ADR-029)")
     f.msg("reg", "authz", "reload {apply_id}")
     f.write("authz", [("registry.*", ["read into memory: principals, identities,", "groups, resources, models, approvals,",
                                       "rules, policies, scopes, label mappings"])], op="select")

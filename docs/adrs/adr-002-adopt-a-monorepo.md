@@ -19,12 +19,12 @@ auro/
   .github/     workflows/ CODEOWNERS
   api/         typespec/ plus generated openapi/ and jsonschema/, committed
   cmd/         authorizer/ registry/ hooks/ auro/
-  config/      agentgateway/ keycloak/ openfga/ otel/
+  config/      agentgateway/ keycloak/ otel/
   console/     Vite React app, embedded in the registry binary
   demo/        northwind/
   deploy/      compose/ keycloak/ helm/ tofu/
   docs/        adrs/ pack/
-  internal/    decisionlog/ fga/ identity/ jobs/ policy/ telemetry/
+  internal/    decisionlog/ identity/ jobs/ policy/ telemetry/
   openspec/    specs/ changes/
   packs/       privacy-act-starter/ template/
   proto/       hook to Authorizer contract
@@ -44,7 +44,7 @@ auro/
 ### What stays outside
 
 - Client repositories, described in ADR-003.
-- Adopted components such as agentgateway and OpenFGA. We consume them as pinned images, and their config lives in `config/`.
+- Adopted components such as agentgateway and Keycloak. We consume them as pinned images, and their config lives in `config/`.
 - Git submodules: we use none.
 
 ## Overrides

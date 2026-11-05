@@ -94,8 +94,9 @@ VALUES
   ('5eed0600-0000-4000-8000-000000000002', 'microsoft', 'northwind-tenant', 'label-general', 'internal'),
   ('5eed0600-0000-4000-8000-000000000003', 'microsoft', 'northwind-tenant', 'label-applicant-confidential', 'pii');
 
--- The Privacy Act starter, one rule per scene. The engine and its syntax are still
--- open (A-007), so the conditions are placeholders in the shape the repo will hold.
+-- The Privacy Act starter, one rule per scene. The engine is Cedar (ADR-029), but the
+-- YAML syntax is still open, so the conditions are placeholders in the shape the repo
+-- will hold.
 INSERT INTO registry.rule (id, key, origin, action, effect, condition, description, content_hash, status, created_at, updated_at)
 SELECT id::uuid, key, 'auro_default', action::vocab.action, effect::vocab.effect, condition, description,
        encode(sha256(convert_to(condition, 'UTF8')), 'hex'), 'active', now(), now()

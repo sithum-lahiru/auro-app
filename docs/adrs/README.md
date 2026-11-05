@@ -35,6 +35,7 @@ The rules for these records are in [ADR-000](adr-000-record-architecture-decisio
 | [026](adr-026-put-the-policy-test-runner-in-the-go-cli.md) | Put the Policy Test Runner in the Go CLI | None | D-005 |
 | [027](adr-027-use-postgres-for-background-jobs.md) | Use Postgres for Background Jobs | None | None |
 | [028](adr-028-go-package-architecture-pattern.md) | Go Package Architecture Pattern | None | None |
+| [029](adr-029-use-cedar-for-policy-rules.md) | Use Cedar for Policy Rules | Pack ADRs 01, 09 | None |
 | [030](adr-030-http-api-conventions.md) | HTTP API Conventions | None | None |
 
 ## Planned
@@ -43,9 +44,8 @@ These are in planned order. Each number is taken when its pull request opens.
 
 **Waiting on Sprint 0 results:**
 
-1. Policy Engine (A-007)
-2. Write Policies in YAML, Compiled to the Engine (A-007)
-3. Behaviour When Auro Is Down (product owner's call, hook stall test)
+1. Write Policies in YAML, Compiled to Cedar (A-007)
+2. Behaviour When Auro Is Down (product owner's call, hook stall test)
 
 **Later, by 30 Nov:** agent identity, how default policies ship, open source vs ours, labels consumed but never produced, whether we check model responses.
 
@@ -57,7 +57,7 @@ Pack numbers are not our numbers. This table shows where each one is answered.
 
 | Pack ADR | Decision | Where it's answered |
 |---|---|---|
-| 01 | Policy engine | Planned: Policy Engine |
+| 01 | Policy engine | [ADR-029](adr-029-use-cedar-for-policy-rules.md) |
 | 02 | First cloud | Superseded by pack ADR 08, see [ADR-010](adr-010-run-on-azure-first.md) |
 | 03 | Decision log store | [ADR-021](adr-021-store-the-decision-log-in-append-only-postgres.md) |
 | 04 | Approval mechanism | [ADR-024](adr-024-use-retry-with-an-approval-token.md) |
@@ -65,12 +65,12 @@ Pack numbers are not our numbers. This table shows where each one is answered.
 | 06 | Microsoft access | [ADR-013](adr-013-use-one-set-of-entra-apps-per-client.md) (overrides) |
 | 07 | Proxy fallback | [ADR-018](adr-018-adopt-agentgateway-with-a-fallback.md) |
 | 08 | First cloud | [ADR-010](adr-010-run-on-azure-first.md) |
-| 09 | Policy engine, revisited | Planned: Policy Engine |
+| 09 | Policy engine, revisited | [ADR-029](adr-029-use-cedar-for-policy-rules.md) |
 | 10 | What the decision log stores | [ADR-022](adr-022-store-metadata-not-content-in-the-decision-log.md) (extends) |
 | 11 | Behaviour when Auro is down | Planned: Behaviour When Auro Is Down |
 | 12 | Hook latency budget | [ADR-023](adr-023-keep-the-hook-under-300-ms-with-a-hard-deadline.md) (extends) |
 | 13 | Model provider keys | [ADR-020](adr-020-use-keyless-access-for-azure-models.md) (overrides) |
-| 14 | How policies are written | Planned: Write Policies in YAML, Compiled to the Engine |
+| 14 | How policies are written | Planned: Write Policies in YAML, Compiled to Cedar |
 | 15 | How default policies ship | Later, by 30 Nov |
 | 16 | Identity for agents | Later, by 30 Nov |
 | 17 | Tenancy | [ADR-011](adr-011-run-one-deployment-per-client.md) |
