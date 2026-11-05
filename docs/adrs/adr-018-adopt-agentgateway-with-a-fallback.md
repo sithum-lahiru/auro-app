@@ -14,9 +14,17 @@ agentgateway is the single door for our own agents' model and MCP traffic. This 
 
 - We use it as configuration only, pinned by digest.
 - It calls the Authorizer through `ext_authz` on every request, forwarding the request body so the Authorizer can read the model and tool.
+- MCP tool filtering and tool-call decisions go through its ExtMcp processor.
 - **Fallback:** if agentgateway blocks us, we use LiteLLM for model routes plus a thin Go MCP proxy.
 
-The test on Thu 5 Nov, Chat Completions and the Responses API through its Azure provider, decides whether the fallback is needed.
+The test on Thu 5 Nov 2026 kept agentgateway. [Spike AURO-7](https://github.com/Type-B-Digital/auro/tree/AURO-7/mthahzan/Gateway-Spike/spikes/gateway) ran v1.7.0 against ten checks, and it passed every check that would have triggered the fallback:
+
+- The Authorizer receives the body.
+- Its deny reason and approval ID reach the client.
+- The gateway fails closed when the Authorizer is down, slow or erroring.
+- Verified JWT claims reach the Authorizer.
+
+MCP filtering, streaming, routing chosen by the Authorizer, body redaction and tracing without prompt text passed too. The `ext_authz` hop added under 0.4 ms at p95. Azure's request shape is right for Chat Completions and the Responses API. The keyless call to Canada East runs once that resource exists.
 
 ## Rationale
 
@@ -24,9 +32,11 @@ The gateway is plumbing, and adopting it lets us spend the demo's time on the de
 
 ## Consequences
 
-- We depend on a young, fast-moving project, so upgrades need testing.
-- We can't change its behaviour, only configure it.
-- Its Responses API support through Azure is still untested.
+- We depend on a young, fast-moving project, so upgrades need testing. The spike's checks are the start of that test.
+- We can't change its behaviour, only configure it. Several defaults are unsafe for us, so B-001's config sets them explicitly: JWT mode, body limits, the failure mode, the session key and auth on any overridden host. The spike's README lists them.
+- Neither Azure API has run against Azure yet.
+- When ExtMcp rejects a tool call, the agent gets a tool result holding only the reason, so a pending call's approval ID travels in the reason text.
+- Two open agentgateway issues limit ExtMcp: error responses and server-initiated messages skip it ([#4245](https://github.com/agentgateway/agentgateway/issues/4245)), and fan-out can reach denied targets ([#3586](https://github.com/agentgateway/agentgateway/issues/3586)). We keep one MCP target per route.
 - LiteLLM's PyPI package was compromised in March 2026, so the fallback would need the same pinning (ADR-006).
 
 ## Alternatives Considered
