@@ -23,7 +23,7 @@ Auro's own identity is plain OIDC. Entra is one configured issuer, not a depende
 | Laptops, CI and DAE | Keycloak |
 | The demo | Entra |
 
-The auth code is tested against Keycloak, Authentik and Entra. Entra sign-in is tested from a laptop against the demo tenant by Fri 13 Nov, so it isn't first exercised on UAT.
+The auth code is tested against Keycloak, Authentik and Entra. Entra sign-in was tested from a laptop against the demo tenant on Fri 6 Nov 2026, ahead of the Fri 13 Nov deadline, so it isn't first exercised on UAT. The registry signed a person in through the demo tenant's console app (ADR-013). It read their `oid` as the subject, their name from `name` and their role from the app's roles, and it created an observed principal on the first sign-in. The [registry's README](../../cmd/registry/README.md#sign-in-with-entra) has the steps to repeat it.
 
 On DAE, the hook, Connect and Teams still report Entra IDs. `demo/northwind/` seeds links between those and the Keycloak identities.
 
@@ -40,7 +40,8 @@ If Entra were the only provider we tested, Microsoft-only details would spread i
 ## Consequences
 
 - Adding a provider is one config block.
-- DAE and the demo differ, so Entra needs its own test before the freeze.
+- DAE and the demo differ. Entra's laptop test passed, but DAE still runs Keycloak, so an Entra-only problem shows up on a laptop or UAT, not on DAE.
+- The Northwind seed doesn't link Entra IDs yet, and its group mappings name only the Keycloak issuer. Until it does, an Entra sign-in becomes a new principal with roles but no groups.
 - Keycloak is one more container in the dev stack.
 - A-005 must add Keycloak, which the ticket doesn't list.
 

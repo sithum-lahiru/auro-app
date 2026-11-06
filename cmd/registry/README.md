@@ -35,6 +35,20 @@ The registry reads these only when serving, and stops at start-up, naming the va
 
 To sign in through the console's dev server instead, run `make run-registry AURO_PUBLIC_URL=http://127.0.0.1:5173`, or set it in `.env`, and open the [console](../../console/README.md) on 5173.
 
+## Sign in with Entra
+
+This is ADR-012's laptop test against the demo tenant. It needs the tenant's Auro console app, with `http://127.0.0.1:8080/auth/callback` as a redirect URI and a short-lived client secret, deleted afterwards (ADR-013).
+
+1. Copy the `entra` block from [issuers.example.yaml](../../config/identity/issuers.example.yaml) into a file outside the repo, because it names a real tenant. Set `login: entra`, the tenant and client IDs, and `credential: { kind: secret, env: ENTRA_AURO_CLIENT_SECRET }`.
+2. `make run-registry` passes on only the Keycloak values, so run the binary directly. Take `DATABASE_URL` from `.env`, and paste the secret at the silent prompt so it stays out of shell history:
+
+   ```bash
+   read -s ENTRA_AURO_CLIENT_SECRET && export ENTRA_AURO_CLIENT_SECRET
+   AURO_ISSUERS_FILE=<the file> AURO_PUBLIC_URL=http://127.0.0.1:8080 DATABASE_URL=<from .env> go run ./cmd/registry
+   ```
+
+3. Opening `http://127.0.0.1:8080/` goes to Microsoft's sign-in, and the console shows the person's name and app role.
+
 ## Migrate
 
 `registry -migrate` runs the pending database migrations and exits. It reads only `AURO_MIGRATE_DATABASE_URL`, a login that holds `auro_migrate`, and it runs before anything else reads configuration. The image has no shell, so this is how the one-shot `migrate` service runs migrations on DAE.
