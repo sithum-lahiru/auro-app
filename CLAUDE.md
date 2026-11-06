@@ -28,7 +28,7 @@ The ADRs in [docs/adrs/](docs/adrs/README.md) are the record of what was decided
 | `make fmt` | Format every language |
 | `make generate` | Regenerate everything from TypeSpec and `.proto` |
 | `make images` | Build the seven images locally, never pushed |
-| `make down` | Stop the local stack; `VOLUMES=1` drops the database too |
+| `make down` | Stop the local stack, Langfuse included; `VOLUMES=1` also drops the database, the models and Langfuse's traces |
 | `make e2e` | Playwright smoke tests against the Vite dev server, local only |
 | `make db-migrate` | Run pending migrations against the local database |
 | `make db-reset` | Rebuild the local database from migrations and seed data |

@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://agentgateway.dev/schema/config
+# agentgateway for the local stack (ADR-018): configuration only, never a fork.
+# One OpenAI-compatible route on port 4000 to Ollama (ADR-019). There's no key,
+# JWT or ext_authz yet; D-001 adds the Authorizer.
+config:
+  # Compose mounts this file read-only, and the admin UI must not try to save
+  # changes to it, so what runs is what's in git.
+  storage:
+    mode: readOnly
+
+gateways:
+  default:
+    port: 4000
+
+frontendPolicies:
+  # Every call is traced to the collector, which only runs with make up
+  # OBSERVE=1; without it the exports fail and are logged, and calls still go
+  # through. Random sampling defaults to off, and a curl brings no trace of its
+  # own. No attributes are added. The defaults are request metadata, such as
+  # the model, token counts, timings and the client's address, and never the
+  # prompt or the reply (ADR-022).
+  tracing:
+    host: otel-collector:4317
+    protocol: grpc
+    randomSampling: "true"
+
+llm:
+  models:
+    # Any model name goes to Ollama unchanged, so the request picks the model.
+    # Ollama answers 404 for one that isn't pulled.
+    - name: "*"
+      provider: ollama
+      params:
+        baseUrl: http://ollama:11434/v1

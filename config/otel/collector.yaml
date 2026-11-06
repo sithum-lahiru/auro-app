@@ -1,0 +1,38 @@
+# The OpenTelemetry collector for the local stack, started by make up OBSERVE=1.
+# agentgateway sends its traces here over OTLP, and they go on to Langfuse v4.
+# The project keys come from .env through Compose, so this file holds no secret.
+extensions:
+  basicauth/langfuse:
+    client_auth:
+      username: ${env:LANGFUSE_PUBLIC_KEY}
+      password: ${env:LANGFUSE_SECRET_KEY}
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+
+exporters:
+  otlphttp/langfuse:
+    # The exporter appends /v1/traces.
+    endpoint: http://langfuse-web:3000/api/public/otel
+    auth:
+      authenticator: basicauth/langfuse
+    headers:
+      # Without it, Langfuse can hold spans for up to 15 minutes before the v2
+      # observations API shows them.
+      x-langfuse-ingestion-version: "4"
+
+service:
+  extensions: [basicauth/langfuse]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/langfuse]

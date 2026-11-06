@@ -1,8 +1,46 @@
-# The local stack (ADR-006): Postgres 16 and Keycloak, both pinned by digest.
-# Values come from .env at the repo root, copied from deploy/.env.example; a
-# required value that is missing fails the start and names the variable.
-# A-005 adds agentgateway, OpenFGA, Langfuse, OTel and Ollama to this file.
+# The local stack (ADR-006), each image pinned by digest. make up starts
+# Postgres 16, Keycloak, Ollama and agentgateway; make up OBSERVE=1 adds the
+# OTel collector and Langfuse v4 under the observe profile. Values come from
+# .env at the repo root, copied from deploy/.env.example; a required value that
+# is missing fails the start and names the variable, whichever profile is on.
 name: auro
+
+# Shared by langfuse-web and langfuse-worker. It follows Langfuse's v4
+# reference compose, keeping only the values the local stack uses. A value is
+# marked required where it's first used, so later uses don't repeat the check.
+x-langfuse-env: &langfuse-env
+  # Both listen on HOSTNAME, which Docker sets to the container's ID, so their
+  # healthchecks couldn't reach 127.0.0.1.
+  HOSTNAME: 0.0.0.0
+  NEXTAUTH_URL: http://127.0.0.1:3000
+  DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD:?LANGFUSE_DB_PASSWORD is required. Copy deploy/.env.example to .env}@langfuse-db:5432/langfuse
+  SALT: ${LANGFUSE_SALT:?LANGFUSE_SALT is required. Copy deploy/.env.example to .env}
+  ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:?LANGFUSE_ENCRYPTION_KEY is required. Copy deploy/.env.example to .env}
+  TELEMETRY_ENABLED: "false"
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse:9000
+  CLICKHOUSE_URL: http://clickhouse:8123
+  CLICKHOUSE_USER: clickhouse
+  CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:?LANGFUSE_CLICKHOUSE_PASSWORD is required. Copy deploy/.env.example to .env}
+  CLICKHOUSE_CLUSTER_ENABLED: "false"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_AUTH: ${LANGFUSE_REDIS_PASSWORD:?LANGFUSE_REDIS_PASSWORD is required. Copy deploy/.env.example to .env}
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: auto
+  LANGFUSE_S3_EVENT_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD:?LANGFUSE_MINIO_PASSWORD is required. Copy deploy/.env.example to .env}
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  # MinIO isn't published to the host, so media goes through the internal
+  # address too. Nothing in the local stack uploads media.
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: auto
+  LANGFUSE_S3_MEDIA_UPLOAD_ACCESS_KEY_ID: minio
+  LANGFUSE_S3_MEDIA_UPLOAD_SECRET_ACCESS_KEY: ${LANGFUSE_MINIO_PASSWORD}
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: http://minio:9000
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
 
 services:
   postgres:
@@ -53,5 +91,189 @@ services:
       retries: 18
       start_period: 30s
 
+  ollama:
+    image: docker.io/ollama/ollama:0.40.14@sha256:ebaef4f4c5d93660e1f25f8ad085a112f51ccfb0e8458073e71793959dba91c9
+    # The local model runtime (ADR-019). Models live in the volume, so each one
+    # is downloaded once per laptop.
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  ollama-pull:
+    image: docker.io/ollama/ollama:0.40.14@sha256:ebaef4f4c5d93660e1f25f8ad085a112f51ccfb0e8458073e71793959dba91c9
+    # One-shot: pulls OLLAMA_MODEL into the ollama service through its API, then
+    # exits. A model that's already there isn't pulled again, so make up works
+    # offline after the first start.
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["ollama show \"$$OLLAMA_MODEL\" >/dev/null 2>&1 || ollama pull \"$$OLLAMA_MODEL\""]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:?OLLAMA_MODEL is required. Copy deploy/.env.example to .env}
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  agentgateway:
+    image: cr.agentgateway.dev/agentgateway:v1.7.0@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
+    # Configuration only (ADR-018). It starts once the model is pulled, so make
+    # up returns when a chat request can be answered. The image has no shell or
+    # probe command, so there's no healthcheck.
+    command: ["-f", "/config.yaml"]
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ../../config/agentgateway/config.yaml:/config.yaml:ro
+    depends_on:
+      ollama-pull:
+        condition: service_completed_successfully
+
+  # The services below run only with make up OBSERVE=1.
+
+  otel-collector:
+    image: docker.io/otel/opentelemetry-collector-contrib:0.164.0@sha256:340c9ca6a36617084c6661bdc4f0fe92b7cda5a805d61673ec8db375fddc522b
+    profiles: [observe]
+    # Receives agentgateway's traces and sends them on to Langfuse. The image
+    # has no shell, so there's no healthcheck. agentgateway doesn't wait for it,
+    # because Compose rejects a dependency on a service whose profile is off.
+    environment:
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY}
+    volumes:
+      - ../../config/otel/collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+    depends_on:
+      langfuse-web:
+        condition: service_healthy
+
+  langfuse-web:
+    image: docker.langfuse.com/langfuse/langfuse:4.75.0@sha256:23378ae8cdf1d92b647d68b81c0d0cea3632b43e9fbcbe9b765420af9c9c8662
+    profiles: [observe]
+    # Headless initialisation creates the organisation, the auro-local project,
+    # its keys and the first user on first start, so the collector's keys work
+    # without opening the UI.
+    environment:
+      <<: *langfuse-env
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:?LANGFUSE_NEXTAUTH_SECRET is required. Copy deploy/.env.example to .env}
+      LANGFUSE_INIT_ORG_ID: auro-local
+      LANGFUSE_INIT_ORG_NAME: Auro local
+      LANGFUSE_INIT_PROJECT_ID: auro-local
+      LANGFUSE_INIT_PROJECT_NAME: auro-local
+      LANGFUSE_INIT_PROJECT_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:?LANGFUSE_PUBLIC_KEY is required. Copy deploy/.env.example to .env}
+      LANGFUSE_INIT_PROJECT_SECRET_KEY: ${LANGFUSE_SECRET_KEY:?LANGFUSE_SECRET_KEY is required. Copy deploy/.env.example to .env}
+      LANGFUSE_INIT_USER_EMAIL: ${LANGFUSE_USER_EMAIL:?LANGFUSE_USER_EMAIL is required. Copy deploy/.env.example to .env}
+      LANGFUSE_INIT_USER_NAME: Northwind developer
+      LANGFUSE_INIT_USER_PASSWORD: ${LANGFUSE_USER_PASSWORD:?LANGFUSE_USER_PASSWORD is required. Copy deploy/.env.example to .env}
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on: &langfuse-depends-on
+      langfuse-db:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:3000/api/public/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  langfuse-worker:
+    image: docker.langfuse.com/langfuse/langfuse-worker:4.75.0@sha256:5fd09700a8af5328f3ef004ca8ce5602f6e799aba13da5054d9b18ba1724533e
+    profiles: [observe]
+    environment: *langfuse-env
+    depends_on: *langfuse-depends-on
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--spider", "http://127.0.0.1:3030/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  langfuse-db:
+    image: docker.io/library/postgres:16.15-bookworm@sha256:e8a07d2c7579b038938cdba6c539e580e5001caf9ea203d397b5cc83e76bd938
+    profiles: [observe]
+    # Langfuse's own database, apart from Auro's, so make db-reset can't reach
+    # it. POSTGRES_DB creates it on first start, with no SQL.
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD}
+      POSTGRES_DB: langfuse
+    volumes:
+      - langfuse-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U langfuse -d langfuse"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  clickhouse:
+    image: docker.io/clickhouse/clickhouse-server:26.3.62.3@sha256:de3e47c64078aa196dae2349e048fc98ba81947f651f5c20e06e46baea8ae40a
+    profiles: [observe]
+    user: "101:101"
+    environment:
+      CLICKHOUSE_DB: default
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD}
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      # On a new volume the entrypoint starts a temporary server to create the
+      # user and database, then restarts. That took 2 min 21 s on a cold start.
+      start_period: 180s
+
+  redis:
+    image: docker.io/library/redis:7.4.12@sha256:b6b6e3dc0c0952737748e55d5d885272840c7e42ba41ab1d5489f693419882f5
+    profiles: [observe]
+    command: ["redis-server", "--requirepass", "${LANGFUSE_REDIS_PASSWORD}", "--maxmemory-policy", "noeviction"]
+    environment:
+      # redis-cli reads it, so the healthcheck can sign in.
+      REDISCLI_AUTH: ${LANGFUSE_REDIS_PASSWORD}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest@sha256:3c60a2a8c4d33409a9bc7a623a7fcbfb4605adc3d89422d2f53b3f673a6e5597
+    profiles: [observe]
+    # Chainguard publishes only latest, so the digest is the pin. Thahsan
+    # accepted that on the plan PR. The command creates Langfuse's bucket.
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["mkdir -p /data/langfuse && exec minio server --address :9000 /data"]
+    environment:
+      MINIO_ROOT_USER: minio
+      MINIO_ROOT_PASSWORD: ${LANGFUSE_MINIO_PASSWORD}
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      start_period: 2s
+
 volumes:
   postgres-data:
+  ollama-data:
+  langfuse-db-data:
+  clickhouse-data:
+  redis-data:
+  minio-data:
