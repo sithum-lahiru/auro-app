@@ -4,7 +4,7 @@ version = "0.0.0"
 description = "Auro models: Pydantic types generated from the API contract"
 requires-python = "==3.13.*"
 dependencies = [
-  "pydantic==2.14.2",
+  "pydantic==2.14.3",
 ]
 
 [build-system]

@@ -7,6 +7,6 @@
     "api/typespec"
   ],
   "devDependencies": {
-    "@biomejs/biome": "2.6.4"
+    "@biomejs/biome": "2.6.5"
   }
 }
