@@ -1,7 +1,7 @@
 # Contracts (ADR-014, ADR-004): TypeSpec is the source for the Auro API and
-# buf builds the hook .proto. `generate` runs the generators in dependency
-# order; `check-generated` runs them again and fails on any difference.
-# `check-breaking` holds the .proto to growing only.
+# buf builds the Authorizer's decision contract. `generate` runs the
+# generators in dependency order; `check-generated` runs them again and fails
+# on any difference. `check-breaking` holds the .proto to growing only.
 CHECKS += check-generated check-breaking
 
 OPENAPI := api/openapi/openapi.yaml

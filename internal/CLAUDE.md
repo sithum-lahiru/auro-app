@@ -1,6 +1,6 @@
 # Go
 
-The Go module covers `cmd/` and `internal/`. See ADR-004, ADR-009, ADR-012, ADR-021, ADR-022, ADR-023 and ADR-028.
+The Go module covers `cmd/`, `internal/` and `packs/`, which holds the kernel's Cedar schema and no rules of its own. See ADR-004, ADR-009, ADR-012, ADR-021, ADR-022, ADR-023 and ADR-028.
 
 ## Layers
 

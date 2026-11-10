@@ -25,6 +25,8 @@ linters:
           deny:
             - pkg: github.com/Type-B-Digital/auro/internal/auth/authtest
               desc: authtest holds fakes for tests only; the session store that ships is Postgres.
+            - pkg: github.com/Type-B-Digital/auro/internal/policy/policytest
+              desc: policytest holds a fake Authorizer for tests only; the one that ships is D-002's evaluator.
         no-http-in-domain:
           files:
             - "**/internal/**"

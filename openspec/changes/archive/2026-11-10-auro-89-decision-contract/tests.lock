@@ -1,0 +1,4 @@
+8efb192e32a124b58ab0a132a7b045c34144bd2b3666a8d26b3f91f179c6e279 *tests/acceptance/auro-89-decision-contract/cases_test.go
+d0f0dd1b191ef12e66699f9d0726939dc4e1b538d080d2b4ad94b667a28a4951 *tests/acceptance/auro-89-decision-contract/harness_test.go
+9a1eab109a359fcb2102f9d5f3ff682d572c31cf9315e9c5506487457c235b7b *tests/acceptance/auro-89-decision-contract/vocabulary_test.go
+3e5baf6fae8df3ca5424fc91fee423b3751bbf908ec5c8f660db804555d748d2 *tests/acceptance/auro-89-decision-contract/wire_test.go

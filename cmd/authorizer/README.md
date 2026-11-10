@@ -1,6 +1,6 @@
 # Authorizer
 
-The one decision engine, served as an `ext_authz` gRPC server (ADR-004, ADR-018). It's a stub until its ticket lands: it has no port yet, so it logs one line and exits.
+The one decision engine. The hooks and registry binaries call its `Decide` RPC, `auro.authorizer.v1` in [authorizer.proto](../../proto/auro/authorizer/v1/authorizer.proto), and the gateway reaches it as an `ext_authz` gRPC server (ADR-004, ADR-018). It's a stub until its ticket lands: it has no port yet, so it logs one line and exits.
 
 ## Run
 

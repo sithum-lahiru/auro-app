@@ -10,7 +10,7 @@ The ADRs in [docs/adrs/](docs/adrs/README.md) are the record of what was decided
 |---|---|
 | `cmd/` | Go binaries: `authorizer`, `registry` (with approvals and the console), `hooks`, `auro` |
 | `internal/` | Shared Go packages, including `policy`, `identity`, `decisionlog` and `jobs` |
-| `proto/` | The hook to Authorizer contract |
+| `proto/` | The Authorizer's decision contract |
 | `python/` | `connect`, `evidence`, `redact`, `teams-bot` |
 | `console/` | Vite React app, embedded in the registry binary |
 | `api/` | TypeSpec, plus generated OpenAPI and JSON Schema |

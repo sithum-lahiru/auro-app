@@ -222,7 +222,7 @@ registry.rule                       -- one rule, as last applied
   origin          text check (auro_default | custom)   -- Auro's library or the client's own; not an object_source
   action          vocab.action
   effect          vocab.effect
-  condition       text              -- the condition as written in the repo
+  condition       text              -- the rule's Cedar source, annotations included (ADR-031)
   description     text              -- the plain-language line used in reasons and evidence
   content_hash    text not null     -- tells changed from unchanged between applies
   status          text check (active | retired)
@@ -281,7 +281,7 @@ decisions.decision                  -- partitioned by range (at), one partition 
   reason_code     text              -- stable code for vendor replies
   winning_rule_id   uuid -> registry.rule
   winning_policy_id uuid -> registry.policy
-  matched         jsonb not null default '[]'   -- every match: [{rule_id, policy_id, effect}]
+  matched         jsonb not null default '[]'   -- every rule that decided: [{rule_id, policy_id, effect, on_behalf_of}] (ADR-031)
   apply_id        uuid -> registry.apply        -- the ruleset in force
   failure         boolean not null default false -- true when a named failure rule decided because Auro was slow or down
   approval_id     uuid -> approvals.approval    -- the approval this decision opened, or the one its retry consumed
@@ -358,7 +358,7 @@ approvals.notification              -- one per approver per channel
   created_at
 ```
 
-The pool is resolved from the rule to concrete people when the approval is created, so the evidence shows who was asked. The first to act decides, and the binding check is membership of the pool. Expiry runs as a job saved in the same transaction as the approval (ADR-027); the Authorizer also checks `expires_at` when a token is used.
+The pool is resolved from the rule's `@approvers` group to concrete people when the approval is created, so the evidence shows who was asked, and `expires_at` comes from its `@expires` (ADR-031). The first to act decides, and the binding check is membership of the pool. Expiry runs as a job saved in the same transaction as the approval (ADR-027); the Authorizer also checks `expires_at` when a token is used.
 
 ### connect
 

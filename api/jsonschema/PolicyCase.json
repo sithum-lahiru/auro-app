@@ -1,0 +1,84 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PolicyCase.json",
+    "type": "object",
+    "properties": {
+        "name": {
+            "type": "string",
+            "minLength": 1
+        },
+        "entry_point": {
+            "$ref": "EntryPoint.json",
+            "description": "Defaults to gateway. It sets the kind and identification, as the decision contract does."
+        },
+        "principal": {
+            "type": "string",
+            "pattern": "^(person|app|agent|vendor_agent):[a-z0-9][a-z0-9._-]*$"
+        },
+        "on_behalf_of": {
+            "type": "string",
+            "pattern": "^person:[a-z0-9][a-z0-9._-]*$",
+            "description": "The person an agent acts for."
+        },
+        "action": {
+            "$ref": "Action.json"
+        },
+        "resource": {
+            "type": "string",
+            "pattern": "^(model|data_source|tool|system):[a-z0-9][a-z0-9._-]*$"
+        },
+        "purpose": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "data_classes": {
+            "type": "array",
+            "items": {
+                "$ref": "DataClass.json"
+            },
+            "uniqueItems": true
+        },
+        "approved": {
+            "type": "boolean",
+            "description": "The caller presented a valid approval token (ADR-024)."
+        },
+        "expect": {
+            "$ref": "Result.json"
+        },
+        "rule": {
+            "type": "string",
+            "description": "The key of the rule that should decide."
+        },
+        "reason_code": {
+            "type": "string",
+            "description": "The reason code the decision should carry."
+        },
+        "routed_to": {
+            "type": "string",
+            "pattern": "^model:[a-z0-9][a-z0-9._-]*$",
+            "description": "The model a route rule should send the call to."
+        },
+        "tags": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "uniqueItems": true
+        },
+        "known_failure": {
+            "type": "string",
+            "description": "Why every engine answers this case wrongly today. A marked case that starts passing fails, so the mark is removed."
+        }
+    },
+    "required": [
+        "name",
+        "principal",
+        "action",
+        "resource",
+        "expect"
+    ],
+    "unevaluatedProperties": {
+        "not": {}
+    },
+    "description": "One call, and what the rules should answer. Names are type:key from the registry."
+}

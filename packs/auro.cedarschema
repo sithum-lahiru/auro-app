@@ -1,0 +1,76 @@
+// The kernel's Cedar schema: ADR-009's closed vocabulary, value for value with
+// vocab.* (docs/data-model.md). Every pack is checked against it at apply and
+// in CI (ADR-029). A new type, action or data class is a migration first, then
+// a line here. An entity's id is its registry key.
+
+// registry.group. People are in groups through registry.group_member.
+entity group;
+
+// vocab.data_class. A rule names one as data_class::"pii". cedar-go v1.9.0
+// doesn't check enum members, so the loader refuses any other value.
+entity data_class enum ["phi", "pii", "pci", "internal", "public"];
+
+// vocab.principal_type. owner is the accountable person
+// (registry.principal.owner_id), never the person an agent acts for.
+entity person in [group];
+entity app { owner?: person };
+entity agent {
+  owner?: person,
+  purposes: Set<String>
+};
+entity vendor_agent { owner?: person };
+
+// vocab.resource_type. Every resource carries registry.resource's
+// classification: data_classes (the strictest wins),
+// residency (a country code) and coverage (named contractual requirements).
+entity system {
+  data_classes: Set<data_class>,
+  residency: String,
+  coverage: Set<String>
+};
+entity data_source in [system] {
+  data_classes: Set<data_class>,
+  residency: String,
+  coverage: Set<String>,
+  purposes: Set<String>
+};
+entity tool in [system] {
+  data_classes: Set<data_class>,
+  residency: String,
+  coverage: Set<String>
+};
+// approval is the current registry.model_approval's status, or "none".
+entity model {
+  data_classes: Set<data_class>,
+  residency: String,
+  coverage: Set<String>,
+  approval: String,
+  allowed_data_classes: Set<data_class>
+};
+
+// What the Authorizer knows about the request. Every field is always sent,
+// empty when unset, so a rule never errors on a missing one.
+type request_context = {
+  identification: String,
+  purpose: String,
+  data_classes: Set<data_class>,
+  approved: Bool
+};
+
+// vocab.action. Any principal type may be named. Whether it may act is a
+// rule's call, and the default is deny.
+action invoke appliesTo {
+  principal: [person, app, agent, vendor_agent],
+  resource: [model],
+  context: request_context
+};
+action read, write, export appliesTo {
+  principal: [person, app, agent, vendor_agent],
+  resource: [data_source, system],
+  context: request_context
+};
+action call appliesTo {
+  principal: [person, app, agent, vendor_agent],
+  resource: [tool],
+  context: request_context
+};

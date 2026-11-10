@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="506" viewBox="0 0 680 506" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<defs><marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 z" fill="#5F5E5A"/></marker></defs>
+<rect width="680" height="506" fill="#fff"/>
+<text x="36" y="38" font-size="19" font-weight="700" fill="#2C2C2A">Where Decide sits</text>
+<text x="36" y="60" font-size="12" fill="#888780">Purple is what AURO-89 defines: the request and decision shapes, and how the snapshot reloads.</text>
+<text x="36" y="75" font-size="12" fill="#888780">D-001 builds the servers and the log writer. D-002 builds the evaluator and the snapshot.</text>
+<rect x="50" y="90" width="180" height="56" rx="10" fill="#E1F5EE" stroke="#5DCAA5"/>
+<text x="140.0" y="114" font-size="13" font-weight="700" fill="#0F6E56" text-anchor="middle">Gateway</text>
+<text x="140.0" y="132" font-size="11" fill="#04342C" text-anchor="middle">ext_authz, in process</text>
+<rect x="250" y="90" width="180" height="56" rx="10" fill="#E1F5EE" stroke="#5DCAA5"/>
+<text x="340.0" y="114" font-size="13" font-weight="700" fill="#0F6E56" text-anchor="middle">Copilot Studio hook</text>
+<text x="340.0" y="132" font-size="11" fill="#04342C" text-anchor="middle">hooks binary, gRPC</text>
+<rect x="450" y="90" width="180" height="56" rx="10" fill="#E1F5EE" stroke="#5DCAA5"/>
+<text x="540.0" y="114" font-size="13" font-weight="700" fill="#0F6E56" text-anchor="middle">Connect</text>
+<text x="540.0" y="132" font-size="11" fill="#04342C" text-anchor="middle">registry binary, gRPC</text>
+<path d="M140,146 L140,198" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M340,146 L320,198" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M540,146 L392,198" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="60" y="200" width="340" height="56" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="230.0" y="224" font-size="13" font-weight="700" fill="#534AB7" text-anchor="middle">Decide(Request)</text>
+<text x="230.0" y="242" font-size="11" fill="#26215C" text-anchor="middle">Validate, then the Cedar passes</text>
+<rect x="440" y="200" width="200" height="56" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="540.0" y="224" font-size="13" font-weight="700" fill="#534AB7" text-anchor="middle">Policy snapshot</text>
+<text x="540.0" y="242" font-size="11" fill="#26215C" text-anchor="middle">one per apply</text>
+<path d="M440,228 L404,228" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="440" y="310" width="200" height="56" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="540.0" y="334" font-size="13" font-weight="700" fill="#5F5E5A" text-anchor="middle">Registry apply</text>
+<text x="540.0" y="352" font-size="11" fill="#2C2C2A" text-anchor="middle">NOTIFY, plus a 30 s poll</text>
+<path d="M540,310 L540,260" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M230,256 L230,308" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="60" y="310" width="340" height="56" rx="10" fill="#EEEDFE" stroke="#AFA9EC"/>
+<text x="230.0" y="334" font-size="13" font-weight="700" fill="#534AB7" text-anchor="middle">Decision</text>
+<text x="230.0" y="352" font-size="11" fill="#26215C" text-anchor="middle">result, reason, rules, back to the caller</text>
+<path d="M230,366 L230,418" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="60" y="420" width="340" height="56" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="230.0" y="444" font-size="13" font-weight="700" fill="#5F5E5A" text-anchor="middle">Decision log</text>
+<text x="230.0" y="462" font-size="11" fill="#2C2C2A" text-anchor="middle">every Decide, metadata only</text>
+</svg>

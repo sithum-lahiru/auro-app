@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="626" viewBox="0 0 680 626" font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+<defs><marker id="arr" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0,0 L9,4.5 L0,9 z" fill="#5F5E5A"/></marker></defs>
+<rect width="680" height="626" fill="#fff"/>
+<text x="36" y="38" font-size="19" font-weight="700" fill="#2C2C2A">Inside Decide</text>
+<text x="36" y="60" font-size="12" fill="#888780">Routes, the deciding set and the gates run for the actor, and for the person it acts for.</text>
+<text x="36" y="75" font-size="12" fill="#888780">The stricter answer wins. Only the gateway can move a call or wait, so on the hook and Connect</text>
+<text x="36" y="90" font-size="12" fill="#888780">a matching route denies as forbidden, and a gate as approval_required.</text>
+<rect x="40" y="110" width="260" height="56" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="170.0" y="134" font-size="13" font-weight="700" fill="#5F5E5A" text-anchor="middle">Validate</text>
+<text x="170.0" y="152" font-size="11" fill="#2C2C2A" text-anchor="middle">shape and limits</text>
+<rect x="360" y="110" width="280" height="56" rx="10" fill="#FAECE7" stroke="#F0997B"/>
+<text x="500.0" y="134" font-size="13" font-weight="700" fill="#993C1D" text-anchor="middle">Deny, not recorded</text>
+<text x="500.0" y="152" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#4A1B0C" text-anchor="middle">invalid_request</text>
+<path d="M300,138 L358,138" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M170,166 L170,194" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="40" y="196" width="260" height="56" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="170.0" y="220" font-size="13" font-weight="700" fill="#5F5E5A" text-anchor="middle">Known names</text>
+<text x="170.0" y="238" font-size="11" fill="#2C2C2A" text-anchor="middle">actor, person, resource, labels</text>
+<rect x="360" y="196" width="280" height="56" rx="10" fill="#FAECE7" stroke="#F0997B"/>
+<text x="500.0" y="220" font-size="13" font-weight="700" fill="#993C1D" text-anchor="middle">Deny</text>
+<text x="500.0" y="238" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#4A1B0C" text-anchor="middle">unknown_principal, _resource, _label</text>
+<path d="M300,224 L358,224" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M170,252 L170,280" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="40" y="282" width="260" height="56" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="170.0" y="306" font-size="13" font-weight="700" fill="#5F5E5A" text-anchor="middle">Routes</text>
+<text x="170.0" y="324" font-size="11" fill="#2C2C2A" text-anchor="middle">move the call, on the gateway</text>
+<rect x="360" y="282" width="280" height="56" rx="10" fill="#FAECE7" stroke="#F0997B"/>
+<text x="500.0" y="306" font-size="13" font-weight="700" fill="#993C1D" text-anchor="middle">Deny</text>
+<text x="500.0" y="324" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#4A1B0C" text-anchor="middle">route_conflict, or forbidden</text>
+<path d="M300,310 L358,310" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M170,338 L170,366" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="40" y="368" width="260" height="56" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="170.0" y="392" font-size="13" font-weight="700" fill="#5F5E5A" text-anchor="middle">Deciding set</text>
+<text x="170.0" y="410" font-size="11" fill="#2C2C2A" text-anchor="middle">permits and forbids</text>
+<rect x="360" y="368" width="280" height="56" rx="10" fill="#FAECE7" stroke="#F0997B"/>
+<text x="500.0" y="392" font-size="13" font-weight="700" fill="#993C1D" text-anchor="middle">Deny</text>
+<text x="500.0" y="410" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#4A1B0C" text-anchor="middle">forbidden, no_permit, evaluation_error</text>
+<path d="M300,396 L358,396" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M170,424 L170,452" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="40" y="454" width="260" height="56" rx="10" fill="#F1EFE8" stroke="#D3D1C7"/>
+<text x="170.0" y="478" font-size="13" font-weight="700" fill="#5F5E5A" text-anchor="middle">Gates</text>
+<text x="170.0" y="496" font-size="11" fill="#2C2C2A" text-anchor="middle">pending forbids</text>
+<rect x="360" y="454" width="280" height="56" rx="10" fill="#FAECE7" stroke="#F0997B"/>
+<text x="500.0" y="478" font-size="13" font-weight="700" fill="#993C1D" text-anchor="middle">Pending, or deny</text>
+<text x="500.0" y="496" font-size="11" font-family="SF Mono, Menlo, Consolas, monospace" fill="#4A1B0C" text-anchor="middle">approval_required</text>
+<path d="M300,482 L358,482" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<path d="M170,510 L170,538" fill="none" stroke="#5F5E5A" stroke-width="1.5" marker-end="url(#arr)"/>
+<rect x="40" y="540" width="260" height="56" rx="10" fill="#E1F5EE" stroke="#5DCAA5"/>
+<text x="170.0" y="564" font-size="13" font-weight="700" fill="#0F6E56" text-anchor="middle">Allow</text>
+<text x="170.0" y="582" font-size="11" fill="#04342C" text-anchor="middle">allowed, or routed if moved</text>
+</svg>

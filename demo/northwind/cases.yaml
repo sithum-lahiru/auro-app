@@ -1,0 +1,80 @@
+# Northwind's demo cases, for `auro test-policy` (ADR-026), in the shape of
+# api/jsonschema/PolicyCaseFile.json. Names are registry keys from seed.sql.
+# They pass once D-002 loads Northwind's packs, including the access permits
+# the allow and pending cases need. Until then only their shape is checked.
+schema_version: 1
+cases:
+  # Scene 3: the intake agent through the gateway.
+  - name: personal information meant for Model X goes to Model Y
+    principal: agent:intake-agent
+    action: invoke
+    resource: model:model-x
+    data_classes: [pii]
+    expect: allow
+    routed_to: model:model-y
+    rule: pii-to-approved-model
+
+  - name: internal data goes to Model X
+    principal: agent:intake-agent
+    action: invoke
+    resource: model:model-x
+    data_classes: [internal]
+    expect: allow
+
+  - name: a model nobody registered is denied
+    principal: agent:intake-agent
+    action: invoke
+    resource: model:model-z
+    expect: deny
+    reason_code: unknown_resource
+
+  # Scene 4: a write to the case system waits for a Finance lead.
+  # These are write on system:case-system, which no way in sends: through the
+  # gateway, a tool call is call on a tool. D-002 declares the case system's
+  # tools, writes case-writes-need-approval as a call rule on the write tool,
+  # and names that tool here (design.md, "Scene 4 through MCP"). Until then the
+  # seed's keys stay as the locked case test lists them.
+  - name: writing personal information to the case system needs approval
+    principal: agent:intake-agent
+    action: write
+    resource: system:case-system
+    data_classes: [pii]
+    expect: pending
+    rule: case-writes-need-approval
+
+  - name: an approved write to the case system goes ahead
+    principal: agent:intake-agent
+    action: write
+    resource: system:case-system
+    data_classes: [pii]
+    approved: true
+    expect: allow
+
+  # Scene 2: a Copilot Studio agent, through the hook.
+  - name: a vendor agent may not export personal information
+    entry_point: hook
+    principal: vendor_agent:applicant-helper
+    on_behalf_of: person:jordan.blake
+    action: export
+    resource: data_source:applicant-files
+    data_classes: [pii]
+    expect: deny
+    rule: no-pii-export-by-vendor-agents
+
+  # Scene 1: Microsoft 365 Copilot, read afterwards by Connect.
+  - name: Copilot reading personal information is flagged
+    entry_point: connect
+    principal: vendor_agent:m365-copilot
+    on_behalf_of: person:maya.chen
+    action: read
+    resource: data_source:applicant-files
+    data_classes: [pii]
+    expect: deny
+    rule: no-pii-reads-by-vendor-agents
+
+  - name: an agent nobody registered is denied
+    principal: agent:shadow-agent
+    action: read
+    resource: data_source:applicant-files
+    expect: deny
+    reason_code: unknown_principal

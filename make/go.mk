@@ -3,7 +3,7 @@
 CHECKS += check-go
 FMTS += fmt-go
 
-GO_DIRS := cmd internal
+GO_DIRS := cmd internal packs
 GO_MODULE := github.com/Type-B-Digital/auro
 # develop builds are 0.0.0-develop.<sha12> (ADR-003); the images set these too.
 GO_VERSION ?= 0.0.0-develop.$(shell git rev-parse --short=12 HEAD)

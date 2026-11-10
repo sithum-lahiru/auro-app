@@ -1,0 +1,210 @@
+// The Authorizer's decision contract (ADR-009, ADR-029). Every way in asks the
+// same question and gets the same answer. The hooks binary and the registry
+// binary call over gRPC. The gateway's ext_authz adapter runs inside the
+// Authorizer and calls internal/policy, which mirrors these messages.
+syntax = "proto3";
+
+package auro.authorizer.v1;
+
+import "google/protobuf/struct.proto";
+
+option go_package = "github.com/Type-B-Digital/auro/internal/generated/authorizerpb;authorizerpb";
+
+// AuthorizerService is the one decision engine.
+service AuthorizerService {
+  // Decide answers one request and records it in the decision log. A request
+  // the contract refuses is INVALID_ARGUMENT. No ruleset loaded yet, one over
+  // 24 hours old, or a decision that can't be recorded is UNAVAILABLE. None of
+  // these is recorded, and on any status but OK the caller denies.
+  rpc Decide(DecideRequest) returns (DecideResponse);
+}
+
+// What every way in asks. Metadata only, never a prompt or a payload (ADR-022).
+message DecideRequest {
+  EntryPoint entry_point = 1;
+  Kind kind = 2;
+  // How the actor was identified. internal/policy's Validate fixes it per
+  // entry point.
+  Identification identification = 3;
+  // Who acted: the agent, app, vendor agent or person.
+  Principal actor = 4;
+  // The person an agent acted for, set only from what this way in
+  // authenticated, never from a header, a body or anything the agent wrote.
+  // Unset when the actor acts for itself.
+  Principal on_behalf_of = 5;
+  Action action = 6;
+  // What the actor acts on. Required, except on an observation that names
+  // nothing Auro knows.
+  Resource resource = 7;
+  // The data classes the caller found, as a set.
+  repeated DataClass data_classes = 8;
+  // Vendor labels the caller saw. The Authorizer maps them to data classes
+  // through the declared label mapping.
+  repeated Label labels = 9;
+  // The stated purpose, a key from the policy repo such as
+  // tenancy_management. Empty when none was stated.
+  string purpose = 10;
+  // The single-use token of an approved request (ADR-024). Gateway only.
+  // Never logged or recorded. protobuf-go ignores debug_redact, so never
+  // print or log a DecideRequest: convert it to policy.Request first.
+  string approval_token = 11 [debug_redact = true];
+  // The way in's join keys, such as correlation_id or conversation_id,
+  // copied to the record's refs.
+  map<string, string> refs = 12;
+  // What the caller found, such as field names, hashes and recipient
+  // domains. Never the text.
+  google.protobuf.Struct findings = 13;
+  // The trace that carries this request.
+  string trace_id = 14;
+  // Observations only: the connect.interaction this reads, as a UUID.
+  string interaction_id = 15;
+  // Observations only: the earlier record this one amends, as a UUID.
+  string supersedes_id = 16;
+}
+
+// A principal as its way in identified it (ADR-012).
+message Principal {
+  PrincipalType type = 1;
+  // An OIDC issuer URL, or the URI an adapter defines for a vendor's ids.
+  string issuer = 2;
+  string subject = 3;
+  // The group claim values of the actor's verified token. Set only for a
+  // person actor on a signed request whose token carries them.
+  GroupClaims group_claims = 4;
+}
+
+// Group claim values as the token carries them. Present but empty means the
+// token says the actor is in no group.
+message GroupClaims {
+  repeated string values = 1;
+}
+
+message Resource {
+  ResourceType type = 1;
+  oneof ref {
+    // The registry key, such as model-y or applicant-files.
+    string key = 2;
+    // A tool as its connector names it, for a caller that has no key.
+    Tool tool = 3;
+  }
+}
+
+// A tool as its connector declares it, matching registry.tool.
+message Tool {
+  string connector = 1;
+  string name = 2;
+}
+
+// A vendor's sensitivity label, keyed as registry.label_mapping keys it.
+message Label {
+  // The adapter key.
+  string vendor = 1;
+  string account = 2;
+  // The vendor's stable id, never its display name.
+  string id = 3;
+}
+
+// The answer. RESULT_UNSPECIFIED is a deny.
+message DecideResponse {
+  // decisions.decision.id, minted by the Authorizer as a UUIDv7.
+  string decision_id = 1;
+  Result result = 2;
+  // One plain sentence that names the rule and its policy. No content.
+  string reason = 3;
+  // A stable code a way in can branch on: one of internal/policy's Reason
+  // constants.
+  string reason_code = 4;
+  // The rule that decided. Unset when none did, such as an unknown name.
+  Match winning = 5;
+  // Every rule that decided a pass, for either principal.
+  repeated Match matched = 6;
+  // On pending, the approval this opened. On an allow that consumed a
+  // token, that token's approval.
+  string approval_id = 7;
+  // The model key a route rule sent the request to. Empty when none did.
+  string routed_to = 8;
+  // The registry.apply whose ruleset decided.
+  string apply_id = 9;
+}
+
+message Match {
+  // registry.rule.key, which is the Cedar policy's @id.
+  string rule = 1;
+  // registry.policy.key: the pack the rule was loaded from.
+  string policy = 2;
+  Effect effect = 3;
+  // True when it matched the person the actor acts for, not the actor.
+  bool on_behalf_of = 4;
+}
+
+// The closed vocabulary (ADR-009), value for value with vocab.*.
+enum EntryPoint {
+  ENTRY_POINT_UNSPECIFIED = 0;
+  ENTRY_POINT_GATEWAY = 1;
+  ENTRY_POINT_HOOK = 2;
+  ENTRY_POINT_CONNECT = 3;
+}
+
+// Decided before the act, or read afterwards (decisions.decision.kind).
+enum Kind {
+  KIND_UNSPECIFIED = 0;
+  KIND_DECISION = 1;
+  KIND_OBSERVATION = 2;
+}
+
+enum Identification {
+  IDENTIFICATION_UNSPECIFIED = 0;
+  IDENTIFICATION_SIGNED = 1;
+  IDENTIFICATION_ASSERTED = 2;
+  IDENTIFICATION_OBSERVED = 3;
+}
+
+enum PrincipalType {
+  PRINCIPAL_TYPE_UNSPECIFIED = 0;
+  PRINCIPAL_TYPE_PERSON = 1;
+  PRINCIPAL_TYPE_APP = 2;
+  PRINCIPAL_TYPE_AGENT = 3;
+  PRINCIPAL_TYPE_VENDOR_AGENT = 4;
+}
+
+enum ResourceType {
+  RESOURCE_TYPE_UNSPECIFIED = 0;
+  RESOURCE_TYPE_MODEL = 1;
+  RESOURCE_TYPE_DATA_SOURCE = 2;
+  RESOURCE_TYPE_TOOL = 3;
+  RESOURCE_TYPE_SYSTEM = 4;
+}
+
+enum Action {
+  ACTION_UNSPECIFIED = 0;
+  ACTION_INVOKE = 1;
+  ACTION_READ = 2;
+  ACTION_WRITE = 3;
+  ACTION_CALL = 4;
+  ACTION_EXPORT = 5;
+}
+
+enum DataClass {
+  DATA_CLASS_UNSPECIFIED = 0;
+  DATA_CLASS_PHI = 1;
+  DATA_CLASS_PII = 2;
+  DATA_CLASS_PCI = 3;
+  DATA_CLASS_INTERNAL = 4;
+  DATA_CLASS_PUBLIC = 5;
+}
+
+enum Result {
+  RESULT_UNSPECIFIED = 0;
+  RESULT_ALLOW = 1;
+  RESULT_DENY = 2;
+  RESULT_PENDING = 3;
+}
+
+enum Effect {
+  EFFECT_UNSPECIFIED = 0;
+  EFFECT_ALLOW = 1;
+  EFFECT_DENY = 2;
+  EFFECT_REQUIRE_APPROVAL = 3;
+  EFFECT_ROUTE = 4;
+  EFFECT_REDACT = 5;
+}

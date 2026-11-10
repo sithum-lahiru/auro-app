@@ -1,4 +1,4 @@
-# Generates Go into internal/generated/hookpb through the go.mod tool
+# Generates Go into internal/generated/authorizerpb through the go.mod tool
 # directives, so the plugin versions are pinned with everything else.
 # Run from the repo root: buf generate proto --template proto/buf.gen.yaml
 version: v2

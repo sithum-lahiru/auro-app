@@ -38,7 +38,7 @@ One repository holds everything Type B builds for Auro (ADR-002). Directories ap
 
 | Path | Holds |
 |---|---|
-| `cmd/`, `internal/`, `proto/` | Go binaries, shared Go packages, and the hook to Authorizer contract |
+| `cmd/`, `internal/`, `proto/` | Go binaries, shared Go packages, and the Authorizer's decision contract |
 | `python/` | The uv workspace: `connect`, `evidence`, `redact`, `teams-bot` |
 | `console/` | The Vite React app |
 | `api/` | TypeSpec, plus the generated OpenAPI and JSON Schema, committed |

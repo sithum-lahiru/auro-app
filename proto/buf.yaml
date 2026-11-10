@@ -1,4 +1,4 @@
-# buf (ADR-004). The hook to Authorizer contract is the one .proto we own;
+# buf (ADR-004). The Authorizer's decision contract is the one .proto we own;
 # ext_authz, the OpenAI surface and MCP are vendor contracts and stay out.
 version: v2
 modules:
@@ -9,3 +9,8 @@ lint:
 breaking:
   use:
     - FILE
+  # AURO-89 replaced auro.hook.v1, which held only a package, with
+  # auro.authorizer.v1.
+  ignore_only:
+    FILE_NO_DELETE:
+      - auro/hook/v1/hook.proto
