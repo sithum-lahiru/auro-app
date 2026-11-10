@@ -56,6 +56,10 @@ The approval check exists because a ruleset can't tell a feature branch from a p
 
 Sprint 2 adds coverage on changed lines to PRs into `develop`. Sprints 3 and 4 add mutation testing on the policy engine.
 
+### Exceptions
+
+- AURO-7, AURO-8 and AURO-18 run without independent review, by the tech lead's decision on 10 Nov 2026, to meet Demo 1. The tech lead reviews those plans and writes their locked tests, so the `approvals` check fails on their final PRs. No other ticket inherits this.
+
 ### Review packet
 
 From Sprint 2, the `/review-pr` draft gathers the deviation log, agent reports, test results and a scripted walkthrough. Until then, the draft carries the agent findings.
