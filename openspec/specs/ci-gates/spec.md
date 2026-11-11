@@ -228,7 +228,7 @@ The `migrations` job SHALL fail a PR into `develop` that adds a migration older 
 
 ### Requirement: Locked tests are checked where the change lives
 
-`scripts/check-locked-tests.sh` SHALL find `tests.lock` in the active change folder or under `archive/`, SHALL fail a T2 change that has none, and the `locked-tests` job SHALL run only that change's acceptance suites on its T2 final PR.
+`scripts/check-locked-tests.sh` SHALL find `tests.lock` in the active change folder or under `archive/`, SHALL fail a T2 change that has none, SHALL fail when the change's acceptance folder tracks a file the lock doesn't list, and the `locked-tests` job SHALL run only that change's acceptance suites on its T2 final PR.
 
 #### Scenario: an archived lock
 
@@ -239,6 +239,16 @@ The `migrations` job SHALL fail a PR into `develop` that adds a migration older 
 
 - **WHEN** one byte of a locked file changes and the script runs again
 - **THEN** it exits 1, saying a locked test changed
+
+#### Scenario: a file the lock doesn't list
+
+- **WHEN** `tests/acceptance/auro-99-probe/` holds a committed `zz_test.go` that `tests.lock` doesn't list, and the script runs
+- **THEN** it exits 1, naming `zz_test.go`
+
+#### Scenario: an untracked file
+
+- **WHEN** the only file in `tests/acceptance/auro-99-probe/` that the lock doesn't list is untracked, such as `__pycache__/` from a local `pytest` run
+- **THEN** it exits 0
 
 #### Scenario: a T2 change without a lock
 

@@ -104,7 +104,7 @@ A point with neither is a question, or it's dropped. Say which gates you ran, at
 
 ### Tests and docs
 - Each new rule has a test that fails without it. Tests assert behaviour, not implementation.
-- Locked tests are unchanged, unless `tests.lock` changed through a plan amendment.
+- Locked tests are unchanged, unless a plan amendment changed them. On the feature branch, `git log -p -- openspec/changes/<change>/tests.lock` shows each lock commit. Each was made by the plan's reviewer, or by the tech lead retiring a file. After the first, each only adds lines, or changes the lines of the files its message names.
 - A new rule or trap is written into a `CLAUDE.md` file or an ADR. A new required env var is in `deploy/.env.example`.
 
 ## Review format

@@ -23,8 +23,9 @@ Code is checked by something that didn't write it. All agent work runs in people
 - Tests sit at the contract level, such as HTTP, gRPC and policy allow/deny cases. Console behaviour is covered by walkthroughs.
 - The plan's reviewer runs `/tests-from-plan`, never the implementer. It writes them to `tests/acceptance/<change>/` from a temporary worktree that holds only plans, contracts and tests. They are the first commit on the feature branch after the plan merges, and `tests.lock` in the change folder records their hashes.
 - They sit behind an acceptance build tag or marker, so sub PRs still pass. CI runs a change's own tests on its PR into `develop`, where the whole change is present, and not after that change merges. A later change may rightly alter what an earlier one locked, and it can't edit those tests.
-- CI fails if a locked file changes, and CODEOWNERS gives the tech lead `tests.lock`.
+- CI fails if a locked file changes, or if the change's folder holds a file the lock doesn't list, and CODEOWNERS gives the tech lead `tests.lock`.
 - Neither the developer nor their AI edits locked tests. If a test can't pass, that's a deviation, resolved by amending the plan and rerunning the test author.
+- A rerun names the amended requirement. The test author tests only its scenarios that no locked test covers yet, in new files, so `tests.lock` only gains lines. A locked file changes only when the amendment and the rerun name it, and the commit names it too. The lock's history on the feature branch is the record.
 
 ### Where agents run
 
