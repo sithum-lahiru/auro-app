@@ -1,0 +1,37 @@
+# Northwind Housing Agency's approved models (fictional). The shape is
+# api/jsonschema/ModelList.json. Only the two pinned Standard deployments in
+# Canada East may receive personal information (ADR-020).
+schema_version: 1
+models:
+  - key: gpt-4.1-mini-canada-east
+    display_name: GPT-4.1 mini (Canada East)
+    family: gpt-4.1-mini
+    provider: azure-openai
+    version: "2025-04-14"
+    deployment_kind: standard
+    region: canadaeast
+    residency: CA
+    status: approved
+    allowed_data_classes: [public, internal, pii]
+    conditions: { residency: CA, deployment_kinds: [standard] }
+  - key: gpt-4o-canada-east
+    display_name: GPT-4o (Canada East)
+    family: gpt-4o
+    provider: azure-openai
+    version: "2024-11-20"
+    deployment_kind: standard
+    region: canadaeast
+    residency: CA
+    status: approved
+    allowed_data_classes: [public, internal, pii]
+    conditions: { residency: CA, deployment_kinds: [standard] }
+  - key: claude-sonnet-us
+    display_name: Claude Sonnet (US)
+    family: claude-sonnet-4.5
+    provider: anthropic
+    version: "2025-09-29"
+    deployment_kind: standard
+    region: us
+    residency: US
+    status: approved
+    allowed_data_classes: [public, internal]

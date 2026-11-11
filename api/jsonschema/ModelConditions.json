@@ -1,0 +1,22 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ModelConditions.json",
+    "type": "object",
+    "properties": {
+        "residency": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$"
+        },
+        "deployment_kinds": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "minItems": 1
+        }
+    },
+    "unevaluatedProperties": {
+        "not": {}
+    },
+    "description": "What the deployment itself must meet for the approval to stand."
+}

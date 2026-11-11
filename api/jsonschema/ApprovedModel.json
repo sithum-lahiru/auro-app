@@ -1,0 +1,84 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ApprovedModel.json",
+    "type": "object",
+    "properties": {
+        "key": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]*$",
+            "description": "The stable key a route names, such as gpt-4.1-mini-canada-east."
+        },
+        "display_name": {
+            "type": "string"
+        },
+        "family": {
+            "type": "string",
+            "description": "The name people recognise, such as gpt-4.1-mini."
+        },
+        "provider": {
+            "type": "string",
+            "description": "Adapter key, such as azure-openai."
+        },
+        "version": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The pinned version date or tag. Never latest."
+        },
+        "deployment_kind": {
+            "type": "string",
+            "description": "The provider's deployment type, which on Azure decides where a prompt is processed (ADR-020)."
+        },
+        "region": {
+            "type": "string"
+        },
+        "residency": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}$",
+            "description": "Where prompts are processed, as an ISO 3166-1 alpha-2 code."
+        },
+        "status": {
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "approved"
+                },
+                {
+                    "type": "string",
+                    "const": "deprecated"
+                },
+                {
+                    "type": "string",
+                    "const": "retired"
+                }
+            ],
+            "description": "Only approved passes. deprecated stops traffic now, the same as retired."
+        },
+        "allowed_data_classes": {
+            "type": "array",
+            "items": {
+                "$ref": "DataClass.json"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+        },
+        "conditions": {
+            "$ref": "ModelConditions.json"
+        }
+    },
+    "required": [
+        "key",
+        "display_name",
+        "family",
+        "provider",
+        "version",
+        "deployment_kind",
+        "region",
+        "residency",
+        "status",
+        "allowed_data_classes"
+    ],
+    "unevaluatedProperties": {
+        "not": {}
+    },
+    "description": "One pinned deployment. A different version is a different model."
+}

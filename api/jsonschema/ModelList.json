@@ -1,0 +1,26 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ModelList.json",
+    "type": "object",
+    "properties": {
+        "schema_version": {
+            "type": "number",
+            "const": 1,
+            "description": "The file format. Only 1 exists."
+        },
+        "models": {
+            "type": "array",
+            "items": {
+                "$ref": "ApprovedModel.json"
+            }
+        }
+    },
+    "required": [
+        "schema_version",
+        "models"
+    ],
+    "unevaluatedProperties": {
+        "not": {}
+    },
+    "description": "resources/models.yaml: the models a client approves, and for which data."
+}

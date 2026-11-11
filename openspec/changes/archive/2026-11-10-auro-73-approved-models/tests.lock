@@ -1,0 +1,3 @@
+a46c4cc531ec08e19923a9b8425c93b0ba7dae510dffd27882bcc05ec3bc2da3  tests/acceptance/auro-73-approved-models/harness_test.go
+b52d565d511d90c5c3b6ead4148d5992ee4fed82b9c9eb7fb7b66cb9413e4ab1  tests/acceptance/auro-73-approved-models/load_test.go
+df1013128a8d41f31c69aca140fc492811f7bb4ca41800c29fd72332bdc1dae9  tests/acceptance/auro-73-approved-models/shape_test.go
