@@ -17,7 +17,8 @@ export type TableColumn = { id: string; name: string; isRowHeader?: boolean };
  * `onRowAction`, and the Page writes the new key to the URL.
  *
  * Opening a row is a selection, not a React Aria row action: with toggle
- * selection, row actions stop firing once any row is selected.
+ * selection, row actions stop firing once any row is selected. So without
+ * `onRowAction` the table has no selection, and `selectedKey` shows nothing.
  */
 export type TableProps<T> = {
   "aria-label": string;

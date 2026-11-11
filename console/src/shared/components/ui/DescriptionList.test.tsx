@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DescriptionList } from "./DescriptionList";
 
 const items = [
@@ -8,6 +8,8 @@ const items = [
 ];
 
 describe("DescriptionList", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("pairs each label with its value", () => {
     render(<DescriptionList items={items} />);
 
@@ -18,6 +20,21 @@ describe("DescriptionList", () => {
       "Northwind tenancy assistant",
       "dec-0042",
     ]);
+  });
+
+  it("keys rows that share a label by their id", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(
+      <DescriptionList
+        items={[
+          { id: "a", label: "Reviewer", value: "Housing officer" },
+          { id: "b", label: "Reviewer", value: "Compliance lead" },
+        ]}
+      />,
+    );
+
+    const keyWarnings = error.mock.calls.filter((call) => String(call[0]).includes("same key"));
+    expect(keyWarnings).toHaveLength(0);
   });
 
   it("shows a mono value in the fixed-width font", () => {
