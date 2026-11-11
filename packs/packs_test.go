@@ -78,10 +78,13 @@ permit (principal in group::"finance-leads", action == Action::"read", resource 
 
 @id("agents-need-owners") @rule("Every agent has an accountable owner.")
 forbid (principal is agent, action, resource) unless { principal has owner };
+
+@id("vendor-agents-act-for-a-person") @rule("A vendor agent acts only for a person.")
+forbid (principal is vendor_agent, action, resource) unless { context.delegated };
 `
 		ps := policies(t, src)
-		if len(ps) != 5 {
-			t.Fatalf("parsed %d policies, want 5", len(ps))
+		if len(ps) != 6 {
+			t.Fatalf("parsed %d policies, want 6", len(ps))
 		}
 		for id, p := range ps {
 			if err := checkPolicy(v, id, p); err != nil {
@@ -162,22 +165,31 @@ forbid (principal is agent, action, resource) unless { principal has owner };
 
 	t.Run("a request's context", func(t *testing.T) {
 		v := validator(t)
-		request := func(dataClasses types.Set) types.Request {
+		request := func(context types.RecordMap) types.Request {
 			return types.Request{
 				Principal: types.NewEntityUID("agent", "intake-agent"),
 				Action:    types.NewEntityUID("Action", "invoke"),
 				Resource:  types.NewEntityUID("model", "model-x"),
-				Context: types.NewRecord(types.RecordMap{
-					"identification": types.String("signed"), "purpose": types.String(""),
-					"approved": types.False, "data_classes": dataClasses,
-				}),
+				Context:   types.NewRecord(context),
 			}
 		}
-		if err := v.Request(request(classes("pii"))); err != nil {
+		context := func(dataClasses types.Set) types.RecordMap {
+			return types.RecordMap{
+				"identification": types.String("signed"), "purpose": types.String(""),
+				"approved": types.False, "delegated": types.False, "data_classes": dataClasses,
+			}
+		}
+		if err := v.Request(request(context(classes("pii")))); err != nil {
 			t.Errorf("with data classes as entities: %v, want it to validate", err)
 		}
-		if err := v.Request(request(types.NewSet(types.String("pii")))); err == nil {
+		if err := v.Request(request(context(types.NewSet(types.String("pii"))))); err == nil {
 			t.Error("with data classes as strings validates, want it refused")
+		}
+		// Nothing checks this at runtime, so Evaluate must always set it.
+		noDelegated := context(classes("pii"))
+		delete(noDelegated, "delegated")
+		if err := v.Request(request(noDelegated)); err == nil {
+			t.Error("without delegated validates, want it refused")
 		}
 	})
 }

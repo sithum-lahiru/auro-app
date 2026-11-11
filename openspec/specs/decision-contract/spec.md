@@ -203,7 +203,7 @@ Each `vocab.*` enum SHALL hold the same values in `api/typespec/vocab.tsp` and i
 
 ### Requirement: The Cedar schema guards every pack
 
-`packs.Schema` SHALL be design.md's schema, and SHALL parse and resolve with cedar-go v1.9.0's `x/exp/schema`. The rules below are examples that exercise it, not Northwind's packs, which are D-002's.
+`packs.Schema` SHALL be AURO-89's design.md schema, with AURO-106's `delegated` in `request_context`, and SHALL parse and resolve with cedar-go v1.9.0's `x/exp/schema`. The rules below are examples that exercise it, not Northwind's packs, which are D-002's.
 
 #### Scenario: it loads (unit test)
 
@@ -218,6 +218,7 @@ Each `vocab.*` enum SHALL hold the same values in `api/typespec/vocab.tsp` and i
   - `@id("no-pii-export-by-vendor-agents") @rule("A vendor agent may not send personal information outside the agency.") forbid (principal is vendor_agent, action == Action::"export", resource is data_source) when { context.data_classes.contains(data_class::"pii") };`
   - `@id("finance-reads") @rule("Finance leads may read data sources.") permit (principal in group::"finance-leads", action == Action::"read", resource is data_source);`
   - `@id("agents-need-owners") @rule("Every agent has an accountable owner.") forbid (principal is agent, action, resource) unless { principal has owner };`
+  - `@id("vendor-agents-act-for-a-person") @rule("A vendor agent acts only for a person.") forbid (principal is vendor_agent, action, resource) unless { context.delegated };`
 - **THEN** each validates
 
 #### Scenario: a rule the schema refuses (unit test)
@@ -239,8 +240,8 @@ Each `vocab.*` enum SHALL hold the same values in `api/typespec/vocab.tsp` and i
 
 #### Scenario: a request's context (unit test)
 
-- **WHEN** a request from `agent::"intake-agent"` to `Action::"invoke"` on `model::"model-x"` is validated with identification `signed`, an empty purpose, `approved` false and data classes `[data_class::"pii"]`, then with data classes as a set holding the string `"pii"`
-- **THEN** the first validates and the second fails
+- **WHEN** a request from `agent::"intake-agent"` to `Action::"invoke"` on `model::"model-x"` is validated with identification `signed`, an empty purpose, `approved` false, `delegated` false and data classes `[data_class::"pii"]`, then with data classes as a set holding the string `"pii"`, then with no `delegated`
+- **THEN** the first validates, and the second and third fail
 
 ### Requirement: The case file has one published shape
 

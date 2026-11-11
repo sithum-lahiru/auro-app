@@ -50,11 +50,14 @@ entity model {
 
 // What the Authorizer knows about the request. Every field is always sent,
 // empty when unset, so a rule never errors on a missing one.
+// delegated is true when the request acts for a person (on_behalf_of is set).
+// The Authorizer sets it; a caller never sends it.
 type request_context = {
   identification: String,
   purpose: String,
   data_classes: Set<data_class>,
-  approved: Bool
+  approved: Bool,
+  delegated: Bool
 };
 
 // vocab.action. Any principal type may be named. Whether it may act is a
