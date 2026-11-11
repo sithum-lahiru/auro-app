@@ -53,7 +53,7 @@ Ask: if I sent this URL to a colleague, should they see the same thing? If yes, 
 
 - Tailwind v4 is the only styling system, with tokens in one file.
 - `react-aria-components` is imported only in `shared/components/ui/`.
-- Variants live inside components. The `style` prop is banned.
+- Variants live inside components. A primitive's `className` is for layout only, and the `style` prop is banned.
 - Build a new primitive only when a screen needs it.
 
 ## Tests

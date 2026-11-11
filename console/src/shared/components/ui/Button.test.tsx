@@ -34,4 +34,19 @@ describe("Button", () => {
 
     expect(screen.getByRole("button", { name: "Deny" })).toHaveClass("bg-danger");
   });
+
+  it("adds a layout className after the variant's classes", () => {
+    render(
+      <Button variant="danger" className="w-full">
+        Deny
+      </Button>,
+    );
+
+    expect(screen.getByRole("button", { name: "Deny" })).toHaveClass("bg-danger", "w-full");
+  });
+
+  it("takes no style prop", () => {
+    // @ts-expect-error style is banned (ADR-016)
+    render(<Button style={{ color: "red" }}>Deny</Button>);
+  });
 });

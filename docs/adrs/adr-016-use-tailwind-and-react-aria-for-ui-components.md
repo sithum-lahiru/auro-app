@@ -14,13 +14,15 @@ Tailwind v4 is the only styling system. React Aria Components supplies behaviour
 
 1. **One token file.** Tailwind's theme lives in CSS, and its default palette is removed.
 2. **React Aria stays in the primitives.** It is imported nowhere else.
-3. **Variants live inside components.** Screens use a variant prop, not a raw class string.
+3. **Variants live inside components.** A primitive's look comes from its variant prop. Every primitive also takes a `className`, appended after its own classes, for layout such as width, margin or grid placement. A different look is a new variant, not a class override.
 4. **Lint enforces this.** The `style` prop is banned, and class validity and order are checked.
 5. **The set stays small.** About fifteen primitives in total, and about eight for the demo console.
 
 ## Rationale
 
 With one styling system, nothing else competes with it. Generated component kits leave many files to own, with a weak update path. Mantine would have meant dropping Tailwind, which last time led to inline style objects.
+
+Layout depends on where a primitive sits, so it can't be a variant. Without `className`, every one-off placement would need a wrapper element or a new variant. We don't merge classes, so a passed class can't reliably override a variant's class, which keeps the look in the primitive.
 
 ## Consequences
 
@@ -33,3 +35,5 @@ With one styling system, nothing else competes with it. Generated component kits
 - shadcn: rejected because of its maintenance model.
 - Mantine: rejected, because it would replace Tailwind.
 - HeroUI: considered as a fallback and not chosen.
+- No `className` on primitives: rejected, because a special case would need a new variant or primitive.
+- `className` merged with `tailwind-merge`, so screens can override anything: rejected, because screens could then restyle a primitive, and it adds a dependency.

@@ -1,0 +1,88 @@
+import type { ReactNode } from "react";
+import {
+  Table as AriaTable,
+  Cell,
+  Column,
+  Row,
+  TableBody,
+  TableHeader,
+} from "react-aria-components";
+import { cx } from "./class-names";
+
+export type TableColumn = { id: string; name: string; isRowHeader?: boolean };
+
+/**
+ * A list of records. The selected row comes from `selectedKey`, which a Page
+ * reads from the URL; the table never holds it. Enter or a click calls
+ * `onRowAction`, and the Page writes the new key to the URL.
+ *
+ * Opening a row is a selection, not a React Aria row action: with toggle
+ * selection, row actions stop firing once any row is selected.
+ */
+export type TableProps<T> = {
+  "aria-label": string;
+  columns: TableColumn[];
+  rows: T[];
+  rowKey: (row: T) => string;
+  renderCell: (row: T, columnId: string) => ReactNode;
+  selectedKey?: string | null;
+  onRowAction?: (key: string) => void;
+  emptyState?: ReactNode;
+  className?: string;
+};
+
+export function Table<T>({
+  "aria-label": ariaLabel,
+  columns,
+  rows,
+  rowKey,
+  renderCell,
+  selectedKey,
+  onRowAction,
+  emptyState,
+  className,
+}: TableProps<T>) {
+  const items = rows.map((row) => ({ id: rowKey(row), row }));
+  return (
+    <AriaTable
+      aria-label={ariaLabel}
+      selectionMode={onRowAction ? "single" : "none"}
+      selectedKeys={selectedKey ? [selectedKey] : []}
+      disallowEmptySelection
+      onSelectionChange={(keys) => {
+        if (keys === "all") return;
+        const [key] = keys;
+        if (key !== undefined) onRowAction?.(String(key));
+      }}
+      className={cx("w-full border-collapse text-sm", className)}
+    >
+      <TableHeader columns={columns}>
+        {(column) => (
+          <Column
+            id={column.id}
+            isRowHeader={column.isRowHeader}
+            className="border-b border-line px-3 py-2 text-left text-xs font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-accent data-focus-visible:ring-inset"
+          >
+            {column.name}
+          </Column>
+        )}
+      </TableHeader>
+      <TableBody items={items} renderEmptyState={emptyState ? () => emptyState : undefined}>
+        {(item) => (
+          <Row
+            id={item.id}
+            columns={columns}
+            className="group cursor-default border-b border-line outline-none data-focus-visible:ring-2 data-focus-visible:ring-accent data-focus-visible:ring-inset data-hovered:bg-canvas data-selected:bg-accent/10"
+          >
+            {(column) => (
+              // The open row's first cell carries an accent bar, so it isn't marked by the tint alone.
+              <Cell className="px-3 py-2 text-ink outline-none first:group-data-selected:shadow-[inset_4px_0_0_var(--color-accent)] data-focus-visible:ring-2 data-focus-visible:ring-accent data-focus-visible:ring-inset">
+                {renderCell(item.row, column.id)}
+              </Cell>
+            )}
+          </Row>
+        )}
+      </TableBody>
+    </AriaTable>
+  );
+}

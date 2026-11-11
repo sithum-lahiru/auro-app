@@ -1,0 +1,5 @@
+# Deviations: AURO-86 console UI primitives
+
+- **Low.** `RouterBridge` takes no `className` and has no test file of its own, though the spec says every primitive takes one and tasks 1.4 and 1.5 give each a test file with `className` and `style` checks. It wraps React Aria's `RouterProvider`, which renders no element, so a class has nowhere to go. Its behaviour, navigating through the router instead of reloading, is the Link scenario and is tested in `Link.test.tsx`.
+- **Low.** `Table` opens a row through React Aria's selection, not its row action, so Space opens a row as well as Enter and a click. With toggle selection, React Aria stops firing row actions once any row is selected, so a URL-driven `selectedKey` blocked opening a second row. The props are unchanged.
+- **Low.** `DetailPanel` returns focus to the element that opened it, usually its row, when it closes with focus inside it. The plan only covers focus moving in, and without this, closing dropped focus to the page body. It uses a layout effect cleanup, since `react-aria-components` doesn't export `FocusScope` and adding `react-aria` would be a new dependency.

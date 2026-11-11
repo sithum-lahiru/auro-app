@@ -1,0 +1,77 @@
+# Console primitives
+
+## ADDED Requirements
+
+### Requirement: The demo primitives
+
+`console/src/shared/components/ui/` SHALL export `Table`, `Chip`, `Select`, `Card`, `DetailPanel`, `Link`, `RouterBridge`, `Spinner` and `DescriptionList`, alongside `Button`. Each SHALL accept a `className`, appended after its own classes for layout, and none SHALL accept a `style` prop. A screen SHALL choose a variant for the look (ADR-016).
+
+#### Scenario: layout classes from screens
+
+- **WHEN** a View passes `className="w-full"` to a primitive
+- **THEN** the rendered element has `w-full` as well as its variant's classes
+
+#### Scenario: no inline styles from screens
+
+- **WHEN** a View passes `style` to any primitive and `make check` runs
+- **THEN** the type check fails
+
+### Requirement: The table is keyboard reachable
+
+The Table SHALL let a keyboard user move between rows with the arrow keys and open a row with Enter. It SHALL show the row whose key equals `selectedKey` as selected.
+
+#### Scenario: open a decision with the keyboard
+
+- **WHEN** a user focuses a table of three Northwind decisions, presses Down once and then Enter
+- **THEN** `onRowAction` is called once, with the second row's key
+
+#### Scenario: the selected row comes from the URL
+
+- **WHEN** the table renders with `selectedKey` set to the second row's key
+- **THEN** that row has `aria-selected="true"`, and no other row does
+
+### Requirement: Results are text, not colour alone
+
+The Chip SHALL render its label as visible text in every tone.
+
+#### Scenario: a blocked result
+
+- **WHEN** a Chip renders with tone `danger` and the text "Blocked"
+- **THEN** "Blocked" is visible text in the document
+
+### Requirement: The filter select is controlled and keyboard operable
+
+The Select SHALL take its value from props and report a choice through `onChange`. It SHALL be operable by keyboard alone.
+
+#### Scenario: choose a filter with the keyboard
+
+- **WHEN** a user tabs to the "Result" select, opens it with Enter, moves to "Blocked" with the arrow keys and presses Enter
+- **THEN** `onChange` is called with `"deny"`, and the select's shown value follows only when its `value` prop changes
+
+### Requirement: The detail panel takes focus
+
+The DetailPanel SHALL move focus to its heading when it mounts and when `itemKey` changes. Escape and its close button SHALL call `onClose`.
+
+#### Scenario: open, then switch decisions
+
+- **WHEN** a DetailPanel mounts, and then rerenders with a different `itemKey`
+- **THEN** its heading has focus after each of the two renders
+
+#### Scenario: close with Escape
+
+- **WHEN** focus is inside the panel and the user presses Escape
+- **THEN** `onClose` is called once
+
+### Requirement: Links navigate through the router
+
+A `Link` inside `RouterBridge` SHALL navigate by calling the bridge's `navigate`, not by reloading the page. A `Link` with `download` SHALL render a plain anchor with the `download` attribute.
+
+#### Scenario: a nav link
+
+- **WHEN** a user clicks a `Link` to `/approvals` inside a `RouterBridge`
+- **THEN** `navigate` is called with `/approvals`
+
+#### Scenario: the evidence download
+
+- **WHEN** a `Link` renders with `download` and the href `/api/v1/evidence-packs/<id>/file`
+- **THEN** the anchor has the `download` attribute and that href

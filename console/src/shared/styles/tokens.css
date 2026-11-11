@@ -15,6 +15,12 @@
   --color-accent-ink: oklch(100% 0 0);
   --color-danger: oklch(55% 0.2 25);
   --color-danger-ink: oklch(100% 0 0);
+  /* Chip tones. Each pair is at least 4.5:1 for small text (WCAG AA):
+     success 6.2:1, warning 9.1:1. */
+  --color-success: oklch(48% 0.12 150);
+  --color-success-ink: oklch(100% 0 0);
+  --color-warning: oklch(82% 0.15 80);
+  --color-warning-ink: oklch(25% 0.05 60);
 
   --font-sans: ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;

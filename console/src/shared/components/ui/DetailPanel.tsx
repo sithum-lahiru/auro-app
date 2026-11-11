@@ -1,0 +1,79 @@
+import { type PropsWithChildren, useCallback, useId, useLayoutEffect, useRef } from "react";
+import { Button } from "./Button";
+import { cx } from "./class-names";
+
+/**
+ * An inline split pane for the selected record, not a modal. Focus moves to the
+ * heading when the panel opens and when `itemKey` changes, so a keyboard user
+ * lands on the record they opened. Escape or the close button calls `onClose`.
+ * When the panel closes with focus inside it, focus goes back to the element
+ * that opened it, if that's still on the page.
+ */
+export type DetailPanelProps = PropsWithChildren<{
+  title: string;
+  itemKey: string;
+  onClose: () => void;
+  className?: string;
+}>;
+
+export function DetailPanel({ title, itemKey, onClose, className, children }: DetailPanelProps) {
+  const titleId = useId();
+  const sectionRef = useRef<HTMLElement>(null);
+  // The element that had focus outside the panel when a record opened, usually its
+  // row. The body never counts: it has focus when the old heading leaves on Back.
+  const openerRef = useRef<HTMLElement | null>(null);
+  // Stable, so React calls it only when the heading mounts. The heading is keyed
+  // by itemKey, so it remounts, and takes focus, when the record changes.
+  const focusHeading = useCallback((node: HTMLHeadingElement | null) => {
+    if (!node) return;
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      active !== document.body &&
+      !sectionRef.current?.contains(active)
+    ) {
+      openerRef.current = active;
+    }
+    node.focus();
+  }, []);
+  // A layout cleanup runs before the panel leaves the DOM, so it can still see
+  // focus inside it. Without this, closing drops focus to the body.
+  useLayoutEffect(
+    () => () => {
+      const opener = openerRef.current;
+      if (opener?.isConnected && sectionRef.current?.contains(document.activeElement)) {
+        opener.focus();
+      }
+    },
+    [],
+  );
+  return (
+    <section
+      ref={sectionRef}
+      aria-labelledby={titleId}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+        }
+      }}
+      className={cx("flex flex-col rounded-lg border border-line bg-surface", className)}
+    >
+      <header className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
+        <h2
+          key={itemKey}
+          id={titleId}
+          ref={focusHeading}
+          tabIndex={-1}
+          className="text-base font-semibold text-ink outline-none"
+        >
+          {title}
+        </h2>
+        <Button variant="secondary" onPress={onClose}>
+          Close
+        </Button>
+      </header>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+}

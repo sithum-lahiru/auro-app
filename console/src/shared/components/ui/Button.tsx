@@ -1,13 +1,15 @@
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from "react-aria-components";
+import { cx } from "./class-names";
 
 export type ButtonVariant = "primary" | "secondary" | "danger";
 
 /**
- * Screens pick a variant; they never pass a class string or a style (ADR-016).
+ * Screens pick a variant for the look, and may pass a className for layout; never a style (ADR-016).
  * React Aria supplies the behaviour and the data-* states the classes key on.
  */
 export type ButtonProps = Omit<AriaButtonProps, "className" | "style"> & {
   variant?: ButtonVariant;
+  className?: string;
 };
 
 const base =
@@ -19,6 +21,6 @@ const variants: Record<ButtonVariant, string> = {
   danger: "bg-danger text-danger-ink data-hovered:bg-danger/90 data-pressed:bg-danger/80",
 };
 
-export function Button({ variant = "primary", ...props }: ButtonProps) {
-  return <AriaButton {...props} className={`${base} ${variants[variant]}`} />;
+export function Button({ variant = "primary", className, ...props }: ButtonProps) {
+  return <AriaButton {...props} className={cx(base, variants[variant], className)} />;
 }

@@ -7,7 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { SessionFrame } from "../features/session";
 import { EmptyState } from "../shared/components/layout/EmptyState";
-import { Button } from "../shared/components/ui";
+import { Button, RouterBridge } from "../shared/components/ui";
 import { meQueryOptions } from "../shared/hooks/use-me-query";
 import { isSessionEnded } from "../shared/services/query-client";
 
@@ -22,11 +22,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   errorComponent: RootError,
 });
 
+// Links navigate through TanStack Router, not by reloading the page. This file
+// is a Page, the only layer that may use the router (ADR-017).
 function RootPage() {
+  const router = useRouter();
   return (
-    <SessionFrame>
-      <Outlet />
-    </SessionFrame>
+    <RouterBridge
+      navigate={(href) => router.navigate({ to: href })}
+      useHref={(href) => router.buildLocation({ to: href }).href}
+    >
+      <SessionFrame>
+        <Outlet />
+      </SessionFrame>
+    </RouterBridge>
   );
 }
 
