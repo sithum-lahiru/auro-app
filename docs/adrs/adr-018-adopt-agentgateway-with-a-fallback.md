@@ -24,7 +24,7 @@ The test on Thu 5 Nov 2026 kept agentgateway. [Spike AURO-7](https://github.com/
 - The gateway fails closed when the Authorizer is down, slow or erroring.
 - Verified JWT claims reach the Authorizer.
 
-MCP filtering, streaming, routing chosen by the Authorizer, body redaction and tracing without prompt text passed too. The `ext_authz` hop added under 0.4 ms at p95. Azure's request shape is right for Chat Completions and the Responses API. The keyless call to Canada East runs once that resource exists.
+MCP filtering, streaming, routing chosen by the Authorizer, body redaction and tracing without prompt text passed too. The `ext_authz` hop added under 0.4 ms at p95. Azure's request shape is right for Chat Completions and the Responses API. On 10 Nov both ran through the gateway against Azure, keyless, on a test subscription's Global Standard deployment on a Canada East resource. A Standard deployment in Canada East hasn't run yet.
 
 ## Rationale
 
@@ -33,8 +33,8 @@ The gateway is plumbing, and adopting it lets us spend the demo's time on the de
 ## Consequences
 
 - We depend on a young, fast-moving project, so upgrades need testing. The spike's checks are the start of that test.
-- We can't change its behaviour, only configure it. Several defaults are unsafe for us, so B-001's config sets them explicitly: JWT mode, body limits, the failure mode, the session key and auth on any overridden host. The spike's README lists them.
-- Neither Azure API has run against Azure yet.
+- We can't change its behaviour, only configure it. Several defaults are unsafe for us, so the config sets them explicitly, each in the ticket that adds its block: B-001 sets the session key and a credential on every hosted provider, with no overridden host, and B-002, which wires the gateway to the Authorizer, sets the JWT mode, the failure mode and the body limits. The spike's README lists them.
+- Both Azure APIs, Chat Completions and Responses, ran through the gateway against Azure on 10 Nov 2026, with Entra's client-secret credential and key access off, on a test subscription's Global Standard deployment. A Standard deployment in Canada East hasn't run yet.
 - When ExtMcp rejects a tool call, the agent gets a tool result holding only the reason, so a pending call's approval ID travels in the reason text.
 - Two open agentgateway issues limit ExtMcp: error responses and server-initiated messages skip it ([#4245](https://github.com/agentgateway/agentgateway/issues/4245)), and fan-out can reach denied targets ([#3586](https://github.com/agentgateway/agentgateway/issues/3586)). We keep one MCP target per route.
 - LiteLLM's PyPI package was compromised in March 2026, so the fallback would need the same pinning (ADR-006).

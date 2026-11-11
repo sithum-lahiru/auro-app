@@ -1,10 +1,13 @@
-# yaml-language-server: $schema=https://agentgateway.dev/schema/config
-# agentgateway for the local stack (ADR-018): configuration only, never a fork.
-# One OpenAI-compatible route on port 4000 to Ollama (ADR-019). There's no key,
-# JWT or ext_authz yet; D-001 adds the Authorizer.
+# yaml-language-server: $schema=https://raw.githubusercontent.com/agentgateway/agentgateway/v1.7.0/schema/config.json
+# agentgateway as it ships (ADR-018): configuration only, never a fork, baked
+# into auro-agentgateway for DAE. A laptop runs config.local.yaml, which differs
+# only in its tracing, its providers and each model's target.
+#
+# Callers ask for a registry key, model-x or model-y (docs/data-model.md), and
+# send no credential. Any other name gets 404. There's no JWT or ext_authz yet:
+# AURO-8 adds both, so until then DAE gives it placeholder provider keys.
 config:
-  # Compose mounts this file read-only, and the admin UI must not try to save
-  # changes to it, so what runs is what's in git.
+  # What runs is what's in git: the admin UI can't save changes to this file.
   storage:
     mode: readOnly
 
@@ -12,23 +15,42 @@ gateways:
   default:
     port: 4000
 
-frontendPolicies:
-  # Every call is traced to the collector, which only runs with make up
-  # OBSERVE=1; without it the exports fail and are logged, and calls still go
-  # through. Random sampling defaults to off, and a curl brings no trace of its
-  # own. No attributes are added. The defaults are request metadata, such as
-  # the model, token counts, timings and the client's address, and never the
-  # prompt or the reply (ADR-022).
-  tracing:
-    host: otel-collector:4317
-    protocol: grpc
-    randomSampling: "true"
-
 llm:
-  models:
-    # Any model name goes to Ollama unchanged, so the request picks the model.
-    # Ollama answers 404 for one that isn't pulled.
-    - name: "*"
-      provider: ollama
+  # Each provider is declared once, with its credential, and a model points at
+  # one. Changing a model's backend changes its reference and its model.
+  providers:
+    # Keys come from the environment, never this file. A model without one
+    # would pass the caller's own Authorization header to the provider.
+    - name: openai
+      provider: openAI
       params:
-        baseUrl: http://ollama:11434/v1
+        apiKey: ${OPENAI_API_KEY}
+    # Declared and tested, with no registered model on it yet.
+    - name: anthropic
+      provider: anthropic
+      params:
+        apiKey: ${ANTHROPIC_API_KEY}
+    # Keyless (ADR-020). With no baseUrl and no auth block, the default Azure
+    # credential chain runs, and reads AZURE_TENANT_ID, AZURE_CLIENT_ID and
+    # AZURE_CLIENT_SECRET from the environment. A baseUrl would drop it.
+    - name: azure
+      provider: azure
+      params:
+        azureResourceName: ${AZURE_OPENAI_RESOURCE}
+        azureResourceType: openAI
+
+  models:
+    # US hosted, approved for internal and public data. A dated version, so a
+    # provider's silent update can't change the model under this name.
+    - name: model-x
+      provider:
+        reference: openai
+      params:
+        model: gpt-4o-2024-11-20
+    # A Standard deployment in Canada East, created with NoAutoUpgrade so it
+    # stays on gpt-4o 2024-11-20 (ADR-020).
+    - name: model-y
+      provider:
+        reference: azure
+      params:
+        model: gpt-4o

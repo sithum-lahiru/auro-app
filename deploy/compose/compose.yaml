@@ -122,14 +122,20 @@ services:
 
   agentgateway:
     image: cr.agentgateway.dev/agentgateway:v1.7.0@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
-    # Configuration only (ADR-018). It starts once the model is pulled, so make
-    # up returns when a chat request can be answered. The image has no shell or
-    # probe command, so there's no healthcheck.
+    # Configuration only (ADR-018), from the laptop's file, where model-x and
+    # model-y both reach the local model. deploy/agentgateway/Dockerfile pins the
+    # same digest, so move both together. It starts once the model is pulled, so
+    # make up returns when a chat request can be answered. The image has no shell
+    # or probe command, so there's no healthcheck. Only port 4000 is published:
+    # the stats and readiness ports listen on every interface inside it.
     command: ["-f", "/config.yaml"]
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL}
+      SESSION_KEY: ${AGENTGATEWAY_SESSION_KEY:?AGENTGATEWAY_SESSION_KEY is required. Copy deploy/.env.example to .env}
     ports:
       - "127.0.0.1:4000:4000"
     volumes:
-      - ../../config/agentgateway/config.yaml:/config.yaml:ro
+      - ../../config/agentgateway/config.local.yaml:/config.yaml:ro
     depends_on:
       ollama-pull:
         condition: service_completed_successfully

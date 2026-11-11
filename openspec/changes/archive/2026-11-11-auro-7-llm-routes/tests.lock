@@ -1,0 +1,11 @@
+88705a251726e2c5e8b93d7a7a70c76f289a9aaf219d656e6d002d2e523b7c78  tests/acceptance/auro-7-llm-routes/credentials_test.go
+2e82853b05b68c4dba88fb4c67c128077f79b0c92fbaa13dfe57fb7f4544132b  tests/acceptance/auro-7-llm-routes/deploy_flow_test.go
+65e74826378b9bb3528b1737764aa3ef5ec32aba8f2f54422f6845a7a4c539e0  tests/acceptance/auro-7-llm-routes/harness_test.go
+b7ec220c66368d75dcb056fde931db7e44374e408221276ee2a79a96b939e66e  tests/acceptance/auro-7-llm-routes/laptop_test.go
+717040f89d871be0595628d6c234b46cc4afaf394fbfe855bff42b397d6f4fc5  tests/acceptance/auro-7-llm-routes/logs_test.go
+7232718250f6819e053cd0661b1d827bc01b8a0d30773f2c40b4a7e4427a3433  tests/acceptance/auro-7-llm-routes/main_test.go
+93f3fa5bdf609f1e9f77806be7773ef6ce9cdb87d3eba03b9dd4e7e8291ddb83  tests/acceptance/auro-7-llm-routes/pin_test.go
+bec65780a0707dfe5f59448ba5c9df79b59258d5d2bf8e6f9650ed718def39f4  tests/acceptance/auro-7-llm-routes/ports_test.go
+159a3c32b22124406d96d79da192f4571d09c5e63005eb891e504159897c18cf  tests/acceptance/auro-7-llm-routes/routes_test.go
+7d70f0cb29397400be911b7c8bad7dccdc99115e534284853ba73409ad26ad87  tests/acceptance/auro-7-llm-routes/session_test.go
+07b1e2358bc2f2b671a028556b99b3318c190755ee550eaebb237d92c66275c0  tests/acceptance/auro-7-llm-routes/stub_test.go

@@ -79,6 +79,7 @@ jobs:
               - '**/Dockerfile'
               - '.dockerignore'
               - 'config/keycloak/**'
+              - 'config/agentgateway/**'
             tooling:
               - '.github/**'
               - 'scripts/**'
@@ -284,7 +285,7 @@ jobs:
 
       # Nothing here pushes. Only the deploy workflow pushes images (AURO-70).
       - name: make images
-        run: make images image-keycloak IMAGE_TAG="$IMAGE_TAG"
+        run: make images image-keycloak image-agentgateway IMAGE_TAG="$IMAGE_TAG"
 
       # Listed once, so an image that vanishes mid-run fails the step that needs
       # it, rather than dropping out of a loop that then passes.

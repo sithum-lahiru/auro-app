@@ -6,9 +6,12 @@ IMAGE_TAG ?= dev
 GO_IMAGES := authorizer registry hooks
 PY_IMAGES := connect evidence redact teams-bot
 IMAGES := $(GO_IMAGES) $(PY_IMAGES)
-# Keycloak is DAE's identity provider, not a shipped service: clients bring their
-# own (ADR-012). So `images` leaves it out, and CI and the deploy workflow name it.
-DAE_IMAGES := keycloak
+# Images only Type B's own environments run, DAE and UAT, so `images` leaves them
+# out, and CI and the deploy workflow name them. Keycloak, because clients bring
+# their own identity provider (ADR-012). agentgateway, the pinned upstream image
+# plus this repo's config (ADR-018), because how a client deployment gets its
+# gateway config isn't decided yet.
+DAE_IMAGES := keycloak agentgateway
 
 .PHONY: images $(addprefix image-,$(IMAGES) $(DAE_IMAGES))
 

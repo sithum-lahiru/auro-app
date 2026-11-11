@@ -7,13 +7,14 @@ Nothing deploys automatically (ADR-003). A person dispatches `deploy.yml`, which
 | Console and API | `https://auro-dae.typeb-lab.online`, the `registry` service on port 8080 |
 | Keycloak | `https://auro-dae-auth.typeb-lab.online`, the `keycloak` service on port 8080 |
 | Internal services | `connect`, `evidence` and `redact` on port 8000, with no domain |
+| Model gateway | `agentgateway` on port 4000, with no domain, and placeholder provider keys until AURO-8 |
 | Migrations | `migrate`, from the registry image, runs on every deploy and exits. `registry` starts only once it has exited 0 |
 | Coolify Compose resource | `auro-dae`, from `develop`, using `deploy/compose/coolify.yaml` |
 | Coolify Postgres | `auro-dae-postgres`, Postgres 16, a native resource. It holds the `keycloak` and `auro` databases |
 | GitHub environment | `dae` |
 | Image tag | `:dae`, moved by each deploy |
 
-All eight images are pushed. Authorizer, hooks and teams-bot aren't run yet, because they exit straight away until their tickets land.
+All nine images are pushed. Authorizer, hooks and teams-bot aren't run yet, because they exit straight away until their tickets land.
 
 ## First-time setup
 
@@ -65,7 +66,7 @@ Do these in order, because later steps depend on earlier ones.
    Each other service's login comes with the ticket that gives it a database URL.
 
 5. **The Compose resource.** Create a Docker Compose resource called `auro-dae`, pointed at this repo, `develop` and `deploy/compose/coolify.yaml`. Enable Connect To Predefined Network so Keycloak and `migrate` can reach Postgres. Pick the Docker Compose build pack at the start: it can't be changed later, and a Dockerfile build pack fails on this file.
-6. **Values.** Paste `deploy/compose/coolify.env.example` into the resource's environment variables, mark the secrets as secret, and replace every `change-me` value. `AURO_MIGRATE_DATABASE_URL` and `DATABASE_URL` carry the two logins' passwords and the same host as `KEYCLOAK_DB_URL`. Keep a copy of each secret in Vaultwarden.
+6. **Values.** Paste `deploy/compose/coolify.env.example` into the resource's environment variables, mark the secrets as secret, and replace every `change-me` value, except the gateway's six provider values: those keep their placeholders until AURO-8 (see [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae)). `AURO_MIGRATE_DATABASE_URL` and `DATABASE_URL` carry the two logins' passwords and the same host as `KEYCLOAK_DB_URL`. Keep a copy of each secret in Vaultwarden.
 7. **Domains.** Check DNS for both domains, then assign `https://auro-dae.typeb-lab.online:8080` to `registry` and `https://auro-dae-auth.typeb-lab.online:8080` to `keycloak`. Coolify generates the routes and the TLS certificates. The auth domain must be right before the first deploy, because it becomes the issuer.
 8. **The deploy values in GitHub.** On the `dae` environment, add the secret `COOLIFY_API_TOKEN` and the variables `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL` and `KEYCLOAK_PUBLIC_URL`. The webhook URL is `https://<coolify-host>/api/v1/deploy?uuid=<resource-uuid>&force=true`, and the last variable is the origin only, with no `/realms/auro`.
 9. **First deploy.** Run the workflow from `develop` with `deploy` ticked. `migrate` runs first and then shows as exited, which is expected.
@@ -103,9 +104,57 @@ The registry signs people in from AURO-71 on. Do this once, before the first dep
 
 Sign-in also needs Keycloak answering on DAE, which is AURO-2's fix. Until then `/auth/login` answers 503, and everything else that needs a session sends the browser there. Delete this section once DAE signs people in.
 
+## Adding the gateway to the running DAE
+
+agentgateway joins DAE from AURO-7 on, with no domain and placeholder provider keys. It gets real keys with AURO-8, once every call needs a token and the Authorizer's allow. Do this once, in order, before the first deploy that carries it. Without the values, that deploy fails, because `coolify.yaml` refuses to start without them.
+
+1. Add the seven gateway values from `deploy/compose/coolify.env.example` to the `auro-dae` resource. Keep the six provider values exactly as the example has them. Generate `AGENTGATEWAY_SESSION_KEY` with `openssl rand -hex 32`, never the example's zeros, mark it secret and keep a copy in Vaultwarden.
+2. Deploy, as in [Releasing](#releasing). Don't assign `agentgateway` a domain.
+3. In Coolify, check that `agentgateway` is running with no restarts, and that its log has no line saying "no session key configured". Then check, on the resource's Environment Variables page, that `AGENTGATEWAY_SESSION_KEY` isn't the example's 64 zeros. The gateway starts on them without a warning, and they're published in this repo.
+4. Check that nothing answers from the internet. First, on Coolify's page for `auro-dae`, check that `agentgateway` has no domain, because Coolify's proxy would serve one on 443, where the request below doesn't look. Then, from a laptop, use the server's public address from Coolify's Servers page. This must fail to connect:
+
+   ```bash
+   curl -m 5 http://<public address>:4000/v1/models
+   ```
+
+5. On the DAE host, find the gateway's container and list its networks and addresses. The first line must print exactly one name. Two mean another resource on the host has a service with the same name: stop, and find `auro-dae`'s container from Coolify's page.
+
+   ```bash
+   gw=$(docker ps --filter label=com.docker.compose.service=agentgateway --format '{{.Names}}'); echo "$gw"
+   docker inspect "$gw" --format '{{range $n, $c := .NetworkSettings.Networks}}{{$n}} {{$c.IPAddress}}{{"\n"}}{{end}}'
+   ```
+
+6. From the `connect` container, resolve `agentgateway` and call both models. Its image has no `curl`, so this is Python. `agentgateway` must resolve to an address step 5 listed, `model-x` must answer 401 from OpenAI and `model-y` 500 "backend authentication failed", because both hold placeholders. If the name doesn't resolve to the gateway's own container, stop and tell Thahsan: AURO-18's and AURO-76's `authorizer:9090` would have the same problem. As in step 5, the first line must print exactly one name.
+
+   ```bash
+   cn=$(docker ps --filter label=com.docker.compose.service=connect --format '{{.Names}}'); echo "$cn"
+   docker exec "$cn" python -c '
+   import json, socket, urllib.error, urllib.request
+   print("agentgateway resolves to", sorted({a[4][0] for a in socket.getaddrinfo("agentgateway", 4000)}))
+   for model in ("model-x", "model-y"):
+       body = json.dumps({"model": model, "messages": [{"role": "user", "content": "Say hello"}]}).encode()
+       req = urllib.request.Request("http://agentgateway:4000/v1/chat/completions", data=body, headers={"content-type": "application/json"})
+       try:
+           print(model, urllib.request.urlopen(req, timeout=30).status)
+       except urllib.error.HTTPError as e:
+           print(model, e.code, e.read()[:120])
+   '
+   ```
+
+7. Record what else reaches the gateway. For each network step 5 listed, start a throwaway container on it, from an image already on the host, and try the gateway's ports at its address on that network. Write each network and each port's result on AURO-8's ticket and TM-AZ-1, before AURO-8 puts real keys on DAE.
+
+   ```bash
+   docker run --rm --network <network> --entrypoint python registry.typeb-lab.online/auro-connect:dae -c '
+   import socket
+   for port in (4000, 15000, 15020, 15021):
+       s = socket.socket(); s.settimeout(3)
+       print(port, "open" if s.connect_ex(("<address>", port)) == 0 else "closed"); s.close()
+   '
+   ```
+
 ## Releasing
 
-The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first, and the first that carries sign-in needs [Adding sign-in to the running DAE](#adding-sign-in-to-the-running-dae).
+The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first, the first that carries sign-in needs [Adding sign-in to the running DAE](#adding-sign-in-to-the-running-dae), and the first that carries `agentgateway` needs [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae).
 
 Run **Actions, Deploy, Run workflow** from the branch being deployed, or:
 
@@ -144,6 +193,8 @@ Expect the run's version from `/healthz`, the auth domain followed by `/realms/a
 
 Set `IMAGE_TAG` on the Coolify resource to an earlier immutable tag, such as a 12-character sha, and redeploy. Set it back to `dae` once a fixed build has been pushed. While it's pinned, a deploy run still pushes but fails its version check, because DAE stays on the pinned tag.
 
+A tag from before AURO-7 has no `auro-agentgateway`, so a deploy pinned to one fails. To go back that far, revert AURO-7's commit on `develop` instead, deploy, and check the `agentgateway` container is gone, stopping it from Coolify's page if it's left running. If a gateway key may have been used by someone else, put the placeholders back, redeploy, and rotate that key at its provider.
+
 Rolling back an image doesn't roll back Keycloak's database or Auro's schema. The older build's `migrate` finds nothing to run and exits 0, and the older build runs on the newer schema. While DAE is disposable, until Sprint 2, roll the schema back by dropping the `auro` database, creating it again, running the bootstrap in it, redeploying and seeding. The login survives, because roles belong to the server, not the database. After that, it's `goose down` of the offending migration. Never step down past the decisions migration on a database with real records: its Down drops the decision log.
 
 ## Keycloak's realm
@@ -163,4 +214,4 @@ Don't change `KEYCLOAK_PUBLIC_URL` once people have signed in. It is the issuer,
 | `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL`, `KEYCLOAK_PUBLIC_URL` | GitHub `dae` environment variables | No |
 | Everything in `deploy/compose/coolify.env.example` | The Coolify resource | Those marked `SECRET` |
 
-The runner never sees a runtime secret or a database credential. Only `migrate` holds `AURO_MIGRATE_DATABASE_URL`, and only `registry` holds `DATABASE_URL`.
+The runner never sees a runtime secret or a database credential. Only `migrate` holds `AURO_MIGRATE_DATABASE_URL`, only `registry` holds `DATABASE_URL`, and only `agentgateway` holds the model providers' credentials.

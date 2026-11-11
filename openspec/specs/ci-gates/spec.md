@@ -171,7 +171,7 @@ The `images` job SHALL build every image without pushing it, SHALL upload an SPD
 #### Scenario: an SBOM per image
 
 - **WHEN** a PR into `develop` runs
-- **THEN** the run's Artifacts hold `sbom-<sha12>` with `auro-<svc>.spdx.json` for the seven shipped images and `auro-keycloak`, each with a non-empty `packages` list, kept for 30 days
+- **THEN** the run's Artifacts hold `sbom-<sha12>` with `auro-<svc>.spdx.json` for the seven shipped images, `auro-keycloak` and `auro-agentgateway`, each with a non-empty `packages` list, kept for 30 days
 
 #### Scenario: a CRITICAL in an image
 
@@ -187,6 +187,11 @@ The `images` job SHALL build every image without pushing it, SHALL upload an SPD
 
 - **WHEN** a sub PR changes a `Dockerfile`
 - **THEN** `images` builds the images and neither Syft nor Trivy runs
+
+#### Scenario: a change to the gateway's config
+
+- **WHEN** a PR changes only `config/agentgateway/config.yaml`
+- **THEN** `images` runs, because that file is baked into `auro-agentgateway`
 
 ### Requirement: Dependencies are scanned before develop
 

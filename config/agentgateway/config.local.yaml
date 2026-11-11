@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/agentgateway/agentgateway/v1.7.0/schema/config.json
+# agentgateway on a laptop (ADR-018, ADR-019). It's config.yaml with three
+# differences, and a locked test fails on any other: the tracing block, the
+# providers, and each model's target. Both registry keys reach the local model
+# named by OLLAMA_MODEL, so make up needs no provider key.
+config:
+  # What runs is what's in git: Compose mounts this file read-only, and the
+  # admin UI can't save changes to it.
+  storage:
+    mode: readOnly
+
+frontendPolicies:
+  # Every call is traced to the collector, which only runs with make up
+  # OBSERVE=1; without it the exports fail and are logged, and calls still go
+  # through. Random sampling defaults to off, and a curl brings no trace of its
+  # own. No attributes are added. The defaults are request metadata, such as
+  # the model, token counts, timings and the client's address, and never the
+  # prompt or the reply (ADR-022).
+  tracing:
+    host: otel-collector:4317
+    protocol: grpc
+    randomSampling: "true"
+
+gateways:
+  default:
+    port: 4000
+
+llm:
+  providers:
+    - name: local
+      provider: ollama
+      params:
+        baseUrl: http://ollama:11434/v1
+
+  models:
+    - name: model-x
+      provider:
+        reference: local
+      params:
+        model: "${OLLAMA_MODEL}"
+    - name: model-y
+      provider:
+        reference: local
+      params:
+        model: "${OLLAMA_MODEL}"

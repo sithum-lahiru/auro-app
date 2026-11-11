@@ -10,6 +10,7 @@
 /internal/identity/               @mthahzan
 /internal/policy/                 @mthahzan
 /config/agentgateway/             @mthahzan
+/deploy/agentgateway/             @mthahzan
 /proto/                           @mthahzan
 /.github/                         @mthahzan
 /.claude/settings.json            @mthahzan

@@ -120,3 +120,24 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # agentgateway (ADR-018), from auro-agentgateway with the shipped config inside;
+  # the image's own command loads it, so none is set here. No domain, no
+  # published port and no proxy label keep the internet out, but anything on
+  # Coolify's predefined network may reach it until AURO-8 adds a caller check,
+  # so its six provider values stay as the example's placeholders. Only this
+  # service holds them. The image has no shell, so there's no healthcheck.
+  agentgateway:
+    image: registry.typeb-lab.online/auro-agentgateway:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "4000"
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set to the placeholder until AURO-8}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set to the placeholder until AURO-8}
+      AZURE_OPENAI_RESOURCE: ${AZURE_OPENAI_RESOURCE:?set to the placeholder until AURO-8}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:?set to the placeholder until AURO-8}
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:?set to the placeholder until AURO-8}
+      AZURE_CLIENT_SECRET: ${AZURE_CLIENT_SECRET:?set to the placeholder until AURO-8}
+      SESSION_KEY: ${AGENTGATEWAY_SESSION_KEY:?generate with openssl rand -hex 32}
