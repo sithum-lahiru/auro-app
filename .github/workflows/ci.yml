@@ -37,7 +37,9 @@ jobs:
     steps:
       # On pull_request the filter reads the changed files from the API, so this
       # job needs no checkout. `generated` lists the generators' inputs as well
-      # as their output, so a generator bump reruns the comparison.
+      # as their output, so a generator bump reruns the comparison. A new folder
+      # of code, or a file a test reads, goes in its language's list, or a change
+      # to only that path skips the job.
       - id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
@@ -49,6 +51,9 @@ jobs:
               - 'go.sum'
               - '.golangci.yml'
               - 'demo/**'
+              - 'packs/**'
+              - 'config/identity/**'
+              - 'api/jsonschema/**'
             python:
               - 'python/**'
             console:
