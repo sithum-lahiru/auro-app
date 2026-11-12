@@ -10,6 +10,15 @@ describe("Spinner", () => {
     expect(progress).not.toHaveAttribute("aria-valuenow");
   });
 
+  it("stops spinning when the person asks for reduced motion", () => {
+    const { container } = render(<Spinner label="Loading decisions" />);
+
+    expect(container.querySelector("[aria-hidden]")).toHaveClass(
+      "animate-spin",
+      "motion-reduce:animate-none",
+    );
+  });
+
   it("adds a layout className", () => {
     render(<Spinner label="Loading decisions" className="mx-auto" />);
 

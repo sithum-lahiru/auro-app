@@ -193,6 +193,7 @@ describe("DetailPanel", () => {
 
     expect(screen.getByRole("region", { name: "Decision dec-0041" })).toHaveClass(
       "bg-surface",
+      "rounded-panel",
       "w-96",
     );
   });

@@ -57,7 +57,7 @@ export function DetailPanel({ title, itemKey, onClose, className, children }: De
           onClose();
         }
       }}
-      className={cx("flex flex-col rounded-lg border border-line bg-surface", className)}
+      className={cx("flex flex-col rounded-panel border border-line bg-surface", className)}
     >
       <header className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
         <h2

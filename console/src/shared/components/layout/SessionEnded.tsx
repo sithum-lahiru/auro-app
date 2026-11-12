@@ -5,7 +5,7 @@
  */
 export function SessionEnded() {
   return (
-    <p role="alert" className="text-sm text-danger">
+    <p role="alert" className="text-sm text-danger-text">
       Your session ended, so this wasn't saved.{" "}
       <a href="/auth/login" target="_blank" rel="noopener" className="underline">
         Sign in again

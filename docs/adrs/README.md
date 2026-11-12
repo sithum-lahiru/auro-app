@@ -22,7 +22,7 @@ The rules for these records are in [ADR-000](adr-000-record-architecture-decisio
 | [013](adr-013-use-one-set-of-entra-apps-per-client.md) | Use One Set of Entra Apps per Client | Pack ADR 06 | Pack ADR 06 |
 | [014](adr-014-use-typespec-for-api-contracts.md) | Use TypeSpec for API Contracts | None | None |
 | [015](adr-015-use-a-vite-app-for-the-console-served-by-go.md) | Use a Vite App for the Console, Served by Go | None | U-001, Architecture sections 3 and 13 |
-| [016](adr-016-use-tailwind-and-react-aria-for-ui-components.md) | Use Tailwind and React Aria for UI Components | None | None |
+| [016](adr-016-use-tailwind-and-react-aria-for-ui-components.md) | Use Tailwind and React Aria for UI Components | None | U-001 |
 | [017](adr-017-console-component-architecture-pattern.md) | Console Component Architecture Pattern | None | None |
 | [018](adr-018-adopt-agentgateway-with-a-fallback.md) | Adopt agentgateway, with a Fallback | Pack ADR 07 | None |
 | [019](adr-019-use-ollama-for-dev-and-vllm-in-the-cloud.md) | Use Ollama for Dev and vLLM in the Cloud | Pack ADR 05 | None |

@@ -30,6 +30,12 @@ describe("Select", () => {
     expect(trigger).toHaveTextContent("Blocked");
   });
 
+  it("borders its trigger in the control line, at 3:1", () => {
+    render(<Select label="Result" options={results} value="all" onChange={() => {}} />);
+
+    expect(screen.getByRole("button", { name: /Result/ })).toHaveClass("border-control-line");
+  });
+
   it("rings the keyboard-focused option and checks the current one", async () => {
     const user = userEvent.setup();
     render(<Select label="Result" options={results} value="all" onChange={() => {}} />);
@@ -40,7 +46,8 @@ describe("Select", () => {
     const focused = document.activeElement as HTMLElement;
     expect(focused).toHaveTextContent("Allowed");
     expect(focused).toHaveAttribute("data-focus-visible", "true");
-    expect(focused).toHaveClass("data-focus-visible:ring-2", "data-focus-visible:ring-accent");
+    expect(focused).toHaveClass("data-focus-visible:ring-2", "data-focus-visible:ring-focus");
+    expect(focused).toHaveClass("data-focused:bg-row-hover");
     expect(screen.getByRole("option", { name: "All results" })).toHaveTextContent("✓");
     expect(focused).not.toHaveTextContent("✓");
   });

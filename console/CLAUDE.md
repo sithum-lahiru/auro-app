@@ -55,6 +55,7 @@ Ask: if I sent this URL to a colleague, should they see the same thing? If yes, 
 - `react-aria-components` is imported only in `shared/components/ui/`.
 - Variants live inside components. A primitive's `className` is for layout only, and the `style` prop is banned.
 - Build a new primitive only when a screen needs it.
+- The reduced-motion rule shortens animations to 1ms rather than stopping them, so a looping primitive adds `motion-reduce:animate-none`, as `Spinner` does.
 
 ## Tests
 

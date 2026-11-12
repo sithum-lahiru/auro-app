@@ -62,7 +62,7 @@ export function Table<T>({
           <Column
             id={column.id}
             isRowHeader={column.isRowHeader}
-            className="border-b border-line px-3 py-2 text-left text-xs font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-accent data-focus-visible:ring-inset"
+            className="border-b border-hairline bg-surface-2 px-3 py-2 text-left text-xs font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset"
           >
             {column.name}
           </Column>
@@ -73,11 +73,11 @@ export function Table<T>({
           <Row
             id={item.id}
             columns={columns}
-            className="group cursor-default border-b border-line outline-none data-focus-visible:ring-2 data-focus-visible:ring-accent data-focus-visible:ring-inset data-hovered:bg-canvas data-selected:bg-accent/10"
+            className="group cursor-default border-b border-hairline outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset data-hovered:bg-row-hover data-selected:bg-accent-soft"
           >
             {(column) => (
               // The open row's first cell carries an accent bar, so it isn't marked by the tint alone.
-              <Cell className="px-3 py-2 text-ink outline-none first:group-data-selected:shadow-[inset_4px_0_0_var(--color-accent)] data-focus-visible:ring-2 data-focus-visible:ring-accent data-focus-visible:ring-inset">
+              <Cell className="px-3 py-2 text-ink outline-none first:group-data-selected:shadow-[inset_4px_0_0_var(--color-accent)] data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset">
                 {renderCell(item.row, column.id)}
               </Cell>
             )}

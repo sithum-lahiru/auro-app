@@ -20,7 +20,7 @@ export function Card({ title, padding = "normal", className, children }: CardPro
   return (
     <section
       aria-labelledby={title ? titleId : undefined}
-      className={cx("flex flex-col rounded-lg border border-line bg-surface", className)}
+      className={cx("flex flex-col rounded-panel border border-line bg-surface", className)}
     >
       {title ? (
         <h2 id={titleId} className="border-b border-line px-4 py-3 text-sm font-semibold text-ink">

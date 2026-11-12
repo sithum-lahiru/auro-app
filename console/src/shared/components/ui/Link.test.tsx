@@ -49,7 +49,10 @@ describe("Link", () => {
       </Link>,
     );
 
-    expect(screen.getByRole("link", { name: "Approvals" })).toHaveClass("text-accent", "ml-auto");
+    expect(screen.getByRole("link", { name: "Approvals" })).toHaveClass(
+      "text-accent-text",
+      "ml-auto",
+    );
   });
 
   it("takes no style prop", () => {

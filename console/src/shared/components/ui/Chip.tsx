@@ -12,13 +12,15 @@ export type ChipProps = {
   className?: string;
 };
 
-const base = "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium";
+const base = "inline-flex items-center rounded-pill px-2 py-0.5 text-xs font-medium";
 
+// Soft tints with their text colour, from Type B's roles. Teal stands in for
+// success, since the package has no green.
 const tones: Record<ChipTone, string> = {
-  neutral: "bg-line text-ink",
-  success: "bg-success text-success-ink",
-  warning: "bg-warning text-warning-ink",
-  danger: "bg-danger text-danger-ink",
+  neutral: "bg-surface-2 text-ink-muted",
+  success: "bg-accent-soft text-accent-text",
+  warning: "bg-warn-soft text-warn-text",
+  danger: "bg-danger-soft text-danger-text",
 };
 
 export function Chip({ tone = "neutral", children, className }: ChipProps) {

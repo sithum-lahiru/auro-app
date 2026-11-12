@@ -12,7 +12,7 @@ export function Spinner({ label, className }: SpinnerProps) {
     <ProgressBar isIndeterminate aria-label={label} className={cx("inline-flex", className)}>
       <span
         aria-hidden="true"
-        className="size-5 animate-spin rounded-full border-2 border-line border-t-accent"
+        className="size-5 animate-spin rounded-pill border-2 border-line border-t-accent motion-reduce:animate-none"
       />
     </ProgressBar>
   );

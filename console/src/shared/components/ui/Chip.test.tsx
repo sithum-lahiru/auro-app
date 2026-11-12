@@ -18,6 +18,19 @@ describe("Chip", () => {
     },
   );
 
+  it.each<[ChipTone, string, string, string]>([
+    ["success", "Allowed", "bg-accent-soft", "text-accent-text"],
+    ["warning", "Pending", "bg-warn-soft", "text-warn-text"],
+    ["danger", "Blocked", "bg-danger-soft", "text-danger-text"],
+    ["neutral", "Logged", "bg-surface-2", "text-ink-muted"],
+  ])("maps the %s tone onto Type B's roles", (tone, text, fill, ink) => {
+    render(<Chip tone={tone}>{text}</Chip>);
+
+    const chip = screen.getByText(text);
+    expect(chip).toBeVisible();
+    expect(chip).toHaveClass(fill, ink);
+  });
+
   it("adds a layout className after the tone's classes", () => {
     render(
       <Chip tone="success" className="ml-2">
@@ -25,7 +38,7 @@ describe("Chip", () => {
       </Chip>,
     );
 
-    expect(screen.getByText("Allowed")).toHaveClass("bg-success", "ml-2");
+    expect(screen.getByText("Allowed")).toHaveClass("bg-accent-soft", "ml-2");
   });
 
   it("takes no style prop", () => {

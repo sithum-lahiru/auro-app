@@ -17,10 +17,10 @@ export type LinkProps = PropsWithChildren<{
 }>;
 
 const base =
-  "rounded-sm outline-none data-focus-visible:ring-2 data-focus-visible:ring-accent data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
+  "rounded-sm outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
 
 const variants: Record<LinkVariant, string> = {
-  inline: "text-accent underline underline-offset-2 data-hovered:no-underline",
+  inline: "text-accent-text underline underline-offset-2 data-hovered:no-underline",
   nav: "px-2 py-1 text-sm font-medium text-ink-muted data-current:text-ink data-hovered:text-ink",
 };
 

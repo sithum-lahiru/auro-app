@@ -33,3 +33,50 @@ test("without a session, the console sends the browser to sign in and back", asy
   await page.waitForURL("**/auth/login?*");
   expect(new URL(page.url()).searchParams.get("return_to")).toBe("/decisions?status=denied&page=2");
 });
+
+// The Type B tokens and fonts (AURO-102). Computed colours come back as rgb().
+for (const [scheme, ground, ink] of [
+  ["light", "rgb(245, 247, 247)", "rgb(2, 21, 24)"], // #F5F7F7 on #021518
+  ["dark", "rgb(2, 21, 24)", "rgb(231, 235, 235)"], // #021518 on #E7EBEB
+] as const) {
+  test.describe(`in a ${scheme} colour scheme`, () => {
+    test.use({ colorScheme: scheme });
+
+    test("the page takes the token ground and text", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.getByRole("heading", { name: "Nothing to show yet" })).toBeVisible();
+
+      const body = page.locator("body");
+      await expect(body).toHaveCSS("background-color", ground);
+      await expect(body).toHaveCSS("color", ink);
+      await expect(page.locator(":root")).toHaveCSS("color-scheme", "light dark");
+    });
+  });
+}
+
+test("the fonts load from the console's own origin, and nothing else does", async ({
+  page,
+  baseURL,
+}) => {
+  const origin = new URL(baseURL ?? "").origin;
+  const offOrigin: string[] = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (!url.startsWith("data:") && new URL(url).origin !== origin) offOrigin.push(url);
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Nothing to show yet" })).toBeVisible();
+
+  await expect(page.locator("body")).toHaveCSS("font-family", /^"Funnel Sans"/);
+  // fonts.check() is also true when no face for the family exists at all, so
+  // this looks for a loaded one.
+  const loaded = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].some(
+      (face) => face.family.replaceAll('"', "") === "Funnel Sans" && face.status === "loaded",
+    );
+  });
+  expect(loaded).toBe(true);
+  expect(offOrigin).toEqual([]);
+});

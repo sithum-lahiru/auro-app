@@ -32,6 +32,7 @@ describe("Card", () => {
 
     expect(screen.getByRole("region", { name: "Recent decisions" })).toHaveClass(
       "bg-surface",
+      "rounded-panel",
       "col-span-2",
     );
   });
