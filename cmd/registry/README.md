@@ -28,10 +28,11 @@ The registry reads these only when serving, and stops at start-up, naming the va
 | Env | Holds |
 |---|---|
 | `AURO_PUBLIC_URL` | The console's origin, such as `http://127.0.0.1:8080`. The redirect URI is built from it, never from the request. `http://` is allowed only on `127.0.0.1` and `localhost`, and `https://` makes every cookie Secure and `__Host-` |
-| `AURO_ISSUERS_FILE` | The issuer file, `config/identity/issuers.yaml` on a laptop. The image sets `/etc/auro/issuers.yaml` |
+| `AURO_ISSUERS_FILE` | The issuer file, `config/identity/issuers.yaml` on a laptop. The image sets `/etc/auro/issuers.yaml`, and also carries `/etc/auro/issuers.entra.yaml` for [signing in from an Azure VM](#sign-in-from-an-azure-vm) |
 | `DATABASE_URL` | Postgres as `auro_registry_login`, which `make db-reset` creates |
 | `ADDR` | The address to listen on. The default is `127.0.0.1:8080`, and the image sets `:8080` |
 | `KEYCLOAK_PUBLIC_URL`, `KEYCLOAK_AURO_CLIENT_SECRET` | Named by the issuer file, for its URL and client secret |
+| `ENTRA_TENANT_ID`, `ENTRA_CONSOLE_CLIENT_ID`, `AURO_CONSOLE_IDENTITY_CLIENT_ID` | Named by `issuers.entra.yaml`: the tenant, the console app's client ID, and the client ID of the VM identity its federated credential trusts. None is secret, but each is a client's, so they live in the deployment, never in the repo |
 
 To sign in through the console's dev server instead, run `make run-registry AURO_PUBLIC_URL=http://127.0.0.1:5173`, or set it in `.env`, and open the [console](../../console/README.md) on 5173.
 
@@ -48,6 +49,18 @@ This is ADR-012's laptop test against the demo tenant. It needs the tenant's Aur
    ```
 
 3. Opening `http://127.0.0.1:8080/` goes to Microsoft's sign-in, and the console shows the person's name and app role.
+
+## Sign in from an Azure VM
+
+A deployed console signs in with no secret (ADR-013). `issuers.entra.yaml` gives the console app's credential as `{ kind: assertion, source: azure_vm, env: AURO_CONSOLE_IDENTITY_CLIENT_ID }`. At each `/auth/callback`, the registry asks the VM's metadata service, at `169.254.169.254`, for that identity's token for `api://AzureADTokenExchange`, and sends it as the code exchange's `client_assertion`. Entra checks it against the console app's federated credential.
+
+It needs:
+
+- a user-assigned managed identity, assigned to the VM;
+- a federated credential on the console app that trusts that identity, as [deploy/entra](../../deploy/entra/README.md) gives it;
+- `AURO_ISSUERS_FILE=/etc/auro/issuers.entra.yaml` and the three values above.
+
+The registry starts without reaching the metadata service, and asks it once per sign-in. The metadata client ignores proxy variables and follows no redirects. When it fails, sign-in shows the failure page, and the registry logs `identity.assertion_failed` at warn, with `source` and the metadata service's `status` when it answered. Entra's refusals, such as `AADSTS70021` for a credential that trusts another identity, show as `exchange_failed`. Off Azure, as on a laptop, that address gives no such token, so every sign-in fails this way.
 
 ## Migrate
 
@@ -70,7 +83,10 @@ The configuration and health check tests are here. The routes' tests are in `int
 
 ```bash
 go test -tags acceptance ./tests/acceptance/auro-71-console-login/
+go test -tags acceptance ./tests/acceptance/auro-119-console-assertion/...
 ```
+
+AURO-119's cover the assertion: the issuer file through this binary, and the code exchange and the metadata request at package level, against fakes.
 
 `make e2e-sign-in` runs the browser walkthrough on the local Keycloak, as the [console](../../console/README.md) describes.
 
@@ -80,4 +96,4 @@ go test -tags acceptance ./tests/acceptance/auro-71-console-login/
 make image-registry
 ```
 
-The image carries a copy of `config/identity/issuers.yaml` at `/etc/auro/issuers.yaml`, and needs the rest of the values above to serve, as `deploy/compose/coolify.yaml` gives them. The image has no shell, so Compose checks it with `/registry -healthcheck`. That calls `/healthz` on the `ADDR` port through `127.0.0.1`, and exits 0 only on a 200.
+The image carries copies of `config/identity/issuers.yaml` at `/etc/auro/issuers.yaml`, the default, and of `issuers.entra.yaml` at `/etc/auro/issuers.entra.yaml`. It needs the rest of the values above to serve, as `deploy/compose/coolify.yaml` gives them. The image has no shell, so Compose checks it with `/registry -healthcheck`. That calls `/healthz` on the `ADDR` port through `127.0.0.1`, and exits 0 only on a 200.

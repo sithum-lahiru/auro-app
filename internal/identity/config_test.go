@@ -1,9 +1,13 @@
 package identity
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -35,6 +39,21 @@ func getenv(vars map[string]string) func(string) string {
 	return func(name string) string { return vars[name] }
 }
 
+// fixedSource answers with a fixed assertion, or fails with err, and remembers the
+// env it was built with.
+type fixedSource struct {
+	env       string
+	assertion string
+	err       error
+}
+
+func (s fixedSource) Assertion(context.Context) (string, error) { return s.assertion, s.err }
+
+// testSources is a binary with one source, northwind_vm.
+var testSources = Sources{
+	"northwind_vm": func(env string) AssertionSource { return fixedSource{env: env, assertion: "northwind-assertion"} },
+}
+
 func TestTheFilesInConfig(t *testing.T) {
 	t.Run("the example file stays valid", func(t *testing.T) {
 		c, err := Load("../../config/identity/issuers.example.yaml")
@@ -43,6 +62,50 @@ func TestTheFilesInConfig(t *testing.T) {
 		}
 		if got := c.issuers["entra"].Claims.Subject; got != "oid" {
 			t.Errorf("the Entra block's subject claim is %q, want oid", got)
+		}
+		if got := c.issuers["entra"].Credential; got.Kind != kindAssertion || got.Source != "azure_vm" {
+			t.Errorf("the Entra block's credential is %+v, want an azure_vm assertion", got)
+		}
+	})
+
+	t.Run("the Entra file in the image stays valid", func(t *testing.T) {
+		const path = "../../config/identity/issuers.entra.yaml"
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// A GUID would be a tenant or client ID, which only the env may hold.
+		if id := regexp.MustCompile(`(?i)[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}`).Find(raw); id != nil {
+			t.Errorf("the file holds an ID, %s", id)
+		}
+		if bytes.Contains(raw, []byte("secret")) {
+			t.Error("the file mentions a secret")
+		}
+		c, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.login != "entra" {
+			t.Errorf("login is %q, want entra", c.login)
+		}
+		var built []string
+		sources := Sources{"azure_vm": func(env string) AssertionSource {
+			built = append(built, env)
+			return fixedSource{env: env}
+		}}
+		err = c.Check(getenv(map[string]string{
+			"ENTRA_TENANT_ID":                 "00000000-0000-4000-8000-0000000000e1",
+			"ENTRA_CONSOLE_CLIENT_ID":         "00000000-0000-4000-8000-0000000000e2",
+			"AURO_CONSOLE_IDENTITY_CLIENT_ID": "00000000-0000-4000-8000-0000000000e3",
+		}), sources)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(built, []string{"00000000-0000-4000-8000-0000000000e3"}) {
+			t.Errorf("azure_vm was built with %q, want the identity's client ID once", built)
+		}
+		if got := c.issuers["entra"].clientID; got != "00000000-0000-4000-8000-0000000000e2" {
+			t.Errorf("the client ID expands to %s, want the console app's", got)
 		}
 	})
 
@@ -54,7 +117,7 @@ func TestTheFilesInConfig(t *testing.T) {
 		err = c.Check(getenv(map[string]string{
 			"KEYCLOAK_PUBLIC_URL":         "http://127.0.0.1:8081",
 			"KEYCLOAK_AURO_CLIENT_SECRET": testSecret,
-		}))
+		}), nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -83,6 +146,10 @@ func TestLoad(t *testing.T) {
 		{"no subject claim", strings.Replace(good, "subject: sub, ", "", 1), "subject"},
 		{"an unknown credential kind", strings.Replace(good, "kind: secret", "kind: certificate", 1), "certificate"},
 		{"a secret with no env", strings.Replace(good, ", env: NORTHWIND_SECRET", "", 1), "env"},
+		{"a secret with a source", strings.Replace(good, "kind: secret,", "kind: secret, source: azure_vm,", 1), "credential.source"},
+		{"an assertion with no source", strings.Replace(good, "kind: secret, env: NORTHWIND_SECRET", "kind: assertion, env: NORTHWIND_ID", 1), "credential.source"},
+		{"a bare assertion", strings.Replace(good, "kind: secret, env: NORTHWIND_SECRET", "kind: assertion", 1), "credential.source"},
+		{"an assertion with no env", strings.Replace(good, "kind: secret, env: NORTHWIND_SECRET", "kind: assertion, source: azure_vm", 1), "credential.env"},
 		{"an empty file", "", "empty"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -104,7 +171,7 @@ func TestCheck(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = c.Check(getenv(vars))
+		err = c.Check(getenv(vars), testSources)
 		if err != nil && strings.Contains(err.Error(), testSecret) {
 			t.Errorf("the error holds the secret: %v", err)
 		}
@@ -164,15 +231,71 @@ func TestCheck(t *testing.T) {
 		refused(t, err, "NORTHWIND_SECRET")
 	})
 
-	t.Run("an assertion", func(t *testing.T) {
-		entra := "  entra:\n    url: https://login.northwind.test/tenant/v2.0\n    client_id: auro-registry\n" +
-			"    scopes: [openid]\n    credential: { kind: assertion }\n    claims: { subject: oid }\n"
-		both := issuerFile("https://auth.northwind.test/realms/auro") + entra
-		if _, err := check(t, both, map[string]string{"NORTHWIND_SECRET": testSecret}); err != nil {
-			t.Errorf("an assertion issuer beside the login issuer: %v", err)
+	t.Run("a name in the client_id", func(t *testing.T) {
+		file := strings.Replace(issuerFile("https://auth.northwind.test/realms/auro"), "client_id: auro-registry", "client_id: ${NORTHWIND_CLIENT}", 1)
+		c, err := check(t, file, map[string]string{"NORTHWIND_CLIENT": "northwind-console", "NORTHWIND_SECRET": testSecret})
+		if err != nil {
+			t.Fatal(err)
 		}
-		_, err := check(t, strings.Replace(both, "login: northwind", "login: entra", 1), map[string]string{"NORTHWIND_SECRET": testSecret})
-		refused(t, err, "assertion")
+		if got := c.issuers["northwind"].clientID; got != "northwind-console" {
+			t.Errorf("the client_id expands to %s, want northwind-console", got)
+		}
+		_, err = check(t, file, map[string]string{"NORTHWIND_SECRET": testSecret})
+		refused(t, err, "NORTHWIND_CLIENT")
+		_, err = check(t, file, map[string]string{"NORTHWIND_CLIENT": "", "NORTHWIND_SECRET": testSecret})
+		refused(t, err, "NORTHWIND_CLIENT")
+	})
+
+	t.Run("an assertion", func(t *testing.T) {
+		entra := func(source string) string {
+			return "  entra:\n    url: https://login.northwind.test/tenant/v2.0\n    client_id: auro-registry\n" +
+				"    scopes: [openid]\n    credential: { kind: assertion, source: " + source + ", env: NORTHWIND_ID }\n    claims: { subject: oid }\n"
+		}
+		beside := issuerFile("https://auth.northwind.test/realms/auro") + entra("northwind_vm")
+		login := strings.Replace(beside, "login: northwind", "login: entra", 1)
+
+		t.Run("beside the login issuer, needing no env", func(t *testing.T) {
+			c, err := check(t, beside, map[string]string{"NORTHWIND_SECRET": testSecret})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.issuers["entra"].assertion != nil {
+				t.Error("a source was built for an issuer no one signs in with")
+			}
+		})
+		t.Run("as the login issuer", func(t *testing.T) {
+			c, err := check(t, login, map[string]string{"NORTHWIND_SECRET": testSecret, "NORTHWIND_ID": "northwind-identity"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			src, ok := c.issuers["entra"].assertion.(fixedSource)
+			if !ok || src.env != "northwind-identity" {
+				t.Errorf("the login issuer's source is %#v, want northwind_vm built with NORTHWIND_ID's value", c.issuers["entra"].assertion)
+			}
+			iss, err := c.LoginIssuer(testRedirect)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if iss.assertion == nil || iss.secret != "" {
+				t.Error("the login issuer doesn't hold the source alone")
+			}
+		})
+		t.Run("with no identity", func(t *testing.T) {
+			_, err := check(t, login, map[string]string{"NORTHWIND_SECRET": testSecret})
+			refused(t, err, "NORTHWIND_ID")
+			_, err = check(t, login, map[string]string{"NORTHWIND_SECRET": testSecret, "NORTHWIND_ID": ""})
+			refused(t, err, "NORTHWIND_ID")
+		})
+		t.Run("from a source this binary doesn't have", func(t *testing.T) {
+			for _, file := range []string{
+				strings.Replace(beside, "northwind_vm", "northwind_cluster", 1),
+				strings.Replace(login, "northwind_vm", "northwind_cluster", 1),
+			} {
+				_, err := check(t, file, map[string]string{"NORTHWIND_SECRET": testSecret, "NORTHWIND_ID": "northwind-identity"})
+				refused(t, err, "credential.source")
+				refused(t, err, "northwind_cluster")
+			}
+		})
 	})
 
 	t.Run("LoginIssuer needs Check", func(t *testing.T) {

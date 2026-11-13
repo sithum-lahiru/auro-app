@@ -18,8 +18,9 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
-// Credential kinds. An assertion is the federated credential ADR-013 names; it
-// parses, but nothing can sign in with it yet.
+// Credential kinds. A secret is read from env. An assertion is the federated
+// credential ADR-013 names: a token from source, sent in place of a secret, where
+// env holds what the source needs, such as an identity's client ID.
 const (
 	kindSecret    = "secret"
 	kindAssertion = "assertion"
@@ -46,13 +47,16 @@ type issuerConfig struct {
 	Claims     claimNames `yaml:"claims"`
 
 	// Set by Check.
-	url    string
-	secret string
+	url       string
+	clientID  string
+	secret    string
+	assertion AssertionSource
 }
 
 type credential struct {
-	Kind string `yaml:"kind"`
-	Env  string `yaml:"env"`
+	Kind   string `yaml:"kind"`
+	Source string `yaml:"source"`
+	Env    string `yaml:"env"`
 }
 
 // claimNames are an issuer's names for Auro's four claims. Only subject is
@@ -117,7 +121,16 @@ func (c issuerConfig) validate() error {
 		if c.Credential.Env == "" {
 			return errors.New("credential.env is required for kind secret")
 		}
+		if c.Credential.Source != "" {
+			return errors.New("credential.source is only for kind assertion")
+		}
 	case kindAssertion:
+		if c.Credential.Source == "" {
+			return errors.New("credential.source is required for kind assertion")
+		}
+		if c.Credential.Env == "" {
+			return errors.New("credential.env is required for kind assertion")
+		}
 	default:
 		return fmt.Errorf("credential.kind %q is not a credential kind; use secret or assertion", c.Credential.Kind)
 	}
@@ -125,9 +138,11 @@ func (c issuerConfig) validate() error {
 }
 
 // Check reads the env the file names, through getenv. It expands ${NAME} in each
-// url, refuses plain HTTP away from this machine, and reads each secret. Every
-// error names the variable or field, and never a value.
-func (c *Config) Check(getenv func(string) string) error {
+// url and client_id, refuses plain HTTP away from this machine, reads each
+// secret, and refuses an assertion whose source isn't in sources. Only the login
+// issuer's source is built, so only its env must be set. Every error names the
+// variable or field, and never a value.
+func (c *Config) Check(getenv func(string) string, sources Sources) error {
 	for _, name := range slices.Sorted(maps.Keys(c.issuers)) {
 		iss := c.issuers[name]
 		u, err := expand(iss.URL, getenv)
@@ -138,16 +153,29 @@ func (c *Config) Check(getenv func(string) string) error {
 			return fmt.Errorf("issuers.%s.url %s: %w", name, u, err)
 		}
 		iss.url = u
-		if iss.Credential.Kind == kindSecret {
+		if iss.clientID, err = expand(iss.ClientID, getenv); err != nil {
+			return fmt.Errorf("issuers.%s.client_id: %w", name, err)
+		}
+		switch iss.Credential.Kind {
+		case kindSecret:
 			iss.secret = getenv(iss.Credential.Env)
 			if iss.secret == "" {
 				return fmt.Errorf("issuers.%s.credential: %s is unset or empty", name, iss.Credential.Env)
 			}
+		case kindAssertion:
+			newSource, ok := sources[iss.Credential.Source]
+			if !ok {
+				return fmt.Errorf("issuers.%s.credential.source: this binary has no assertion source %q", name, iss.Credential.Source)
+			}
+			if name == c.login {
+				env := getenv(iss.Credential.Env)
+				if env == "" {
+					return fmt.Errorf("issuers.%s.credential: %s is unset or empty", name, iss.Credential.Env)
+				}
+				iss.assertion = newSource(env)
+			}
 		}
 		c.issuers[name] = iss
-	}
-	if c.issuers[c.login].Credential.Kind == kindAssertion {
-		return fmt.Errorf("issuers.%s.credential: kind assertion is not available yet, so sign in with kind secret", c.login)
 	}
 	c.checked = true
 	return nil

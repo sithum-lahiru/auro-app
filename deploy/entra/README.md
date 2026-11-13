@@ -30,8 +30,8 @@ Connect signs in as itself, so it has application permissions only, each granted
 
 - **Redirect URIs (Web):** `<AURO_PUBLIC_URL>/auth/callback`. On a laptop that's `http://127.0.0.1:8080/auth/callback` and `http://127.0.0.1:5173/auth/callback`, the same as the Keycloak realm. The portal refuses `http://127.0.0.1` URIs, so these go in through the manifest or Graph.
 - **Implicit grant:** off. Sign-in uses the authorization code flow.
-- **Credential:** a federated client assertion, which the registry doesn't support yet. The only exception is the time-boxed secret for ADR-012's laptop test. The demo tenant's was deleted after the 6 Nov test.
-- **Claims:** the registry reads `oid`, `name` and `roles`, as [issuers.example.yaml](../../config/identity/issuers.example.yaml) shows. The `groups` claim isn't configured, so it is empty.
+- **Credential:** a federated client assertion. A federated credential on the app trusts the deployment's user-assigned managed identity, and the registry sends that identity's token in place of a secret ([cmd/registry](../../cmd/registry/README.md#sign-in-from-an-azure-vm)). The only exception is the time-boxed secret for ADR-012's laptop test. The demo tenant's was deleted after the 6 Nov test.
+- **Claims:** the registry reads `oid`, `name` and `roles`, as [issuers.example.yaml](../../config/identity/issuers.example.yaml) shows. The app's `groups` claim isn't configured, so with the example file's `groups: groups` a person's groups are empty. UAT's [issuers.entra.yaml](../../config/identity/issuers.entra.yaml) maps `groups: roles` instead, as the Keycloak realm does, so there a person's groups are their app roles, which the Northwind seed maps to its groups.
 - **Assignment required:** off, the portal's default, so anyone in the tenant can sign in with no role. The script should turn it on.
 
 App roles are for users and groups. Their values match the Keycloak realm, so one claim mapping works for both issuers.

@@ -29,7 +29,7 @@ Go packages are organised by area, not by layer. There are no top-level `control
 ### Enforcement
 
 - **The compiler:** queries sit under the area's own `internal/` folder, so no other area can import them.
-- **`depguard`, in golangci-lint:** every package under `internal/` is denied `net/http` and `internal/api` by default, so a new package gets the rule without anyone remembering it. Exceptions are named in `.golangci.yml`, where a reviewer sees them. Today they are `internal/api`, `internal/console`, which serves files, and `internal/identity`, which is a client of the identity provider.
+- **`depguard`, in golangci-lint:** every package under `internal/` is denied `net/http` and `internal/api` by default, so a new package gets the rule without anyone remembering it. Exceptions are named in `.golangci.yml`, where a reviewer sees them. Today they are `internal/api`, `internal/console`, which serves files, `internal/identity`, which is a client of the identity provider, and `internal/azurevm`, which is a client of the VM's metadata service.
 
 ### Example
 

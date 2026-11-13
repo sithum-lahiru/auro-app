@@ -5,11 +5,12 @@
 # login        The one issuer people sign in with.
 # url          The issuer, exactly as its tokens' iss says. ${NAME} reads an env
 #              var. https://, or http:// only on 127.0.0.1 or localhost.
-# client_id    Auro's client at that issuer.
+# client_id    Auro's client at that issuer. ${NAME} reads an env var, as in url.
 # scopes       Must include openid.
 # credential   kind: secret reads the client secret from the env var named by env.
-#              kind: assertion is ADR-013's federated credential. It parses, and
-#              the registry refuses to sign in with it until it's built.
+#              kind: assertion is ADR-013's federated credential: a token from
+#              source, sent in place of a secret. The one source is azure_vm,
+#              the VM's user-assigned identity, whose client ID is in env.
 # claims       The issuer's names for Auro's claims. Only subject is required.
 login: keycloak
 issuers:
@@ -33,7 +34,7 @@ issuers:
   # roles, and groups are object IDs, missing when someone is in too many.
   entra:
     url: https://login.microsoftonline.com/${ENTRA_TENANT_ID}/v2.0
-    client_id: 00000000-0000-4000-8000-00000000a071
+    client_id: ${ENTRA_CONSOLE_CLIENT_ID}
     scopes: [openid, profile]
-    credential: { kind: assertion }
+    credential: { kind: assertion, source: azure_vm, env: AURO_CONSOLE_IDENTITY_CLIENT_ID }
     claims: { subject: oid, name: name, roles: roles, groups: groups }

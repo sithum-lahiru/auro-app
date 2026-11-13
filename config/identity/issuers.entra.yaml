@@ -1,0 +1,13 @@
+# The issuer file for a deployment that signs people in with Entra from an Azure
+# VM: UAT today (AURO-62). The tenant and both client IDs come from the env, so no
+# tenant's values are in the repo or the image.
+login: entra
+issuers:
+  entra:
+    url: https://login.microsoftonline.com/${ENTRA_TENANT_ID}/v2.0
+    client_id: ${ENTRA_CONSOLE_CLIENT_ID}
+    scopes: [openid, profile]
+    credential: { kind: assertion, source: azure_vm, env: AURO_CONSOLE_IDENTITY_CLIENT_ID }
+    # The console app sends no groups claim, and its role values match the realm's.
+    # The Northwind seed maps those values to its groups, as it does on Keycloak.
+    claims: { subject: oid, name: name, roles: roles, groups: roles }

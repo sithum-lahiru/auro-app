@@ -33,6 +33,7 @@ linters:
             - "!**/internal/api/**"
             - "!**/internal/console/**"
             - "!**/internal/identity/**"
+            - "!**/internal/azurevm/**"
           deny:
             - pkg: net/http
               desc: A domain package takes and returns plain values; HTTP stays in internal/api (ADR-028).

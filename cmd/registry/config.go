@@ -13,6 +13,7 @@ import (
 
 	"github.com/Type-B-Digital/auro/internal/api"
 	"github.com/Type-B-Digital/auro/internal/auth"
+	"github.com/Type-B-Digital/auro/internal/azurevm"
 	"github.com/Type-B-Digital/auro/internal/identity"
 )
 
@@ -75,6 +76,17 @@ func publicOrigin(raw string) (string, error) {
 	return u.Scheme + "://" + u.Host, nil
 }
 
+// assertionSources are the sources an issuer file's assertion credential can name.
+// azure_vm is the VM's user-assigned identity, whose client ID is the credential's
+// env value, asked on the VM's own metadata address. Each failure is logged.
+func assertionSources(logger *slog.Logger) identity.Sources {
+	return identity.Sources{
+		"azure_vm": func(clientID string) identity.AssertionSource {
+			return identity.Logged("azure_vm", azurevm.New(clientID), logger)
+		},
+	}
+}
+
 // newHandler builds everything the registry serves from the env, and fails on the
 // first thing missing or wrong, before anything listens. The pool connects
 // lazily, so a database that is down answers 503 rather than stopping the binary.
@@ -87,7 +99,7 @@ func newHandler(getenv func(string) string, logger *slog.Logger) (http.Handler, 
 	if err != nil {
 		return nil, nil, fmt.Errorf("AURO_ISSUERS_FILE: %w", err)
 	}
-	if err := issuers.Check(getenv); err != nil {
+	if err := issuers.Check(getenv, assertionSources(logger)); err != nil {
 		return nil, nil, fmt.Errorf("AURO_ISSUERS_FILE: %w", err)
 	}
 	issuer, err := issuers.LoginIssuer(c.publicURL + "/auth/callback")

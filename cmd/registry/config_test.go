@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"context"
 	"log/slog"
 	"strings"
 	"testing"
@@ -54,6 +56,25 @@ func TestPublicURL(t *testing.T) {
 		if _, err := loadConfig(env(vars)); err == nil || !strings.Contains(err.Error(), "AURO_PUBLIC_URL") {
 			t.Errorf("%s: got %v, want an error naming AURO_PUBLIC_URL", value, err)
 		}
+	}
+}
+
+func TestAssertionSources(t *testing.T) {
+	var buf bytes.Buffer
+	newSource, ok := assertionSources(slog.New(slog.NewJSONHandler(&buf, nil)))["azure_vm"]
+	if !ok {
+		t.Fatal("the registry has no azure_vm source")
+	}
+
+	// A cancelled context fails before any request leaves, so this reaches no
+	// metadata service, and the failure shows the source is wrapped in Logged.
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := newSource("00000000-0000-4000-8000-0000000000c1").Assertion(ctx); err == nil {
+		t.Fatal("the source succeeded with a cancelled context")
+	}
+	if got := buf.String(); !strings.Contains(got, `"msg":"identity.assertion_failed"`) || !strings.Contains(got, `"source":"azure_vm"`) {
+		t.Errorf("the failure wasn't logged as azure_vm's identity.assertion_failed:\n%s", got)
 	}
 }
 

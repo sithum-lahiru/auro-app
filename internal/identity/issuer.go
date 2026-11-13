@@ -39,6 +39,7 @@ type Issuer struct {
 	url         string
 	clientID    string
 	secret      string
+	assertion   AssertionSource
 	redirectURL string
 	scopes      []string
 	names       claimNames
@@ -59,8 +60,9 @@ type discovered struct {
 func newIssuer(c issuerConfig, redirectURL string) *Issuer {
 	return &Issuer{
 		url:         c.url,
-		clientID:    c.ClientID,
+		clientID:    c.clientID,
 		secret:      c.secret,
+		assertion:   c.assertion,
 		redirectURL: redirectURL,
 		scopes:      c.Scopes,
 		names:       c.Claims,
@@ -83,7 +85,8 @@ func (i *Issuer) AuthCodeURL(ctx context.Context, state, nonce, verifier string)
 }
 
 // Exchange trades a code for the raw ID token. The client authenticates in the POST
-// body, and the PKCE verifier goes with it. No other token is kept.
+// body, with its secret or with a fresh assertion from its source, and the PKCE
+// verifier goes with it. No other token is kept.
 func (i *Issuer) Exchange(ctx context.Context, code, verifier string) (string, error) {
 	d, err := i.discover(ctx)
 	if err != nil {
@@ -91,7 +94,20 @@ func (i *Issuer) Exchange(ctx context.Context, code, verifier string) (string, e
 	}
 	ctx, cancel := i.call(ctx)
 	defer cancel()
-	tok, err := d.oauth.Exchange(ctx, code, oauth2.VerifierOption(verifier))
+	opts := []oauth2.AuthCodeOption{oauth2.VerifierOption(verifier)}
+	if i.assertion != nil {
+		// The source shares the exchange's timeout. Its error stays out of the
+		// returned one, because a source's error may quote what it was sent back;
+		// Logged records the failure.
+		a, err := i.assertion.Assertion(ctx)
+		if err != nil {
+			return "", fmt.Errorf("%w: the assertion source failed", ErrExchange)
+		}
+		opts = append(opts,
+			oauth2.SetAuthURLParam("client_assertion_type", jwtBearer),
+			oauth2.SetAuthURLParam("client_assertion", a))
+	}
+	tok, err := d.oauth.Exchange(ctx, code, opts...)
 	if err != nil {
 		var refused *oauth2.RetrieveError
 		var transport *url.Error

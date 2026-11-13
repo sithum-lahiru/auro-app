@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -65,7 +66,7 @@ func (f *fakeIssuer) issuer() *Issuer {
 	return newIssuer(issuerConfig{
 		url:      f.url,
 		secret:   testSecret,
-		ClientID: testClientID,
+		clientID: testClientID,
 		Scopes:   []string{"openid", "profile"},
 		Claims:   claimNames{Subject: "sub", Name: "name", Roles: "roles", Groups: "groups"},
 	}, testRedirect)
@@ -269,6 +270,45 @@ func TestExchange(t *testing.T) {
 		}
 		if auth != "" {
 			t.Error("the client authenticated in a header, want the POST body")
+		}
+	})
+
+	t.Run("with an assertion", func(t *testing.T) {
+		f := newFakeIssuer(t)
+		f.tokenBody = ok
+		i := f.issuer()
+		i.secret, i.assertion = "", fixedSource{assertion: "northwind-assertion-0001"}
+		if _, err := i.Exchange(t.Context(), "northwind-code", "northwind-verifier"); err != nil {
+			t.Fatal(err)
+		}
+		_, form, auth := f.seen()
+		for name, want := range map[string]string{
+			"client_id": testClientID, "code": "northwind-code", "code_verifier": "northwind-verifier",
+			"client_assertion_type": jwtBearer, "client_assertion": "northwind-assertion-0001",
+		} {
+			if got := form.Get(name); got != want {
+				t.Errorf("the token request's %s is %q, want %q", name, got, want)
+			}
+		}
+		if form.Has("client_secret") || auth != "" {
+			t.Error("the token request carries a secret, want the assertion alone")
+		}
+	})
+
+	t.Run("with an assertion whose source fails", func(t *testing.T) {
+		f := newFakeIssuer(t)
+		f.tokenBody = ok
+		i := f.issuer()
+		i.secret, i.assertion = "", fixedSource{err: errors.New("northwind metadata answered 404: northwind-body")}
+		_, err := i.Exchange(t.Context(), "northwind-code", "northwind-verifier")
+		if !errors.Is(err, ErrExchange) {
+			t.Fatalf("Exchange: %v, want %v", err, ErrExchange)
+		}
+		if strings.Contains(err.Error(), "northwind-body") {
+			t.Errorf("the error quotes the source's: %v", err)
+		}
+		if _, form, _ := f.seen(); form != nil {
+			t.Error("the token endpoint was called after the source failed")
 		}
 	})
 
