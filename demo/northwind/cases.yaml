@@ -1,7 +1,8 @@
 # Northwind's demo cases, for `auro test-policy` (ADR-026), in the shape of
 # api/jsonschema/PolicyCaseFile.json. Names are registry keys from seed.sql.
-# They pass once D-002 loads Northwind's packs, including the access permits
-# the allow and pending cases need. Until then only their shape is checked.
+# The packs they run against are packs/privacy-act-starter/,
+# packs/approved-models/ and northwind-access.cedar beside this file. Every
+# case names its reason code, and its rule wherever one decides.
 schema_version: 1
 cases:
   # Scene 3: the intake agent through the gateway.
@@ -11,6 +12,7 @@ cases:
     resource: model:model-x
     data_classes: [pii]
     expect: allow
+    reason_code: routed
     routed_to: model:model-y
     rule: pii-to-approved-model
 
@@ -20,6 +22,8 @@ cases:
     resource: model:model-x
     data_classes: [internal]
     expect: allow
+    reason_code: allowed
+    rule: intake-agent-uses-models
 
   - name: a model nobody registered is denied
     principal: agent:intake-agent
@@ -28,18 +32,36 @@ cases:
     expect: deny
     reason_code: unknown_resource
 
-  # Scene 4: a write to the case system waits for a Finance lead.
-  # These are write on system:case-system, which no way in sends: through the
-  # gateway, a tool call is call on a tool. D-002 declares the case system's
-  # tools, writes case-writes-need-approval as a call rule on the write tool,
-  # and names that tool here (design.md, "Scene 4 through MCP"). Until then the
-  # seed's keys stay as the locked case test lists them.
+  # People and agents alike: the route and the model rule are for everyone.
+  - name: a person's personal information meant for Model X goes to Model Y
+    principal: person:maya.chen
+    action: invoke
+    resource: model:model-x
+    data_classes: [pii]
+    expect: allow
+    reason_code: routed
+    routed_to: model:model-y
+    rule: pii-to-approved-model
+
+  - name: a person's health information is denied by Model X's approval
+    principal: person:maya.chen
+    action: invoke
+    resource: model:model-x
+    data_classes: [phi]
+    expect: deny
+    reason_code: forbidden
+    rule: model-approval
+
+  # Scene 4: a write to the case system waits for a Finance lead. The hook and
+  # Connect use this write gate. AURO-107 adds case-updates-need-approval, the
+  # same gate on a gateway call to the case system's update tool.
   - name: writing personal information to the case system needs approval
     principal: agent:intake-agent
     action: write
     resource: system:case-system
     data_classes: [pii]
     expect: pending
+    reason_code: approval_required
     rule: case-writes-need-approval
 
   - name: an approved write to the case system goes ahead
@@ -49,6 +71,17 @@ cases:
     data_classes: [pii]
     approved: true
     expect: allow
+    reason_code: allowed
+    rule: intake-agent-writes-cases
+
+  - name: the intake agent may not read the applicant files for marketing
+    principal: agent:intake-agent
+    action: read
+    resource: data_source:applicant-files
+    purpose: marketing
+    expect: deny
+    reason_code: forbidden
+    rule: reads-only-for-a-held-purpose
 
   # Scene 2: a Copilot Studio agent, through the hook.
   - name: a vendor agent may not export personal information
@@ -59,7 +92,29 @@ cases:
     resource: data_source:applicant-files
     data_classes: [pii]
     expect: deny
+    reason_code: forbidden
     rule: no-pii-export-by-vendor-agents
+
+  - name: on the hook, personal information meant for Model X is denied, not routed
+    entry_point: hook
+    principal: vendor_agent:applicant-helper
+    on_behalf_of: person:jordan.blake
+    action: invoke
+    resource: model:model-x
+    data_classes: [pii]
+    expect: deny
+    reason_code: forbidden
+    rule: pii-to-approved-model
+
+  - name: a vendor agent acting for no one is denied
+    entry_point: hook
+    principal: vendor_agent:applicant-helper
+    action: invoke
+    resource: model:model-x
+    data_classes: [internal]
+    expect: deny
+    reason_code: forbidden
+    rule: vendor-agents-act-for-a-person
 
   # Scene 1: Microsoft 365 Copilot, read afterwards by Connect.
   - name: Copilot reading personal information is flagged
@@ -70,6 +125,17 @@ cases:
     resource: data_source:applicant-files
     data_classes: [pii]
     expect: deny
+    reason_code: forbidden
+    rule: no-pii-reads-by-vendor-agents
+
+  - name: Copilot reading the applicant files unlabelled is flagged too
+    entry_point: connect
+    principal: vendor_agent:m365-copilot
+    on_behalf_of: person:maya.chen
+    action: read
+    resource: data_source:applicant-files
+    expect: deny
+    reason_code: forbidden
     rule: no-pii-reads-by-vendor-agents
 
   - name: an agent nobody registered is denied

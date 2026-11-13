@@ -101,6 +101,62 @@ func TestDB(t *testing.T) {
 	// meets tables that hold rows.
 	t.Run("the Northwind seed loads", func(t *testing.T) {
 		d.Seed(t)
+
+		// The data-model delta's "the seed loads", which AURO-67's locked copy
+		// predates: northwind-access is Northwind's own.
+		for _, table := range []string{`registry.principal`, `registry.principal_identity`, `registry."group"`,
+			`registry.group_member`, `registry.resource`} {
+			wantStrings(t, d, `SELECT DISTINCT source::text FROM `+table, "seeded")
+		}
+		wantStrings(t, d, `
+			SELECT DISTINCT p.key || ' ' || p.origin || ', its rules ' || r.origin
+			FROM registry.rule r
+			LEFT JOIN registry.policy_rule pr ON pr.rule_id = r.id
+			LEFT JOIN registry.policy p ON p.id = pr.policy_id
+			ORDER BY 1`,
+			"approved-models auro_default, its rules auro_default", "northwind-access custom, its rules custom",
+			"privacy-act-starter auro_default, its rules auro_default")
+		wantStrings(t, d, `SELECT DISTINCT entry_point::text FROM decisions.decision ORDER BY 1`, "connect", "gateway", "hook")
+		wantStrings(t, d, `SELECT DISTINCT 'pending' FROM decisions.decision WHERE result = 'pending'`, "pending")
+
+		// Every seeded decision and approval names the policy that holds its
+		// rule, by id and in the reason, and the apply counts what it applied.
+		wantStrings(t, d, `
+			SELECT d.id::text FROM decisions.decision d, jsonb_array_elements(d.matched) m
+			WHERE NOT EXISTS (SELECT FROM registry.policy_rule pr
+			                  WHERE pr.rule_id = (m->>'rule_id')::uuid AND pr.policy_id = (m->>'policy_id')::uuid)
+			UNION
+			SELECT d.id::text FROM decisions.decision d
+			WHERE d.winning_rule_id IS NOT NULL AND NOT EXISTS (
+			  SELECT FROM registry.policy_rule pr JOIN registry.policy p ON p.id = pr.policy_id
+			  WHERE pr.rule_id = d.winning_rule_id AND p.id = d.winning_policy_id AND d.reason LIKE '% in %' || p.name || '%')
+			UNION
+			SELECT a.id::text FROM approvals.approval a
+			WHERE NOT EXISTS (SELECT FROM registry.policy_rule pr WHERE pr.rule_id = a.rule_id AND pr.policy_id = a.policy_id)`)
+		wantStrings(t, d, `
+			SELECT (summary = jsonb_build_object('rules', (SELECT count(*) FROM registry.rule),
+			                                     'policies', (SELECT count(*) FROM registry.policy)))::text
+			FROM registry.apply`, "true")
+	})
+
+	t.Run("seeded rows land in a real partition", func(t *testing.T) {
+		wantStrings(t, d, `SELECT DISTINCT 'some' FROM decisions.decision`, "some")
+		wantCount(t, d, `SELECT count(*) FROM decisions.decision_default`, 0)
+	})
+
+	t.Run("the issuer varies by environment", func(t *testing.T) {
+		const issuer = "https://auth.example.test/realms/auro"
+		other := dbtest.New(t)
+		if _, err := other.Pool.Exec(t.Context(), `
+			DO $$
+			BEGIN
+			  EXECUTE format('ALTER DATABASE %I SET auro.seed_issuer = %L', current_database(), 'https://auth.example.test/realms/auro');
+			END
+			$$`); err != nil {
+			t.Fatal(err)
+		}
+		other.Seed(t)
+		wantStrings(t, other, `SELECT DISTINCT issuer FROM registry.principal_identity WHERE kind = 'oidc'`, issuer)
 	})
 
 	// Dropping a schema drops its grants and default privileges with it, so a Down
@@ -148,5 +204,22 @@ func wantCount(t *testing.T, d *dbtest.DB, sql string, want int) {
 	}
 	if got != want {
 		t.Errorf("got %d, want %d: %s", got, want, sql)
+	}
+}
+
+// wantStrings wants sql's one text column to be exactly want, row for row, so
+// an empty table never passes.
+func wantStrings(t *testing.T, d *dbtest.DB, sql string, want ...string) {
+	t.Helper()
+	rows, err := d.Pool.Query(t.Context(), sql)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q: %s", got, want, sql)
 	}
 }

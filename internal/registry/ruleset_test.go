@@ -1,0 +1,363 @@
+package registry_test
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Type-B-Digital/auro/internal/db/dbtest"
+	"github.com/Type-B-Digital/auro/internal/policy"
+	"github.com/Type-B-Digital/auro/internal/registry"
+)
+
+// seedApply is the seed's one applied apply.
+var seedApply = uuid.MustParse("5eed0b00-0000-4000-8000-000000000001")
+
+// readRuleset runs setup as the owner, then Ruleset as auro_authorizer at iso and
+// access, set after setup's writes, in one transaction that rolls back to the seed.
+func readRuleset(t *testing.T, d *dbtest.DB, iso pgx.TxIsoLevel, access pgx.TxAccessMode, setup ...string) (policy.Source, error) {
+	t.Helper()
+	ctx := t.Context()
+	tx, err := d.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: iso})
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	for _, sql := range setup {
+		if _, err := tx.Exec(ctx, sql); err != nil {
+			t.Fatalf("setup failed: %v\n%s", err, sql)
+		}
+	}
+	if _, err := tx.Exec(ctx, "SET TRANSACTION "+string(access)); err != nil {
+		t.Fatalf("set the access mode: %v", err)
+	}
+	if _, err := tx.Exec(ctx, "SET LOCAL ROLE auro_authorizer"); err != nil {
+		t.Fatalf("set role: %v", err)
+	}
+	return registry.Ruleset(ctx, tx)
+}
+
+func mustReadRuleset(t *testing.T, d *dbtest.DB, setup ...string) policy.Source {
+	t.Helper()
+	src, err := readRuleset(t, d, pgx.RepeatableRead, pgx.ReadOnly, setup...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return src
+}
+
+func principalKeys(src policy.Source) []string {
+	var keys []string
+	for _, p := range src.Principals {
+		keys = append(keys, string(p.Type)+":"+p.Key)
+	}
+	return keys
+}
+
+func resource(t *testing.T, src policy.Source, key string) (policy.ResourceRow, bool) {
+	t.Helper()
+	for _, r := range src.Resources {
+		if r.Key == key {
+			return r, true
+		}
+	}
+	return policy.ResourceRow{}, false
+}
+
+func TestRuleset(t *testing.T) {
+	d := dbtest.New(t)
+	d.Seed(t)
+
+	t.Run("the seed's ruleset", func(t *testing.T) {
+		src := mustReadRuleset(t, d)
+
+		if src.ApplyID != seedApply {
+			t.Errorf("ApplyID = %s, want the seed's apply %s", src.ApplyID, seedApply)
+		}
+		wantPrincipals := []string{
+			"vendor_agent:applicant-helper", "agent:intake-agent", "person:jordan.blake",
+			"vendor_agent:m365-copilot", "person:maya.chen", "person:priya.nair",
+		}
+		if got := principalKeys(src); !slices.Equal(got, wantPrincipals) {
+			t.Errorf("principals = %q, want %q, in key order", got, wantPrincipals)
+		}
+		for _, p := range src.Principals {
+			if p.Key == "intake-agent" && (p.Owner == nil || *p.Owner != policy.Ref{Type: "person", Key: "maya.chen"}) {
+				t.Errorf("intake-agent's owner = %v, want person:maya.chen", p.Owner)
+			}
+			if p.Key == "m365-copilot" && p.Owner != nil {
+				t.Errorf("m365-copilot's owner = %v, want none", p.Owner)
+			}
+		}
+		// The seed's three people, not a count: other tickets' seeds add the
+		// agents' and Copilot's identities (AURO-8, AURO-76).
+		const issuer = "http://127.0.0.1:8081/realms/auro"
+		for subject, person := range map[string]string{
+			"a0000000-0000-4000-8000-000000000001": "maya.chen",
+			"a0000000-0000-4000-8000-000000000002": "jordan.blake",
+			"a0000000-0000-4000-8000-000000000003": "priya.nair",
+		} {
+			want := policy.IdentityRow{Issuer: issuer, Subject: subject, Principal: policy.Ref{Type: "person", Key: person}}
+			if !slices.Contains(src.Identities, want) {
+				t.Errorf("identities = %v, want %v", src.Identities, want)
+			}
+		}
+		if want := []string{"administrators", "auditors", "finance-leads"}; !slices.Equal(src.Groups, want) {
+			t.Errorf("groups = %q, want %q", src.Groups, want)
+		}
+		if !slices.Contains(src.Members, policy.MemberRow{Group: "finance-leads", Principal: policy.Ref{Type: "person", Key: "jordan.blake"}}) {
+			t.Errorf("members = %v, want jordan.blake in finance-leads", src.Members)
+		}
+		if !slices.ContainsFunc(src.ClaimMaps, func(m policy.ClaimMapRow) bool {
+			return m.ClaimValue == "approver" && m.Group == "finance-leads"
+		}) {
+			t.Errorf("claim maps = %v, want approver mapped to finance-leads", src.ClaimMaps)
+		}
+
+		modelX, ok := resource(t, src, "model-x")
+		switch {
+		case !ok:
+			t.Fatal("no model-x")
+		case modelX.Approval != "approved":
+			t.Errorf("model-x's approval = %q, want approved", modelX.Approval)
+		case !slices.Equal(modelX.AllowedDataClasses, []policy.DataClass{"internal", "public"}):
+			t.Errorf("model-x's allowed data classes = %q, want [internal public]", modelX.AllowedDataClasses)
+		case modelX.Residency == nil || *modelX.Residency != "US":
+			t.Errorf("model-x's residency = %v, want US", modelX.Residency)
+		}
+		files, _ := resource(t, src, "applicant-files")
+		if !slices.Equal(files.DataClasses, []policy.DataClass{"pii"}) || files.System != "case-system" ||
+			!slices.Equal(files.Purposes, []string{"application_assessment"}) || !files.HasCoverage {
+			t.Errorf("applicant-files = %+v, want [pii] in case-system, held for application_assessment, with coverage", files)
+		}
+		if len(src.Tools) != 0 {
+			t.Errorf("tools = %v, want none: the seed's arrive with AURO-107", src.Tools)
+		}
+		if len(src.Labels) != 3 {
+			t.Errorf("%d label mappings, want the seed's 3", len(src.Labels))
+		}
+		var rules []string
+		for _, r := range src.Rules {
+			rules = append(rules, r.Policy+" "+r.Key)
+			if r.Source == "" {
+				t.Errorf("rule %s has no condition", r.Key)
+			}
+		}
+		wantRules := []string{
+			"approved-models pii-to-approved-model", "approved-models model-approval",
+			"northwind-access intake-agent-uses-models", "northwind-access intake-agent-writes-cases",
+			"northwind-access staff-use-models", "northwind-access finance-reads",
+			"northwind-access vendor-agents-read-for-a-person", "northwind-access staff-read-public-and-internal",
+			"northwind-access pii-stays-in-canada",
+			"privacy-act-starter vendor-agents-act-for-a-person", "privacy-act-starter no-pii-export-by-vendor-agents",
+			"privacy-act-starter no-pii-reads-by-vendor-agents", "privacy-act-starter reads-only-for-a-held-purpose",
+			"privacy-act-starter case-writes-need-approval",
+		}
+		if !slices.Equal(rules, wantRules) {
+			t.Errorf("rules = %q, want %q, by policy key and position", rules, wantRules)
+		}
+	})
+
+	t.Run("rows that aren't registered stay out", func(t *testing.T) {
+		src := mustReadRuleset(t, d,
+			`INSERT INTO registry.principal (id, type, source, status, created_at, updated_at)
+			 VALUES ('0b5e0000-0000-4000-8000-000000000001', 'person', 'observed', 'active', now(), now())`,
+			`INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at)
+			 VALUES ('0b5e0000-0000-4000-8000-000000000002', '0b5e0000-0000-4000-8000-000000000001',
+			         'http://127.0.0.1:8081/realms/auro', 'observed-subject', 'oidc', 'observed', now())`,
+			`UPDATE registry.principal SET status = 'retired', retired_at = now() WHERE key = 'priya.nair'`,
+			`UPDATE registry.resource SET status = 'retired', retired_at = now() WHERE key = 'model-y'`,
+			`UPDATE registry."group" SET status = 'retired', retired_at = now() WHERE key = 'auditors'`,
+			`INSERT INTO registry."group" (id, key, source, status, created_at, updated_at)
+			 VALUES ('0b5e0000-0000-4000-8000-000000000005', 'observed-group', 'observed', 'active', now(), now())`,
+			`UPDATE registry.rule SET status = 'retired', retired_at = now() WHERE key = 'model-approval'`,
+			// A test fixture's tools, since the seed's arrive with AURO-107: one
+			// registered, one retired.
+			`INSERT INTO registry.resource (id, type, key, display_name, source, status, retired_at, created_at, updated_at) VALUES
+			   ('0b5e0000-0000-4000-8000-000000000003', 'tool', 'case-lookup', 'Case lookup', 'declared', 'active', NULL, now(), now()),
+			   ('0b5e0000-0000-4000-8000-000000000004', 'tool', 'old-lookup', 'Old lookup', 'declared', 'retired', now(), now(), now())`,
+			`INSERT INTO registry.tool (resource_id, connector, tool_name) VALUES
+			   ('0b5e0000-0000-4000-8000-000000000003', 'case-mcp', 'lookup'), ('0b5e0000-0000-4000-8000-000000000004', 'case-mcp', 'old')`,
+		)
+		if want := []policy.ToolRow{{Tool: policy.Tool{Connector: "case-mcp", Name: "lookup"}, Key: "case-lookup"}}; !slices.Equal(src.Tools, want) {
+			t.Errorf("tools = %v, want only the registered %v", src.Tools, want)
+		}
+		if slices.ContainsFunc(src.ClaimMaps, func(m policy.ClaimMapRow) bool { return m.Group == "auditors" }) {
+			t.Errorf("claim maps = %v, want none to retired auditors", src.ClaimMaps)
+		}
+		if keys := principalKeys(src); slices.Contains(keys, "person:priya.nair") || len(keys) != 5 {
+			t.Errorf("principals = %q, want the seed's without priya.nair or the observed person", keys)
+		}
+		for _, i := range src.Identities {
+			if i.Subject == "observed-subject" || i.Principal.Key == "priya.nair" {
+				t.Errorf("identity %+v is in the ruleset, want only registered principals'", i)
+			}
+		}
+		if _, ok := resource(t, src, "model-y"); ok {
+			t.Error("retired model-y is in the ruleset")
+		}
+		if slices.Contains(src.Groups, "auditors") || slices.Contains(src.Groups, "observed-group") {
+			t.Errorf("groups = %q, want neither retired auditors nor observed-group", src.Groups)
+		}
+		if slices.ContainsFunc(src.Members, func(m policy.MemberRow) bool { return m.Group == "auditors" }) {
+			t.Errorf("members = %v, want none of retired auditors", src.Members)
+		}
+		if slices.ContainsFunc(src.Rules, func(r policy.RuleRow) bool { return r.Key == "model-approval" }) {
+			t.Error("retired model-approval is in the ruleset")
+		}
+	})
+
+	t.Run("retired principals drop out as owners and members", func(t *testing.T) {
+		src := mustReadRuleset(t, d,
+			`UPDATE registry.principal SET status = 'retired', retired_at = now() WHERE key IN ('maya.chen', 'jordan.blake')`)
+		i := slices.IndexFunc(src.Principals, func(p policy.PrincipalRow) bool { return p.Key == "intake-agent" })
+		if i < 0 || src.Principals[i].Owner != nil {
+			t.Errorf("principals = %v, want intake-agent with no owner once maya.chen is retired", src.Principals)
+		}
+		if slices.ContainsFunc(src.Members, func(m policy.MemberRow) bool { return m.Principal.Key == "jordan.blake" }) {
+			t.Errorf("members = %v, want retired jordan.blake in no group", src.Members)
+		}
+	})
+
+	t.Run("purposes only where the schema has them", func(t *testing.T) {
+		src := mustReadRuleset(t, d, `UPDATE registry.principal SET attributes = '{"purposes": "x"}' WHERE key = 'maya.chen'`)
+		if i := slices.IndexFunc(src.Principals, func(p policy.PrincipalRow) bool { return p.Key == "maya.chen" }); i < 0 || src.Principals[i].Purposes != nil {
+			t.Errorf("principals = %v, want maya.chen with no purposes, since a person holds none", src.Principals)
+		}
+	})
+
+	// Purposes the rule never reads are kept as a flag, so Build warns rather
+	// than refuses, naming the system and only counting the person.
+	t.Run("purposes ignored on a person and a system", func(t *testing.T) {
+		src := mustReadRuleset(t, d,
+			`UPDATE registry.principal SET attributes = '{"purposes": "x"}' WHERE key = 'maya.chen'`,
+			`UPDATE registry.resource SET attributes = '{"purposes": ["application_assessment"]}' WHERE key = 'case-system'`,
+			`UPDATE registry.resource SET attributes = '{"purposes": []}' WHERE key = 'model-x'`)
+		s, err := policy.Build(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"policy.purposes_ignored: 1 person rows", "policy.purposes_ignored: resource system:case-system"}
+		if got := s.Warnings(); !slices.Equal(got, want) {
+			t.Errorf("warnings = %q, want %q", got, want)
+		}
+	})
+
+	t.Run("nothing applied", func(t *testing.T) {
+		_, err := readRuleset(t, d, pgx.RepeatableRead, pgx.ReadOnly, `UPDATE registry.apply SET status = 'failed'`)
+		if !errors.Is(err, registry.ErrNoApply) || !errors.Is(err, pgx.ErrNoRows) || errors.Is(err, policy.ErrRefused) {
+			t.Errorf("err = %v, want one wrapping ErrNoApply and pgx.ErrNoRows, not a refusal", err)
+		}
+	})
+
+	t.Run("a policy that isn't applied loads no rules", func(t *testing.T) {
+		src := mustReadRuleset(t, d,
+			`UPDATE registry.policy SET status = 'not_applied' WHERE key = 'privacy-act-starter'`)
+		if len(src.Rules) != 9 || slices.ContainsFunc(src.Rules, func(r policy.RuleRow) bool { return r.Policy == "privacy-act-starter" }) {
+			t.Errorf("rules = %v, want the other two policies' 9, none from a not_applied policy", src.Rules)
+		}
+	})
+
+	t.Run("what Build refuses stays visible", func(t *testing.T) {
+		src := mustReadRuleset(t, d,
+			`UPDATE registry.resource SET coverage = NULL WHERE key = 'applicant-files'`,
+			`UPDATE registry.resource SET status = 'retired', retired_at = now() WHERE key = 'case-system'`,
+			`UPDATE registry.resource SET residency = NULL, coverage = '{}' WHERE key = 'model-x'`,
+			`UPDATE registry.rule SET condition = NULL WHERE key = 'case-writes-need-approval'`,
+		)
+		files, _ := resource(t, src, "applicant-files")
+		if files.System != "case-system" {
+			t.Errorf("applicant-files' system = %q, want case-system, though it's retired", files.System)
+		}
+		if files.HasCoverage {
+			t.Error("applicant-files has coverage, want it null")
+		}
+		modelX, _ := resource(t, src, "model-x")
+		if modelX.Residency != nil || !modelX.HasCoverage {
+			t.Errorf("model-x's residency = %v and coverage set = %v, want no residency and an empty coverage", modelX.Residency, modelX.HasCoverage)
+		}
+		for _, r := range src.Rules {
+			if r.Key == "case-writes-need-approval" && r.Source != "" {
+				t.Errorf("case-writes-need-approval's source = %q, want empty for a null condition", r.Source)
+			}
+		}
+	})
+
+	t.Run("purposes that aren't a list of strings", func(t *testing.T) {
+		for _, tc := range []struct{ name, setup, row string }{
+			{"on a principal", `UPDATE registry.principal SET attributes = '{"purposes": "secret-purpose"}' WHERE key = 'intake-agent'`, "principal intake-agent"},
+			{"on a resource", `UPDATE registry.resource SET attributes = '{"purposes": ["secret-purpose", 7]}' WHERE key = 'applicant-files'`, "resource applicant-files"},
+			{"a null element", `UPDATE registry.resource SET attributes = '{"purposes": ["secret-purpose", null]}' WHERE key = 'applicant-files'`, "resource applicant-files"},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := readRuleset(t, d, pgx.RepeatableRead, pgx.ReadOnly, tc.setup)
+				if !errors.Is(err, policy.ErrRefused) {
+					t.Fatalf("err = %v, want it to wrap policy.ErrRefused", err)
+				}
+				if !strings.Contains(err.Error(), tc.row) || strings.Contains(err.Error(), "secret-purpose") {
+					t.Errorf("err = %q, want it to name %s and not repeat the value", err, tc.row)
+				}
+			})
+		}
+	})
+
+	for name, mode := range map[string]pgx.TxOptions{
+		"another isolation level":  {IsoLevel: pgx.ReadCommitted, AccessMode: pgx.ReadOnly},
+		"a read-write transaction": {IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadWrite},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := readRuleset(t, d, mode.IsoLevel, mode.AccessMode)
+			if err == nil || errors.Is(err, policy.ErrRefused) {
+				t.Errorf("err = %v, want a refusal of the transaction, not of the ruleset", err)
+			}
+		})
+	}
+}
+
+func TestLatestApply(t *testing.T) {
+	d := dbtest.New(t)
+	d.Seed(t)
+
+	latest := func(setup ...string) uuid.UUID {
+		t.Helper()
+		var id uuid.UUID
+		err := d.AsRole(t, "auro_authorizer", func(tx pgx.Tx) error {
+			var err error
+			id, err = registry.LatestApply(t.Context(), tx)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+
+	if got := latest(); got != seedApply {
+		t.Errorf("LatestApply = %s, want the seed's %s", got, seedApply)
+	}
+
+	// A later apply that failed or is still running isn't the ruleset.
+	if _, err := d.Pool.Exec(t.Context(), `
+		INSERT INTO registry.apply (id, commit_sha, started_at, status) VALUES
+		  ('0b5e0000-0000-4000-8000-0000000000a1', 'failed', now() + interval '1 minute', 'failed'),
+		  ('0b5e0000-0000-4000-8000-0000000000a2', 'running', now() + interval '2 minutes', 'running')`); err != nil {
+		t.Fatal(err)
+	}
+	if got := latest(); got != seedApply {
+		t.Errorf("LatestApply = %s after a failed and a running apply, want the seed's %s", got, seedApply)
+	}
+
+	newer := uuid.MustParse("0b5e0000-0000-4000-8000-0000000000a3")
+	if _, err := d.Pool.Exec(t.Context(), `
+		INSERT INTO registry.apply (id, commit_sha, started_at, finished_at, status)
+		VALUES ($1, 'newer', now() + interval '3 minutes', now() + interval '3 minutes', 'applied')`, newer); err != nil {
+		t.Fatal(err)
+	}
+	if got := latest(); got != newer {
+		t.Errorf("LatestApply = %s, want the newer applied apply %s", got, newer)
+	}
+}

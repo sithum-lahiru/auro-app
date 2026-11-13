@@ -1,6 +1,14 @@
 # Packs
 
-Policy packs are Cedar (ADR-029). This folder holds the kernel's schema, [auro.cedarschema](auro.cedarschema), which every pack is checked against at apply and in CI, and `packs.go`, which embeds it in every binary that loads packs. The packs themselves arrive with their own tickets: the Privacy Act starter and Northwind's packs with D-002.
+Policy packs are Cedar (ADR-029). This folder holds the kernel's schema, [auro.cedarschema](auro.cedarschema), which every pack is checked against at apply and in CI, `packs.go`, which embeds it in every binary that loads packs, and Auro's default packs, one folder each.
+
+| Pack | Origin | Where | Rules |
+|---|---|---|---|
+| `privacy-act-starter` | `auro_default` | [privacy-act-starter/](privacy-act-starter/privacy-act-starter.cedar) | `vendor-agents-act-for-a-person`, `no-pii-export-by-vendor-agents`, `no-pii-reads-by-vendor-agents`, `reads-only-for-a-held-purpose` and the gate `case-writes-need-approval`. Each rule names agents or vendor agents itself, as the policy's scope does |
+| `approved-models` | `auro_default` | [approved-models/](approved-models/approved-models.cedar) | The route `pii-to-approved-model` and `model-approval`, AURO-73's status rule, for every principal |
+| `northwind-access` | `custom` | [demo/northwind/northwind-access.cedar](../demo/northwind/northwind-access.cedar) | The demo client's grants, and `pii-stays-in-canada` |
+
+A pack's key is its folder's name, or a client pack's file name. Each policy in a file is one `registry.rule`: its text, from its first annotation to the next policy, is the rule's `condition`. A comment between two policies stays in the file. `demo/northwind/seed.sql` holds a copy of every policy, and a unit test fails if a copy differs from its file.
 
 The schema is ADR-009's closed vocabulary, value for value with `vocab.*`. A new type, action or data class is a migration first, then a line in the schema. An entity's id is its registry key, so a rule reads `resource == model::"model-y"`, and a data class is written `data_class::"pii"`, never as a string.
 

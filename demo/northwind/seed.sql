@@ -1,8 +1,9 @@
 -- The fictional Northwind Housing Agency (AURO-67), for laptops, tests and the DAE
 -- demo. Nothing here is real. It runs as auro_migrate in one transaction after the
 -- migrations: make db-reset pipes it to psql, and tests run it through dbtest.Seed.
--- The rows follow the demo scenes in docs/data-model.md. Every source is 'seeded'
--- and every origin 'auro_default'. When `auro apply` exists, the declared objects
+-- The rows follow the demo scenes in docs/data-model.md. Every source is 'seeded',
+-- and every origin 'auro_default' but northwind-access and its rules, which are
+-- Northwind's own, 'custom'. When `auro apply` exists, the declared objects
 -- move to a Northwind policy repo and this file keeps only the observed rows.
 --
 -- Ids are fixed so rows can point at each other. In 5eedTT00-..., TT is the table:
@@ -63,17 +64,21 @@ VALUES
 
 -- Model X is approved for internal data only, and Model Y, hosted in Canada, for
 -- personal information too. The applicant files are the data source scene 1 reads,
--- and the case system is what scene 4 writes to.
-INSERT INTO registry.resource (id, type, key, display_name, source, status, data_classes, residency, owner_id, created_at, updated_at)
+-- and the case system is what scene 4 writes to. The applicant files sit in the
+-- case system, held only for assessing applications. Northwind names no
+-- contractual requirements, so every coverage is empty, never null.
+INSERT INTO registry.resource (id, type, key, display_name, source, status, system_id, data_classes, residency, coverage,
+                               attributes, owner_id, created_at, updated_at)
 VALUES
-  ('5eed0400-0000-4000-8000-000000000001', 'model', 'model-x', 'Model X', 'seeded', 'active', '{}', 'US',
-   '5eed0100-0000-4000-8000-000000000001', now(), now()),
-  ('5eed0400-0000-4000-8000-000000000002', 'model', 'model-y', 'Model Y', 'seeded', 'active', '{}', 'CA',
-   '5eed0100-0000-4000-8000-000000000001', now(), now()),
-  ('5eed0400-0000-4000-8000-000000000003', 'data_source', 'applicant-files', 'Applicant files', 'seeded', 'active', '{pii}', 'CA',
-   '5eed0100-0000-4000-8000-000000000002', now(), now()),
-  ('5eed0400-0000-4000-8000-000000000004', 'system', 'case-system', 'Case system', 'seeded', 'active', '{pii,internal}', 'CA',
-   '5eed0100-0000-4000-8000-000000000002', now(), now());
+  ('5eed0400-0000-4000-8000-000000000001', 'model', 'model-x', 'Model X', 'seeded', 'active', NULL, '{}', 'US', '{}',
+   '{}', '5eed0100-0000-4000-8000-000000000001', now(), now()),
+  ('5eed0400-0000-4000-8000-000000000002', 'model', 'model-y', 'Model Y', 'seeded', 'active', NULL, '{}', 'CA', '{}',
+   '{}', '5eed0100-0000-4000-8000-000000000001', now(), now()),
+  ('5eed0400-0000-4000-8000-000000000003', 'data_source', 'applicant-files', 'Applicant files', 'seeded', 'active',
+   '5eed0400-0000-4000-8000-000000000004', '{pii}', 'CA', '{}',
+   '{"purposes": ["application_assessment"]}', '5eed0100-0000-4000-8000-000000000002', now(), now()),
+  ('5eed0400-0000-4000-8000-000000000004', 'system', 'case-system', 'Case system', 'seeded', 'active', NULL, '{pii,internal}', 'CA', '{}',
+   '{}', '5eed0100-0000-4000-8000-000000000002', now(), now());
 
 INSERT INTO registry.model (resource_id, family, provider, kind, deployment_kind, region)
 VALUES
@@ -94,40 +99,151 @@ VALUES
   ('5eed0600-0000-4000-8000-000000000002', 'microsoft', 'northwind-tenant', 'label-general', 'internal'),
   ('5eed0600-0000-4000-8000-000000000003', 'microsoft', 'northwind-tenant', 'label-applicant-confidential', 'pii');
 
--- The Privacy Act starter, one rule per scene. The engine is Cedar (ADR-029), but the
--- YAML syntax is still open, so the conditions are placeholders in the shape the repo
--- will hold.
+-- Three packs: the Privacy Act starter and Approved models, Auro's defaults, and
+-- Northwind's own access rules. Each condition is one Cedar policy, copied
+-- exactly from packs/privacy-act-starter/, packs/approved-models/ and
+-- demo/northwind/northwind-access.cedar, its @id the rule's key and its @rule the
+-- description. A unit test fails if a copy differs from its file.
 INSERT INTO registry.rule (id, key, origin, action, effect, condition, description, content_hash, status, created_at, updated_at)
-SELECT id::uuid, key, 'auro_default', action::vocab.action, effect::vocab.effect, condition, description,
+SELECT id::uuid, key, origin, action::vocab.action, effect::vocab.effect, condition, description,
        encode(sha256(convert_to(condition, 'UTF8')), 'hex'), 'active', now(), now()
 FROM (VALUES
-  ('5eed0700-0000-4000-8000-000000000001', 'model-approval', 'invoke', 'deny',
-   'not (request.data_classes <= resource.approval.allowed_data_classes)',
-   'A model may only receive the data classes its current approval allows.'),
-  ('5eed0700-0000-4000-8000-000000000002', 'pii-to-approved-model', 'invoke', 'route',
-   '''pii'' in request.data_classes and ''pii'' not in resource.approval.allowed_data_classes',
-   'Personal information goes to a model approved for it and hosted in Canada.'),
-  ('5eed0700-0000-4000-8000-000000000003', 'no-pii-export-by-vendor-agents', 'export', 'deny',
-   'actor.type == ''vendor_agent'' and ''pii'' in request.data_classes',
+  ('5eed0700-0000-4000-8000-000000000006', 'vendor-agents-act-for-a-person', 'auro_default', NULL, 'deny',
+   $cedar$@id("vendor-agents-act-for-a-person")
+@rule("A vendor agent acts only for a person.")
+forbid (principal is vendor_agent, action, resource)
+unless { context.delegated };$cedar$,
+   'A vendor agent acts only for a person.'),
+  ('5eed0700-0000-4000-8000-000000000003', 'no-pii-export-by-vendor-agents', 'auro_default', 'export', 'deny',
+   $cedar$@id("no-pii-export-by-vendor-agents")
+@rule("A vendor agent may not send personal information outside the agency.")
+forbid (principal is vendor_agent, action == Action::"export", resource is data_source)
+when { context.data_classes.contains(data_class::"pii") };$cedar$,
    'A vendor agent may not send personal information outside the agency.'),
-  ('5eed0700-0000-4000-8000-000000000004', 'no-pii-reads-by-vendor-agents', 'read', 'deny',
-   'actor.type == ''vendor_agent'' and ''pii'' in resource.data_classes',
+  ('5eed0700-0000-4000-8000-000000000004', 'no-pii-reads-by-vendor-agents', 'auro_default', 'read', 'deny',
+   $cedar$@id("no-pii-reads-by-vendor-agents")
+@rule("A vendor agent should not read data sources that hold personal information.")
+forbid (principal is vendor_agent, action == Action::"read", resource is data_source)
+when {
+  resource.data_classes.contains(data_class::"pii") ||
+  context.data_classes.contains(data_class::"pii")
+};$cedar$,
    'A vendor agent should not read data sources that hold personal information.'),
-  ('5eed0700-0000-4000-8000-000000000005', 'case-writes-need-approval', 'write', 'require_approval',
-   'resource.key == ''case-system''',
-   'Writes to the case system need a Finance lead''s approval.')
-) AS rules (id, key, action, effect, condition, description);
+  ('5eed0700-0000-4000-8000-000000000007', 'reads-only-for-a-held-purpose', 'auro_default', 'read', 'deny',
+   $cedar$@id("reads-only-for-a-held-purpose")
+@rule("A data source is read only for a purpose it is held for.")
+forbid (principal, action == Action::"read", resource is data_source)
+when {
+  (principal is agent || principal is vendor_agent) &&
+  context.purpose != "" &&
+  !resource.purposes.isEmpty() &&
+  !resource.purposes.contains(context.purpose)
+};$cedar$,
+   'A data source is read only for a purpose it is held for.'),
+  ('5eed0700-0000-4000-8000-000000000005', 'case-writes-need-approval', 'auro_default', 'write', 'require_approval',
+   $cedar$@id("case-writes-need-approval")
+@rule("An agent's writes to the case system need a Finance lead's approval.")
+@outcome("pending")
+@approvers("finance-leads")
+@expires("1d")
+forbid (principal, action == Action::"write", resource == system::"case-system")
+when { principal is agent || principal is vendor_agent }
+unless { context.approved };$cedar$,
+   'An agent''s writes to the case system need a Finance lead''s approval.'),
+  ('5eed0700-0000-4000-8000-000000000002', 'pii-to-approved-model', 'auro_default', 'invoke', 'route',
+   $cedar$@id("pii-to-approved-model")
+@rule("Personal information goes to a model approved for it.")
+@outcome("route")
+@route_to("model-y")
+forbid (principal, action == Action::"invoke", resource is model)
+when {
+  context.data_classes.contains(data_class::"pii") &&
+  !resource.allowed_data_classes.contains(data_class::"pii")
+};$cedar$,
+   'Personal information goes to a model approved for it.'),
+  ('5eed0700-0000-4000-8000-000000000001', 'model-approval', 'auro_default', 'invoke', 'deny',
+   $cedar$@id("model-approval")
+@rule("A model takes traffic only while it is approved, and only the data classes its approval allows.")
+forbid (principal, action == Action::"invoke", resource is model)
+unless {
+  resource.approval == "approved" &&
+  resource.allowed_data_classes.containsAll(context.data_classes)
+};$cedar$,
+   'A model takes traffic only while it is approved, and only the data classes its approval allows.'),
+  ('5eed0700-0000-4000-8000-000000000008', 'intake-agent-uses-models', 'custom', 'invoke', 'allow',
+   $cedar$@id("intake-agent-uses-models")
+@rule("The intake agent may call any model.")
+permit (principal == agent::"intake-agent", action == Action::"invoke", resource is model);$cedar$,
+   'The intake agent may call any model.'),
+  ('5eed0700-0000-4000-8000-000000000009', 'intake-agent-writes-cases', 'custom', 'write', 'allow',
+   $cedar$@id("intake-agent-writes-cases")
+@rule("The intake agent may write to the case system.")
+permit (principal == agent::"intake-agent", action == Action::"write", resource == system::"case-system");$cedar$,
+   'The intake agent may write to the case system.'),
+  ('5eed0700-0000-4000-8000-00000000000a', 'staff-use-models', 'custom', 'invoke', 'allow',
+   $cedar$@id("staff-use-models")
+@rule("Northwind staff may call any model.")
+permit (principal is person, action == Action::"invoke", resource is model);$cedar$,
+   'Northwind staff may call any model.'),
+  ('5eed0700-0000-4000-8000-00000000000b', 'finance-reads', 'custom', 'read', 'allow',
+   $cedar$@id("finance-reads")
+@rule("Finance leads may read any data source.")
+permit (principal in group::"finance-leads", action == Action::"read", resource is data_source);$cedar$,
+   'Finance leads may read any data source.'),
+  ('5eed0700-0000-4000-8000-00000000000c', 'vendor-agents-read-for-a-person', 'custom', 'read', 'allow',
+   $cedar$@id("vendor-agents-read-for-a-person")
+@rule("A vendor agent may read data sources for the person it acts for; that person's own access still decides.")
+permit (principal is vendor_agent, action == Action::"read", resource is data_source);$cedar$,
+   'A vendor agent may read data sources for the person it acts for; that person''s own access still decides.'),
+  ('5eed0700-0000-4000-8000-00000000000d', 'staff-read-public-and-internal', 'custom', 'read', 'allow',
+   $cedar$@id("staff-read-public-and-internal")
+@rule("Northwind staff may read data sources that hold only public or internal data.")
+permit (principal is person, action == Action::"read", resource is data_source)
+when {
+  [data_class::"public", data_class::"internal"].containsAll(resource.data_classes) &&
+  [data_class::"public", data_class::"internal"].containsAll(context.data_classes)
+};$cedar$,
+   'Northwind staff may read data sources that hold only public or internal data.'),
+  ('5eed0700-0000-4000-8000-00000000000e', 'pii-stays-in-canada', 'custom', 'invoke', 'deny',
+   $cedar$@id("pii-stays-in-canada")
+@rule("Personal information goes only to models hosted in Canada.")
+forbid (principal, action == Action::"invoke", resource is model)
+when {
+  context.data_classes.contains(data_class::"pii") &&
+  resource.residency != "CA"
+};$cedar$,
+   'Personal information goes only to models hosted in Canada.')
+) AS rules (id, key, origin, action, effect, condition, description);
 
 INSERT INTO registry.policy (id, key, name, origin, base_version, version, maps_to, status, content_hash, created_at, updated_at)
 VALUES
   ('5eed0800-0000-4000-8000-000000000001', 'privacy-act-starter', 'Privacy Act starter', 'auro_default', '0.1.0', '0.1.0',
-   '{Privacy Act}', 'active', encode(sha256(convert_to('privacy-act-starter 0.1.0', 'UTF8')), 'hex'), now(), now());
+   '{Privacy Act}', 'active', encode(sha256(convert_to('privacy-act-starter 0.1.0', 'UTF8')), 'hex'), now(), now()),
+  ('5eed0800-0000-4000-8000-000000000002', 'approved-models', 'Approved models', 'auro_default', '0.1.0', '0.1.0',
+   '{}', 'active', encode(sha256(convert_to('approved-models 0.1.0', 'UTF8')), 'hex'), now(), now()),
+  ('5eed0800-0000-4000-8000-000000000003', 'northwind-access', 'Northwind access', 'custom', NULL, '0.1.0',
+   '{}', 'active', encode(sha256(convert_to('northwind-access 0.1.0', 'UTF8')), 'hex'), now(), now());
 
+-- Each pack's rules in its file's order.
 INSERT INTO registry.policy_rule (policy_id, rule_id, position)
-SELECT '5eed0800-0000-4000-8000-000000000001', id, row_number() OVER (ORDER BY id)
-FROM registry.rule;
+VALUES
+  ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000006', 1),
+  ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000003', 2),
+  ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000004', 3),
+  ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000007', 4),
+  ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000005', 5),
+  ('5eed0800-0000-4000-8000-000000000002', '5eed0700-0000-4000-8000-000000000002', 1),
+  ('5eed0800-0000-4000-8000-000000000002', '5eed0700-0000-4000-8000-000000000001', 2),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000008', 1),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000009', 2),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000a', 3),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000b', 4),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000c', 5),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000d', 6),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000e', 7);
 
--- The starter governs agents, Northwind's own and vendors'.
+-- The starter governs agents, Northwind's own and vendors', and each of its rules
+-- says so itself. The other two packs govern every principal.
 INSERT INTO registry.policy_scope (id, policy_id, target_kind, target_value)
 VALUES
   ('5eed0900-0000-4000-8000-000000000001', '5eed0800-0000-4000-8000-000000000001', 'principal_type', 'agent'),
@@ -146,7 +262,7 @@ VALUES
 INSERT INTO registry.apply (id, ref, commit_sha, repo, applied_by_id, started_at, finished_at, status, summary)
 VALUES
   ('5eed0b00-0000-4000-8000-000000000001', 'refs/heads/main', '5eed000000000000000000000000000000000000',
-   'northwind/policy', '5eed0100-0000-4000-8000-000000000001', now(), now(), 'applied', '{"rules": 5, "policies": 1}');
+   'northwind/policy', '5eed0100-0000-4000-8000-000000000001', now(), now(), 'applied', '{"rules": 14, "policies": 3}');
 
 -- Scene 4: the intake agent's write to the case system waits for a Finance lead.
 INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, action, resource_id, rule_id, policy_id,
@@ -207,9 +323,9 @@ VALUES
    greatest(now() - interval '60 minutes', date_trunc('month', now(), 'UTC')),
    'gateway', 'decision', '5eed0100-0000-4000-8000-000000000004', NULL,
    'signed', 'invoke', '5eed0400-0000-4000-8000-000000000001', '5eed0400-0000-4000-8000-000000000002', '{pii}', 'allow',
-   'Routed by pii-to-approved-model in the Privacy Act starter: personal information went to Model Y, which is approved for it.',
-   '5eed0700-0000-4000-8000-000000000002', '5eed0800-0000-4000-8000-000000000001',
-   '[{"rule_id": "5eed0700-0000-4000-8000-000000000002", "policy_id": "5eed0800-0000-4000-8000-000000000001", "effect": "route"}]',
+   'Routed by pii-to-approved-model in Approved models: personal information went to Model Y, which is approved for it.',
+   '5eed0700-0000-4000-8000-000000000002', '5eed0800-0000-4000-8000-000000000002',
+   '[{"rule_id": "5eed0700-0000-4000-8000-000000000002", "policy_id": "5eed0800-0000-4000-8000-000000000002", "effect": "route"}]',
    '5eed0b00-0000-4000-8000-000000000001', NULL, NULL, NULL, '{}', '{}'),
   -- Scene 1 again: the audit record confirms the flag, superseding the first row.
   ('5eed0e00-0000-4000-8000-000000000004', nextval('decisions.decision_seq'),

@@ -1,0 +1,290 @@
+# cedar-evaluator Specification
+
+## Purpose
+How the Authorizer decides (AURO-19, ADR-029, ADR-031): a loader that reads one applied ruleset from the registry and refuses a bad one whole; an immutable snapshot that resolves a request's names to registered keys, and evaluates a call through routes, the deciding set and gates, with an agent never exceeding the person it acts for; a holder that stops answering on a snapshot over 24 hours old; `authorizer -cases`, which answers a case file from the registry; and Northwind's packs in Cedar, which every Demo 1 rule comes from.
+
+## Requirements
+
+### Requirement: The binary answers a case file from the registry
+
+`authorizer -cases <file>` SHALL load the latest applied ruleset with `DATABASE_URL`, a login holding `auro_authorizer`, and print one `DecideResponse` per case, in file order, as one line of protojson with proto field names and enum names. It SHALL exit 0 when every case was answered.
+
+#### Scenario: Northwind's demo cases
+
+- **GIVEN** a database migrated and loaded with `demo/northwind/seed.sql`
+- **WHEN** `authorizer -cases demo/northwind/cases.yaml` runs
+- **THEN** it exits 0 with one line per case
+- **AND** each line's `result` is `RESULT_` and the case's `expect` in upper case, and its `reason_code`, `winning.rule` and `routed_to` equal the case's `reason_code`, `rule` and the key in `routed_to`, wherever the case sets them
+
+#### Scenario: the scenes
+
+- **WHEN** the Northwind cases run
+- **THEN** scene 3 (`agent:intake-agent` invokes `model:model-x` with `pii`) is `RESULT_ALLOW`, `routed`, winning `pii-to-approved-model`, `routed_to` `model-y`
+- **AND** scene 4 (`agent:intake-agent` writes `pii` to `system:case-system`) is `RESULT_PENDING`, `approval_required`, winning `case-writes-need-approval`, and with `approved: true` is `RESULT_ALLOW`
+- **AND** scene 2 (`entry_point: hook`, `vendor_agent:applicant-helper` for `person:jordan.blake` exports `pii` from `data_source:applicant-files`) is `RESULT_DENY`, `forbidden`, winning `no-pii-export-by-vendor-agents`
+- **AND** scene 1 (`entry_point: connect`, `vendor_agent:m365-copilot` for `person:maya.chen` reads `data_source:applicant-files` with `pii`) is `RESULT_DENY`, `forbidden`, winning `no-pii-reads-by-vendor-agents`
+
+### Requirement: A routed request is denied whenever the rules deny it on the target model
+
+A route SHALL move a gateway request to its target before the other rules run, and every other rule SHALL then run against the target. On the hook and Connect, a matching route SHALL deny as `forbidden`, naming the route rule (AURO-89 decision 2). On the gateway, `routed_to` SHALL name the target whenever a route moved the request, even when the target then denies, as AURO-89 defines it. Only the hook and Connect leave it empty.
+
+#### Scenario: the target's rules deny
+
+- **GIVEN** the seed, plus a model `model-w` registered with residency `CA` and approved for `internal` and `public` only, and the route rule's `@route_to` changed to `model-w` in its `condition`
+- **WHEN** `agent:intake-agent` invokes `model:model-x` with `pii`
+- **THEN** the result is `RESULT_DENY` with `forbidden`, winning `model-approval`, and `routed_to` `model-w`
+
+#### Scenario: two targets
+
+- **GIVEN** the seed, plus a model `model-w` registered with residency `CA` and approved for `internal` and `public`, and a second active route rule in the starter matching the same request, routing to `model-w`
+- **WHEN** `agent:intake-agent` invokes `model:model-x` with `pii`
+- **THEN** the result is `RESULT_DENY` with `route_conflict`, and no `winning`
+
+#### Scenario: a route isn't followed twice
+
+- **GIVEN** the seed, plus a route rule that matches requests to `model-y` and routes them to `model-x`
+- **WHEN** `agent:intake-agent` invokes `model:model-x` with `pii`
+- **THEN** the request is routed once, to `model-y`, and the result is `RESULT_ALLOW` with `routed_to` `model-y`
+
+#### Scenario: people and agents alike
+
+- **WHEN** `person:maya.chen` invokes `model:model-x` with `pii`, then with `phi`
+- **THEN** the first is `RESULT_ALLOW`, `routed`, winning `pii-to-approved-model`, `routed_to` `model-y`
+- **AND** the second is `RESULT_DENY` with `forbidden`, winning `model-approval`, and no `routed_to`
+
+#### Scenario: on the hook and Connect
+
+- **WHEN** `vendor_agent:applicant-helper` for `person:jordan.blake` invokes `model:model-x` with `pii`, once with `entry_point: hook` and once with `entry_point: connect`
+- **THEN** each is `RESULT_DENY` with `forbidden`, winning `pii-to-approved-model`, and no `routed_to`
+
+### Requirement: Unknown and unregistered names deny before the rules
+
+A principal, a person acted for or a resource that isn't registered with that type (declared or seeded, and active) SHALL deny with `unknown_principal` or `unknown_resource`, and no rule SHALL be named. `Evaluate` SHALL run this check itself, so every path to it, `Decide` and `-cases` today, fails closed.
+
+#### Scenario: unknown names
+
+- **WHEN** `agent:shadow-agent` reads `data_source:applicant-files`, and `agent:intake-agent` invokes `model:model-z`
+- **THEN** they are `RESULT_DENY` with `unknown_principal` and `unknown_resource`
+
+#### Scenario: a registered key under the wrong type
+
+- **WHEN** `agent:applicant-helper` invokes `model:model-x` with `internal`
+- **THEN** the result is `RESULT_DENY` with `unknown_principal`, because `applicant-helper` is a `vendor_agent`
+
+#### Scenario: a retired principal
+
+- **GIVEN** the seed, with the intake agent's status set to `retired`
+- **WHEN** `agent:intake-agent` invokes `model:model-x` with `internal`
+- **THEN** the result is `RESULT_DENY` with `unknown_principal`
+
+#### Scenario: an observed principal (unit test)
+
+- **WHEN** a request's issuer and subject match only an observed principal, which has no key
+- **THEN** `Resolve` denies with `unknown_principal`
+
+#### Scenario: acting for someone unregistered
+
+- **WHEN** `vendor_agent:applicant-helper` reads `data_source:applicant-files` for `person:nobody` with `entry_point: hook` and no data classes
+- **THEN** the result is `RESULT_DENY` with `unknown_principal`
+
+### Requirement: An identity resolves to its registered type, and on the gateway an agent's type comes from the registry
+
+`Resolve` SHALL map an identity only to a principal registered with the type the request names, except the actor on the gateway: an identity claimed as an `agent` or a `vendor_agent`, and registered as either, SHALL resolve as its registered type, and the `Call` SHALL carry it. Any other type there, the actor on other ways in, and the person acted for SHALL match exactly or deny with `unknown_principal`. (unit test)
+
+#### Scenario: a vendor agent through the gateway (unit test)
+
+- **WHEN** a gateway request's actor is claimed as an `agent`, with the identity registered for `vendor_agent:applicant-helper`, acting for `person:maya.chen`
+- **THEN** `Resolve` returns a `Call` whose actor is `vendor_agent:applicant-helper`
+
+#### Scenario: the same claim on the hook (unit test)
+
+- **WHEN** the same identity is claimed as an `agent` with `entry_point: hook`
+- **THEN** `Resolve` denies with `unknown_principal`
+
+#### Scenario: a person as the gateway's actor (unit test)
+
+- **WHEN** a gateway request claims as its actor an `agent` whose identity is registered for a `person`
+- **THEN** `Resolve` denies with `unknown_principal`
+
+### Requirement: An agent never exceeds the person it acts for
+
+With `on_behalf_of` set, the request SHALL be evaluated as the actor and as the person, and the stricter answer SHALL win: deny over pending over allow, the actor's rule on a tie.
+
+#### Scenario: the person may not
+
+- **GIVEN** the seed, plus a grant letting `agent:intake-agent` read `data_source:applicant-files`
+- **WHEN** it reads them for `person:priya.nair`, who has no read grant
+- **THEN** the result is `RESULT_DENY` with `no_permit`
+
+### Requirement: A vendor agent acts only for a person
+
+A vendor agent SHALL be allowed only to read, and only when acting for a person. A vendor-agent request with no person SHALL deny as `forbidden`, winning `vendor-agents-act-for-a-person`, which reads `context.delegated` (design.md, the packs).
+
+#### Scenario: with and without a person
+
+- **GIVEN** the seed, plus a data source `data_source:public-notices` in `system:case-system` holding `public` data. `person:jordan.blake` needs no extra grant: Jordan is in `finance-leads`, and `finance-reads` in Northwind's pack, which arrives with this change, lets Finance leads read every data source
+- **WHEN** `vendor_agent:m365-copilot` reads it with `entry_point: connect`, once for `person:jordan.blake` and once for no one
+- **THEN** the first is `RESULT_ALLOW`, winning `vendor-agents-read-for-a-person`, the actor's rule on a tie
+- **AND** the second is `RESULT_DENY` with `forbidden`, winning `vendor-agents-act-for-a-person`
+
+#### Scenario: two forbids, no person and personal information
+
+- **WHEN** `vendor_agent:m365-copilot` reads `data_source:applicant-files` for no one, with no data classes and `entry_point: connect`
+- **THEN** the result is `RESULT_DENY` with `forbidden`, winning `no-pii-reads-by-vendor-agents`, the first of the two matching forbids by rule key
+
+#### Scenario: reads only
+
+- **GIVEN** the seed, plus `data_source:public-notices` as above, with Jordan's read access from `finance-reads`
+- **WHEN** `vendor_agent:m365-copilot` exports `data_source:public-notices` for `person:jordan.blake` with `entry_point: connect`
+- **THEN** the result is `RESULT_DENY` with `no_permit`
+
+### Requirement: Connect's reads are decided by the file's classes and the person's access
+
+A vendor agent's read SHALL be flagged by `no-pii-reads-by-vendor-agents` when the request's data classes or the data source's declared ones hold `pii`. A person SHALL be allowed to read a data source only when every declared and requested data class is `public` or `internal`, unless another grant allows it.
+
+#### Scenario: an unlabelled file, a labelled one, and other classes
+
+- **GIVEN** the seed, plus a system `system:staff-workspace` holding two data sources: `data_source:staff-handbook`, declared `internal`, and `data_source:staff-files`, which declares no data classes
+- **WHEN** `vendor_agent:m365-copilot` reads for `person:maya.chen` with `entry_point: connect`: `staff-handbook` with no data classes, then `staff-files` with `pii`, then `staff-files` with `phi`, then `staff-handbook` with `pci`
+- **THEN** the first is `RESULT_ALLOW`, winning `vendor-agents-read-for-a-person`
+- **AND** the second is `RESULT_DENY` with `forbidden`, winning `no-pii-reads-by-vendor-agents`
+- **AND** the third and fourth are `RESULT_DENY` with `no_permit`
+
+#### Scenario: an unlabelled read of a personal-information source
+
+- **WHEN** `vendor_agent:m365-copilot` reads `data_source:applicant-files` for `person:maya.chen` with no data classes and `entry_point: connect`
+- **THEN** the result is `RESULT_DENY` with `forbidden`, winning `no-pii-reads-by-vendor-agents`
+
+### Requirement: Only an approved model takes traffic
+
+A model SHALL take a request only while its current approval's status is `approved`, and only for the data classes that approval allows. A model that is `proposed`, `deprecated` or `retired`, or has no approval row, SHALL deny every request as `forbidden`, winning `model-approval`, carrying AURO-73's status rule.
+
+#### Scenario: a deprecated model
+
+- **GIVEN** the seed, with Model X's current `registry.model_approval` status set to `deprecated`
+- **WHEN** `agent:intake-agent` invokes `model:model-x` with `internal`
+- **THEN** the result is `RESULT_DENY` with `forbidden`, winning `model-approval`
+
+#### Scenario: a model with no approval row
+
+- **GIVEN** the seed, plus a model `model-v` registered with residency `CA` and no `registry.model_approval` row
+- **WHEN** `agent:intake-agent` invokes `model:model-v` with `internal`, then with no data classes
+- **THEN** each is `RESULT_DENY` with `forbidden`, winning `model-approval`
+
+### Requirement: Personal information stays in Canada
+
+A request that sends `pii` to a model whose residency isn't `CA` SHALL deny as `forbidden`, for every principal, even when the model is approved for `pii`. A routed request SHALL be checked against its target.
+
+#### Scenario: an approved model hosted elsewhere
+
+- **GIVEN** the seed, plus a model `model-u` registered with residency `US` and approved for `internal`, `public` and `pii`
+- **WHEN** `agent:intake-agent` invokes `model:model-u` with `pii`, then with `internal`, and `person:maya.chen` invokes it with `pii`
+- **THEN** the first is `RESULT_DENY` with `forbidden`, winning `pii-stays-in-canada`
+- **AND** the second is `RESULT_ALLOW`, winning `intake-agent-uses-models`
+- **AND** the third is `RESULT_DENY` with `forbidden`, winning `pii-stays-in-canada`
+
+### Requirement: A data source is read only for a purpose it is held for
+
+An agent's or vendor agent's read with a stated purpose SHALL deny as `forbidden` when the data source declares purposes and the stated one isn't among them. A read with no stated purpose, or of a data source that declares none, SHALL be left to the other rules. So a read with no purpose is looser than a wrong one, a known Demo 1 exception to safety rule 6, until purpose has a trusted supplier. It's unit-tested, not locked.
+
+#### Scenario: a purpose the data source isn't held for
+
+- **WHEN** `agent:intake-agent` reads `data_source:applicant-files` with purpose `marketing`
+- **THEN** the result is `RESULT_DENY` with `forbidden`, winning `reads-only-for-a-held-purpose`
+
+#### Scenario: a held purpose
+
+- **GIVEN** the seed, plus a grant letting `agent:intake-agent` read `data_source:applicant-files`
+- **WHEN** it reads them with purpose `application_assessment`
+- **THEN** the result is `RESULT_ALLOW`, winning that grant
+
+#### Scenario: no stated purpose (unit test)
+
+- **GIVEN** the seed, plus a grant letting `agent:intake-agent` read `data_source:applicant-files`
+- **WHEN** it reads them with no purpose
+- **THEN** the result is `RESULT_ALLOW`, winning that grant, the Demo 1 exception above
+
+#### Scenario: a data source with no purposes
+
+- **GIVEN** the seed, plus a data source `data_source:public-notices` in `system:case-system` holding `public` data, with no purposes, and Jordan's read access from `finance-reads`
+- **WHEN** `vendor_agent:m365-copilot` reads it for `person:jordan.blake` with purpose `marketing` and `entry_point: connect`
+- **THEN** the result is `RESULT_ALLOW`, winning `vendor-agents-read-for-a-person`
+
+### Requirement: Approval only clears a gate
+
+`approved: true` SHALL clear a matching gate, and SHALL NOT clear a forbid or a missing permit.
+
+#### Scenario: approved but forbidden
+
+- **WHEN** `agent:intake-agent` invokes `model:model-x` with `phi` and `approved: true`
+- **THEN** it is still `RESULT_DENY` with `forbidden`, winning `model-approval`
+
+### Requirement: Only active rules in active policies decide
+
+A rule SHALL decide only when it is active and belongs to a policy whose status is `active`.
+
+#### Scenario: a policy not applied
+
+- **GIVEN** the seed, with `approved-models`' status set to `not_applied`
+- **WHEN** `person:maya.chen` invokes `model:model-x` with `phi`
+- **THEN** the result is `RESULT_ALLOW`, winning `staff-use-models`, where with the policy active it is `RESULT_DENY`, `forbidden`, winning `model-approval`
+
+#### Scenario: a retired rule in an active policy
+
+- **GIVEN** the seed, with `approved-models` active and `model-approval`'s `status` set to `retired`
+- **WHEN** `person:maya.chen` invokes `model:model-x` with `phi`
+- **THEN** the result is `RESULT_ALLOW`, winning `staff-use-models`
+
+### Requirement: Errors deny
+
+A Cedar evaluation error SHALL deny with `evaluation_error`.
+
+#### Scenario: a rule that errors
+
+- **GIVEN** the seed, plus an active forbid in `northwind-access` that validates but overflows, `when { 9223372036854775807 + 1 > 0 }`, on `invoke`
+- **WHEN** `agent:intake-agent` invokes `model:model-x` with `internal`
+- **THEN** the result is `RESULT_DENY` with `evaluation_error`
+
+### Requirement: The loader refuses a bad ruleset whole
+
+The loader SHALL refuse the whole ruleset on any refusal in AURO-89's pack conventions, on a rule whose `@id` isn't its key, and on a `condition` that isn't exactly one policy, naming the policy's `@id` or the registry row and never a request value.
+
+#### Scenario: a refused ruleset
+
+- **GIVEN** the seed, changed in turn so that: a rule's `condition` names `data_class::"pi"`; `case-writes-need-approval` loses `@approvers`; the route's `@route_to` names `model-q`; `applicant-files` loses its system; `model-x` loses its `residency`; `case-writes-need-approval`'s `@expires` is `"0s"`, then `"-1h"`; a second rule's `condition` carries `@id("case-writes-need-approval")`; `model-approval`'s `condition` holds a second policy after its own
+- **WHEN** `authorizer -cases demo/northwind/cases.yaml` runs against each
+- **THEN** each exits 1 with nothing on stdout, and stderr names the rule key or the resource key
+
+### Requirement: Names, groups and labels resolve from the snapshot
+
+`Resolve` SHALL map identities by issuer and subject, tools by connector and name, and labels through `label_mapping`, without reading the database. These are unit tests only, because AURO-89's case format has no `labels` or group claims.
+
+#### Scenario: group claims (unit test)
+
+- **WHEN** a person on a signed request carries a group claim that `group_mapping` maps to `finance-leads`, and has no `group_member` row
+- **THEN** `finance-reads` allows them to read `data_source:applicant-files`, which holds `pii`, so no other grant can, and a `group_member` row the claims don't carry doesn't count
+
+#### Scenario: claims that map to nothing (unit test)
+
+- **GIVEN** a `group_member` row putting the person in `finance-leads`
+- **WHEN** the person's signed token carries only a claim `group_mapping` doesn't map, then an empty claim list, and each reads `data_source:applicant-files`
+- **THEN** each is `RESULT_DENY` with `no_permit`, because the claims, not `group_member`, decide their groups
+
+#### Scenario: labels (unit test)
+
+- **WHEN** a request carries `label-applicant-confidential` and no `pii`, then a label with no mapping
+- **THEN** the first is evaluated with `pii`, and the second is `RESULT_DENY` with `unknown_label`
+
+### Requirement: The holder stops answering on a stale snapshot
+
+`Holder.Current` SHALL return nil before the first `Swap`, and once the current snapshot is over 24 hours old (ADR-031), so `Decide` answers `unavailable`. A `Swap` SHALL be safe while `Evaluate` runs. (unit test)
+
+#### Scenario: the 24-hour limit (unit test)
+
+- **WHEN** the injected clock passes 24 hours after the snapshot was built, then a new snapshot is swapped in
+- **THEN** `Holder.Current` returns nil, and then the new snapshot
+
+#### Scenario: a swap under load (unit test)
+
+- **WHEN** snapshots are swapped while `Evaluate` runs on many goroutines, under `-race`
+- **THEN** every answer matches the snapshot it read, and no race is reported

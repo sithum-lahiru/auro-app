@@ -37,7 +37,7 @@ Do these in order, because later steps depend on earlier ones.
    psql -U postgres -c "CREATE DATABASE keycloak OWNER keycloak"
    ```
 
-   Then create Auro's database, run the bootstrap in it, and create the logins the `migrate` and `registry` services use, the same way. The bootstrap is `internal/db/bootstrap.sql`: open `psql` on the new database, paste the file in, then quit with `\q` before the next command. It is safe to run again. In step 6, the migrate login's password goes into `AURO_MIGRATE_DATABASE_URL`, and the registry login's into `DATABASE_URL`.
+   Then create Auro's database, run the bootstrap in it, and create the logins the `migrate`, `registry` and `authorizer` services use, the same way. The bootstrap is `internal/db/bootstrap.sql`: open `psql` on the new database, paste the file in, then quit with `\q` before the next command. It is safe to run again. In step 6, the migrate login's password goes into `AURO_MIGRATE_DATABASE_URL`, and the registry login's into `DATABASE_URL`. The Authorizer's login reads the rules for `authorizer -cases` and, from AURO-18, for the Authorizer itself, which takes its password in `AURO_AUTHORIZER_DATABASE_URL`. Until then, keep its password in Vaultwarden only.
 
    ```bash
    psql -U postgres -c "CREATE DATABASE auro"
@@ -61,6 +61,14 @@ Do these in order, because later steps depend on earlier ones.
 
    ```bash
    psql -U postgres -c '\password auro_registry_login'
+   ```
+
+   ```bash
+   psql -U postgres -c "CREATE ROLE auro_authorizer_login LOGIN IN ROLE auro_authorizer"
+   ```
+
+   ```bash
+   psql -U postgres -c '\password auro_authorizer_login'
    ```
 
    Each other service's login comes with the ticket that gives it a database URL.
@@ -103,6 +111,15 @@ The registry signs people in from AURO-71 on. Do this once, before the first dep
 4. Deploy, as in [Releasing](#releasing).
 
 Sign-in also needs Keycloak answering on DAE, which is AURO-2's fix. Until then `/auth/login` answers 503, and everything else that needs a session sends the browser there. Delete this section once DAE signs people in.
+
+## Adding the Authorizer's login to the running DAE
+
+DAE was set up before the Authorizer read the registry. Do this once, before anyone runs `authorizer -cases` against DAE, and before AURO-18's deploy, which needs the login's password in `AURO_AUTHORIZER_DATABASE_URL`.
+
+1. In the Postgres terminal, create the Authorizer's login, as in step 4.
+2. Keep its password in Vaultwarden.
+
+Delete this section once DAE has the login.
 
 ## Adding the gateway to the running DAE
 

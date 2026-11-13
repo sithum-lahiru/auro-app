@@ -84,6 +84,26 @@ func (q *Queries) InsertObservedPerson(ctx context.Context, arg InsertObservedPe
 	return err
 }
 
+const latestApply = `-- name: LatestApply :one
+
+SELECT id FROM registry.apply
+WHERE status = 'applied'
+ORDER BY started_at DESC, id DESC
+LIMIT 1
+`
+
+// The Authorizer's ruleset (AURO-19). Each query reads one part of
+// policy.Source, and Ruleset runs them all in one REPEATABLE READ transaction.
+// "Registered" is declared or seeded, active, and keyed (AURO-89): observed rows
+// never reach Cedar. Rows come back in key order, so the same registry always
+// builds the same snapshot.
+func (q *Queries) LatestApply(ctx context.Context) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, latestApply)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockSubject = `-- name: LockSubject :exec
 
 SELECT pg_advisory_xact_lock(hashtextextended($1::text || ' ' || $2::text, 0))
@@ -119,6 +139,361 @@ func (q *Queries) RenameObservedPerson(ctx context.Context, arg RenameObservedPe
 	return err
 }
 
+const rulesetClaimMaps = `-- name: RulesetClaimMaps :many
+SELECT m.issuer, m.claim_value, g.key AS group_key
+FROM registry.group_mapping m
+JOIN registry."group" g ON g.id = m.group_id
+WHERE g.status = 'active' AND g.source IN ('declared', 'seeded')
+ORDER BY m.issuer, m.claim_value, g.key
+`
+
+type RulesetClaimMapsRow struct {
+	Issuer     string
+	ClaimValue string
+	GroupKey   string
+}
+
+func (q *Queries) RulesetClaimMaps(ctx context.Context) ([]RulesetClaimMapsRow, error) {
+	rows, err := q.db.Query(ctx, rulesetClaimMaps)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetClaimMapsRow
+	for rows.Next() {
+		var i RulesetClaimMapsRow
+		if err := rows.Scan(&i.Issuer, &i.ClaimValue, &i.GroupKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rulesetGroups = `-- name: RulesetGroups :many
+SELECT key FROM registry."group"
+WHERE status = 'active' AND source IN ('declared', 'seeded')
+ORDER BY key
+`
+
+func (q *Queries) RulesetGroups(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, rulesetGroups)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, err
+		}
+		items = append(items, key)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rulesetIdentities = `-- name: RulesetIdentities :many
+SELECT i.issuer, i.subject, p.type::text AS principal_type, p.key::text AS principal_key
+FROM registry.principal_identity i
+JOIN registry.principal p ON p.id = i.principal_id
+WHERE p.status = 'active' AND p.source IN ('declared', 'seeded') AND p.key IS NOT NULL
+ORDER BY i.issuer, i.subject
+`
+
+type RulesetIdentitiesRow struct {
+	Issuer        string
+	Subject       string
+	PrincipalType string
+	PrincipalKey  string
+}
+
+func (q *Queries) RulesetIdentities(ctx context.Context) ([]RulesetIdentitiesRow, error) {
+	rows, err := q.db.Query(ctx, rulesetIdentities)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetIdentitiesRow
+	for rows.Next() {
+		var i RulesetIdentitiesRow
+		if err := rows.Scan(
+			&i.Issuer,
+			&i.Subject,
+			&i.PrincipalType,
+			&i.PrincipalKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rulesetLabels = `-- name: RulesetLabels :many
+SELECT vendor, account_ref, external_id, data_class::text AS data_class
+FROM registry.label_mapping
+ORDER BY vendor, account_ref, external_id
+`
+
+type RulesetLabelsRow struct {
+	Vendor     string
+	AccountRef string
+	ExternalID string
+	DataClass  string
+}
+
+func (q *Queries) RulesetLabels(ctx context.Context) ([]RulesetLabelsRow, error) {
+	rows, err := q.db.Query(ctx, rulesetLabels)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetLabelsRow
+	for rows.Next() {
+		var i RulesetLabelsRow
+		if err := rows.Scan(
+			&i.Vendor,
+			&i.AccountRef,
+			&i.ExternalID,
+			&i.DataClass,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rulesetMembers = `-- name: RulesetMembers :many
+SELECT DISTINCT g.key AS group_key, p.type::text AS principal_type, p.key::text AS principal_key
+FROM registry.group_member m
+JOIN registry."group" g ON g.id = m.group_id
+JOIN registry.principal p ON p.id = m.principal_id
+WHERE g.status = 'active' AND g.source IN ('declared', 'seeded')
+  AND p.status = 'active' AND p.source IN ('declared', 'seeded') AND p.key IS NOT NULL
+ORDER BY g.key, p.key
+`
+
+type RulesetMembersRow struct {
+	GroupKey      string
+	PrincipalType string
+	PrincipalKey  string
+}
+
+// Every source counts: a member is anyone with a row (registry.group_member).
+func (q *Queries) RulesetMembers(ctx context.Context) ([]RulesetMembersRow, error) {
+	rows, err := q.db.Query(ctx, rulesetMembers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetMembersRow
+	for rows.Next() {
+		var i RulesetMembersRow
+		if err := rows.Scan(&i.GroupKey, &i.PrincipalType, &i.PrincipalKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rulesetPrincipals = `-- name: RulesetPrincipals :many
+SELECT p.type::text AS type, p.key::text AS key, coalesce(o.type::text, '')::text AS owner_type, o.key AS owner_key,
+  coalesce((p.attributes -> 'purposes')::text, '')::text AS purposes
+FROM registry.principal p
+LEFT JOIN registry.principal o
+  ON o.id = p.owner_id AND o.status = 'active' AND o.source IN ('declared', 'seeded') AND o.key IS NOT NULL
+WHERE p.status = 'active' AND p.source IN ('declared', 'seeded') AND p.key IS NOT NULL
+ORDER BY p.key
+`
+
+type RulesetPrincipalsRow struct {
+	Type      string
+	Key       string
+	OwnerType string
+	OwnerKey  *string
+	Purposes  string
+}
+
+// The owner is kept only when it is registered too, so no entity names one
+// Cedar wouldn't hold, and owner_type is empty when it isn't. Purposes are the
+// raw JSON text, empty when absent, checked by the caller.
+func (q *Queries) RulesetPrincipals(ctx context.Context) ([]RulesetPrincipalsRow, error) {
+	rows, err := q.db.Query(ctx, rulesetPrincipals)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetPrincipalsRow
+	for rows.Next() {
+		var i RulesetPrincipalsRow
+		if err := rows.Scan(
+			&i.Type,
+			&i.Key,
+			&i.OwnerType,
+			&i.OwnerKey,
+			&i.Purposes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rulesetResources = `-- name: RulesetResources :many
+SELECT r.type::text AS type, r.key::text AS key, s.key AS system_key,
+  r.data_classes::text[] AS data_classes, r.residency,
+  (r.coverage IS NOT NULL)::boolean AS has_coverage, coalesce(r.coverage, '{}')::text[] AS coverage,
+  coalesce((r.attributes -> 'purposes')::text, '')::text AS purposes,
+  a.status AS approval, coalesce(a.allowed_data_classes, '{}')::text[] AS allowed_data_classes
+FROM registry.resource r
+LEFT JOIN registry.resource s ON s.id = r.system_id
+LEFT JOIN registry.model_approval a ON a.resource_id = r.id AND a.effective_to IS NULL
+WHERE r.status = 'active' AND r.source IN ('declared', 'seeded') AND r.key IS NOT NULL
+ORDER BY r.key
+`
+
+type RulesetResourcesRow struct {
+	Type               string
+	Key                string
+	SystemKey          *string
+	DataClasses        []string
+	Residency          *string
+	HasCoverage        bool
+	Coverage           []string
+	Purposes           string
+	Approval           *string
+	AllowedDataClasses []string
+}
+
+// The system's key comes back whatever its state, so Build can refuse a data
+// source or tool whose system isn't registered, naming the row. A null residency or
+// coverage stays null for the same reason. The approval is the current one, if
+// any.
+func (q *Queries) RulesetResources(ctx context.Context) ([]RulesetResourcesRow, error) {
+	rows, err := q.db.Query(ctx, rulesetResources)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetResourcesRow
+	for rows.Next() {
+		var i RulesetResourcesRow
+		if err := rows.Scan(
+			&i.Type,
+			&i.Key,
+			&i.SystemKey,
+			&i.DataClasses,
+			&i.Residency,
+			&i.HasCoverage,
+			&i.Coverage,
+			&i.Purposes,
+			&i.Approval,
+			&i.AllowedDataClasses,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rulesetRules = `-- name: RulesetRules :many
+SELECT ru.key AS rule_key, p.key AS policy_key, ru.condition
+FROM registry.rule ru
+JOIN registry.policy_rule pr ON pr.rule_id = ru.id
+JOIN registry.policy p ON p.id = pr.policy_id
+WHERE ru.status = 'active' AND p.status = 'active'
+ORDER BY p.key, pr.position NULLS LAST, ru.key
+`
+
+type RulesetRulesRow struct {
+	RuleKey   string
+	PolicyKey string
+	Condition *string
+}
+
+// Active rules in active policies, so a not_applied policy's rules never load.
+// A rule in two policies comes back twice, and Build refuses the repeated @id
+// (AURO-89 decision 3). content_hash isn't read: the condition is the source.
+func (q *Queries) RulesetRules(ctx context.Context) ([]RulesetRulesRow, error) {
+	rows, err := q.db.Query(ctx, rulesetRules)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetRulesRow
+	for rows.Next() {
+		var i RulesetRulesRow
+		if err := rows.Scan(&i.RuleKey, &i.PolicyKey, &i.Condition); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rulesetTools = `-- name: RulesetTools :many
+SELECT t.connector, t.tool_name, r.key::text AS tool_key
+FROM registry.tool t
+JOIN registry.resource r ON r.id = t.resource_id
+WHERE r.type = 'tool' AND r.status = 'active' AND r.source IN ('declared', 'seeded') AND r.key IS NOT NULL
+ORDER BY t.connector, t.tool_name
+`
+
+type RulesetToolsRow struct {
+	Connector string
+	ToolName  string
+	ToolKey   string
+}
+
+func (q *Queries) RulesetTools(ctx context.Context) ([]RulesetToolsRow, error) {
+	rows, err := q.db.Query(ctx, rulesetTools)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetToolsRow
+	for rows.Next() {
+		var i RulesetToolsRow
+		if err := rows.Scan(&i.Connector, &i.ToolName, &i.ToolKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const touchIdentity = `-- name: TouchIdentity :one
 UPDATE registry.principal_identity i
 SET last_seen_at = now()
@@ -148,5 +523,22 @@ func (q *Queries) TouchIdentity(ctx context.Context, arg TouchIdentityParams) (T
 		&i.Source,
 		&i.Status,
 	)
+	return i, err
+}
+
+const transactionMode = `-- name: TransactionMode :one
+SELECT current_setting('transaction_isolation')::text AS isolation, (current_setting('transaction_read_only') = 'on')::boolean AS read_only
+`
+
+type TransactionModeRow struct {
+	Isolation string
+	ReadOnly  bool
+}
+
+// Ruleset refuses any other mode, so no ruleset mixes two moments or writes.
+func (q *Queries) TransactionMode(ctx context.Context) (TransactionModeRow, error) {
+	row := q.db.QueryRow(ctx, transactionMode)
+	var i TransactionModeRow
+	err := row.Scan(&i.Isolation, &i.ReadOnly)
 	return i, err
 }
