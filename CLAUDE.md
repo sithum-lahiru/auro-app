@@ -53,7 +53,7 @@ Every ticket has a tier, set on the Plane ticket. When in doubt, go up a tier.
 
 | Tier | Scope | Process |
 |---|---|---|
-| T0 | Typos, copy, small config | No plan, one reviewer |
+| T0 | Typos, copy, small config. A change to anything a locked scenario spells out isn't T0. On `develop`, go up a tier and add a delta for the scenario. In a plan in flight, agree it with that plan's owner first | No plan, one reviewer |
 | T1 | Bounded change, no contract, schema or request-path change | One-screen plan, approved asynchronously |
 | T2 | Anything on the request path, or any change to a contract or schema | Full plan, reviewed by the tech lead, with locked tests |
 

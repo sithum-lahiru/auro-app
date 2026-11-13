@@ -37,11 +37,11 @@ make check-branch
 
 | Tier | Scope |
 |---|---|
-| T0 | Typos, copy, small config. Reversible |
+| T0 | Typos, copy, small config. Reversible. A change to anything a locked scenario spells out isn't T0. On `develop`, go up a tier and add a delta for the scenario. In a plan in flight, agree it with that plan's owner first |
 | T1 | Bounded change, no contract, schema or request-path change |
 | T2 | Anything on the request path, or any change to a contract or schema |
 
-Give your reason, and let the developer confirm it. When in doubt, go up a tier. For T0, stop here: it needs no plan, and it goes straight to `develop` in one PR, so delete the branches you created.
+Give your reason, and let the developer confirm it. When in doubt, go up a tier. Before suggesting T0, search for the names and values the change touches in `openspec/specs/` and in the specs of plans in flight (`scripts/active-plans.sh`, then `git show <branch>:<change>/specs/`). Go up a tier if a locked scenario, one not marked `(unit test)` or `(walkthrough)`, spells one out. For T0, stop here: it needs no plan, and it goes straight to `develop` in one PR, so delete the branches you created.
 
 ## 5. Write the plan
 

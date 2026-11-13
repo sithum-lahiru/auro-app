@@ -20,7 +20,7 @@ Every non-trivial ticket starts as a plan in the repo. People approve the plan b
 
 | Tier | Scope | Process |
 |---|---|---|
-| T0 | Typos, copy, small config. Reversible | No plan. CI gates and one reviewer |
+| T0 | Typos, copy, small config. Reversible. A change to anything a locked scenario spells out isn't T0. On `develop`, go up a tier and add a delta for the scenario. In a plan in flight, agree it with that plan's owner first | No plan. CI gates and one reviewer |
 | T1 | Bounded change with no contract, schema or request-path change | One-screen plan, approved asynchronously by one reviewer |
 | T2 | Anything on the request path, or any change to a contract or schema | Full plan, reviewed against the checklist, with locked tests |
 
