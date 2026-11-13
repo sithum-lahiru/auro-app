@@ -61,6 +61,7 @@ Sprint 2 adds coverage on changed lines to PRs into `develop`. Sprints 3 and 4 a
 
 - AURO-7, AURO-8 and AURO-18 run without independent review, by the tech lead's decision on 10 Nov 2026, to meet Demo 1. The tech lead reviews those plans and writes their locked tests, so the `approvals` check fails on their final PRs. No other ticket inherits this.
 - AURO-119 runs without independent review, by the tech lead's decision on 13 Nov 2026. It has to be on `develop` before the frozen branch on Wed 18 Nov, or nobody can sign in to UAT for Demo 1. The tech lead reviews its plan and writes its locked tests, so the `approvals` check fails on its plan PR and final PR. No other ticket inherits this.
+- AURO-114 runs without independent review, by the tech lead's decision on 13 Nov 2026. The MCP route is the last gateway piece of Demo 1's flow, and it lands after AURO-8, so it has to be on `develop` before the freeze on Thu 26 Nov. The tech lead reviews its plan and writes its locked tests, so the `approvals` check fails on its plan PR and final PR. No other ticket inherits this.
 
 ### Review packet
 
