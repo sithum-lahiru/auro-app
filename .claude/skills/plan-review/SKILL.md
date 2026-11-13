@@ -12,7 +12,7 @@ You check the plan and report. You never edit it, and you never approve it: appr
 
 ## Read
 
-The change's `proposal.md`, `design.md`, `specs/` and `tasks.md`, then other plans in flight, and the ADRs for this area. Plans in flight live on feature branches, not on `develop`. `scripts/active-plans.sh` lists each one with its branch, and `git show <branch>:<path>/proposal.md` reads its blast radius.
+The change's `proposal.md`, `design.md`, `specs/` and `tasks.md`, then other plans in flight, and the ADRs for this area. Plans in flight live on feature branches, not on `develop`. `scripts/active-plans.sh` lists each one with its branch, and `git show origin/<branch>:<path>/proposal.md` reads its blast radius.
 
 ## Check
 

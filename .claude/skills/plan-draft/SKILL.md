@@ -41,7 +41,27 @@ make check-branch
 | T1 | Bounded change, no contract, schema or request-path change |
 | T2 | Anything on the request path, or any change to a contract or schema |
 
-Give your reason, and let the developer confirm it. When in doubt, go up a tier. Before suggesting T0, search for the names and values the change touches in `openspec/specs/` and in the specs of plans in flight (`scripts/active-plans.sh`, then `git show <branch>:<change>/specs/`). Go up a tier if a locked scenario, one not marked `(unit test)` or `(walkthrough)`, spells one out. For T0, stop here: it needs no plan, and it goes straight to `develop` in one PR, so delete the branches you created.
+Give your reason, and let the developer confirm it. When in doubt, go up a tier.
+
+Before suggesting T0, search the specs for each name and value the change touches, such as a path or a variable. The search covers `develop`, each plan in flight, and each plan whose final PR has archived it. An archived plan's scenarios are in its own branch's `openspec/specs/`, and `scripts/active-plans.sh` no longer lists it.
+
+```bash
+term='demo/northwind/seed.sql'
+git fetch --quiet origin
+{
+  git grep -n -F -e "$term" origin/develop -- openspec/specs
+  scripts/active-plans.sh | while read -r branch change; do
+    git grep -n -F -e "$term" "origin/$branch" -- "$change/specs"
+  done
+  git branch -r --format='%(refname:short)' --list 'origin/AURO-*' | while read -r ref; do
+    git grep -n -F -e "$term" "$ref" -- openspec/specs
+  done
+} | awk -F: '{ k = $0; sub(/^[^:]*:[^:]*:[^:]*:/, "", k); k = $2 ":" k } !(k in seen) { seen[k]; print }'
+```
+
+Each line is `<branch>:<file>:<line>:<text>`. `awk` keeps the first line for each file and text, and `develop`'s hits come first. So a plan's delta always shows, and a branch's `openspec/specs/` shows only what `develop` doesn't have, once. A stale branch can add a false hit, which only pushes the change up a tier. A common word gives about a hundred lines, so search for the most specific value.
+
+Go up a tier if a locked scenario, one not marked `(unit test)` or `(walkthrough)`, spells one out. A hit on a branch is a plan in flight. For T0, stop here: it needs no plan, and it goes straight to `develop` in one PR, so delete the branches you created.
 
 ## 5. Write the plan
 
