@@ -69,6 +69,31 @@ func (q *Queries) InsertObservedIdentity(ctx context.Context, arg InsertObserved
 	return err
 }
 
+const insertObservedIdentityOfKind = `-- name: InsertObservedIdentityOfKind :exec
+INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at, last_seen_at)
+VALUES ($1, $2, $3, $4, $5, 'observed', now(), now())
+`
+
+type InsertObservedIdentityOfKindParams struct {
+	ID          uuid.UUID
+	PrincipalID uuid.UUID
+	Issuer      string
+	Subject     string
+	Kind        string
+}
+
+// As InsertObservedIdentity, for a way in that isn't a sign-in.
+func (q *Queries) InsertObservedIdentityOfKind(ctx context.Context, arg InsertObservedIdentityOfKindParams) error {
+	_, err := q.db.Exec(ctx, insertObservedIdentityOfKind,
+		arg.ID,
+		arg.PrincipalID,
+		arg.Issuer,
+		arg.Subject,
+		arg.Kind,
+	)
+	return err
+}
+
 const insertObservedPerson = `-- name: InsertObservedPerson :exec
 INSERT INTO registry.principal (id, type, source, status, display_name, first_seen_at, created_at, updated_at)
 VALUES ($1, 'person', 'observed', 'active', $2, now(), now(), now())
@@ -81,6 +106,23 @@ type InsertObservedPersonParams struct {
 
 func (q *Queries) InsertObservedPerson(ctx context.Context, arg InsertObservedPersonParams) error {
 	_, err := q.db.Exec(ctx, insertObservedPerson, arg.ID, arg.DisplayName)
+	return err
+}
+
+const insertObservedPrincipal = `-- name: InsertObservedPrincipal :exec
+INSERT INTO registry.principal (id, type, source, status, first_seen_at, created_at, updated_at)
+VALUES ($1, $2, 'observed', 'active', now(), now(), now())
+`
+
+type InsertObservedPrincipalParams struct {
+	ID   uuid.UUID
+	Type VocabPrincipalType
+}
+
+// A principal first seen on a decision: its type from the request, no key and no
+// name.
+func (q *Queries) InsertObservedPrincipal(ctx context.Context, arg InsertObservedPrincipalParams) error {
+	_, err := q.db.Exec(ctx, insertObservedPrincipal, arg.ID, arg.Type)
 	return err
 }
 
@@ -114,13 +156,34 @@ type LockSubjectParams struct {
 	Subject string
 }
 
-// The registry's queries for sign-in (ADR-028). `make generate` turns them into
-// internal/queries, which nothing outside this area can import.
+// The registry's queries for sign-in and for the principals a decision names
+// (ADR-028). `make generate` turns them into internal/queries, which nothing
+// outside this area can import.
 // Two callbacks for one subject wait for each other, so the second finds the
 // first's identity instead of adding a second principal.
 func (q *Queries) LockSubject(ctx context.Context, arg LockSubjectParams) error {
 	_, err := q.db.Exec(ctx, lockSubject, arg.Issuer, arg.Subject)
 	return err
+}
+
+const principalByIdentity = `-- name: PrincipalByIdentity :one
+SELECT principal_id
+FROM registry.principal_identity
+WHERE issuer = $1 AND subject = $2
+`
+
+type PrincipalByIdentityParams struct {
+	Issuer  string
+	Subject string
+}
+
+// Whoever an issuer and subject belong to, whatever their status. A read, where
+// sign-in's TouchIdentity updates, because the Authorizer can't update registry.
+func (q *Queries) PrincipalByIdentity(ctx context.Context, arg PrincipalByIdentityParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, principalByIdentity, arg.Issuer, arg.Subject)
+	var principal_id uuid.UUID
+	err := row.Scan(&principal_id)
+	return principal_id, err
 }
 
 const renameObservedPerson = `-- name: RenameObservedPerson :exec

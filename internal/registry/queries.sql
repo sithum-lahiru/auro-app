@@ -1,5 +1,6 @@
--- The registry's queries for sign-in (ADR-028). `make generate` turns them into
--- internal/queries, which nothing outside this area can import.
+-- The registry's queries for sign-in and for the principals a decision names
+-- (ADR-028). `make generate` turns them into internal/queries, which nothing
+-- outside this area can import.
 
 -- name: LockSubject :exec
 -- Two callbacks for one subject wait for each other, so the second finds the
@@ -20,6 +21,24 @@ VALUES (@id, 'person', 'observed', 'active', @display_name, now(), now(), now())
 -- name: InsertObservedIdentity :exec
 INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at, last_seen_at)
 VALUES (@id, @principal_id, @issuer, @subject, 'oidc', 'observed', now(), now());
+
+-- name: PrincipalByIdentity :one
+-- Whoever an issuer and subject belong to, whatever their status. A read, where
+-- sign-in's TouchIdentity updates, because the Authorizer can't update registry.
+SELECT principal_id
+FROM registry.principal_identity
+WHERE issuer = @issuer AND subject = @subject;
+
+-- name: InsertObservedPrincipal :exec
+-- A principal first seen on a decision: its type from the request, no key and no
+-- name.
+INSERT INTO registry.principal (id, type, source, status, first_seen_at, created_at, updated_at)
+VALUES (@id, @type, 'observed', 'active', now(), now(), now());
+
+-- name: InsertObservedIdentityOfKind :exec
+-- As InsertObservedIdentity, for a way in that isn't a sign-in.
+INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at, last_seen_at)
+VALUES (@id, @principal_id, @issuer, @subject, @kind, 'observed', now(), now());
 
 -- name: RenameObservedPerson :exec
 UPDATE registry.principal

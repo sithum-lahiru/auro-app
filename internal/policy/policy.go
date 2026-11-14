@@ -7,7 +7,8 @@
 //
 //	Decide(ctx context.Context, r Request) (Decision, error)
 //
-// When err is nil, the Decision is the answer and it is recorded (ADR-021).
+// When err is nil, the Decision is the answer and it is recorded, or for a
+// hook decision recorded or queued to be (ADR-021, ADR-023).
 // When err is not nil, nothing was decided or recorded, and the Decision is
 // still a deny, with ReasonInvalidRequest when err wraps ErrInvalid and
 // ReasonUnavailable otherwise. A caller that ignores err still denies.

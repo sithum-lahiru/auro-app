@@ -51,3 +51,47 @@ func (ns NullVocabObjectSource) Value() (driver.Value, error) {
 	}
 	return string(ns.VocabObjectSource), nil
 }
+
+type VocabPrincipalType string
+
+const (
+	VocabPrincipalTypePerson      VocabPrincipalType = "person"
+	VocabPrincipalTypeApp         VocabPrincipalType = "app"
+	VocabPrincipalTypeAgent       VocabPrincipalType = "agent"
+	VocabPrincipalTypeVendorAgent VocabPrincipalType = "vendor_agent"
+)
+
+func (e *VocabPrincipalType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = VocabPrincipalType(s)
+	case string:
+		*e = VocabPrincipalType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for VocabPrincipalType: %T", src)
+	}
+	return nil
+}
+
+type NullVocabPrincipalType struct {
+	VocabPrincipalType VocabPrincipalType
+	Valid              bool // Valid is true if VocabPrincipalType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullVocabPrincipalType) Scan(value interface{}) error {
+	if value == nil {
+		ns.VocabPrincipalType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.VocabPrincipalType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullVocabPrincipalType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.VocabPrincipalType), nil
+}

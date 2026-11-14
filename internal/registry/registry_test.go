@@ -3,16 +3,19 @@ package registry_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Type-B-Digital/auro/internal/db/dbtest"
 	"github.com/Type-B-Digital/auro/internal/identity"
+	"github.com/Type-B-Digital/auro/internal/policy"
 	"github.com/Type-B-Digital/auro/internal/registry"
 )
 
@@ -172,6 +175,170 @@ func TestEnsurePrincipal(t *testing.T) {
 			}
 			if n := count(t, d, `SELECT count(*) FROM registry.principal WHERE display_name = $1`, c.Name); n != 1 {
 				t.Errorf("round %d: %d principals", round, n)
+			}
+		}
+	})
+}
+
+// observe runs ObservePrincipal in a transaction of its own, as the decision
+// log's writer does.
+func observe(ctx context.Context, pool *pgxpool.Pool, typ policy.PrincipalType, subject, kind string) (id uuid.UUID, err error) {
+	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		id, err = registry.ObservePrincipal(ctx, tx, typ, issuer, subject, kind)
+		return err
+	})
+	return id, err
+}
+
+// race runs a and b at once, and fails unless both end on one principal with
+// one identity for the subject.
+func race(t *testing.T, d *dbtest.DB, subject string, a, b func() (uuid.UUID, error)) {
+	t.Helper()
+	var ids [2]uuid.UUID
+	var errs [2]error
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	for i, f := range []func() (uuid.UUID, error){a, b} {
+		wg.Go(func() {
+			<-start
+			ids[i], errs[i] = f()
+		})
+	}
+	close(start)
+	wg.Wait()
+
+	if errs[0] != nil || errs[1] != nil {
+		t.Fatalf("%v, %v", errs[0], errs[1])
+	}
+	if ids[0] != ids[1] {
+		t.Errorf("the two got principals %s and %s", ids[0], ids[1])
+	}
+	if n := count(t, d, `SELECT count(*) FROM registry.principal_identity WHERE subject = $1`, subject); n != 1 {
+		t.Errorf("%d identities", n)
+	}
+}
+
+func TestObservePrincipal(t *testing.T) {
+	d := dbtest.New(t)
+	d.Seed(t)
+	// As the Authorizer, so its grants and row-level security apply.
+	pool := d.PoolAs(t, "auro_authorizer")
+	mustObserve := func(t *testing.T, typ policy.PrincipalType, subject, kind string) uuid.UUID {
+		t.Helper()
+		id, err := observe(t.Context(), pool, typ, subject, kind)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+
+	t.Run("an identity it knows", func(t *testing.T) {
+		var seeded uuid.UUID
+		var subject string
+		err := d.Pool.QueryRow(t.Context(), `
+			SELECT p.id, i.subject FROM registry.principal p
+			JOIN registry.principal_identity i ON i.principal_id = p.id
+			WHERE p.key = 'maya.chen' AND i.issuer = $1`, issuer).Scan(&seeded, &subject)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := count(t, d, `SELECT count(*) FROM registry.principal`)
+		if got := mustObserve(t, policy.PrincipalPerson, subject, "oidc"); got != seeded {
+			t.Errorf("resolved to %s, want the seeded %s", got, seeded)
+		}
+		if after := count(t, d, `SELECT count(*) FROM registry.principal`); after != before {
+			t.Errorf("registry.principal went from %d rows to %d", before, after)
+		}
+	})
+
+	t.Run("a new one of each type", func(t *testing.T) {
+		for typ, kind := range map[policy.PrincipalType]string{
+			policy.PrincipalPerson: "vendor", policy.PrincipalApp: "oidc",
+			policy.PrincipalAgent: "oidc", policy.PrincipalVendorAgent: "vendor",
+		} {
+			subject := "northwind-new-" + string(typ)
+			id := mustObserve(t, typ, subject, kind)
+			var got string
+			err := d.Pool.QueryRow(t.Context(), `
+				SELECT concat_ws(' ', p.type, p.source, p.status, (p.key IS NULL)::text,
+				                 (p.first_seen_at IS NOT NULL)::text, i.kind, i.source)
+				FROM registry.principal p JOIN registry.principal_identity i ON i.principal_id = p.id
+				WHERE p.id = $1 AND i.issuer = $2 AND i.subject = $3`, id, issuer, subject).Scan(&got)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := fmt.Sprintf("%s observed active true true %s observed", typ, kind); got != want {
+				t.Errorf("got %q, want %q", got, want)
+			}
+			if again := mustObserve(t, typ, subject, kind); again != id {
+				t.Errorf("a second call for the %s resolved to %s, want %s", typ, again, id)
+			}
+		}
+	})
+
+	t.Run("a retired principal's identity", func(t *testing.T) {
+		id := mustObserve(t, policy.PrincipalAgent, "northwind-retired-agent", "oidc")
+		if _, err := d.Pool.Exec(t.Context(), `UPDATE registry.principal SET status = 'retired', retired_at = now() WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+		if got := mustObserve(t, policy.PrincipalAgent, "northwind-retired-agent", "oidc"); got != id {
+			t.Errorf("resolved to %s, want the retired principal %s", got, id)
+		}
+	})
+
+	t.Run("two decisions racing", func(t *testing.T) {
+		for range 5 {
+			subject := "northwind-racer-" + uuid.NewString()
+			decide := func() (uuid.UUID, error) {
+				return observe(context.Background(), pool, policy.PrincipalVendorAgent, subject, "vendor")
+			}
+			race(t, d, subject, decide, decide)
+		}
+	})
+
+	t.Run("a decision racing a sign-in", func(t *testing.T) {
+		signIn := d.PoolAs(t, "auro_registry")
+		for range 5 {
+			subject := "northwind-racer-" + uuid.NewString()
+			race(t, d, subject,
+				func() (uuid.UUID, error) {
+					return observe(context.Background(), pool, policy.PrincipalPerson, subject, "vendor")
+				},
+				func() (id uuid.UUID, err error) {
+					err = pgx.BeginFunc(context.Background(), signIn, func(tx pgx.Tx) error {
+						id, _, err = registry.EnsurePrincipal(context.Background(), tx, person(subject, ""))
+						return err
+					})
+					return id, err
+				})
+		}
+	})
+
+	t.Run("only an observed row gets in", func(t *testing.T) {
+		observed := mustObserve(t, policy.PrincipalAgent, "northwind-observed-agent", "oidc")
+		id := uuid.Must(uuid.NewV7())
+		for _, c := range []struct {
+			name, sql string
+			args      []any
+		}{
+			{"a seeded principal", `
+				INSERT INTO registry.principal (id, type, source, status, created_at, updated_at)
+				VALUES ($1, 'agent', 'seeded', 'active', now(), now())`, []any{id}},
+			{"an observed principal with a key", `
+				INSERT INTO registry.principal (id, type, key, source, status, created_at, updated_at)
+				VALUES ($1, 'agent', 'northwind-shadow-agent', 'observed', 'active', now(), now())`, []any{id}},
+			{"an identity on a seeded principal", `
+				INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at)
+				SELECT $1::uuid, p.id, 'urn:test:agents', 'northwind-second-door', 'vendor', 'observed', now()
+				FROM registry.principal p WHERE p.key = 'intake-agent'`, []any{id}},
+			{"a seeded identity", `
+				INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at)
+				VALUES ($1, $2, 'urn:test:agents', 'northwind-second-door', 'vendor', 'seeded', now())`, []any{id, observed}},
+		} {
+			_, err := pool.Exec(t.Context(), c.sql, c.args...)
+			var refused *pgconn.PgError
+			if !errors.As(err, &refused) || refused.Code != "42501" {
+				t.Errorf("%s: got %v, want row-level security to refuse it", c.name, err)
 			}
 		}
 	})

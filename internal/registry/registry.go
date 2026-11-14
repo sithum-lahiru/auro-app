@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Type-B-Digital/auro/internal/identity"
+	"github.com/Type-B-Digital/auro/internal/policy"
 	"github.com/Type-B-Digital/auro/internal/registry/internal/queries"
 )
 
@@ -68,6 +69,62 @@ func addPerson(ctx context.Context, q *queries.Queries, c identity.Claims) (prin
 		return uuid.Nil, uuid.Nil, fmt.Errorf("registry: add the identity: %w", err)
 	}
 	return principalID, identityID, nil
+}
+
+// ObservePrincipal returns the principal an issuer and subject belong to,
+// whatever its status. A retired principal's id comes back where
+// EnsurePrincipal returns ErrRetired, because its decisions are still
+// recorded under it, and the rules are what deny it. When nobody holds that
+// identity, it takes the subject's lock, as EnsurePrincipal does, then
+// inserts an observed principal of typ and an observed identity of kind. It
+// reads and inserts only, because auro_authorizer can't update registry. Its
+// transaction must be READ COMMITTED, Postgres's default, so the read after the
+// lock sees an identity another transaction committed while this one waited.
+func ObservePrincipal(ctx context.Context, tx pgx.Tx, typ policy.PrincipalType, issuer, subject, kind string) (uuid.UUID, error) {
+	q := queries.New(tx)
+	find := func() (id uuid.UUID, found bool, err error) {
+		id, err = q.PrincipalByIdentity(ctx, queries.PrincipalByIdentityParams{Issuer: issuer, Subject: subject})
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return uuid.Nil, false, nil
+		case err != nil:
+			return uuid.Nil, false, fmt.Errorf("registry: find the identity: %w", err)
+		}
+		return id, true, nil
+	}
+
+	// A known identity takes no lock, so its decisions never wait for each other.
+	if id, found, err := find(); found || err != nil {
+		return id, err
+	}
+	// Whoever else is adding this identity, a sign-in or another decision, holds
+	// the lock until it commits, so the second read finds its row.
+	if err := q.LockSubject(ctx, queries.LockSubjectParams{Issuer: issuer, Subject: subject}); err != nil {
+		return uuid.Nil, fmt.Errorf("registry: lock the subject: %w", err)
+	}
+	if id, found, err := find(); found || err != nil {
+		return id, err
+	}
+
+	principalID, err := uuid.NewV7()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	identityID, err := uuid.NewV7()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	err = q.InsertObservedPrincipal(ctx, queries.InsertObservedPrincipalParams{ID: principalID, Type: queries.VocabPrincipalType(typ)})
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("registry: add the principal: %w", err)
+	}
+	err = q.InsertObservedIdentityOfKind(ctx, queries.InsertObservedIdentityOfKindParams{
+		ID: identityID, PrincipalID: principalID, Issuer: issuer, Subject: subject, Kind: kind,
+	})
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("registry: add the identity: %w", err)
+	}
+	return principalID, nil
 }
 
 // ReplaceObservedGroups sets the principal's observed memberships under issuer to

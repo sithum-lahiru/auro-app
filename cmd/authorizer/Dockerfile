@@ -23,4 +23,8 @@ LABEL org.opencontainers.image.source="https://github.com/Type-B-Digital/auro" \
       org.opencontainers.image.revision="${COMMIT}"
 COPY --from=build /out/authorizer /authorizer
 USER nonroot:nonroot
+# Listen on every interface inside the container. The port is never published:
+# only the stack's own network reaches it.
+ENV ADDR=:9090
+EXPOSE 9090
 ENTRYPOINT ["/authorizer"]

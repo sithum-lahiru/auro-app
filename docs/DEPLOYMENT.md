@@ -8,13 +8,14 @@ Nothing deploys automatically (ADR-003). A person dispatches `deploy.yml`, which
 | Keycloak | `https://auro-dae-auth.typeb-lab.online`, the `keycloak` service on port 8080 |
 | Internal services | `connect`, `evidence` and `redact` on port 8000, with no domain |
 | Model gateway | `agentgateway` on port 4000, with no domain, and placeholder provider keys until AURO-8 |
+| Authorizer | `authorizer` on port 9090, plain gRPC, with no domain. It decides with the registry's rules, and shows unhealthy unless it holds rules built in the last 15 minutes |
 | Migrations | `migrate`, from the registry image, runs on every deploy and exits. `registry` starts only once it has exited 0 |
 | Coolify Compose resource | `auro-dae`, from `develop`, using `deploy/compose/coolify.yaml` |
 | Coolify Postgres | `auro-dae-postgres`, Postgres 16, a native resource. It holds the `keycloak` and `auro` databases |
 | GitHub environment | `dae` |
 | Image tag | `:dae`, moved by each deploy |
 
-All nine images are pushed. Authorizer, hooks and teams-bot aren't run yet, because they exit straight away until their tickets land.
+All nine images are pushed. Hooks and teams-bot aren't run yet, because they exit straight away until their tickets land.
 
 ## First-time setup
 
@@ -73,7 +74,7 @@ Do these in order, because later steps depend on earlier ones.
 
    Each other service's login comes with the ticket that gives it a database URL.
 
-5. **The Compose resource.** Create a Docker Compose resource called `auro-dae`, pointed at this repo, `develop` and `deploy/compose/coolify.yaml`. Enable Connect To Predefined Network so Keycloak and `migrate` can reach Postgres. Pick the Docker Compose build pack at the start: it can't be changed later, and a Dockerfile build pack fails on this file.
+5. **The Compose resource.** Create a Docker Compose resource called `auro-dae`, pointed at this repo, `develop` and `deploy/compose/coolify.yaml`. Enable Connect To Predefined Network so Keycloak, `migrate`, the registry and the Authorizer can reach Postgres. Pick the Docker Compose build pack at the start: it can't be changed later, and a Dockerfile build pack fails on this file.
 6. **Values.** Paste `deploy/compose/coolify.env.example` into the resource's environment variables, mark the secrets as secret, and replace every `change-me` value, except the gateway's six provider values: those keep their placeholders until AURO-8 (see [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae)). `AURO_MIGRATE_DATABASE_URL` and `DATABASE_URL` carry the two logins' passwords and the same host as `KEYCLOAK_DB_URL`. Keep a copy of each secret in Vaultwarden.
 7. **Domains.** Check DNS for both domains, then assign `https://auro-dae.typeb-lab.online:8080` to `registry` and `https://auro-dae-auth.typeb-lab.online:8080` to `keycloak`. Coolify generates the routes and the TLS certificates. The auth domain must be right before the first deploy, because it becomes the issuer.
 8. **The deploy values in GitHub.** On the `dae` environment, add the secret `COOLIFY_API_TOKEN` and the variables `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL` and `KEYCLOAK_PUBLIC_URL`. The webhook URL is `https://<coolify-host>/api/v1/deploy?uuid=<resource-uuid>&force=true`, and the last variable is the origin only, with no `/realms/auro`.
@@ -120,6 +121,19 @@ DAE was set up before the Authorizer read the registry. Do this once, before any
 2. Keep its password in Vaultwarden.
 
 Delete this section once DAE has the login.
+
+## Adding the Authorizer to the running DAE
+
+The Authorizer serves from AURO-18 on. Do this once, before the first deploy that carries it. Without `AURO_AUTHORIZER_DATABASE_URL` that deploy fails, because `coolify.yaml` refuses to start without it. Without D-002's rules in the database, the Authorizer starts, answers every decision `unavailable` and shows unhealthy.
+
+1. Create the Authorizer's login, as in [Adding the Authorizer's login to the running DAE](#adding-the-authorizers-login-to-the-running-dae), if DAE doesn't have it yet.
+2. Add `AURO_AUTHORIZER_DATABASE_URL` to the `auro-dae` resource as a secret, as in step 6, with that login's password from Vaultwarden.
+3. With Thahsan's go-ahead, because it drops everything in DAE's `auro` database: stop the `auro-dae` resource in Coolify, so no service holds a connection to it. Then, in the Postgres terminal, run `DROP DATABASE auro WITH (FORCE);`, which also ends any other session still on it, create it again and run the bootstrap in it, as in step 4. The logins survive, because roles belong to the server, not the database. DAE's seed predates D-002's rules and can't run twice, so this is how they arrive.
+4. Deploy, as in [Releasing](#releasing). `migrate` runs first.
+5. Load the seed, as in step 10. It brings back what the seed holds, AURO-64's and AURO-76's rows included, but nothing written since.
+6. Within a minute, Coolify shows `authorizer` healthy, and its log has `authorizer.rules_loaded` with the seed's apply id.
+
+Delete this section once DAE runs the Authorizer.
 
 ## Adding the gateway to the running DAE
 
@@ -171,7 +185,7 @@ agentgateway joins DAE from AURO-7 on, with no domain and placeholder provider k
 
 ## Releasing
 
-The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first, the first that carries sign-in needs [Adding sign-in to the running DAE](#adding-sign-in-to-the-running-dae), and the first that carries `agentgateway` needs [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae).
+The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first, the first that carries sign-in needs [Adding sign-in to the running DAE](#adding-sign-in-to-the-running-dae), the first that carries `agentgateway` needs [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae), and the first that carries the Authorizer needs [Adding the Authorizer to the running DAE](#adding-the-authorizer-to-the-running-dae).
 
 Run **Actions, Deploy, Run workflow** from the branch being deployed, or:
 
@@ -212,6 +226,8 @@ Set `IMAGE_TAG` on the Coolify resource to an earlier immutable tag, such as a 1
 
 A tag from before AURO-7 has no `auro-agentgateway`, so a deploy pinned to one fails. To go back that far, revert AURO-7's commit on `develop` instead, deploy, and check the `agentgateway` container is gone, stopping it from Coolify's page if it's left running. If a gateway key may have been used by someone else, put the placeholders back, redeploy, and rotate that key at its provider.
 
+A tag from before AURO-18 has an Authorizer that exits at once, and `unless-stopped` restarts it in a loop. Pin only to a tag built from AURO-18's merge on, whose Authorizer serves.
+
 Rolling back an image doesn't roll back Keycloak's database or Auro's schema. The older build's `migrate` finds nothing to run and exits 0, and the older build runs on the newer schema. While DAE is disposable, until Sprint 2, roll the schema back by dropping the `auro` database, creating it again, running the bootstrap in it, redeploying and seeding. The login survives, because roles belong to the server, not the database. After that, it's `goose down` of the offending migration. Never step down past the decisions migration on a database with real records: its Down drops the decision log.
 
 ## Keycloak's realm
@@ -231,4 +247,4 @@ Don't change `KEYCLOAK_PUBLIC_URL` once people have signed in. It is the issuer,
 | `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL`, `KEYCLOAK_PUBLIC_URL` | GitHub `dae` environment variables | No |
 | Everything in `deploy/compose/coolify.env.example` | The Coolify resource | Those marked `SECRET` |
 
-The runner never sees a runtime secret or a database credential. Only `migrate` holds `AURO_MIGRATE_DATABASE_URL`, only `registry` holds `DATABASE_URL`, and only `agentgateway` holds the model providers' credentials.
+The runner never sees a runtime secret or a database credential. Only `migrate` holds `AURO_MIGRATE_DATABASE_URL`, only `registry` holds `DATABASE_URL`, only `authorizer` holds `AURO_AUTHORIZER_DATABASE_URL`, and only `agentgateway` holds the model providers' credentials.

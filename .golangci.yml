@@ -27,6 +27,13 @@ linters:
               desc: authtest holds fakes for tests only; the session store that ships is Postgres.
             - pkg: github.com/Type-B-Digital/auro/internal/policy/policytest
               desc: policytest holds a fake Authorizer for tests only; the one that ships is D-002's evaluator.
+        envoy-in-the-adapter-only:
+          files:
+            - "$all"
+            - "!**/internal/extauthz/**"
+          deny:
+            - pkg: github.com/envoyproxy/go-control-plane
+              desc: Envoy's ext_authz types stay in internal/extauthz, the gateway's adapter (ADR-009).
         no-http-in-domain:
           files:
             - "**/internal/**"

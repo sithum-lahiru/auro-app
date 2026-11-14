@@ -3,10 +3,11 @@
 # builds on the host. docs/DEPLOYMENT.md is the runbook, and every value here is
 # listed in coolify.env.example.
 #
-# Authorizer, hooks and teams-bot are pushed but not run: they exit straight away
-# until their tickets land, and a restart policy would loop them. Postgres is a
+# Hooks and teams-bot are pushed but not run: they exit straight away until their
+# tickets land, and a restart policy would loop them. Postgres is a
 # native Coolify resource, so it gets backups and survives a redeploy. Enable
-# Connect To Predefined Network so Keycloak, migrate and the registry can reach it.
+# Connect To Predefined Network so Keycloak, migrate, the registry and the
+# Authorizer can reach it.
 #
 # Required values use ${VAR:?message}, so a missing one fails the deploy instead
 # of starting a service with an empty string.
@@ -50,6 +51,30 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # The one decision engine (AURO-18). Plain gRPC on 9090, never published: the
+  # gateway and the other services reach it as authorizer:9090. It shows unhealthy
+  # until it holds rules built in the last 15 minutes, and while a hook record has
+  # waited over a minute to be written, but it still answers then. A rollback
+  # names a tag whose Authorizer serves, because an earlier one exits at once and
+  # would restart in a loop. The 30 seconds let it stop serving, then drain the
+  # hook's queue, inside Compose's grace period.
+  authorizer:
+    image: registry.typeb-lab.online/auro-authorizer:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
+    pull_policy: always
+    restart: unless-stopped
+    stop_grace_period: 30s
+    expose:
+      - "9090"
+    environment:
+      DATABASE_URL: ${AURO_AUTHORIZER_DATABASE_URL:?set to the auro database URL for auro_authorizer_login in the Coolify Postgres}
+    healthcheck:
+      # The image has no shell, so the binary asks its own health service.
+      test: ["CMD", "/authorizer", "-readycheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   keycloak:
     image: registry.typeb-lab.online/auro-keycloak:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
