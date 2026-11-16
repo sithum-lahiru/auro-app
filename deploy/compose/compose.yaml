@@ -1,5 +1,6 @@
-# The local stack (ADR-006), each image pinned by digest. make up starts
-# Postgres 16, Keycloak, Ollama and agentgateway; make up OBSERVE=1 adds the
+# The local stack (ADR-006), each image pinned by digest, and the Authorizer
+# built from the checkout. make up starts Postgres 16, the Authorizer, Keycloak,
+# Ollama and agentgateway; make up OBSERVE=1 adds the
 # OTel collector and Langfuse v4 under the observe profile. Values come from
 # .env at the repo root, copied from deploy/.env.example; a required value that
 # is missing fails the start and names the variable, whichever profile is on.
@@ -63,6 +64,30 @@ services:
       retries: 12
       start_period: 10s
 
+  # The decision service agentgateway asks before every model call (AURO-18).
+  # It's built from the checkout, and pull_policy: build rebuilds it on every
+  # make up, which runs without --build. No ports: only the compose network
+  # reaches it, at authorizer:9090, the name DAE uses too. It reads the rules
+  # make db-reset loads, as auro_authorizer_login, with the password make
+  # db-reset gives that login.
+  authorizer:
+    build:
+      context: ../..
+      dockerfile: cmd/authorizer/Dockerfile
+    pull_policy: build
+    environment:
+      DATABASE_URL: postgres://auro_authorizer_login:${AURO_AUTHORIZER_LOGIN_PASSWORD:?AURO_AUTHORIZER_LOGIN_PASSWORD is required. Copy deploy/.env.example to .env}@postgres:5432/${POSTGRES_DB:-auro}?sslmode=disable
+    healthcheck:
+      # The image has no shell, so the binary asks its own health service.
+      test: ["CMD", "/authorizer", "-healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332
     # Dev mode with the auro realm imported on every start, so a laptop always
@@ -79,6 +104,8 @@ services:
       KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://127.0.0.1:8081}
       # Read by the realm file for the registry's client secret.
       KEYCLOAK_AURO_CLIENT_SECRET: ${KEYCLOAK_AURO_CLIENT_SECRET:?KEYCLOAK_AURO_CLIENT_SECRET is required. Copy deploy/.env.example to .env}
+      # Read by the realm file for the intake agent's client secret (AURO-8).
+      KEYCLOAK_INTAKE_AGENT_SECRET: ${KEYCLOAK_INTAKE_AGENT_SECRET:?KEYCLOAK_INTAKE_AGENT_SECRET is required. Copy deploy/.env.example to .env}
     ports:
       - "127.0.0.1:8081:8080"
     volumes:
@@ -124,14 +151,26 @@ services:
     image: cr.agentgateway.dev/agentgateway:v1.7.0@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b
     # Configuration only (ADR-018), from the laptop's file, where model-x and
     # model-y both reach the local model. deploy/agentgateway/Dockerfile pins the
-    # same digest, so move both together. It starts once the model is pulled, so
-    # make up returns when a chat request can be answered. The image has no shell
-    # or probe command, so there's no healthcheck. Only port 4000 is published:
-    # the stats and readiness ports listen on every interface inside it.
+    # same digest, so move both together. It starts once the model is pulled and
+    # Keycloak is healthy, so make up returns when a chat request can be
+    # answered. The image has no shell or probe command, so there's no
+    # healthcheck. Only port 4000 is published: the stats and readiness ports
+    # listen on every interface inside it.
     command: ["-f", "/config.yaml"]
     environment:
       OLLAMA_MODEL: ${OLLAMA_MODEL}
       SESSION_KEY: ${AGENTGATEWAY_SESSION_KEY:?AGENTGATEWAY_SESSION_KEY is required. Copy deploy/.env.example to .env}
+      # The caller check trusts the local Keycloak (AURO-8). The issuer is the
+      # public URL that KC_HOSTNAME fixes, and the keys come over the compose
+      # network.
+      AGENTGATEWAY_JWT_ISSUER: ${KEYCLOAK_PUBLIC_URL:-http://127.0.0.1:8081}/realms/auro
+      AGENTGATEWAY_JWT_AUDIENCE: auro-gateway
+      AGENTGATEWAY_JWKS_URL: http://keycloak:8080/realms/auro/protocol/openid-connect/certs
+      # Keycloak's claim map: the agent is the token's client, and the person on a
+      # realm user's token is its sub, sent only when it carries sid.
+      AGENTGATEWAY_AGENT_CLAIM: azp
+      AGENTGATEWAY_PERSON_CLAIM: sub
+      AGENTGATEWAY_DELEGATION_CLAIM: sid
     ports:
       - "127.0.0.1:4000:4000"
     volumes:
@@ -139,6 +178,15 @@ services:
     depends_on:
       ollama-pull:
         condition: service_completed_successfully
+      # It fetches the realm's key set at start, and won't start without it.
+      keycloak:
+        condition: service_healthy
+      # Not a wait for healthy: a call while the Authorizer is down fails
+      # closed. But the gateway keeps the address it looked up, so Compose
+      # restarts it when make up recreates the Authorizer or compose restarts it.
+      authorizer:
+        condition: service_started
+        restart: true
 
   # The services below run only with make up OBSERVE=1.
 

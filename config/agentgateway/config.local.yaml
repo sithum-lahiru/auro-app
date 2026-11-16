@@ -10,20 +10,59 @@ config:
     mode: readOnly
 
 frontendPolicies:
+  # As config.yaml's.
+  http:
+    maxBufferSize: 16777216
+  logging:
+    remove: [jwt.sub, jwt.oid]
+    add:
+      auro.issuer: jwt.iss
+      auro.subject: 'jwt["${AGENTGATEWAY_AGENT_CLAIM}"]'
   # Every call is traced to the collector, which only runs with make up
   # OBSERVE=1; without it the exports fail and are logged, and calls still go
   # through. Random sampling defaults to off, and a curl brings no trace of its
-  # own. No attributes are added. The defaults are request metadata, such as
-  # the model, token counts, timings and the client's address, and never the
-  # prompt or the reply (ADR-022).
+  # own. The defaults are request metadata, such as the model, token counts,
+  # timings and the client's address, and never the prompt or the reply
+  # (ADR-022). Each span also names the caller by its token's issuer and
+  # client, the agent claim, and never carries a person's sub or oid (AURO-8).
   tracing:
     host: otel-collector:4317
     protocol: grpc
     randomSampling: "true"
+    attributes:
+      auro.issuer: jwt.iss
+      auro.subject: 'jwt["${AGENTGATEWAY_AGENT_CLAIM}"]'
+    remove: [jwt.sub, jwt.oid]
 
 gateways:
   default:
     port: 4000
+    # As config.yaml's: one issuer, from the three values compose.yaml sets to
+    # the local Keycloak.
+    jwtAuth:
+      mode: strict
+      providers:
+        - issuer: ${AGENTGATEWAY_JWT_ISSUER}
+          audiences: ["${AGENTGATEWAY_JWT_AUDIENCE}"]
+          jwks:
+            url: ${AGENTGATEWAY_JWKS_URL}
+    authorization:
+      rules:
+        - require: '"${AGENTGATEWAY_AGENT_CLAIM}" in jwt && jwt["${AGENTGATEWAY_AGENT_CLAIM}"] != ""'
+    # As config.yaml's: the Authorizer at the same address, the compose
+    # network's authorizer service.
+    extAuthz:
+      host: authorizer:9090
+      protocol:
+        grpc:
+          metadata:
+            auro: '{"auro_issuer": jwt.iss, "auro_subject": jwt["${AGENTGATEWAY_AGENT_CLAIM}"], "auro_obo_issuer": "${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app") ? jwt.iss : "", "auro_obo_subject": "${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app") ? jwt["${AGENTGATEWAY_PERSON_CLAIM}"] : ""}'
+      failureMode: deny
+      includeRequestBody:
+        maxRequestBytes: 8388608
+      policies:
+        http:
+          requestTimeout: 500ms
 
 llm:
   providers:
@@ -32,14 +71,35 @@ llm:
       params:
         baseUrl: http://ollama:11434/v1
 
+  # As config.yaml's, with both targets on the local model.
   models:
+    - name: target-model-x
+      visibility: internal
+      provider:
+        reference: local
+      params:
+        model: "${OLLAMA_MODEL}"
+    - name: target-model-y
+      visibility: internal
+      provider:
+        reference: local
+      params:
+        model: "${OLLAMA_MODEL}"
+
+  virtualModels:
     - name: model-x
-      provider:
-        reference: local
-      params:
-        model: "${OLLAMA_MODEL}"
+      routing:
+        conditional:
+          targets:
+            - when: extauthz.route == "model-x"
+              model: target-model-x
+            - when: extauthz.route == "model-y"
+              model: target-model-y
     - name: model-y
-      provider:
-        reference: local
-      params:
-        model: "${OLLAMA_MODEL}"
+      routing:
+        conditional:
+          targets:
+            - when: extauthz.route == "model-x"
+              model: target-model-x
+            - when: extauthz.route == "model-y"
+              model: target-model-y

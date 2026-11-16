@@ -18,7 +18,7 @@ Compose reads every value in `.env`, whichever services start, so `make up` need
 | Postgres | `127.0.0.1:5432`, database `auro` | `POSTGRES_USER` and `POSTGRES_PASSWORD` from `.env` |
 | Keycloak | `http://127.0.0.1:8081` | See [config/keycloak/README.md](../../config/keycloak/README.md) |
 | Ollama | `http://127.0.0.1:11434` | No sign-in |
-| agentgateway | `http://127.0.0.1:4000/v1/chat/completions`, configured in [config/agentgateway/config.local.yaml](../../config/agentgateway/config.local.yaml). Ask for `model-x` or `model-y` | No sign-in yet. AURO-8 adds sign-in and the Authorizer |
+| agentgateway | `http://127.0.0.1:4000/v1/chat/completions`, configured in [config/agentgateway/config.local.yaml](../../config/agentgateway/config.local.yaml). Ask for `model-x` or `model-y` | A token from the local realm's `intake-agent` client, below, and the Authorizer's allow |
 | Langfuse | `http://127.0.0.1:3000`, with `OBSERVE=1` | `LANGFUSE_USER_EMAIL` and `LANGFUSE_USER_PASSWORD` from `.env`. The API takes `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` |
 | OTel collector | The Compose network only, OTLP on 4317 and 4318, with `OBSERVE=1`. Configured in [config/otel/](../../config/otel/collector.yaml) | No sign-in |
 
@@ -29,25 +29,74 @@ The rest are on the Compose network only, with no address on your laptop. `ollam
 ```bash
 docker compose --env-file .env -f deploy/compose/compose.yaml ps
 curl http://127.0.0.1:8081/realms/auro
+make db-reset
+KEYCLOAK_INTAKE_AGENT_SECRET=change-me-intake-agent
+TOKEN=$(curl -s http://127.0.0.1:8081/realms/auro/protocol/openid-connect/token \
+  -d grant_type=client_credentials -d client_id=intake-agent \
+  -d client_secret="$KEYCLOAK_INTAKE_AGENT_SECRET" | jq -r .access_token)
 curl -s http://127.0.0.1:4000/v1/chat/completions \
-  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'
 ```
 
-Postgres, Keycloak and Ollama should show `healthy`, and agentgateway `running`; its image has no shell for a healthcheck. Keycloak should answer with JSON for the `auro` realm. The chat request goes through agentgateway to Ollama and should answer with a non-empty `choices[0].message.content`. Callers ask for a registry key, `model-x` or `model-y`, and on a laptop both reach the model named by `OLLAMA_MODEL`. Any other name gets 404 with `model_not_found`, the local model's own name included. Without `OBSERVE=1`, agentgateway logs that it can't reach the collector; calls still go through.
+Postgres, the Authorizer, Keycloak and Ollama should show `healthy`, and agentgateway `running`; its image has no shell for a healthcheck. Keycloak should answer with JSON for the `auro` realm.
+
+`make db-reset` loads the Northwind seed: the rules the Authorizer decides with, and the intake agent's identity. Run it once after the first `make up`. Until then every call gets 403 `unavailable`. The Authorizer picks up the first rules within 5 seconds of the reset. A later reset shows within 5 minutes, or at once after `docker compose --env-file .env -f deploy/compose/compose.yaml restart authorizer`. Until it does, the Authorizer still decides with what it read before the reset, which can deny an agent the new seed holds as `unknown_principal`. So after every reset but the first, run that `restart`. Compose restarts the gateway with it, as "Stop the Authorizer" explains.
+
+The secret is the placeholder from `deploy/.env.example`; set yours if you changed it. `TOKEN` is the intake agent's, from the local realm, and lasts five minutes. The chat request goes through agentgateway, which asks the Authorizer, then on to Ollama, and should answer with a non-empty `choices[0].message.content`. Callers ask for a registry key, `model-x` or `model-y`, and on a laptop both reach the model named by `OLLAMA_MODEL`. The Authorizer is asked before the model is resolved. So a name it doesn't know, such as a target's own name, gets 403 `unknown_resource`. A name that can't be a registry key gets 403 `invalid_request`: the local model's own name is one, because its `:` tag isn't allowed in a key. `GET /v1/models` names no model, and gets 403 `invalid_request` too. Without `OBSERVE=1`, agentgateway logs that it can't reach the collector; calls still go through.
+
+The gateway trusts one issuer, the local realm, and names the agent by its token's client, `azp` (AURO-8). Then it asks the Authorizer, and lets the call through only on an allow. It refuses a call before it reaches a model:
+
+- **401.** No token, or one it can't trust: malformed, expired, signed by a key outside the realm's, or from another issuer or for another audience. Get a new `TOKEN` when five minutes have passed.
+- **403 with Auro's error body.** The Authorizer denied the call or couldn't decide it. The body is JSON, `{"error": {"message": ..., "type": ..., "code": ...}}`, with the `x-auro-decision` and `x-auro-reason-code` headers. `type` is `auro_denied` for a deny, which also names its `decision_id`, or `auro_unavailable` when nothing was decided. `code` says why: `unknown_principal` for an agent the registry doesn't know, `unknown_resource` for a model it doesn't, `unavailable` before `make db-reset`, or `invalid_request` for a call it can't read, such as a token that names no client.
+- **403 with the plain text `authorization failed`.** The Authorizer didn't answer: it's stopped, slow or erroring. The gateway fails closed.
+- **413.** A body over 8 MiB, refused before the Authorizer is asked.
+
+After editing `config/agentgateway/config.local.yaml`, run `docker compose --env-file .env -f deploy/compose/compose.yaml restart agentgateway`. `make up` doesn't recreate the gateway for a config change. It watches the file, but an editor that replaces the file, rather than writing in place, leaves it on the old config, with "Failed to reload config" in `make logs`.
+
+Each authenticated call's log line in `make logs` names the caller as `auro.issuer` and `auro.subject`, the token's issuer and client. No line holds a token or its subject.
+
+### See scene 3's route
+
+An agent can declare what a call carries in `x-auro-data-classes`. Northwind's rules move a call that carries personal information from Model X to Model Y, which is hosted in Canada. The gateway takes the header off before the model sees it. On a laptop both models are the local one, so the decision row is where the move shows:
+
+```bash
+curl -s http://127.0.0.1:4000/v1/chat/completions \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -H 'x-auro-data-classes: pii' \
+  -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}' | jq -r '.choices[0].message.content'
+docker compose --env-file .env -f deploy/compose/compose.yaml exec -T postgres psql -U postgres -d auro -c \
+  "SELECT d.result, asked.key AS asked_for, routed.key AS routed_to FROM decisions.decision d
+   LEFT JOIN registry.resource asked ON asked.id = d.resource_id
+   LEFT JOIN registry.resource routed ON routed.id = d.routed_to_id ORDER BY d.seq DESC LIMIT 1"
+```
+
+The call answers, and the newest row reads `allow | model-x | model-y`. The `psql` user and database are the defaults; use yours if you changed `POSTGRES_USER` or `POSTGRES_DB`.
+
+### Stop the Authorizer
+
+```bash
+docker compose --env-file .env -f deploy/compose/compose.yaml stop authorizer
+curl -s -w '\n%{http_code}\n' http://127.0.0.1:4000/v1/chat/completions \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'
+docker compose --env-file .env -f deploy/compose/compose.yaml start authorizer
+docker compose --env-file .env -f deploy/compose/compose.yaml restart agentgateway
+```
+
+With the Authorizer stopped, the call gets 403 with the plain text `authorization failed`, nothing reaches Ollama, and no decision row is written. `start` brings the Authorizer back, often on a new address. The gateway keeps the old address for about 10 minutes and fails closed until then, so restart it after the Authorizer. Compose does that itself when `make up` recreates the Authorizer or `restart authorizer` runs, because agentgateway's `depends_on` has `restart: true`. It doesn't for `stop` then `start`.
 
 ## See calls in Langfuse
 
 ```bash
 make up OBSERVE=1
 curl -s http://127.0.0.1:4000/v1/chat/completions \
-  -H 'content-type: application/json' \
+  -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
   -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'
 curl -s -u pk-lf-change-me:sk-lf-change-me \
   'http://127.0.0.1:3000/api/public/v2/observations?fields=core,basic,model,usage'
 ```
 
-The keys are the placeholders from `deploy/.env.example`; use yours if you changed them. Within a minute the last command lists an observation for the call, with the model and its input and output token counts. Ask for `fields=core,io,metadata` to check what it carries: never the prompt or the reply (ADR-022). Sign in at `http://127.0.0.1:3000` to see the same trace in the `auro-local` project.
+`TOKEN` is the one from [Check](#check); get a new one if five minutes have passed. The keys are the placeholders from `deploy/.env.example`; use yours if you changed them. Within a minute the last command lists an observation for the call, with the model and its input and output token counts. Ask for `fields=core,io,metadata` to check what it carries: never the prompt or the reply (ADR-022). The call's server observation names the caller as `auro.issuer` and `auro.subject`, and carries no `jwt.sub`. Sign in at `http://127.0.0.1:3000` to see the same trace in the `auro-local` project.
 
 To check that traces survive a restart, run `make down`, then `make up OBSERVE=1`, and the last command again. The first `make up OBSERVE=1` downloads about 1 GB of images for Langfuse, ClickHouse, Redis, MinIO and the collector.
 
@@ -55,12 +104,14 @@ To check that traces survive a restart, run `make down`, then `make up OBSERVE=1
 
 - **`make up` fails with `address already in use` on 11434.** Ollama is already running on your machine, often the desktop app. Quit it, then run `make up` again.
 - **`make up` fails at `ollama-pull`.** The first start needs the internet to download the model. Read `docker compose --env-file .env -f deploy/compose/compose.yaml logs ollama-pull`, then run `make up` again once you're online. After that, `make up` works offline.
-- **A chat request answers 404 with `model_not_found`.** The request names something other than `model-x` or `model-y`.
+- **A chat request answers 403 with `unknown_resource` or `invalid_request`.** The request names something other than `model-x` or `model-y`, and the Authorizer refuses it before the gateway picks a model. A name with a `:` tag, such as an Ollama model's, gets `invalid_request`, because it can't be a registry key.
 - **A chat request for `model-x` answers 404 from Ollama.** The model named by `OLLAMA_MODEL` isn't pulled. Set `OLLAMA_MODEL` in `.env` and run `make up`, or pull it by hand with `docker compose --env-file .env -f deploy/compose/compose.yaml exec ollama ollama pull <model>`.
 
 ## Check the hosted routes
 
 [config/agentgateway/config.yaml](../../config/agentgateway/config.yaml) is the file DAE runs: `model-x` on OpenAI, `model-y` on Azure OpenAI, and Anthropic declared beside them. `make up` doesn't run it. To check it with real keys, run the same pinned image on its own, on port 4001, because `make up` holds 4000. Secrets go in your shell for the run, read without echo, and reach the container by name, never through `.env` or the command line.
+
+It checks tokens from the local realm, as `make up`'s gateway does, so `make up` must be running. The gateway joins the Compose network to fetch the realm's keys, with the three values and Keycloak's claim map that `compose.yaml` sets.
 
 ```bash
 export AZURE_OPENAI_RESOURCE=<resource name> AZURE_TENANT_ID=<tenant ID> AZURE_CLIENT_ID=<app ID>
@@ -68,6 +119,10 @@ read -rs OPENAI_API_KEY && export OPENAI_API_KEY
 read -rs ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY
 read -rs AZURE_CLIENT_SECRET && export AZURE_CLIENT_SECRET
 export SESSION_KEY=$(openssl rand -hex 32)
+export AGENTGATEWAY_JWT_ISSUER=http://127.0.0.1:8081/realms/auro AGENTGATEWAY_JWT_AUDIENCE=auro-gateway
+export AGENTGATEWAY_JWKS_URL=http://keycloak:8080/realms/auro/protocol/openid-connect/certs
+export AGENTGATEWAY_AGENT_CLAIM=azp AGENTGATEWAY_PERSON_CLAIM=sub AGENTGATEWAY_DELEGATION_CLAIM=sid
+KEYCLOAK_INTAKE_AGENT_SECRET=change-me-intake-agent
 CONFIG="$PWD/config/agentgateway/config.yaml"
 ```
 
@@ -76,30 +131,35 @@ Without an Azure resource, export any value for `AZURE_OPENAI_RESOURCE`, the one
 Start the gateway on the file `CONFIG` names:
 
 ```bash
-docker run --rm -d --name agentgateway-hosted -p 127.0.0.1:4001:4000 \
+docker run --rm -d --name agentgateway-hosted -p 127.0.0.1:4001:4000 --network auro_default \
   -v "$CONFIG:/config.yaml:ro" \
   -e OPENAI_API_KEY -e ANTHROPIC_API_KEY -e AZURE_OPENAI_RESOURCE \
   -e AZURE_TENANT_ID -e AZURE_CLIENT_ID -e AZURE_CLIENT_SECRET -e SESSION_KEY \
+  -e AGENTGATEWAY_JWT_ISSUER -e AGENTGATEWAY_JWT_AUDIENCE -e AGENTGATEWAY_JWKS_URL \
+  -e AGENTGATEWAY_AGENT_CLAIM -e AGENTGATEWAY_PERSON_CLAIM -e AGENTGATEWAY_DELEGATION_CLAIM \
   cr.agentgateway.dev/agentgateway:v1.7.0@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b -f /config.yaml
 ```
 
-Then send three requests to each name:
+Then get a token and send three requests to each name:
 
 ```bash
+TOKEN=$(curl -s http://127.0.0.1:8081/realms/auro/protocol/openid-connect/token \
+  -d grant_type=client_credentials -d client_id=intake-agent \
+  -d client_secret="$KEYCLOAK_INTAKE_AGENT_SECRET" | jq -r .access_token)
 for model in model-x model-y; do
   echo "== $model"
-  curl -s http://127.0.0.1:4001/v1/chat/completions -H 'content-type: application/json' \
+  curl -s http://127.0.0.1:4001/v1/chat/completions -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
     -d '{"model":"'"$model"'","messages":[{"role":"user","content":"Say hello"}]}'; echo
-  curl -sN http://127.0.0.1:4001/v1/chat/completions -H 'content-type: application/json' \
+  curl -sN http://127.0.0.1:4001/v1/chat/completions -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
     -d '{"model":"'"$model"'","stream":true,"messages":[{"role":"user","content":"Say hello"}]}'
-  curl -s http://127.0.0.1:4001/v1/chat/completions -H 'content-type: application/json' \
+  curl -s http://127.0.0.1:4001/v1/chat/completions -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
     -d '{"model":"'"$model"'","messages":[{"role":"user","content":"Find Northwind case NW-1001"}],"tools":[{"type":"function","function":{"name":"search_cases","description":"Find a Northwind housing case by its ID","parameters":{"type":"object","properties":{"case_id":{"type":"string"}},"required":["case_id"]}}}],"tool_choice":{"type":"function","function":{"name":"search_cases"}}}'; echo
 done
 ```
 
 The first answers with a non-empty `choices[0].message.content`. The second streams `chat.completion.chunk` events ending in `[DONE]`. The third answers with `search_cases` in `choices[0].message.tool_calls[0].function.name`.
 
-Two copies cover what the shipped file doesn't name. For each, stop the gateway with `docker rm -f agentgateway-hosted`, run the copy's commands, which point `CONFIG` at the copy, then start the gateway and send the requests again.
+Two copies cover what the shipped file doesn't name. For each, stop the gateway with `docker rm -f agentgateway-hosted`, run the copy's commands, which point `CONFIG` at the copy, then start the gateway, get a token and send the requests again.
 
 - **Anthropic.** `model-x` points at the `anthropic` provider and its model. That's two lines:
 
@@ -121,6 +181,96 @@ When you're done, stop the gateway and clear the values:
 ```bash
 docker rm -f agentgateway-hosted
 unset OPENAI_API_KEY ANTHROPIC_API_KEY AZURE_OPENAI_RESOURCE AZURE_TENANT_ID AZURE_CLIENT_ID AZURE_CLIENT_SECRET SESSION_KEY CONFIG DEPLOYMENT
+unset AGENTGATEWAY_JWT_ISSUER AGENTGATEWAY_JWT_AUDIENCE AGENTGATEWAY_JWKS_URL KEYCLOAK_INTAKE_AGENT_SECRET TOKEN
+unset AGENTGATEWAY_AGENT_CLAIM AGENTGATEWAY_PERSON_CLAIM AGENTGATEWAY_DELEGATION_CLAIM
+```
+
+## Check a token from the demo tenant
+
+`compose.yaml` fixes the gateway's issuer and claim map to the local realm's. So a token from the demo tenant goes to a second gateway on the Compose network, running `config.local.yaml` with the tenant's three values and Entra's claim map, `azp`, `oid` and `scp`, on port 4001. It needs `make up`, and the apps in [deploy/entra/README.md](../entra/README.md#making-them-in-the-demo-tenant). The IDs go in your shell for the run. Secrets are read without echo, and reach `curl` on standard input. None of this section has run yet: AURO-122 runs it first, and fixes it with what it finds.
+
+```bash
+export TENANT_ID=<tenant ID> GATEWAY_APP_ID=<Auro gateway's client ID> AGENT_APP_ID=<intake agent's client ID>
+read -rs AGENT_SECRET
+entra_token() {
+  printf %s "$AGENT_SECRET" | curl -s "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token" \
+    -d grant_type=client_credentials -d client_id="$AGENT_APP_ID" -d scope="$1" \
+    --data-urlencode client_secret@- | jq -r '.access_token // .error_description'
+}
+payload() { jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson' <<<"$1"; }
+claims() { payload "$1" | jq '{iss, aud, azp, roles, scp, idtyp, has_oid: has("oid")}'; }
+entra_token "api://$GATEWAY_APP_ID/.default" | cut -c1-100
+```
+
+Before the intake agent has `Gateway.Call`, the last command prints Entra's `AADSTS501051` refusal. Once it has the role, it prints the start of a token. Then start the gateway, with `OLLAMA_MODEL` set as in `.env`:
+
+```bash
+export AGENTGATEWAY_JWT_ISSUER=https://login.microsoftonline.com/$TENANT_ID/v2.0
+export AGENTGATEWAY_JWKS_URL=https://login.microsoftonline.com/$TENANT_ID/discovery/v2.0/keys
+export AGENTGATEWAY_JWT_AUDIENCE=$GATEWAY_APP_ID
+export AGENTGATEWAY_AGENT_CLAIM=azp AGENTGATEWAY_PERSON_CLAIM=oid AGENTGATEWAY_DELEGATION_CLAIM=scp
+export SESSION_KEY=$(openssl rand -hex 32) OLLAMA_MODEL=qwen2.5:0.5b
+docker run --rm -d --name agentgateway-entra -p 127.0.0.1:4001:4000 --network auro_default \
+  -v "$PWD/config/agentgateway/config.local.yaml:/config.yaml:ro" \
+  -e OLLAMA_MODEL -e SESSION_KEY -e AGENTGATEWAY_JWT_ISSUER -e AGENTGATEWAY_JWT_AUDIENCE -e AGENTGATEWAY_JWKS_URL \
+  -e AGENTGATEWAY_AGENT_CLAIM -e AGENTGATEWAY_PERSON_CLAIM -e AGENTGATEWAY_DELEGATION_CLAIM \
+  cr.agentgateway.dev/agentgateway:v1.7.0@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b -f /config.yaml
+```
+
+Send it a token for Auro gateway, then one for Microsoft Graph:
+
+```bash
+TOKEN=$(entra_token "api://$GATEWAY_APP_ID/.default")
+GRAPH_TOKEN=$(entra_token "https://graph.microsoft.com/.default")
+claims "$TOKEN"; claims "$GRAPH_TOKEN"
+for t in "$TOKEN" "$GRAPH_TOKEN"; do
+  curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4001/v1/chat/completions \
+    -H "authorization: Bearer $t" -H 'content-type: application/json' \
+    -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'
+done
+docker logs agentgateway-entra 2>&1 | grep http.status | tail -2
+```
+
+The first token's `iss` is the tenant's v2.0 issuer, its `aud` Auro gateway's client ID, its `azp` the intake agent's, its `roles` hold `Gateway.Call`, and its `idtyp` is `app`. The second is Graph's, with another issuer and audience. The first call gets past the check: whatever it answers, its log line names the intake agent's client ID as `auro.subject`, and has no `JwtAuth` or `Authorization` reason. The second answers 401, and its line's reason is `JwtAuth`.
+
+Then a person's token, through the connector app, by the authorization code flow. Its day-long secret is read without echo, like the intake agent's:
+
+```bash
+export CONNECTOR_APP_ID=<connector app's client ID>
+read -rs CONNECTOR_SECRET
+VERIFIER=$(openssl rand -hex 32)
+CHALLENGE=$(printf %s "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
+echo "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/authorize?client_id=$CONNECTOR_APP_ID&response_type=code&redirect_uri=http%3A%2F%2Flocalhost&scope=api%3A%2F%2F$GATEWAY_APP_ID%2FGateway.CallForUser&code_challenge=$CHALLENGE&code_challenge_method=S256&prompt=select_account"
+```
+
+Open the URL in a private browser window and sign in. Someone who isn't assigned to Auro gateway gets Entra's `AADSTS50105` refusal there. Signed in as Maya, the browser goes to `http://localhost/?code=...`, which nothing serves, so the page fails to load. Copy the `code` value from the address bar, paste it after `read`, then send her token:
+
+```bash
+read -r CODE
+MAYA_TOKEN=$(printf %s "$CONNECTOR_SECRET" | curl -s "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token" \
+  -d grant_type=authorization_code -d client_id="$CONNECTOR_APP_ID" --data-urlencode redirect_uri=http://localhost \
+  --data-urlencode scope="api://$GATEWAY_APP_ID/Gateway.CallForUser" --data-urlencode code="$CODE" \
+  -d code_verifier="$VERIFIER" --data-urlencode client_secret@- | jq -r '.access_token // .error_description')
+claims "$MAYA_TOKEN"
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4001/v1/chat/completions \
+  -H "authorization: Bearer $MAYA_TOKEN" -H 'content-type: application/json' \
+  -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'
+docker logs agentgateway-entra 2>&1 | grep http.status | tail -1
+MAYA_OID=$(payload "$MAYA_TOKEN" | jq -r '.oid // empty')
+[ -n "$MAYA_OID" ] && docker logs agentgateway-entra 2>&1 | grep -c "$MAYA_OID"
+```
+
+Maya's token's `azp` is the connector app's client ID, its `scp` holds `Gateway.CallForUser`, its `roles` hold `Gateway.Call`, it has an `oid`, and its `idtyp`, if it has one, isn't `app`. Her call gets past the check: its log line names the connector app's client ID as `auro.subject`, and has no `JwtAuth` or `Authorization` reason. The last command prints `0`, because no line holds her object ID.
+
+When you're done, stop the gateway and clear the values. Then, in the portal, delete the intake agent's secret, and the connector app's day-long secret and `http://localhost` redirect URI:
+
+```bash
+docker rm -f agentgateway-entra
+unset TENANT_ID GATEWAY_APP_ID AGENT_APP_ID AGENT_SECRET TOKEN GRAPH_TOKEN SESSION_KEY OLLAMA_MODEL
+unset CONNECTOR_APP_ID CONNECTOR_SECRET VERIFIER CHALLENGE CODE MAYA_TOKEN MAYA_OID
+unset AGENTGATEWAY_JWT_ISSUER AGENTGATEWAY_JWKS_URL AGENTGATEWAY_JWT_AUDIENCE
+unset AGENTGATEWAY_AGENT_CLAIM AGENTGATEWAY_PERSON_CLAIM AGENTGATEWAY_DELEGATION_CLAIM
+unset -f entra_token payload claims
 ```
 
 ## Stop

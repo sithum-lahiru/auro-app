@@ -3,17 +3,70 @@
 # into auro-agentgateway for DAE. A laptop runs config.local.yaml, which differs
 # only in its tracing, its providers and each model's target.
 #
-# Callers ask for a registry key, model-x or model-y (docs/data-model.md), and
-# send no credential. Any other name gets 404. There's no JWT or ext_authz yet:
-# AURO-8 adds both, so until then DAE gives it placeholder provider keys.
+# Callers ask for a registry key, model-x or model-y (docs/data-model.md), with a
+# token from the deployment's one issuer (AURO-8). The Authorizer decides every
+# call and names the target it goes to, so any other name gets 403. DAE keeps
+# placeholder provider keys until its runbook has walked these checks.
 config:
   # What runs is what's in git: the admin UI can't save changes to this file.
   storage:
     mode: readOnly
 
+frontendPolicies:
+  # A request body up to 16 MiB, the Authorizer's receive limit, so the gateway
+  # can read a model call's body and pass up to 8 MiB of it to extAuthz.
+  http:
+    maxBufferSize: 16777216
+  # Each request's log line names the caller by its token's issuer and client,
+  # and never carries a person's sub or oid (ADR-022). The client is the claim
+  # AGENTGATEWAY_AGENT_CLAIM names: each deployment sets its issuer's three claim
+  # names beside the issuer's values, with no default (AURO-8, decision 4). A
+  # refused call's line has http.status and reason, JwtAuth or Authorization.
+  logging:
+    remove: [jwt.sub, jwt.oid]
+    add:
+      auro.issuer: jwt.iss
+      auro.subject: 'jwt["${AGENTGATEWAY_AGENT_CLAIM}"]'
+
 gateways:
   default:
     port: 4000
+    # One issuer per deployment, from three values the compose file sets: the
+    # local or DAE Keycloak, or the demo tenant on UAT. A call without a valid
+    # token gets 401. Strict mode takes the token off before anything upstream
+    # sees it. The key set is fetched at start, so a gateway that can't reach it
+    # doesn't start.
+    jwtAuth:
+      mode: strict
+      providers:
+        - issuer: ${AGENTGATEWAY_JWT_ISSUER}
+          audiences: ["${AGENTGATEWAY_JWT_AUDIENCE}"]
+          jwks:
+            url: ${AGENTGATEWAY_JWKS_URL}
+    # An agent is named by its token's client, the agent claim, so a token
+    # without one gets 403. Which agent may do what is the Authorizer's, not this
+    # file's.
+    authorization:
+      rules:
+        - require: '"${AGENTGATEWAY_AGENT_CLAIM}" in jwt && jwt["${AGENTGATEWAY_AGENT_CLAIM}"] != ""'
+    # Every call that passes the check asks the Authorizer first (AURO-18), and
+    # goes on only on an allow. It's down, slow or erroring: 403. The auro
+    # metadata is the four identity values: the agent from the agent claim, and
+    # the person only on a person's token, both values or neither (AURO-8,
+    # decision 4). The Authorizer answers within 450 ms, and its route names the
+    # target the call goes to.
+    extAuthz:
+      host: authorizer:9090
+      protocol:
+        grpc:
+          metadata:
+            auro: '{"auro_issuer": jwt.iss, "auro_subject": jwt["${AGENTGATEWAY_AGENT_CLAIM}"], "auro_obo_issuer": "${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app") ? jwt.iss : "", "auro_obo_subject": "${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app") ? jwt["${AGENTGATEWAY_PERSON_CLAIM}"] : ""}'
+      failureMode: deny
+      includeRequestBody:
+        maxRequestBytes: 8388608
+      policies:
+        http:
+          requestTimeout: 500ms
 
 llm:
   # Each provider is declared once, with its credential, and a model points at
@@ -39,18 +92,45 @@ llm:
         azureResourceName: ${AZURE_OPENAI_RESOURCE}
         azureResourceType: openAI
 
+  # The targets. Each is internal, so a caller can't name one, and is named
+  # target-<registry key>.
   models:
     # US hosted, approved for internal and public data. A dated version, so a
     # provider's silent update can't change the model under this name.
-    - name: model-x
+    - name: target-model-x
+      visibility: internal
       provider:
         reference: openai
       params:
         model: gpt-4o-2024-11-20
     # A Standard deployment in Canada East, created with NoAutoUpgrade so it
     # stays on gpt-4o 2024-11-20 (ADR-020).
-    - name: model-y
+    - name: target-model-y
+      visibility: internal
       provider:
         reference: azure
       params:
         model: gpt-4o
+
+  # The names callers ask for are the registry's keys. Each sends the call to the
+  # target the Authorizer's route names, which may differ from the name asked
+  # for: scene 3 asks for model-x and is routed to model-y. Every registered key
+  # has a target, and there's no fallback, so a route no target matches fails
+  # the call (AURO-18's "What AURO-8 builds against").
+  virtualModels:
+    - name: model-x
+      routing:
+        conditional:
+          targets:
+            - when: extauthz.route == "model-x"
+              model: target-model-x
+            - when: extauthz.route == "model-y"
+              model: target-model-y
+    - name: model-y
+      routing:
+        conditional:
+          targets:
+            - when: extauthz.route == "model-x"
+              model: target-model-x
+            - when: extauthz.route == "model-y"
+              model: target-model-y

@@ -183,6 +183,94 @@ agentgateway joins DAE from AURO-7 on, with no domain and placeholder provider k
    '
    ```
 
+## Giving the gateway real keys on DAE
+
+From AURO-8 on, the gateway takes a call only with a token from DAE's Keycloak and the Authorizer's allow, so real provider keys can go on DAE. Two things it needs never reach a running DAE by themselves: the intake agent's identity, because DAE's seed runs once, and its Keycloak client, because the realm is imported once ([Keycloak's realm](#keycloaks-realm)). Do this once, in order, starting with the first deploy that carries AURO-8. Before that deploy, it needs:
+
+- AURO-18's DAE walkthrough done;
+- [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae) done, with its step 7 on AURO-8's ticket and TM-AZ-1;
+- `KEYCLOAK_INTAKE_AGENT_SECRET` set on `auro-dae` to a generated value, never the example's placeholder, because DAE's Keycloak is public.
+
+That section's step 6 holds only before AURO-8: once AURO-8 is deployed, a call without a token gets the gateway's own 401. Until the last step here, the provider values stay the placeholders. If a check fails, stop there, keep the placeholders and tell Thahsan.
+
+1. Deploy, as in [Releasing](#releasing), with its gateway restart.
+2. Add the intake agent's identity before its client exists. If the Authorizer saw its token first, it would record an observed principal for it, every call would be denied `unknown_principal`, and this row would then fail on its issuer and subject. In the Postgres terminal, open `psql -U postgres -d auro` and run the seed's row with DAE's issuer:
+
+   ```sql
+   SET auro.seed_issuer = 'https://auro-dae-auth.typeb-lab.online/realms/auro';
+   SET ROLE auro_migrate;
+   BEGIN;
+   INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at)
+   VALUES
+     ('5eed0200-0000-4000-8000-000000000005', '5eed0100-0000-4000-8000-000000000004',
+      coalesce(nullif(current_setting('auro.seed_issuer', true), ''), 'http://127.0.0.1:8081/realms/auro'),
+      coalesce(nullif(current_setting('auro.seed_intake_agent_client_id', true), ''), 'intake-agent'),
+      'oidc', 'seeded', now());
+   COMMIT;
+   ```
+
+   The Authorizer reads identities only when it rebuilds its rules, every 5 minutes. Wait for its log in Coolify to show `authorizer.rules_loaded` after the insert.
+3. Add the `intake-agent` client as `config/keycloak/auro-realm.dae.json` has it, with the secret on `auro-dae`'s Environment Variables page. Keycloak's console can't take a typed secret, so the client goes in by partial import. On a laptop, from the repo, build the file, with the secret read without echo:
+
+   ```bash
+   read -rs KEYCLOAK_INTAKE_AGENT_SECRET && export KEYCLOAK_INTAKE_AGENT_SECRET
+   dir=$(mktemp -d); echo "$dir/intake-agent.json"
+   jq '{clients: [.clients[] | select(.clientId == "intake-agent") | .secret = env.KEYCLOAK_INTAKE_AGENT_SECRET]}' config/keycloak/auro-realm.dae.json > "$dir/intake-agent.json"
+   ```
+
+   In Keycloak's admin console, in realm `auro`, open **Realm settings**, then **Action**, **Partial import**. Choose that file, tick its one client, choose to fail if it exists, and import. Then delete the file and the value with `rm -r "$dir"; unset KEYCLOAK_INTAKE_AGENT_SECRET dir`. A partial import leaves out the client's service account, so open **Clients**, `intake-agent`, **Service account roles** once: opening the tab creates it.
+4. On the DAE host, list Keycloak's, the Authorizer's and the gateway's networks and addresses. AURO-8's deploy recreated the gateway, so AURO-7's list is out of date. As in AURO-7's step 5, each name line must print exactly one name.
+
+   ```bash
+   kc=$(docker ps --filter label=com.docker.compose.service=keycloak --format '{{.Names}}'); echo "$kc"
+   docker inspect "$kc" --format '{{range $n, $c := .NetworkSettings.Networks}}{{$n}} {{$c.IPAddress}}{{"\n"}}{{end}}'
+   az=$(docker ps --filter label=com.docker.compose.service=authorizer --format '{{.Names}}'); echo "$az"
+   docker inspect "$az" --format '{{range $n, $c := .NetworkSettings.Networks}}{{$n}} {{$c.IPAddress}}{{"\n"}}{{end}}'
+   gw=$(docker ps --filter label=com.docker.compose.service=agentgateway --format '{{.Names}}'); echo "$gw"
+   docker inspect "$gw" --format '{{range $n, $c := .NetworkSettings.Networks}}{{$n}} {{$c.IPAddress}}{{"\n"}}{{end}}'
+   ```
+
+5. From the `connect` container, resolve `keycloak`, `authorizer` and `agentgateway`, get the intake agent's token, and call the gateway: `model-x` without the token, then both models with it. The secret goes in on standard input, read without echo.
+
+   ```bash
+   read -rs KEYCLOAK_INTAKE_AGENT_SECRET
+   cn=$(docker ps --filter label=com.docker.compose.service=connect --format '{{.Names}}'); echo "$cn"
+   printf %s "$KEYCLOAK_INTAKE_AGENT_SECRET" | docker exec -i "$cn" python -c '
+   import json, socket, sys, urllib.error, urllib.parse, urllib.request
+   for name, port in (("keycloak", 8080), ("authorizer", 9090), ("agentgateway", 4000)):
+       try:
+           print(name, "resolves to", sorted({a[4][0] for a in socket.getaddrinfo(name, port)}))
+       except socket.gaierror:
+           print(name, "does not resolve")
+   form = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": "intake-agent", "client_secret": sys.stdin.read()}).encode()
+   try:
+       token = json.load(urllib.request.urlopen("http://keycloak:8080/realms/auro/protocol/openid-connect/token", data=form, timeout=30))["access_token"]
+   except urllib.error.HTTPError as e:
+       sys.exit("no token: %d %s" % (e.code, e.read()[:200]))
+   for model, auth in (("model-x", {}), ("model-x", {"authorization": "Bearer " + token}), ("model-y", {"authorization": "Bearer " + token})):
+       body = json.dumps({"model": model, "messages": [{"role": "user", "content": "Say hello"}]}).encode()
+       req = urllib.request.Request("http://agentgateway:4000/v1/chat/completions", data=body, headers={"content-type": "application/json", **auth})
+       try:
+           r = urllib.request.urlopen(req, timeout=30)
+           print(model, "token" if auth else "no token", r.status, "reply of", len(json.load(r)["choices"][0]["message"]["content"]), "characters")
+       except urllib.error.HTTPError as e:
+           print(model, "token" if auth else "no token", e.code, e.read()[:120])
+   '
+   ```
+
+   `keycloak`, `authorizer` and `agentgateway` must each resolve only to addresses step 4 listed for that container, because the gateway trusts the keys Keycloak serves, and the Authorizer's every allow and route. The call without the token gets 401. With it, `model-x` gets 401 with OpenAI's JSON error and `model-y` 500 "backend authentication failed", because both hold placeholders. A 403 with Auro's error body names why in its `code`: `unknown_principal` means step 2's row hasn't loaded.
+6. Stop the Authorizer, run step 5's command again, then start it:
+
+   ```bash
+   az=$(docker ps --filter label=com.docker.compose.service=authorizer --format '{{.Names}}'); echo "$az"
+   docker stop "$az"
+   ```
+
+   As in step 4, `az` must print exactly one name. With it stopped, `authorizer` does not resolve, and both calls with the token get 403 "authorization failed". If anything else prints, start the Authorizer again, as below, before you stop. Then run `docker start "$az"`, wait until `docker inspect -f '{{.State.Health.Status}}' "$az"` prints `healthy`, and restart the gateway as [Releasing](#releasing) says. It may come back on a new address, so run step 4 again before step 5. Step 5's answers come back.
+7. Put the real values on `auro-dae`. First, Thahsan sets a monthly spend limit at each provider, on the OpenAI project and the Anthropic workspace that hold the keys. AURO-7 left those limits to this step. Then `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` go in, each marked secret, with a copy in Vaultwarden. The four Azure values stay placeholders unless DAE has an Azure OpenAI resource with a `gpt-4o` deployment. Deploy, as in [Releasing](#releasing), with its gateway restart, and run steps 4 and 5 again, because the deploy can recreate the containers: `model-x` with the token gets 200 with a reply of more than 0 characters. Put what steps 4 to 7 printed on AURO-8's ticket, then clear the secret from the host's shell with `unset KEYCLOAK_INTAKE_AGENT_SECRET`.
+
+Delete this section once DAE's gateway has its real keys.
+
 ## Releasing
 
 The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first, the first that carries sign-in needs [Adding sign-in to the running DAE](#adding-sign-in-to-the-running-dae), the first that carries `agentgateway` needs [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae), and the first that carries the Authorizer needs [Adding the Authorizer to the running DAE](#adding-the-authorizer-to-the-running-dae).
@@ -197,6 +285,15 @@ gh workflow run deploy.yml --ref develop -f environment=dae -f deploy=true
 |---|---|
 | `environment` | The GitHub environment to use. `dae` is the only choice today |
 | `deploy` | Ask Coolify to redeploy after pushing. Untick it to push images only |
+
+From AURO-8 on, a deploy recreates the Authorizer, and the gateway keeps its old address for about 10 minutes, answering 403 "authorization failed" meanwhile. So once Coolify shows `authorizer` healthy, restart the gateway on the DAE host:
+
+```bash
+gw=$(docker ps --filter label=com.docker.compose.service=agentgateway --format '{{.Names}}'); echo "$gw"
+docker restart "$gw"
+```
+
+The first release that carries AURO-8 is followed by [Giving the gateway real keys on DAE](#giving-the-gateway-real-keys-on-dae).
 
 The branch sets the version: `develop` builds are `0.0.0-develop.<sha12>`. Each image gets three tags: `:<sha12>`, `:<version>` and `:dae`, with the moving tag pushed last. The run's SBOMs are kept for 90 days under `sbom-deploy-<sha12>`.
 
@@ -227,6 +324,8 @@ Set `IMAGE_TAG` on the Coolify resource to an earlier immutable tag, such as a 1
 A tag from before AURO-7 has no `auro-agentgateway`, so a deploy pinned to one fails. To go back that far, revert AURO-7's commit on `develop` instead, deploy, and check the `agentgateway` container is gone, stopping it from Coolify's page if it's left running. If a gateway key may have been used by someone else, put the placeholders back, redeploy, and rotate that key at its provider.
 
 A tag from before AURO-18 has an Authorizer that exits at once, and `unless-stopped` restarts it in a loop. Pin only to a tag built from AURO-18's merge on, whose Authorizer serves.
+
+A tag from before AURO-8 has a gateway that checks no token. Before pinning one, put the six provider values back to `coolify.env.example`'s placeholders, so that gateway never holds real keys.
 
 Rolling back an image doesn't roll back Keycloak's database or Auro's schema. The older build's `migrate` finds nothing to run and exits 0, and the older build runs on the newer schema. While DAE is disposable, until Sprint 2, roll the schema back by dropping the `auro` database, creating it again, running the bootstrap in it, redeploying and seeding. The login survives, because roles belong to the server, not the database. After that, it's `goose down` of the offending migration. Never step down past the decisions migration on a database with real records: its Down drops the decision log.
 

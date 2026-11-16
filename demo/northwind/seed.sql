@@ -38,6 +38,25 @@ FROM (VALUES
   ('5eed0200-0000-4000-8000-000000000003', '5eed0100-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003')
 ) AS people (id, principal_id, subject);
 
+-- An agent is named by its token's client, the claim the deployment's
+-- AGENTGATEWAY_AGENT_CLAIM names: azp, for Keycloak and Entra (AURO-8). The intake
+-- agent's subject is its realm client, under the same issuer. The Applicant helper
+-- has no realm client, so on a laptop only a test token names it. UAT sets
+-- auro.seed_intake_agent_client_id to the intake agent app's client ID, and
+-- auro.seed_applicant_helper_client_id to the Applicant helper's connector app's,
+-- because an Entra token carries those instead. 5eed0200-...0004 is left for
+-- Microsoft 365 Copilot's identity (AURO-76).
+INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at)
+VALUES
+  ('5eed0200-0000-4000-8000-000000000005', '5eed0100-0000-4000-8000-000000000004',
+   coalesce(nullif(current_setting('auro.seed_issuer', true), ''), 'http://127.0.0.1:8081/realms/auro'),
+   coalesce(nullif(current_setting('auro.seed_intake_agent_client_id', true), ''), 'intake-agent'),
+   'oidc', 'seeded', now()),
+  ('5eed0200-0000-4000-8000-000000000006', '5eed0100-0000-4000-8000-000000000005',
+   coalesce(nullif(current_setting('auro.seed_issuer', true), ''), 'http://127.0.0.1:8081/realms/auro'),
+   coalesce(nullif(current_setting('auro.seed_applicant_helper_client_id', true), ''), 'applicant-helper'),
+   'oidc', 'seeded', now());
+
 -- One group per realm role. The mappings turn the role a sign-in carries into the
 -- group, so a seeded person who signs in meets their own groups.
 INSERT INTO registry."group" (id, key, display_name, source, status, created_at, updated_at)

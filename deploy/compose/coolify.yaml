@@ -99,6 +99,10 @@ services:
       AURO_PUBLIC_URL: ${AURO_PUBLIC_URL:?set to the console domain as an https URL}
       KEYCLOAK_AURO_CLIENT_SECRET: ${KEYCLOAK_AURO_CLIENT_SECRET:?set the registry client secret}
       KEYCLOAK_DAE_USER_PASSWORD: ${KEYCLOAK_DAE_USER_PASSWORD:?set the Northwind users password}
+      # Read by the realm file on a first import too. DAE's realm was imported
+      # before the intake agent's client existed, so docs/DEPLOYMENT.md adds the
+      # client by hand with this same value (AURO-8).
+      KEYCLOAK_INTAKE_AGENT_SECRET: ${KEYCLOAK_INTAKE_AGENT_SECRET:?set the intake agent client secret}
     healthcheck:
       # The image has no curl; bash answers the management port directly.
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": *\"UP\"' <&3"]
@@ -148,17 +152,32 @@ services:
 
   # agentgateway (ADR-018), from auro-agentgateway with the shipped config inside;
   # the image's own command loads it, so none is set here. No domain, no
-  # published port and no proxy label keep the internet out, but anything on
-  # Coolify's predefined network may reach it until AURO-8 adds a caller check,
-  # so its six provider values stay as the example's placeholders. Only this
-  # service holds them. The image has no shell, so there's no healthcheck.
+  # published port and no proxy label keep the internet out. Anything on
+  # Coolify's predefined network may reach it, but a call needs a token from
+  # DAE's Keycloak and the Authorizer's allow. Its six provider values stay as
+  # the example's placeholders until docs/DEPLOYMENT.md's "Giving the gateway
+  # real keys on DAE" has run. Only this service holds them. The image has no shell, so there's no
+  # healthcheck.
   agentgateway:
     image: registry.typeb-lab.online/auro-agentgateway:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
     pull_policy: always
     restart: unless-stopped
     expose:
       - "4000"
+    # It fetches the realm's key set at start, and won't start without it.
+    depends_on:
+      keycloak:
+        condition: service_healthy
     environment:
+      # The caller check trusts DAE's Keycloak (AURO-8). The issuer is its public
+      # URL, and the keys come over the compose network.
+      AGENTGATEWAY_JWT_ISSUER: ${KEYCLOAK_PUBLIC_URL:?set to the auth domain as an https URL}/realms/auro
+      AGENTGATEWAY_JWT_AUDIENCE: auro-gateway
+      AGENTGATEWAY_JWKS_URL: http://keycloak:8080/realms/auro/protocol/openid-connect/certs
+      # Keycloak's claim map, as compose.yaml's.
+      AGENTGATEWAY_AGENT_CLAIM: azp
+      AGENTGATEWAY_PERSON_CLAIM: sub
+      AGENTGATEWAY_DELEGATION_CLAIM: sid
       OPENAI_API_KEY: ${OPENAI_API_KEY:?set to the placeholder until AURO-8}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set to the placeholder until AURO-8}
       AZURE_OPENAI_RESOURCE: ${AZURE_OPENAI_RESOURCE:?set to the placeholder until AURO-8}

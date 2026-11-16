@@ -1,13 +1,16 @@
 # Entra apps
 
-ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They will ship as a script with a documented admin-consent step. Until it exists, this file is the spec it follows and the record of what the demo tenant has. It never holds a tenant ID, a client ID or a credential.
+ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They will ship as a script with a documented admin-consent step. Until it exists, this file is the spec it follows. The table records the test tenant, where these apps were first made and tested. UAT and the 1 Dec demo run in a new tenant, the demo tenant (AURO-78), where AURO-122 makes AURO-8's apps, below. This file never holds a tenant ID, a client ID or a credential.
 
-| App | Demo tenant |
+| App | Test tenant |
 |---|---|
 | Auro Connect | Made by hand in the portal and consented. No credential yet |
 | Auro console | Made by hand in the portal. Laptop sign-in tested on 6 Nov 2026 (ADR-012) |
 | Copilot Studio hook | Not made. It needs a public URL for `cmd/hooks` first |
 | Teams bot | Not made |
+| Auro gateway | Not made here. AURO-122 makes it in the demo tenant, below |
+| Northwind intake agent | Not made here. The demo client's own agent, not an Auro app. AURO-122 makes it in the demo tenant, below |
+| Applicant helper's connector app | Not made here. The demo client's app for Copilot Studio's MCP connection, not an Auro app. AURO-122 makes it in the demo tenant, below |
 
 Every app is "this tenant only", with the app instance property lock on for all properties. New apps had the lock on by default, but the script sets it rather than relying on that.
 
@@ -24,7 +27,7 @@ Connect signs in as itself, so it has application permissions only, each granted
 | Office 365 Management APIs | `ActivityFeed.Read` | Purview audit records, through the `Audit.General` subscription |
 
 - **Credential:** a federated credential from AKS, or a certificate on a VM. Never a client secret.
-- **Leftover:** the portal adds delegated `User.Read` to every new app. Connect never signs a person in, so the script leaves it out. The demo tenant still has it.
+- **Leftover:** the portal adds delegated `User.Read` to every new app. Connect never signs a person in, so the script leaves it out. The test tenant still has it.
 
 ## Auro console
 
@@ -42,4 +45,59 @@ App roles are for users and groups. Their values match the Keycloak realm, so on
 | `approver` | Approver | Approves or denies requests that a rule holds for approval |
 | `auditor` | Auditor | Reads the decision log and evidence, read-only |
 
-People or groups get a role under Enterprise applications, in the app's Users and groups. The demo tenant has two users assigned: one `admin` and one `approver`.
+People or groups get a role under Enterprise applications, in the app's Users and groups. The test tenant has two users assigned: one `admin` and one `approver`.
+
+## Auro gateway
+
+The audience of agents' tokens, and who may get one (ADR-013). It only receives tokens, so it has no credential. The gateway checks each token's issuer, audience and signature. Under Entra's claim map it names the agent by `azp`, and on a person's token the person by `oid` (AURO-8, decision 4).
+
+- **Expose an API:** the Application ID URI is the default, `api://<its client ID>`. One delegated scope, `Gateway.CallForUser`, with **Who can consent** set to **Admins only**, so no person can let another app act for them. An agent signing in as itself asks for `api://<its client ID>/.default`. A person's app asks for `api://<its client ID>/Gateway.CallForUser`.
+- **Manifest:** `api.requestedAccessTokenVersion` is `2`. Its tokens then have the issuer `https://login.microsoftonline.com/<tenant ID>/v2.0`, its client ID as `aud`, and the calling app as `azp`. A v1.0 token has another issuer and names the app as `appid`, so the gateway refuses it. A person's token also carries `scp` and the person's `oid`. Its `sub` differs for each app a person signs in to, so the gateway never reads it.
+- **Token configuration:** the `idtyp` optional claim on access tokens. An app's own token then says `app`, and names no person even if it carries `scp`.
+- **Assignment required:** on, in its Enterprise application's Properties. Entra then refuses a token for it to an app that hasn't been granted `Gateway.Call`, with `AADSTS501051`, and to a person who isn't assigned it, with `AADSTS50105`. Without it, any app or person in the tenant gets a token with no role.
+- **Credential:** none. The portal's delegated `User.Read` isn't needed, so the script leaves it out.
+
+It has one app role, for users and applications. It allows users because Maya has to be assigned: "Default Access" satisfies Assignment required only while an app exposes no named role.
+
+| Value | Display name | Allowed member types | Description |
+|---|---|---|---|
+| `Gateway.Call` | Call the gateway | Both (Users/Groups + Applications) | Lets an agent, or a person through an agent, get a token for Auro's gateway |
+
+The gateway's three values are the tenant's v2.0 issuer, its key set at `https://login.microsoftonline.com/<tenant ID>/discovery/v2.0/keys`, and this app's client ID as the audience. Its claim map is Entra's: `azp`, `oid` and `scp`. AURO-122 sets them on UAT. A laptop checks them with the `docker run` in [deploy/compose/README.md](../compose/README.md#check-a-token-from-the-demo-tenant).
+
+## Northwind intake agent
+
+The demo client's own agent, made here so the demo has a real one. The script won't make it, because it isn't Auro's.
+
+- **API permissions:** `Gateway.Call` on Auro gateway, as an application permission, with admin consent. Nothing else, so the portal's delegated `User.Read` comes off.
+- **Credential:** none, outside a test. For the laptop test it gets a client secret that expires within a day, and the secret is deleted after the test, as ADR-013 allowed for the console's.
+- **Its token:** client credentials, with `scope=api://<Auro gateway's client ID>/.default`. The token's `azp` is this app's client ID, its `roles` hold `Gateway.Call`, and its `idtyp` is `app`. It carries no `scp`, so it names no person. UAT's seed names the intake agent by that client ID, through `auro.seed_intake_agent_client_id`.
+
+## Applicant helper's connector app
+
+The client that Copilot Studio's MCP connection signs people in with, for the Applicant helper (OAuth 2.0, Manual). It's the demo client's, not Auro's, so the script won't make it.
+
+- **API permissions:** the delegated `Gateway.CallForUser` on Auro gateway, with admin consent.
+- **Redirect URIs (Web):** Copilot Studio's callback URL, which its MCP wizard shows when the connection is made (AURO-114). For a walkthrough, also `http://localhost`, removed afterwards. Entra ignores a localhost URI's port, and the portal accepts `http://localhost`, unlike `http://127.0.0.1`.
+- **Credential:** a client secret that only Copilot Studio's connection holds, expiring within a month after the demo. For a walkthrough, a second secret that expires within a day, deleted afterwards.
+- **Its token:** a person's, by the authorization code flow, with `scope=api://<Auro gateway's client ID>/Gateway.CallForUser`. Its `azp` is this app's client ID, its `scp` holds `Gateway.CallForUser`, and its `oid` is the person's object ID. UAT's seed names the Applicant helper by this app's client ID, through `auro.seed_applicant_helper_client_id`, and the person by their object ID (AURO-118).
+- **The connection** keeps Copilot Studio's default, "End user credentials". With "Maker-provided credentials" every call carries the maker's token, and the maker becomes the person.
+
+## Maya
+
+Maya Chen is the person the Applicant helper acts for in Demo 1. She's assigned `Gateway.Call` on Auro gateway's Enterprise application, under Users and groups, and her tokens come from the connector app.
+
+## Making them in the demo tenant
+
+AURO-122 runs these steps, and none has run yet. In the demo tenant (AURO-78), not the test tenant, and in this order, so each of Entra's refusals is seen before the grant that lifts it:
+
+1. Make Auro gateway: a single-tenant app registration, then its manifest, app role, Application ID URI, scope, `idtyp` claim and Assignment required. Add yourself as an owner of all three apps, or the portal won't list Auro gateway under API permissions.
+2. Make Northwind intake agent, with a client secret that expires within a day.
+3. Ask for a token for Auro gateway as the intake agent, with the first command in [deploy/compose/README.md](../compose/README.md#check-a-token-from-the-demo-tenant). Entra refuses it with `AADSTS501051`, because the app has no role yet.
+4. Add `Gateway.Call` to the intake agent's API permissions, and grant admin consent.
+5. Make the connector app, with `Gateway.CallForUser` and admin consent, the `http://localhost` redirect URI, and a client secret that expires within a day.
+6. Run that section up to Maya's token. At its sign-in step, first sign in as a person who isn't assigned to Auro gateway and isn't a Global Administrator. Entra refuses with `AADSTS50105`.
+7. Assign Maya `Gateway.Call`, then sign in as her and run the rest of the section.
+8. Delete the intake agent's secret, and the connector app's day-long secret and `http://localhost` redirect URI. Record the dates in the table above.
+
+Copilot Studio's callback URL and the connection's own secret come later, with AURO-114's connection.
