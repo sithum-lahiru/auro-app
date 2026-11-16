@@ -17,6 +17,7 @@ The ADRs in [docs/adrs/](docs/adrs/README.md) are the record of what was decided
 | `openspec/` | Current specs and active plans |
 | `config/`, `deploy/`, `packs/`, `demo/northwind/` | Adopted component config, packaging, policy packs, the fictional demo client |
 | `scripts/`, `tests/acceptance/` | Checks shared by CI, git hooks and skills, and locked acceptance tests |
+| `third_party/` | Vendor contracts, copied verbatim and generated, never linted |
 
 ## Commands
 

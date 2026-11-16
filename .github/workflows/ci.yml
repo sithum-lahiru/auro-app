@@ -65,6 +65,7 @@ jobs:
             generated:
               - 'api/**'
               - 'proto/**'
+              - 'third_party/**'
               - 'go.mod'
               - 'yarn.lock'
               - 'python/uv.lock'

@@ -1,0 +1,22 @@
+# Generates Go into internal/generated/extmcppb through the go.mod tool
+# directives, with the same plugins as proto/buf.gen.yaml. Managed mode
+# overrides go_package, which points into agentgateway's own module, so the
+# .proto stays verbatim. clean is false because proto/buf.gen.yaml writes to
+# internal/generated too, with clean: true, and runs first.
+# Run from the repo root:
+# buf generate third_party/agentgateway --template third_party/agentgateway/buf.gen.yaml
+version: v2
+clean: false
+managed:
+  enabled: true
+  override:
+    - file_option: go_package
+      path: ext_mcp.proto
+      value: github.com/Type-B-Digital/auro/internal/generated/extmcppb;extmcppb
+plugins:
+  - local: ["go", "tool", "protoc-gen-go"]
+    out: internal/generated
+    opt: module=github.com/Type-B-Digital/auro/internal/generated
+  - local: ["go", "tool", "protoc-gen-go-grpc"]
+    out: internal/generated
+    opt: module=github.com/Type-B-Digital/auro/internal/generated

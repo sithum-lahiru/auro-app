@@ -31,6 +31,7 @@ auro/
   python/      connect/ evidence/ redact/ teams-bot/ models/ (generated Pydantic types)
   scripts/     checks shared by CI, git hooks and skills
   tests/       acceptance/
+  third_party/ agentgateway/ (vendored contracts, copied verbatim)
 ```
 
 - **Tooling:** each language keeps its native tools: one Go module at the root, one uv workspace, and one Yarn workspace for the console and TypeSpec. A root Makefile calls each. CI runs jobs by path. mise pins every toolchain.

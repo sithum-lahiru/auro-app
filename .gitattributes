@@ -10,3 +10,6 @@ python/models/src/auro_models/generated/** linguist-generated=true
 go.sum linguist-generated=true
 python/uv.lock linguist-generated=true
 yarn.lock linguist-generated=true
+
+# Vendored contracts are copied byte for byte, so Git never converts their line endings.
+third_party/** -text

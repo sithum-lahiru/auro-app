@@ -1,0 +1,6 @@
+# buf (ADR-004). A vendor contract, kept verbatim, so it's generated and never
+# linted: its package doesn't match its directory and its enum values have no
+# prefix, which STANDARD would refuse.
+version: v2
+modules:
+  - path: .
