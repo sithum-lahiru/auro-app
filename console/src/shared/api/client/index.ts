@@ -138,6 +138,7 @@ export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>
 export type GetMeQueryError = globalThis.Error & { info?: Problem; status?: number }
 
 
+/** Who is signed in. Answers 401 without a session. */
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -148,6 +149,7 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = glo
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Who is signed in. Answers 401 without a session. */
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -158,11 +160,12 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = glo
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Who is signed in. Answers 401 without a session. */
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-
+/** Who is signed in. Answers 401 without a session. */
 export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, fetch?: RequestInit}
  , queryClient?: QueryClient
