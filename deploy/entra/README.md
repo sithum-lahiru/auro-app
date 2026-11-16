@@ -5,7 +5,7 @@ ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They
 | App | Test tenant |
 |---|---|
 | Auro Connect | Made by hand in the portal and consented. No credential yet |
-| Auro console | Made by hand in the portal. Laptop sign-in tested on 6 Nov 2026 (ADR-012) |
+| Auro console | Made by hand in the portal. Laptop sign-in tested on 6 Nov 2026 (ADR-012). A federated credential for the AURO-62 dry run's `auro-uat-console`, Assignment required and an auditor, set up on 12 Nov 2026 |
 | Copilot Studio hook | Not made. It needs a public URL for `cmd/hooks` first |
 | Teams bot | Not made |
 | Auro gateway | Not made here. AURO-122 makes it in the demo tenant, below |
@@ -33,9 +33,9 @@ Connect signs in as itself, so it has application permissions only, each granted
 
 - **Redirect URIs (Web):** `<AURO_PUBLIC_URL>/auth/callback`. On a laptop that's `http://127.0.0.1:8080/auth/callback` and `http://127.0.0.1:5173/auth/callback`, the same as the Keycloak realm. The portal refuses `http://127.0.0.1` URIs, so these go in through the manifest or Graph.
 - **Implicit grant:** off. Sign-in uses the authorization code flow.
-- **Credential:** a federated client assertion. A federated credential on the app trusts the deployment's user-assigned managed identity, and the registry sends that identity's token in place of a secret ([cmd/registry](../../cmd/registry/README.md#sign-in-from-an-azure-vm)). The only exception is the time-boxed secret for ADR-012's laptop test. The demo tenant's was deleted after the 6 Nov test.
+- **Credential:** a federated client assertion. A federated credential on the app trusts the deployment's user-assigned managed identity, and the registry sends that identity's token in place of a secret ([cmd/registry](../../cmd/registry/README.md#sign-in-from-an-azure-vm)). The only exception is the time-boxed secret for ADR-012's laptop test. The test tenant's was deleted after the 6 Nov test.
 - **Claims:** the registry reads `oid`, `name` and `roles`, as [issuers.example.yaml](../../config/identity/issuers.example.yaml) shows. The app's `groups` claim isn't configured, so with the example file's `groups: groups` a person's groups are empty. UAT's [issuers.entra.yaml](../../config/identity/issuers.entra.yaml) maps `groups: roles` instead, as the Keycloak realm does, so there a person's groups are their app roles, which the Northwind seed maps to its groups.
-- **Assignment required:** off, the portal's default, so anyone in the tenant can sign in with no role. The script should turn it on.
+- **Assignment required:** on in the test tenant, so a person with no role can't sign in. It's off by default in the portal, so the script should turn it on.
 
 App roles are for users and groups. Their values match the Keycloak realm, so one claim mapping works for both issuers.
 
@@ -45,7 +45,36 @@ App roles are for users and groups. Their values match the Keycloak realm, so on
 | `approver` | Approver | Approves or denies requests that a rule holds for approval |
 | `auditor` | Auditor | Reads the decision log and evidence, read-only |
 
-People or groups get a role under Enterprise applications, in the app's Users and groups. The test tenant has two users assigned: one `admin` and one `approver`.
+People or groups get a role under Enterprise applications, in the app's Users and groups. The test tenant has three users assigned: one `admin`, one `approver`, and, since the AURO-62 dry run on 12 Nov, Priya Nair, the fictional Northwind auditor, as `auditor`.
+
+### UAT
+
+UAT's registry signs in with no secret: it presents the `auro-uat-console` managed identity's token as its client assertion. Set this up once, after `tofu apply`, as an Application Administrator in the demo tenant. Both the app and the identity must be in that tenant.
+
+1. **The federated credential.** In the app's Certificates & secrets, under Federated credentials, add a credential with the Managed Identity scenario, and select `auro-uat-console`. That gives the issuer `https://login.microsoftonline.com/<tenant>/v2.0`, the identity's principal ID as the subject (`tofu output console_identity_principal_id`), and the audience `api://AzureADTokenExchange`. It's the app's only credential.
+2. **Assignment required.** In Enterprise applications, the app's Properties, set Assignment required to Yes, so a person with no role can't sign in.
+3. **The auditor.** In Users and groups, assign a third user the `auditor` role, for Priya Nair.
+4. **Check the trust from the VM.** With `CONSOLE_CLIENT_ID` set as in the [walkthrough](../../demo/northwind/WALKTHROUGH.md), and `TENANT_ID` and `APP_CLIENT_ID` set to the tenant's and the app's IDs:
+
+   ```sh
+   assertion=$(curl -s -H Metadata:true "http://169.254.169.254/metadata/identity/oauth2/token?api-version=2018-02-01&resource=api%3A%2F%2FAzureADTokenExchange&client_id=$CONSOLE_CLIENT_ID" |
+     sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
+   curl -s -o /dev/null -w '%{http_code}\n' "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token" \
+     -d grant_type=client_credentials -d client_id="$APP_CLIENT_ID" -d scope=https://graph.microsoft.com/.default \
+     -d client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer --data-urlencode client_assertion="$assertion"
+   ```
+
+   Pass: `200`. A subject that doesn't match the identity gives `400` with AADSTS70021.
+5. **Check the app holds no secret.** On your laptop:
+
+   ```bash
+   az ad app show --id "$APP_CLIENT_ID" --query "{passwords: passwordCredentials, keys: keyCredentials}"
+   az ad app federated-credential list --id "$APP_CLIENT_ID" --query "[].{subject: subject, audiences: audiences}"
+   ```
+
+   Pass: two empty lists, then one credential, whose subject is the identity's principal ID and whose audience is `api://AzureADTokenExchange`.
+
+AURO-123 runs these steps in the demo tenant (AURO-78). The table at the top, and the Credential and Assignment required lines above, record the test tenant, where the AURO-62 dry run ran them on 12 Nov.
 
 ## Auro gateway
 

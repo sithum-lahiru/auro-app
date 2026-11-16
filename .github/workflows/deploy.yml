@@ -14,6 +14,7 @@ on:
         type: choice
         options:
           - dae
+          - uat
         default: dae
       deploy:
         description: Ask Coolify to redeploy. Untick for the first run, before the Coolify resource exists
@@ -68,7 +69,8 @@ jobs:
           echo "VERSION=$(sed -n 's/^version=//p' <<<"$meta")" >>"$GITHUB_ENV"
 
       # Before the build, so a missing value can't leave pushed images and a moved
-      # environment tag on a run that never reaches Coolify.
+      # environment tag on a run that never reaches Coolify. ISSUER_URL is the
+      # environment's issuer: Keycloak's realm on DAE, the demo tenant's Entra on UAT.
       - name: Check the values this deploy needs
         env:
           DEPLOY: ${{ inputs.deploy }}
@@ -77,7 +79,7 @@ jobs:
           COOLIFY_WEBHOOK_URL: ${{ vars.COOLIFY_WEBHOOK_URL }}
           COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
           AURO_PUBLIC_URL: ${{ vars.AURO_PUBLIC_URL }}
-          KEYCLOAK_PUBLIC_URL: ${{ vars.KEYCLOAK_PUBLIC_URL }}
+          ISSUER_URL: ${{ vars.ISSUER_URL }}
         run: |
           : "${REGISTRY_USERNAME:?Set the REGISTRY_USERNAME repo secret}"
           : "${REGISTRY_PASSWORD:?Set the REGISTRY_PASSWORD repo secret}"
@@ -85,7 +87,7 @@ jobs:
             : "${COOLIFY_WEBHOOK_URL:?Set COOLIFY_WEBHOOK_URL on the GitHub environment}"
             : "${COOLIFY_API_TOKEN:?Set COOLIFY_API_TOKEN on the GitHub environment}"
             : "${AURO_PUBLIC_URL:?Set AURO_PUBLIC_URL on the GitHub environment}"
-            : "${KEYCLOAK_PUBLIC_URL:?Set KEYCLOAK_PUBLIC_URL on the GitHub environment}"
+            : "${ISSUER_URL:?Set ISSUER_URL on the GitHub environment}"
           fi
 
       - name: Build the images
@@ -172,9 +174,9 @@ jobs:
         if: inputs.deploy
         env:
           AURO_PUBLIC_URL: ${{ vars.AURO_PUBLIC_URL }}
-          KEYCLOAK_PUBLIC_URL: ${{ vars.KEYCLOAK_PUBLIC_URL }}
+          ISSUER_URL: ${{ vars.ISSUER_URL }}
         run: |
-          scripts/ci/deploy-verify.sh "$AURO_PUBLIC_URL" "$KEYCLOAK_PUBLIC_URL/realms/auro" "$VERSION" |
+          scripts/ci/deploy-verify.sh "$AURO_PUBLIC_URL" "$ISSUER_URL" "$VERSION" |
             tee -a "$GITHUB_STEP_SUMMARY"
 
       # Only this run's tags: another run's images may be in use on this host.

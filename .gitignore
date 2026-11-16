@@ -33,6 +33,14 @@ internal/console/dist/*
 !internal/console/dist/.gitkeep
 coverage/
 
+# OpenTofu. State, values and plans stay on the operator's laptop
+# (deploy/tofu/README.md); the lock file is committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+
 # Local tool overrides
 .mise.local.toml
 

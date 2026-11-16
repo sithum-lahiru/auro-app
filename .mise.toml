@@ -20,6 +20,7 @@ gh = "2.103.3"
 syft = "1.55.0"
 trivy = "0.76.1"
 "npm:@fission-ai/openspec" = "1.16.0"
+opentofu = "1.13.2"
 
 [env]
 OPENSPEC_TELEMETRY = "0"

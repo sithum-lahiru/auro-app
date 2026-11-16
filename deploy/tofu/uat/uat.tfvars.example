@@ -1,0 +1,19 @@
+# Copy to uat.tfvars, which is never committed. Every value here is fictional.
+
+# Port 22: the Coolify host and each named admin.
+ssh_sources = [
+  "203.0.113.10/32",
+  "198.51.100.25/32",
+]
+
+# Each named admin's key. They sign in as auro.
+ssh_public_keys = [
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIChangeMeChangeMeChangeMeChangeMeChangeMe admin@example",
+]
+
+# The public half of UAT's Coolify key. Coolify signs in as coolify, with only
+# this key, and Coolify holds the private half.
+coolify_ssh_public_key = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIChangeMeChangeMeChangeMeChangeMeCoolify coolify@example"
+
+# Thousands of tokens per minute for each deployment, within the granted quota.
+model_capacity = 10

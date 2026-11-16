@@ -1,21 +1,23 @@
 # Deployment
 
-Nothing deploys automatically (ADR-003). A person dispatches `deploy.yml`, which builds and scans the images, pushes them, asks Coolify to pull, and passes only once the environment reports the version it built. DAE is the only environment today.
+Nothing deploys automatically (ADR-003). A person dispatches `deploy.yml`, which builds and scans the images, pushes them, asks Coolify to pull, and passes only once the environment reports the version it built. DAE deploys from `develop`, and UAT from a frozen branch.
 
-| Thing | DAE |
-|---|---|
-| Console and API | `https://auro-dae.typeb-lab.online`, the `registry` service on port 8080 |
-| Keycloak | `https://auro-dae-auth.typeb-lab.online`, the `keycloak` service on port 8080 |
-| Internal services | `connect`, `evidence` and `redact` on port 8000, with no domain |
-| Model gateway | `agentgateway` on port 4000, with no domain, and placeholder provider keys until AURO-8 |
-| Authorizer | `authorizer` on port 9090, plain gRPC, with no domain. It decides with the registry's rules, and shows unhealthy unless it holds rules built in the last 15 minutes |
-| Migrations | `migrate`, from the registry image, runs on every deploy and exits. `registry` starts only once it has exited 0 |
-| Coolify Compose resource | `auro-dae`, from `develop`, using `deploy/compose/coolify.yaml` |
-| Coolify Postgres | `auro-dae-postgres`, Postgres 16, a native resource. It holds the `keycloak` and `auro` databases |
-| GitHub environment | `dae` |
-| Image tag | `:dae`, moved by each deploy |
+| Thing | DAE | UAT |
+|---|---|---|
+| Server | Type B's Coolify host | `auro-uat-vm` in Azure Canada Central, a second server in the same Coolify |
+| Console and API | `https://auro-dae.typeb-lab.online`, the `registry` service on port 8080 | `https://auro-northwind.typeb-lab.online`, the same |
+| Sign-in | Keycloak at `https://auro-dae-auth.typeb-lab.online`, the `keycloak` service on port 8080 | The demo tenant's Entra, with no secret |
+| Internal services | `connect`, `evidence` and `redact` on port 8000, with no domain | The same |
+| Model gateway | `agentgateway` on port 4000, with no domain, and placeholder provider keys until AURO-8 | None until AURO-114, which publishes only `/mcp` on `auro-northwind-gateway.typeb-lab.online`, to port 4002, once AURO-8's caller check is in |
+| Authorizer | `authorizer` on port 9090, plain gRPC, with no domain. It decides with the registry's rules, and shows unhealthy unless it holds rules built in the last 15 minutes | The same |
+| Teams bot | None, while `teams-bot` is a stub | `https://auro-northwind-bot.typeb-lab.online`, the `teams-bot` service on port 3978, for AURO-29 to confirm |
+| Migrations | `migrate`, from the registry image, runs on every deploy and exits. `registry` starts only once it has exited 0 | The same |
+| Coolify Compose resource | `auro-dae`, from `develop`, using `deploy/compose/coolify.yaml` | `auro-uat`, from the frozen branch being deployed, using `deploy/compose/coolify.uat.yaml` |
+| Coolify Postgres | `auro-dae-postgres`, Postgres 16, a native resource. It holds the `keycloak` and `auro` databases | `auro-uat-postgres`, the same with no backups. It holds only `auro` |
+| GitHub environment | `dae` | `uat`, for frozen branches only, with the tech lead's approval |
+| Image tag | `:dae`, moved by each deploy | `:uat`, moved by each UAT deploy |
 
-All nine images are pushed. Hooks and teams-bot aren't run yet, because they exit straight away until their tickets land.
+All nine images are pushed. Hooks and teams-bot aren't run yet, because they exit straight away until their tickets land. UAT pulls seven, because it runs no Keycloak and, until AURO-122, no gateway.
 
 ## First-time setup
 
@@ -77,7 +79,7 @@ Do these in order, because later steps depend on earlier ones.
 5. **The Compose resource.** Create a Docker Compose resource called `auro-dae`, pointed at this repo, `develop` and `deploy/compose/coolify.yaml`. Enable Connect To Predefined Network so Keycloak, `migrate`, the registry and the Authorizer can reach Postgres. Pick the Docker Compose build pack at the start: it can't be changed later, and a Dockerfile build pack fails on this file.
 6. **Values.** Paste `deploy/compose/coolify.env.example` into the resource's environment variables, mark the secrets as secret, and replace every `change-me` value, except the gateway's six provider values: those keep their placeholders until AURO-8 (see [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae)). `AURO_MIGRATE_DATABASE_URL` and `DATABASE_URL` carry the two logins' passwords and the same host as `KEYCLOAK_DB_URL`. Keep a copy of each secret in Vaultwarden.
 7. **Domains.** Check DNS for both domains, then assign `https://auro-dae.typeb-lab.online:8080` to `registry` and `https://auro-dae-auth.typeb-lab.online:8080` to `keycloak`. Coolify generates the routes and the TLS certificates. The auth domain must be right before the first deploy, because it becomes the issuer.
-8. **The deploy values in GitHub.** On the `dae` environment, add the secret `COOLIFY_API_TOKEN` and the variables `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL` and `KEYCLOAK_PUBLIC_URL`. The webhook URL is `https://<coolify-host>/api/v1/deploy?uuid=<resource-uuid>&force=true`, and the last variable is the origin only, with no `/realms/auro`.
+8. **The deploy values in GitHub.** On the `dae` environment, add the secret `COOLIFY_API_TOKEN` and the variables `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL` and `ISSUER_URL`. The webhook URL is `https://<coolify-host>/api/v1/deploy?uuid=<resource-uuid>&force=true`, and `ISSUER_URL` is the whole issuer, `https://auro-dae-auth.typeb-lab.online/realms/auro`.
 9. **First deploy.** Run the workflow from `develop` with `deploy` ticked. `migrate` runs first and then shows as exited, which is expected.
 10. **The Northwind seed.** Once, after the first deploy, load the fictional demo data in the Postgres terminal. Open `psql -U postgres -d auro`, run these, paste `demo/northwind/seed.sql`, then `COMMIT;`. The issuer is `KEYCLOAK_PUBLIC_URL` plus `/realms/auro`, so seeded people match their sign-ins. A second run fails on the seed's fixed ids and changes nothing.
 
@@ -100,6 +102,61 @@ Do these in order, because later steps depend on earlier ones.
     ```
 
     The printed SHA-256 is `2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436`, the seed's `evidence.pack` row. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again. The copy is mode 644, so the registry's `nonroot` user can read it. Until the file is there, a download answers 500 and the registry logs `evidence.file_failed`, and the rest of the console works.
+
+## UAT's first-time setup
+
+UAT is a second server in the same Coolify: an Azure VM in Canada Central, with Entra instead of Keycloak (AURO-62). AURO-123 runs these first, once the Auro UAT subscription exists. Do these in order. Step 7 on waits for the tech lead to cut the first frozen branch. No tenant ID, client ID or object ID goes in the repo: they live in Coolify, the `uat` GitHub environment and Azure.
+
+1. **Azure.** Apply `deploy/tofu/uat` as [deploy/tofu/README.md](../deploy/tofu/README.md) says, with the Coolify host's real outbound IP in `ssh_sources`, from `curl -4 -s https://ifconfig.me` on that host and not from DNS, which can point at Cloudflare. Coolify's public key goes in `coolify_ssh_public_key`, and `ssh_public_keys` holds only the admins' keys, for `auro`. Then run the Azure checks in [WALKTHROUGH.md](../demo/northwind/WALKTHROUGH.md).
+2. **Entra.** Set up the console app for UAT, as [deploy/entra/README.md](../deploy/entra/README.md) says.
+3. **The server.** In Coolify, add a server with the VM's IP (`tofu output public_ip`), port 22, the user `coolify` and UAT's Coolify key, then validate it, which installs Docker. Coolify needs root or a user with sudo and no password. cloud-init gives `coolify` that, with only the key in `coolify_ssh_public_key`, and named admins sign in as `auro`.
+4. **Registry login on the VM.** Run `sudo docker login registry.typeb-lab.online` on the VM, with the registry credentials from Vaultwarden. Use `sudo`, because Coolify runs Docker through sudo as `coolify`, so it reads root's login. Check: `sudo docker pull registry.typeb-lab.online/auro-registry:dae` works.
+5. **Postgres.** Create a PostgreSQL 16 resource called `auro-uat-postgres` on the UAT server, with no backups, because UAT holds nothing worth keeping (ADR-010). In its terminal, create the `auro` database, run the bootstrap and create the three logins, for `migrate`, the registry and the Authorizer, as in step 4, with nothing for Keycloak. Then mark the server as UAT's. The reset checks this mark before it touches anything, and it's on the `postgres` database, which the reset never drops:
+
+   ```bash
+   psql -U postgres -c "ALTER DATABASE postgres SET auro.environment = 'uat'"
+   ```
+
+   Check: `psql -U postgres -Atc "SHOW auro.environment"` prints `uat`.
+
+6. **The `uat` GitHub environment.** In the repo's Settings, Environments, create `uat`. Under Deployment branches and tags, allow only the branches `release-*` and `hotfix-*`, add the tech lead as a required reviewer, and add the secret `COOLIFY_API_TOKEN`, as on `dae`. Do this before any run names `uat`, because GitHub creates a missing environment on its first use, with no protection.
+7. **Make the images exist.** Run the workflow from the frozen branch with `environment` set to `uat` and `deploy` unticked, as in [Releasing to UAT](#releasing-to-uat), so the `:uat` tag exists before the resource does. It waits for the tech lead's approval.
+8. **The Compose resource.** On the UAT server, create a Docker Compose resource called `auro-uat`, pointed at this repo, the frozen branch and `deploy/compose/coolify.uat.yaml`, with the Docker Compose build pack. Enable Connect To Predefined Network so `migrate` and the registry can reach Postgres.
+9. **Values.** Paste `deploy/compose/coolify.uat.env.example` into the resource's environment variables, mark `AURO_MIGRATE_DATABASE_URL`, `DATABASE_URL` and `AURO_AUTHORIZER_DATABASE_URL` as secret, and replace every placeholder. Keep a copy of each secret in Vaultwarden.
+
+   | Value | Set it to |
+   |---|---|
+   | `IMAGE_TAG` | `uat` |
+   | `AURO_PUBLIC_URL` | `https://auro-northwind.typeb-lab.online` |
+   | `ENTRA_TENANT_ID` | The demo tenant's ID |
+   | `ENTRA_CONSOLE_CLIENT_ID` | The Auro console app's client ID |
+   | `AURO_CONSOLE_IDENTITY_CLIENT_ID` | `tofu output -raw console_identity_client_id` |
+   | `AURO_MIGRATE_DATABASE_URL`, `DATABASE_URL`, `AURO_AUTHORIZER_DATABASE_URL` | The three logins' URLs, with the host from the internal URL Coolify shows on `auro-uat-postgres` |
+
+10. **Domain.** Send the tech lead the VM's IP (`tofu output -raw public_ip`) for `auro-northwind.typeb-lab.online`'s record, as in [UAT's public addresses](#uats-public-addresses). Check it resolves, then assign `https://auro-northwind.typeb-lab.online:8080` to `registry`. On the console app in Entra, add `https://auro-northwind.typeb-lab.online/auth/callback` as a Web redirect URI. The domain must be right before the first deploy, because it's the redirect URI.
+11. **The deploy values in GitHub.** Now that `auro-uat` and its domain exist, add these variables to the `uat` environment:
+
+    | Variable | Value |
+    |---|---|
+    | `COOLIFY_WEBHOOK_URL` | `https://<coolify-host>/api/v1/deploy?uuid=<auro-uat-uuid>&force=true` |
+    | `AURO_PUBLIC_URL` | `https://auro-northwind.typeb-lab.online` |
+    | `ISSUER_URL` | `https://login.microsoftonline.com/<tenant>/v2.0`, with the demo tenant's ID |
+
+12. **First deploy.** Run the workflow from the frozen branch with `deploy` ticked. It waits for the tech lead's approval, then for UAT to report the branch's version and Entra to answer as `ISSUER_URL`. `authorizer` shows unhealthy until the first reset seeds its rules, so after step 13, [reset UAT](#resetting-uat).
+13. **The sample evidence pack.** From AURO-64 on, copy the fictional sample pack into the `evidence-packs` volume, which `registry` mounts read-only, as DAE's setup does. A new volume starts empty, and until the file is there, a download answers 500 and the registry logs `evidence.file_failed`. That fails the walkthrough's steps 15 and 16, and the check after a reset. A reset keeps the volume, so this runs once per VM, and again only if a key change replaces the VM ([deploy/tofu/README.md](../deploy/tofu/README.md)). The registry's image has no shell, so a throwaway container does the copy, and Coolify prefixes the volume's name with the resource's UUID, so look it up.
+
+    ```sh
+    # On a laptop, from the repo root
+    scp demo/northwind/evidence/northwind/privacy-act-starter-sample.pdf auro@<vm-ip>:/tmp/
+
+    # On the VM, as auro
+    VOL=$(sudo docker volume ls -q --filter name=evidence-packs)   # such as <resource-uuid>_evidence-packs; exactly one
+    sudo docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter-sample.pdf:/in.pdf:ro alpine:3.20 \
+      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/ && sha256sum /evidence/northwind/*.pdf'
+    rm /tmp/privacy-act-starter-sample.pdf
+    ```
+
+    The printed SHA-256 must be the `sha256` of the seed's `evidence.pack` row for `privacy-act-starter`. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again.
 
 ## Adding Auro's database to the running DAE
 
@@ -218,9 +275,19 @@ agentgateway joins DAE from AURO-7 on, with no domain and placeholder provider k
    '
    ```
 
+## Adding ISSUER_URL to the running DAE
+
+From AURO-62 on, `deploy.yml` checks the issuer from the GitHub variable `ISSUER_URL`, not `KEYCLOAK_PUBLIC_URL`. Do this once, before the first DAE deploy that carries it. If it's skipped, that deploy fails at its values check, naming `ISSUER_URL`, before any image is built.
+
+1. On the `dae` GitHub environment, add the variable `ISSUER_URL` as `https://auro-dae-auth.typeb-lab.online/realms/auro`.
+2. Deploy, as in [Releasing](#releasing).
+3. Once it passes, delete the `KEYCLOAK_PUBLIC_URL` variable from the `dae` environment. The Coolify value of the same name stays, because Keycloak and the registry read it.
+
+Delete this section once DAE has deployed with it.
+
 ## Releasing
 
-The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first, the first that carries sign-in needs [Adding sign-in to the running DAE](#adding-sign-in-to-the-running-dae), the first that carries `agentgateway` needs [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae), and the first that carries the Authorizer needs [Adding the Authorizer to the running DAE](#adding-the-authorizer-to-the-running-dae).
+The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first, the first that carries sign-in needs [Adding sign-in to the running DAE](#adding-sign-in-to-the-running-dae), the first that carries `agentgateway` needs [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae), the first that carries the Authorizer needs [Adding the Authorizer to the running DAE](#adding-the-authorizer-to-the-running-dae), and the first that reads `ISSUER_URL` needs [Adding ISSUER_URL to the running DAE](#adding-issuer_url-to-the-running-dae).
 
 Run **Actions, Deploy, Run workflow** from the branch being deployed, or:
 
@@ -230,7 +297,7 @@ gh workflow run deploy.yml --ref develop -f environment=dae -f deploy=true
 
 | Input | Meaning |
 |---|---|
-| `environment` | The GitHub environment to use. `dae` is the only choice today |
+| `environment` | The GitHub environment to use: `dae` from `develop`, or `uat` from a frozen branch |
 | `deploy` | Ask Coolify to redeploy after pushing. Untick it to push images only |
 
 From AURO-8 on, a deploy recreates the Authorizer, and the gateway keeps its old address for about 10 minutes, answering 403 "authorization failed" meanwhile. So once Coolify shows `authorizer` healthy, restart the gateway on the DAE host:
@@ -240,9 +307,21 @@ gw=$(docker ps --filter label=com.docker.compose.service=agentgateway --format '
 docker restart "$gw"
 ```
 
-The branch sets the version: `develop` builds are `0.0.0-develop.<sha12>`. Each image gets three tags: `:<sha12>`, `:<version>` and `:dae`, with the moving tag pushed last. The run's SBOMs are kept for 90 days under `sbom-deploy-<sha12>`.
+The branch sets the version: `develop` builds are `0.0.0-develop.<sha12>`, and a `release-X.Y.Z` or `hotfix-X.Y.Z` branch's are `X.Y.Z`. Each image gets three tags: `:<sha12>`, `:<version>` and the environment's, `:dae` or `:uat`, with the moving tag pushed last. The run's SBOMs are kept for 90 days under `sbom-deploy-<sha12>`.
 
 A CRITICAL finding that has a fix stops the run before anything is pushed. Fix it, usually by bumping a pin, and run the workflow again.
+
+### Releasing to UAT
+
+Only the tech lead releases to UAT, from a frozen branch:
+
+```bash
+gh workflow run deploy.yml --ref release-X.Y.Z -f environment=uat -f deploy=true
+```
+
+The run waits for the tech lead's approval on the `uat` environment, and `deploy-meta.sh` refuses any branch that isn't `release-X.Y.Z` or `hotfix-X.Y.Z`.
+
+Coolify reads `coolify.uat.yaml` from the resource's own branch, not the run's. So before the first UAT deploy from a new frozen branch, set the `auro-uat` resource's branch to it in Coolify, and check its compose file is still `deploy/compose/coolify.uat.yaml`. If that's skipped, the deploy still passes, because the images carry the version, but UAT runs the old branch's compose file.
 
 ## Verifying
 
@@ -262,9 +341,19 @@ curl -sI https://auro-dae.typeb-lab.online/
 
 Expect the run's version from `/healthz`, the auth domain followed by `/realms/auro` as the issuer, and a 302 from `/` to `/auth/login?return_to=%2F`, because the console needs a session.
 
+On UAT, use `https://auro-northwind.typeb-lab.online`, and `https://login.microsoftonline.com/<tenant>/v2.0/.well-known/openid-configuration` for the issuer, which must report `ISSUER_URL` exactly.
+
 ## Rolling back
 
 Set `IMAGE_TAG` on the Coolify resource to an earlier immutable tag, such as a 12-character sha, and redeploy. Set it back to `dae` once a fixed build has been pushed. While it's pinned, a deploy run still pushes but fails its version check, because DAE stays on the pinned tag.
+
+UAT rolls back the same way, on `auro-uat`, to an earlier UAT build's `:<sha12>`, which the run's summary lists. Never `:X.Y.Z`: it moves with every build from the frozen branch, so within one release it redeploys the latest build, and `/healthz` reports the same version either way. A fix goes to the frozen branch by PR, with a twin PR to `develop` (ADR-003).
+
+Unlike DAE, a release from the same frozen branch passes its version check while `auro-uat` is pinned, because every build from that branch reports `X.Y.Z`. Coolify redeploys the pin, so a green run isn't proof the fix is on UAT. Once the fix's run passes, set `IMAGE_TAG` back to `uat`, redeploy, and check on the VM that the registry runs the fix's commit, which starts with that run's `<sha12>`:
+
+```bash
+sudo docker ps -q --filter label=com.docker.compose.service=registry | xargs sudo docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+```
 
 A tag from before AURO-7 has no `auro-agentgateway`, so a deploy pinned to one fails. To go back that far, revert AURO-7's commit on `develop` instead, deploy, and check the `agentgateway` container is gone, stopping it from Coolify's page if it's left running. If a gateway key may have been used by someone else, put the placeholders back, redeploy, and rotate that key at its provider.
 
@@ -273,6 +362,89 @@ A tag from before AURO-18 has an Authorizer that exits at once, and `unless-stop
 A tag from before AURO-8 has a gateway that checks no token. Before pinning one, put the six provider values back to `coolify.env.example`'s placeholders, so that gateway never holds real keys.
 
 Rolling back an image doesn't roll back Keycloak's database or Auro's schema. The older build's `migrate` finds nothing to run and exits 0, and the older build runs on the newer schema. While DAE is disposable, until Sprint 2, roll the schema back by dropping the `auro` database, creating it again, running the bootstrap in it, redeploying and seeding. The login survives, because roles belong to the server, not the database. After that, it's `goose down` of the offending migration. Never step down past the decisions migration on a database with real records: its Down drops the decision log.
+
+## Resetting UAT
+
+`scripts/uat-reset.sh` gives the demo its starting state. It rebuilds UAT's `auro` database from the migrations and the Northwind seed, with the demo tenant's settings. The acceptance run resets between its two runs of the demo.
+
+| A reset keeps | A reset drops |
+|---|---|
+| The `evidence-packs` volume, so the sample pack still downloads | Every row in `auro`: sessions, decisions, approvals, Connect's cursors, and whatever the demo made |
+| The three logins and their passwords, because roles belong to the server | |
+| The server's mark, `auro.environment`, on the `postgres` database | |
+
+**Once per laptop.** Run the reset from Linux, macOS or WSL, as `auro` on the VM. Git Bash won't do, because it reports every file as readable by others, so the values file's check refuses it.
+
+**Once per VM.** `auro` needs to run `docker` without sudo. Docker's socket is root's, and `auro` already has sudo with no password, so this adds nothing it can't already do. On the VM:
+
+```bash
+sudo usermod -aG docker auro
+```
+
+Sign out and in again. Check: `docker ps` works without sudo.
+
+**The values file.** `~/.config/auro/uat-seed.env` on the laptop, mode 600, never in the repo, with a copy in Vaultwarden. The reset refuses it if anyone but its owner can read or write it, and refuses any line but these four, each `NAME=value` with no quotes:
+
+| Setting | Holds |
+|---|---|
+| `AURO_SEED_ISSUER` | The demo tenant's v2.0 issuer, `https://login.microsoftonline.com/<tenant>/v2.0`, the same as `ISSUER_URL` on the `uat` environment, exactly. The seed makes its identities and group mappings under it, so with any other value no sign-in finds its seeded person, and from AURO-8 every gateway call is `unknown_principal` |
+| `AURO_SEED_MICROSOFT_TENANT` | The demo tenant's ID |
+| `AURO_SEED_MICROSOFT_PEOPLE` | The object IDs of `maya.chen`, `jordan.blake` and `priya.nair` in the demo tenant, in the format AURO-76's seed reads |
+| `AURO_SEED_MICROSOFT_LABELS` | The demo tenant's label IDs for the seed's label mappings, in the format AURO-76's seed reads |
+
+The seed reads the last three only once AURO-76's seed is on the frozen branch, but the reset wants all four. Make the file empty with its mode first, then fill it in an editor, never with `echo`, which leaves the values in the shell's history:
+
+```bash
+mkdir -p ~/.config/auro && touch ~/.config/auro/uat-seed.env && chmod 600 ~/.config/auro/uat-seed.env
+```
+
+**Run it** from a checkout of the frozen branch UAT runs, and type `uat` at its prompt:
+
+```bash
+scripts/uat-reset.sh auro@<vm-ip> <postgres-container> <compose-project>
+```
+
+`<vm-ip>` is `tofu output -raw public_ip`. `<postgres-container>` is the `auro-uat-postgres` container, which Coolify names by the resource's UUID. `<compose-project>` is the `auro-uat` resource's UUID, which Coolify uses as the compose project's name. A project whose containers include no `migrate` is refused before anything changes, but one with no containers at all, such as a mistyped UUID, still drops the database before the reset stops at `migrate`, so check both on the VM first. The first must print a `postgres:16` image, and the second a container for each of `migrate`, `registry`, `authorizer`, `connect`, `evidence` and `redact`, and `agentgateway` once AURO-122 adds it:
+
+```bash
+docker inspect --format '{{.Config.Image}}' <postgres-container>
+```
+
+```bash
+docker ps -a --filter label=com.docker.compose.project=<compose-project> --format '{{.Names}}'
+```
+
+The reset checks the server's mark and stops unless it's `uat`, asks for `uat`, and reads the values file. Then it stops `auro-uat`'s containers, drops `auro` and creates it again with the bootstrap, runs `migrate`, and seeds with the values file's settings. Only then does it start the rest and wait until each is healthy, because the Authorizer is healthy only once it holds the seed's rules. Last, it prints the row count of each table the seed writes. Every SQL goes over SSH on standard input, so no value from the file is on a command line. If the reset stops partway, run it again: the mark is on a database it never drops, so the guard still passes, and it starts over.
+
+Check: `auth.session` is empty, each service on `auro-uat` is healthy in Coolify, and the sample evidence pack still downloads from the console.
+
+## UAT's public addresses
+
+The tech lead makes every DNS change. The zone is `typeb-lab.online`, on Cloudflare, and every UAT record is DNS only, not proxied, so it resolves to the VM and Coolify's proxy gets its certificate. Send the tech lead the VM's IP, from `tofu output -raw public_ip`, for each record.
+
+| Address | Service | Set up |
+|---|---|---|
+| `auro-northwind.typeb-lab.online` | `registry`, the console | Before the first deploy, in step 10 of [UAT's first-time setup](#uats-first-time-setup) |
+| `auro-northwind-bot.typeb-lab.online` | `teams-bot` | Below, once AURO-29 puts it on UAT |
+| `auro-northwind-gateway.typeb-lab.online` | `agentgateway`'s MCP listener, port 4002, `/mcp` only, which Copilot Studio's tools reach over public HTTPS. The root, `/healthz` and port 4000 stay unpublished | By AURO-114, once AURO-8's caller check is in. If Coolify strips the path or can't route it to a second port, AURO-114 names the fallback, `auro-northwind-mcp.typeb-lab.online`, which goes to port 4002 whole. Assign the gateway no domain before then |
+
+The demo has no live hook, so nothing moves by DNS on Thu 26 Nov. If AURO-77 needs a name later, it's `auro-hook.typeb-lab.online`.
+
+**The Teams bot.** AURO-29 creates the Azure Bot, single-tenant in the demo tenant, and confirms the port, path and names below. Port 3978 and `/api/messages` are `microsoft-teams-apps`'s defaults.
+
+1. **The record.** Ask the tech lead for `auro-northwind-bot.typeb-lab.online`'s record. Check: `dig +short auro-northwind-bot.typeb-lab.online` prints the VM's IP.
+2. **The domain.** On `auro-uat`, assign `https://auro-northwind-bot.typeb-lab.online:3978` to `teams-bot`, then redeploy.
+3. **The Azure Bot's endpoint.** On the Azure Bot resource, set Settings, Configuration, Messaging endpoint to `https://auro-northwind-bot.typeb-lab.online/api/messages`, or:
+
+   ```bash
+   az bot update -g <bot-resource-group> -n <bot-name> --endpoint https://auro-northwind-bot.typeb-lab.online/api/messages
+   ```
+
+   If AURO-29 gives DAE a bot address for testing, the endpoint stays on DAE until Thu 26 Nov, and this step happens then.
+4. **The Teams app.** On Thu 26 Nov, upload AURO-29's Teams app to the demo tenant, as its README says. The script needs it at least a day before the rehearsal (ADR-025).
+5. **Check.** Run [The public addresses](../demo/northwind/WALKTHROUGH.md#the-public-addresses) in the walkthrough.
+
+**Moving back.** Only if AURO-29 gave DAE a bot address: set the messaging endpoint back to it, as in step 3. If UAT is destroyed after the demo, the tech lead deletes UAT's records.
 
 ## Keycloak's realm
 
@@ -287,8 +459,10 @@ Don't change `KEYCLOAK_PUBLIC_URL` once people have signed in. It is the issuer,
 | Value | Lives in | Secret |
 |---|---|---|
 | `REGISTRY_USERNAME`, `REGISTRY_PASSWORD` | GitHub repo secrets | Yes |
-| `COOLIFY_API_TOKEN` | GitHub `dae` environment | Yes |
-| `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL`, `KEYCLOAK_PUBLIC_URL` | GitHub `dae` environment variables | No |
-| Everything in `deploy/compose/coolify.env.example` | The Coolify resource | Those marked `SECRET` |
+| `COOLIFY_API_TOKEN` | GitHub `dae` and `uat` environments | Yes |
+| `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL`, `ISSUER_URL` | GitHub `dae` and `uat` environment variables | No |
+| Everything in `deploy/compose/coolify.env.example` | The `auro-dae` Coolify resource | Those marked `SECRET` |
+| Everything in `deploy/compose/coolify.uat.env.example` | The `auro-uat` Coolify resource | Those marked `SECRET` |
+| `AURO_SEED_ISSUER` and the three `AURO_SEED_MICROSOFT_*` settings | `~/.config/auro/uat-seed.env` on the laptop of whoever resets UAT, and Vaultwarden | No, but never in the repo |
 
 The runner never sees a runtime secret or a database credential. Only `migrate` holds `AURO_MIGRATE_DATABASE_URL`, only `registry` holds `DATABASE_URL`, only `authorizer` holds `AURO_AUTHORIZER_DATABASE_URL`, and only `agentgateway` holds the model providers' credentials.

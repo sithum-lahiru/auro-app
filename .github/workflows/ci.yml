@@ -34,6 +34,7 @@ jobs:
       generated: ${{ steps.filter.outputs.generated }}
       images: ${{ steps.filter.outputs.images }}
       tooling: ${{ steps.filter.outputs.tooling }}
+      deploy: ${{ steps.filter.outputs.deploy }}
     steps:
       # On pull_request the filter reads the changed files from the API, so this
       # job needs no checkout. `generated` lists the generators' inputs as well
@@ -92,6 +93,8 @@ jobs:
               - '.mise.toml'
               - 'Makefile'
               - 'make/**'
+            deploy:
+              - 'deploy/**'
 
   kind:
     name: kind
@@ -245,6 +248,30 @@ jobs:
 
       - name: make check-generated
         run: make check-generated
+
+  deploy:
+    name: deploy
+    needs: [changes]
+    if: needs.changes.outputs.deploy == 'true' || needs.changes.outputs.tooling == 'true'
+    runs-on: [self-hosted, Linux]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          version: 2026.10.25
+          cache: false
+
+      - name: Docker is available
+        run: docker info
+
+      # tofu validate downloads the providers unless they're cached. The
+      # runner's tool cache persists on our self-hosted runners and is each
+      # runner's own. Job-level env can't read the runner context.
+      - name: make check-deploy
+        env:
+          TF_PLUGIN_CACHE_DIR: ${{ runner.tool_cache }}/tofu-plugins
+        run: mkdir -p "$TF_PLUGIN_CACHE_DIR" && make check-deploy
 
   secret-scan:
     name: secret-scan

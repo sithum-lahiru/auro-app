@@ -86,6 +86,7 @@ CI runs on every PR and works out its kind from the base and head branches (ADR-
 | `repo` | The branch name, the workflow lint and the 600-line cap | Every PR. The cap applies to sub PRs, and to final or T0 PRs with nothing merged into their branch |
 | `go`, `python`, `console` | `make check-go`, `make check-python`, `make check-console` | Any PR that changes their paths or the tooling |
 | `generated` | `make check-breaking`, so the `.proto` only grows against `develop`, then `make check-generated` | Any PR that changes its paths or the tooling |
+| `deploy` | `make check-deploy`: the two Coolify files in step (`scripts/check-coolify-files.sh`), then `tofu fmt` and `tofu validate` on each module under `deploy/tofu`, then `trivy config` | Any PR that changes `deploy/` or the tooling |
 | `secret-scan` | Secrets anywhere in the tree | Every PR |
 | `images` | `make images`, never pushed. On PRs into `develop`, also an SBOM per image in the run's `sbom-<sha12>` artifact and a scan that fails on a fixed CRITICAL | Any PR that changes a Dockerfile or the tooling, and every final and T0 PR |
 | `plan` | The plan is on the base branch; a plan PR also has to validate | Plan, sub and final PRs |
