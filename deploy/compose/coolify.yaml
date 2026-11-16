@@ -44,6 +44,11 @@ services:
       KEYCLOAK_PUBLIC_URL: ${KEYCLOAK_PUBLIC_URL:?set to the auth domain as an https URL}
       KEYCLOAK_AURO_CLIENT_SECRET: ${KEYCLOAK_AURO_CLIENT_SECRET:?set the registry client secret}
       DATABASE_URL: ${DATABASE_URL:?set to the auro database URL for auro_registry_login in the Coolify Postgres}
+      # Connect's two values (AURO-76), both optional. Without the hash the
+      # registry answers 401 to Connect, and without the Authorizer's address,
+      # 503 to its interactions.
+      AURO_CONNECT_TOKEN_SHA256: ${AURO_CONNECT_TOKEN_SHA256:-}
+      AURO_AUTHORIZER_ADDR: ${AURO_AUTHORIZER_ADDR:-}
       # Evidence pack files (AURO-64), fixed here rather than a Coolify value. The
       # registry only reads them. docs/DEPLOYMENT.md copies the sample pack in.
       AURO_EVIDENCE_DIR: /var/lib/auro/evidence
@@ -116,12 +121,28 @@ services:
       retries: 18
       start_period: 30s
 
+  # Connect (AURO-76) reads nothing until CONNECT_CONFIG names its config file,
+  # and DAE leaves that empty until the config file's mount is built (AURO-126).
+  # So its values are optional here.
+  # Once CONNECT_CONFIG is set, Connect itself stops at start-up, naming whichever
+  # is missing. The config file's mount isn't here yet: see docs/DEPLOYMENT.md.
   connect:
     image: registry.typeb-lab.online/auro-connect:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
     pull_policy: always
     restart: unless-stopped
     expose:
       - "8000"
+    environment:
+      CONNECT_CONFIG: ${CONNECT_CONFIG:-}
+      # The registry at its public URL, because the token only travels over https.
+      AURO_API_URL: ${AURO_PUBLIC_URL:?set to the console domain as an https URL}
+      AURO_API_TOKEN: ${AURO_API_TOKEN:-}
+      # Named by the config file as ${NAME}, so no secret is written in it. The
+      # certificate is a multiline secret variable, not a file (ADR-006).
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      CONNECT_CLIENT_ID: ${CONNECT_CLIENT_ID:-}
+      CONNECT_REF_KEY: ${CONNECT_REF_KEY:-}
+      CONNECT_CERTIFICATE: ${CONNECT_CERTIFICATE:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
       interval: 10s

@@ -1,0 +1,19 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectLabelBatch.json",
+    "type": "object",
+    "properties": {
+        "labels": {
+            "type": "array",
+            "items": {
+                "$ref": "ConnectLabel.json"
+            },
+            "minItems": 1,
+            "maxItems": 1000
+        }
+    },
+    "required": [
+        "labels"
+    ],
+    "description": "The account's whole label catalogue. A known label missing from it is retired.\nNever empty: an empty answer from the vendor is far likelier a fault than an\naccount with no labels, and would retire the whole catalogue."
+}

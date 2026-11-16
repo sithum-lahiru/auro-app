@@ -1,0 +1,12 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectInteractionStatus.json",
+    "type": "string",
+    "enum": [
+        "provisional",
+        "confirmed",
+        "unmatched",
+        "unverified"
+    ],
+    "description": "connect.interaction.status"
+}

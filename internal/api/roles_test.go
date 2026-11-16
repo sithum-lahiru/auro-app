@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/Type-B-Digital/auro/internal/api/generated"
@@ -14,34 +15,54 @@ import (
 func TestEveryOperationHasARole(t *testing.T) {
 	ops := reflect.TypeFor[generated.StrictServerInterface]()
 	for i := range ops.NumMethod() {
-		if name := ops.Method(i).Name; roleTable[name].roles == nil && !roleTable[name].anySession {
-			t.Errorf("%s has no entry in roleTable", name)
+		if _, ok := roleTable[ops.Method(i).Name]; !ok {
+			t.Errorf("%s has no entry in roleTable", ops.Method(i).Name)
 		}
 	}
-	for name := range roleTable {
+	for name, a := range roleTable {
 		if _, ok := ops.MethodByName(name); !ok {
 			t.Errorf("roleTable has %s, which isn't an operation", name)
+		}
+		kinds := 0
+		for _, set := range []bool{a.roles != nil, a.anySession, a.connectToken} {
+			if set {
+				kinds++
+			}
+		}
+		if kinds != 1 {
+			t.Errorf("%s has %d kinds of entry, want exactly one of roles, anySession and connectToken", name, kinds)
 		}
 	}
 }
 
 func TestRequireRole(t *testing.T) {
 	reached := func(context.Context, http.ResponseWriter, *http.Request, any) (any, error) { return "reached", nil }
+	session := func(roles ...string) context.Context {
+		return withSession(t.Context(), auth.Session{Roles: roles})
+	}
+	const connectRefused = "Auro Connect can't use this operation."
 	for _, c := range []struct {
 		name      string
 		operation string
-		roles     []string
+		ctx       context.Context
 		want      bool
+		title     string // of the refusal, when it matters
 	}{
-		{"a role the operation names", "DecisionsList", []string{"approver", "auditor"}, true},
-		{"no role the operation names", "DecisionsList", []string{"approver"}, false},
-		{"any session where any is allowed", "GetMe", nil, true},
-		{"an operation the table doesn't name", "ApproveEverything", []string{"admin"}, false},
+		{"a role the operation names", "DecisionsList", session("approver", "auditor"), true, ""},
+		{"no role the operation names", "DecisionsList", session("approver"), false, ""},
+		{"any session where any is allowed", "GetMe", session(), true, ""},
+		{"an operation the table doesn't name", "ApproveEverything", session("admin"), false, ""},
+		{"Connect's token on its own operation", "ConnectRunsCreate", withConnect(t.Context()), true, ""},
+		{"a session on a token entry", "ConnectRunsCreate", session("admin"), false, connectOnlyTitle},
+		{"no session and no token on a token entry", "ConnectRunsCreate", t.Context(), false, connectOnlyTitle},
+		{"Connect's token on a role entry", "DecisionsList", withConnect(t.Context()), false, connectRefused},
+		{"Connect's token on an any-session entry", "GetMe", withConnect(t.Context()), false, connectRefused},
+		{"Connect's token with an admin session on a role entry", "DecisionsList", withConnect(session("admin")), false, connectRefused},
+		{"Connect's token on an operation the table doesn't name", "ApproveEverything", withConnect(t.Context()), false, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			ctx := withSession(t.Context(), auth.Session{Roles: c.roles})
 			rec := httptest.NewRecorder()
-			got, err := requireRole(reached, c.operation)(ctx, rec, httptest.NewRequest(http.MethodGet, "/api/v1/x", nil), nil)
+			got, err := requireRole(reached, c.operation)(c.ctx, rec, httptest.NewRequest(http.MethodGet, "/api/v1/x", nil), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -50,6 +71,9 @@ func TestRequireRole(t *testing.T) {
 			}
 			if !c.want && (got != nil || rec.Code != http.StatusForbidden) {
 				t.Errorf("let through, or answered %d %s", rec.Code, rec.Body)
+			}
+			if c.title != "" && !strings.Contains(rec.Body.String(), c.title) {
+				t.Errorf("refused with %s, want the title %q", rec.Body, c.title)
 			}
 		})
 	}

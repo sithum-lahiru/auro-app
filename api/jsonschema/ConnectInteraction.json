@@ -1,0 +1,50 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectInteraction.json",
+    "type": "object",
+    "properties": {
+        "threadRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The vendor's conversation id."
+        },
+        "messageRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The vendor's id for the person's prompt."
+        },
+        "occurredAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "agent": {
+            "$ref": "ConnectActor.json",
+            "description": "The vendor agent that acted, such as Microsoft 365 Copilot."
+        },
+        "person": {
+            "$ref": "ConnectActor.json",
+            "description": "The person it acted for."
+        },
+        "items": {
+            "type": "array",
+            "items": {
+                "$ref": "ConnectItem.json"
+            },
+            "maxItems": 32
+        },
+        "appClass": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "description": "The vendor's app the person used, such as `word` or `chat`, as Connect's own\nfixed table names it. Never the vendor's raw value. Copied to the decision's\n`refs.app_class`."
+        }
+    },
+    "required": [
+        "threadRef",
+        "messageRef",
+        "occurredAt",
+        "agent",
+        "items"
+    ]
+}

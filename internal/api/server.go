@@ -5,15 +5,18 @@
 package api
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/google/uuid"
 
 	"github.com/Type-B-Digital/auro/internal/api/generated"
 	"github.com/Type-B-Digital/auro/internal/approvals"
 	"github.com/Type-B-Digital/auro/internal/auth"
+	"github.com/Type-B-Digital/auro/internal/connect"
 	"github.com/Type-B-Digital/auro/internal/console"
 	"github.com/Type-B-Digital/auro/internal/decisionlog"
 	"github.com/Type-B-Digital/auro/internal/evidence"
@@ -29,25 +32,47 @@ type Config struct {
 	IssuerURL string
 	// Logger takes the auth.* events. nil means slog.Default().
 	Logger *slog.Logger
+	// Connect is Connect's service token. nil means Connect's operations answer 401
+	// to every bearer token.
+	Connect *ConnectToken
+}
+
+// ConnectToken is what a request needs to reach Connect's operations.
+type ConnectToken struct {
+	// SHA256 is the token's hash, AURO_CONNECT_TOKEN_SHA256. The token itself is
+	// never held.
+	SHA256 [32]byte
+	// PrincipalID is the app principal with key connect, whose id a matching
+	// request carries.
+	PrincipalID uuid.UUID
 }
 
 // Server implements the generated strict interface, with one file per area. Each
-// field is an area's reader, and only that area's routes use it, so &Server{}
+// field is an area's own, and only that area's routes use it, so &Server{}
 // still serves sign-in and /api/v1/me.
 type Server struct {
 	Decisions *decisionlog.Reader
 	Approvals *approvals.Reader
 	Evidence  *evidence.Packs
+	// Connect records Connect's runs. nil answers 503 to each of its operations.
+	Connect *connect.Store
+	// Decider asks the Authorizer about Connect's interactions. nil, when
+	// AURO_AUTHORIZER_ADDR is unset, answers 503 to every interactions batch.
+	Decider connect.Decider
 }
 
 var _ generated.StrictServerInterface = (*Server)(nil)
 
 // NewHandler is the registry's whole mux. Routes register by path, not "GET /", because
 // "GET /" beside "/api/" panics at startup; the console checks its own method.
-// /api/v1/me and /api/ are separate patterns on one generated handler, so the one API
-// route a session with no roles reaches is visible here. Both start with apiRequest,
-// and check the session and role before the contract, so a caller with no session
-// can't map the API by its 404s and 405s.
+// /api/v1/me, Connect's runs and /api/ are separate patterns on one generated
+// handler, so who reaches what is visible here. Each starts with apiRequest, and
+// checks the caller before the contract, so a caller with neither a session nor
+// Connect's token can't map the API by its 404s and 405s.
+//
+// Connect's runs take only Connect's bearer token, and every other API route
+// refuses one. A bearer request carries no cookie, so the cross-origin check
+// doesn't apply to it, and one that also has a cookie is judged on its token.
 func NewHandler(cfg Config, svc *auth.Service, srv *Server) http.Handler {
 	h := newRoutes(cfg, svc)
 	csrf := http.NewCrossOriginProtection()
@@ -61,8 +86,12 @@ func NewHandler(cfg Config, svc *auth.Service, srv *Server) http.Handler {
 	mux.HandleFunc("GET /auth/login", h.login)
 	mux.HandleFunc("GET /auth/callback", h.callback)
 	mux.Handle("POST /auth/logout", csrf.Handler(http.HandlerFunc(h.logout)))
-	mux.Handle("/api/v1/me", h.apiRequest(csrf.Handler(h.requireSession(api))))
-	mux.Handle("/api/", h.apiRequest(csrf.Handler(h.requireSession(requireAnyRole(api)))))
+	session := func(next http.Handler) http.Handler { return csrf.Handler(h.requireSession(next)) }
+	connect := h.apiRequest(h.requireConnect(api, session(requireAnyRole(http.HandlerFunc(connectOnly)))))
+	mux.Handle("/api/v1/me", h.apiRequest(refuseBearer(session(api))))
+	mux.Handle(connectPath, connect)
+	mux.Handle(connectPath+"/", connect)
+	mux.Handle("/api/", h.apiRequest(refuseBearer(session(requireAnyRole(api)))))
 	mux.Handle(console.Path, console.Handler(h.redirectWithoutSession))
 	return mux
 }
@@ -78,6 +107,14 @@ func (h *routes) apiHandler(srv generated.StrictServerInterface) http.Handler {
 		RequestErrorHandlerFunc: badRequest,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			h.log.Error("api.failed", "request_id", requestIDFrom(r.Context()), "path", r.URL.Path, "err", err)
+			if errors.Is(err, errUnavailable) {
+				title := "Auro can't reach its database. Try again in a minute."
+				if errors.Is(err, errAuthorizer) {
+					title = "Auro can't reach its Authorizer. Try again in a minute."
+				}
+				writeProblem(w, http.StatusServiceUnavailable, typeUnavailable, title)
+				return
+			}
 			writeProblem(w, http.StatusInternalServerError, typeInternal, "Something went wrong in Auro. Try again in a minute.")
 		},
 	})
@@ -99,17 +136,18 @@ func embeddedContract() *openapi3.T {
 	return spec
 }
 
-// routes holds what the sign-in routes and the session middleware share.
+// routes holds what the sign-in routes and the middleware share.
 type routes struct {
 	svc       *auth.Service
 	log       *slog.Logger
 	secure    bool
 	prefix    string // "__Host-" on HTTPS
 	issuerURL string
+	connect   *ConnectToken
 }
 
 func newRoutes(cfg Config, svc *auth.Service) *routes {
-	h := &routes{svc: svc, log: cfg.Logger, issuerURL: cfg.IssuerURL}
+	h := &routes{svc: svc, log: cfg.Logger, issuerURL: cfg.IssuerURL, connect: cfg.Connect}
 	if h.log == nil {
 		h.log = slog.Default()
 	}

@@ -49,6 +49,11 @@ services:
       ENTRA_CONSOLE_CLIENT_ID: ${ENTRA_CONSOLE_CLIENT_ID:?set to the Auro console app's client ID}
       AURO_CONSOLE_IDENTITY_CLIENT_ID: ${AURO_CONSOLE_IDENTITY_CLIENT_ID:?set to tofu's console_identity_client_id output}
       DATABASE_URL: ${DATABASE_URL:?set to the auro database URL for auro_registry_login in the Coolify Postgres}
+      # Connect's two values (AURO-76), both optional. Without the hash the
+      # registry answers 401 to Connect, and without the Authorizer's address,
+      # 503 to its interactions.
+      AURO_CONNECT_TOKEN_SHA256: ${AURO_CONNECT_TOKEN_SHA256:-}
+      AURO_AUTHORIZER_ADDR: ${AURO_AUTHORIZER_ADDR:-}
       # Evidence pack files (AURO-64), fixed here rather than a Coolify value, as on
       # DAE. The registry only reads them. docs/DEPLOYMENT.md's UAT step 13 copies
       # the sample pack in, and a reset keeps the volume.
@@ -91,6 +96,19 @@ services:
     restart: unless-stopped
     expose:
       - "8000"
+    # As on DAE (AURO-76): with CONNECT_CONFIG empty, Connect serves /healthz and
+    # reads nothing.
+    environment:
+      CONNECT_CONFIG: ${CONNECT_CONFIG:-}
+      # The registry at its public URL, because the token only travels over https.
+      AURO_API_URL: ${AURO_PUBLIC_URL:?set to the console domain as an https URL}
+      AURO_API_TOKEN: ${AURO_API_TOKEN:-}
+      # Named by the config file as ${NAME}, so no secret is written in it. The
+      # certificate is a multiline secret variable, not a file (ADR-006).
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      CONNECT_CLIENT_ID: ${CONNECT_CLIENT_ID:-}
+      CONNECT_REF_KEY: ${CONNECT_REF_KEY:-}
+      CONNECT_CERTIFICATE: ${CONNECT_CERTIFICATE:-}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
       interval: 10s

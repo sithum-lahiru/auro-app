@@ -4,7 +4,7 @@ ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They
 
 | App | Test tenant |
 |---|---|
-| Auro Connect | Made by hand in the portal and consented. No credential yet |
+| Auro Connect | Made by hand in the portal and consented. A self-signed certificate was added by hand for AURO-76 |
 | Auro console | Made by hand in the portal. Laptop sign-in tested on 6 Nov 2026 (ADR-012). A federated credential for the AURO-62 dry run's `auro-uat-console`, Assignment required and an auditor, set up on 12 Nov 2026 |
 | Copilot Studio hook | Not made. It needs a public URL for `cmd/hooks` first |
 | Teams bot | Not made |
@@ -27,6 +27,8 @@ Connect signs in as itself, so it has application permissions only, each granted
 | Office 365 Management APIs | `ActivityFeed.Read` | Purview audit records, through the `Audit.General` subscription |
 
 - **Credential:** a federated credential from AKS, or a certificate on a VM. Never a client secret.
+- **The test tenant's certificate:** self-signed, made on 10 Nov 2026, with its public half uploaded under the app's Certificates & secrets. The PEM file with the private key stays outside the repo, and `CONNECT_CERT_PATH` names it ([Connect](../../python/connect/README.md#read-the-demo-tenant-from-a-laptop)). The script will make the certificate and upload it.
+- **One certificate per deployment.** DAE gets its own, never the laptop's, held as the secret variable `CONNECT_CERTIFICATE` and not as a file ([Deployment](../../docs/DEPLOYMENT.md#connect-on-dae)).
 - **Leftover:** the portal adds delegated `User.Read` to every new app. Connect never signs a person in, so the script leaves it out. The test tenant still has it.
 
 ## Auro console

@@ -11,6 +11,21 @@ import (
 	"github.com/google/uuid"
 )
 
+const connectIsActive = `-- name: ConnectIsActive :one
+SELECT EXISTS (
+  SELECT 1 FROM registry.principal
+  WHERE id = $1 AND key = 'connect' AND type = 'app' AND status = 'active'
+)
+`
+
+// Whether id is still Connect's principal, an active app.
+func (q *Queries) ConnectIsActive(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, connectIsActive, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const deleteObservedGroups = `-- name: DeleteObservedGroups :exec
 DELETE FROM registry.group_member
 WHERE principal_id = $1 AND source = 'observed' AND issuer = $2
@@ -23,6 +38,36 @@ type DeleteObservedGroupsParams struct {
 
 func (q *Queries) DeleteObservedGroups(ctx context.Context, arg DeleteObservedGroupsParams) error {
 	_, err := q.db.Exec(ctx, deleteObservedGroups, arg.PrincipalID, arg.Issuer)
+	return err
+}
+
+const getConnect = `-- name: GetConnect :one
+SELECT id, type, status FROM registry.principal WHERE key = 'connect'
+`
+
+type GetConnectRow struct {
+	ID     uuid.UUID
+	Type   VocabPrincipalType
+	Status string
+}
+
+func (q *Queries) GetConnect(ctx context.Context) (GetConnectRow, error) {
+	row := q.db.QueryRow(ctx, getConnect)
+	var i GetConnectRow
+	err := row.Scan(&i.ID, &i.Type, &i.Status)
+	return i, err
+}
+
+const insertConnect = `-- name: InsertConnect :exec
+INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
+VALUES ($1, 'app', 'connect', 'Auro Connect', 'seeded', 'active', now(), now())
+ON CONFLICT (key) DO NOTHING
+`
+
+// Connect's app principal, made at start-up when its token is configured. One that
+// already exists is left as it is, whatever its state.
+func (q *Queries) InsertConnect(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, insertConnect, id)
 	return err
 }
 
@@ -200,6 +245,36 @@ type RenameObservedPersonParams struct {
 func (q *Queries) RenameObservedPerson(ctx context.Context, arg RenameObservedPersonParams) error {
 	_, err := q.db.Exec(ctx, renameObservedPerson, arg.DisplayName, arg.ID)
 	return err
+}
+
+const resourceIDsByKey = `-- name: ResourceIDsByKey :many
+SELECT id, key::text AS key FROM registry.resource WHERE key = ANY($1::text[])
+`
+
+type ResourceIDsByKeyRow struct {
+	ID  uuid.UUID
+	Key string
+}
+
+// The resources a set of keys names. An unknown key has no row.
+func (q *Queries) ResourceIDsByKey(ctx context.Context, keys []string) ([]ResourceIDsByKeyRow, error) {
+	rows, err := q.db.Query(ctx, resourceIDsByKey, keys)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ResourceIDsByKeyRow
+	for rows.Next() {
+		var i ResourceIDsByKeyRow
+		if err := rows.Scan(&i.ID, &i.Key); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const rulesetClaimMaps = `-- name: RulesetClaimMaps :many

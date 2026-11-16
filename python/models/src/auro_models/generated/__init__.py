@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 from enum import StrEnum
-from pydantic import AwareDatetime, BaseModel, Field, RootModel, conint
+from pydantic import AwareDatetime, BaseModel, Field, RootModel, conint, constr
 from uuid import UUID
 from datetime import date
 
@@ -22,6 +22,76 @@ class ApprovalStatus(StrEnum):
     denied = "denied"
     expired = "expired"
     cancelled = "cancelled"
+
+
+class ConnectInteractionStatus(StrEnum):
+    provisional = "provisional"
+    confirmed = "confirmed"
+    unmatched = "unmatched"
+    unverified = "unverified"
+
+
+class ConnectItem(BaseModel):
+    ref: constr(min_length=1, max_length=128) = Field(
+        ...,
+        description="A stable reference Connect derives, such as a keyed hash of the file's SharePoint id, or of its URL without one. Never a name.",
+    )
+    resourceKey: constr(pattern=r"^[a-z0-9][a-z0-9._-]{0,127}$") | None = Field(
+        None, description="The resource it belongs to, when Connect's config maps it."
+    )
+    labelAtRead: constr(min_length=1, max_length=256) | None = Field(
+        None,
+        description="The label id the vendor's audit says it carried when it was read. A file carries at most one sensitivity label. Audit runs only.",
+    )
+    labelAtCheck: constr(min_length=1, max_length=256) | None = Field(
+        None,
+        description="The label id Connect saw when it looked the file up itself: every export item, and an audit item for a file the audit lists only in `Contexts`.",
+    )
+
+
+class ConnectLabel(BaseModel):
+    externalId: constr(min_length=1, max_length=256) = Field(
+        ..., description="The vendor's stable id. Never matched on the name."
+    )
+    name: constr(max_length=256) | None = None
+    priority: int | None = None
+    parentExternalId: constr(max_length=256) | None = None
+
+
+class ConnectLabelBatch(BaseModel):
+    labels: list[ConnectLabel] = Field(..., max_length=1000, min_length=1)
+
+
+class ConnectLabelResult(BaseModel):
+    upserted: int
+    retired: int
+
+
+class ConnectRunFail(BaseModel):
+    code: constr(pattern=r"^[a-z][a-z0-9_]{0,63}$") = Field(
+        ...,
+        description="A stable code, such as microsoft_throttled. Never a message from the vendor.",
+    )
+    recordsRead: conint(ge=0) | None = None
+
+
+class ConnectRunStatus(StrEnum):
+    running = "running"
+    succeeded = "succeeded"
+    failed = "failed"
+
+
+class ConnectRunSucceed(BaseModel):
+    cursorAfter: constr(max_length=1024) | None = Field(
+        None, description="Where the next run starts. Absent leaves the source's cursor as it was."
+    )
+    recordsRead: conint(ge=0)
+
+
+class ConnectSourceKind(StrEnum):
+    labels = "labels"
+    interaction_export = "interaction_export"
+    audit = "audit"
 
 
 class DataClass(StrEnum):
@@ -122,6 +192,69 @@ class Uuid(RootModel[UUID]):
     root: UUID = Field(..., description="An Auro id: a UUIDv7 made in Go (docs/data-model.md).")
 
 
+class ConnectActor(BaseModel):
+    type: PrincipalType
+    issuer: constr(min_length=1, max_length=512)
+    subject: constr(min_length=1, max_length=512)
+
+
+class ConnectInteraction(BaseModel):
+    threadRef: constr(min_length=1, max_length=256) = Field(
+        ..., description="The vendor's conversation id."
+    )
+    messageRef: constr(min_length=1, max_length=256) = Field(
+        ..., description="The vendor's id for the person's prompt."
+    )
+    occurredAt: AwareDatetime
+    agent: ConnectActor = Field(
+        ..., description="The vendor agent that acted, such as Microsoft 365 Copilot."
+    )
+    person: ConnectActor | None = Field(None, description="The person it acted for.")
+    items: list[ConnectItem] = Field(..., max_length=32)
+    appClass: constr(pattern=r"^[a-z][a-z0-9_]{0,63}$") | None = Field(
+        None,
+        description="The vendor's app the person used, such as `word` or `chat`, as Connect's own\nfixed table names it. Never the vendor's raw value. Copied to the decision's\n`refs.app_class`.",
+    )
+
+
+class ConnectInteractionBatch(BaseModel):
+    interactions: list[ConnectInteraction] = Field(..., max_length=100, min_length=1)
+
+
+class ConnectInteractionResult(BaseModel):
+    threadRef: str
+    messageRef: str
+    interactionId: Uuid
+    status: ConnectInteractionStatus
+    decisionId: Uuid = Field(
+        ...,
+        description="The decision this batch wrote or found for the interaction. The nil UUID\nmeans nothing has decided it yet: an export sent an audit's row whose\nDecide failed or hasn't run. The audit's run decides it, or a later one if\nits Decide failed.",
+    )
+
+
+class ConnectRun(BaseModel):
+    id: Uuid
+    sourceId: Uuid
+    kind: ConnectSourceKind
+    status: ConnectRunStatus
+    cursor: str | None = Field(
+        None,
+        description="Where the source's last successful run got to. Absent on its first run. Opaque to the registry.",
+    )
+    startedAt: AwareDatetime
+    finishedAt: AwareDatetime | None = None
+
+
+class ConnectRunCreate(BaseModel):
+    vendor: constr(pattern=r"^[a-z][a-z0-9-]{0,63}$") = Field(
+        ..., description="The adapter key, such as `microsoft`."
+    )
+    kind: ConnectSourceKind
+    accountRef: constr(min_length=1, max_length=256) = Field(
+        ..., description="The vendor account, such as a tenant id."
+    )
+
+
 class EvidencePack(BaseModel):
     id: Uuid
     packKey: str
@@ -191,6 +324,10 @@ class ApprovalSummaryPage(BaseModel):
     nextCursor: str | None = Field(
         None, description="Opaque. Pass it back as cursor for the next page."
     )
+
+
+class ConnectInteractionBatchResult(BaseModel):
+    results: list[ConnectInteractionResult]
 
 
 class DecisionSummary(BaseModel):

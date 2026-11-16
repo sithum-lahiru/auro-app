@@ -79,6 +79,72 @@ func (e ApprovalStatus) Valid() bool {
 	}
 }
 
+// Defines values for ConnectInteractionStatus.
+const (
+	Confirmed   ConnectInteractionStatus = "confirmed"
+	Provisional ConnectInteractionStatus = "provisional"
+	Unmatched   ConnectInteractionStatus = "unmatched"
+	Unverified  ConnectInteractionStatus = "unverified"
+)
+
+// Valid indicates whether the value is a known member of the ConnectInteractionStatus enum.
+func (e ConnectInteractionStatus) Valid() bool {
+	switch e {
+	case Confirmed:
+		return true
+	case Provisional:
+		return true
+	case Unmatched:
+		return true
+	case Unverified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectRunStatus.
+const (
+	ConnectRunStatusFailed    ConnectRunStatus = "failed"
+	ConnectRunStatusRunning   ConnectRunStatus = "running"
+	ConnectRunStatusSucceeded ConnectRunStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ConnectRunStatus enum.
+func (e ConnectRunStatus) Valid() bool {
+	switch e {
+	case ConnectRunStatusFailed:
+		return true
+	case ConnectRunStatusRunning:
+		return true
+	case ConnectRunStatusSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectSourceKind.
+const (
+	Audit             ConnectSourceKind = "audit"
+	InteractionExport ConnectSourceKind = "interaction_export"
+	Labels            ConnectSourceKind = "labels"
+)
+
+// Valid indicates whether the value is a known member of the ConnectSourceKind enum.
+func (e ConnectSourceKind) Valid() bool {
+	switch e {
+	case Audit:
+		return true
+	case InteractionExport:
+		return true
+	case Labels:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DataClass.
 const (
 	Internal DataClass = "internal"
@@ -174,22 +240,22 @@ func (e EntryPoint) Valid() bool {
 
 // Defines values for EvidencePackStatus.
 const (
-	Failed     EvidencePackStatus = "failed"
-	Generating EvidencePackStatus = "generating"
-	Queued     EvidencePackStatus = "queued"
-	Ready      EvidencePackStatus = "ready"
+	EvidencePackStatusFailed     EvidencePackStatus = "failed"
+	EvidencePackStatusGenerating EvidencePackStatus = "generating"
+	EvidencePackStatusQueued     EvidencePackStatus = "queued"
+	EvidencePackStatusReady      EvidencePackStatus = "ready"
 )
 
 // Valid indicates whether the value is a known member of the EvidencePackStatus enum.
 func (e EvidencePackStatus) Valid() bool {
 	switch e {
-	case Failed:
+	case EvidencePackStatusFailed:
 		return true
-	case Generating:
+	case EvidencePackStatusGenerating:
 		return true
-	case Queued:
+	case EvidencePackStatusQueued:
 		return true
-	case Ready:
+	case EvidencePackStatusReady:
 		return true
 	default:
 		return false
@@ -388,6 +454,154 @@ type ApprovalSummaryPage struct {
 	// NextCursor Opaque. Pass it back as cursor for the next page.
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
+
+// ConnectActor A principal as the vendor names it: an issuer URI and the vendor's id (ADR-012).
+type ConnectActor struct {
+	Issuer  string `json:"issuer"`
+	Subject string `json:"subject"`
+
+	// Type vocab.principal_type
+	Type PrincipalType `json:"type"`
+}
+
+// ConnectInteraction defines model for ConnectInteraction.
+type ConnectInteraction struct {
+	// Agent The vendor agent that acted, such as Microsoft 365 Copilot.
+	Agent ConnectActor `json:"agent"`
+
+	// AppClass The vendor's app the person used, such as `word` or `chat`, as Connect's own
+	// fixed table names it. Never the vendor's raw value. Copied to the decision's
+	// `refs.app_class`.
+	AppClass *string       `json:"appClass,omitempty"`
+	Items    []ConnectItem `json:"items"`
+
+	// MessageRef The vendor's id for the person's prompt.
+	MessageRef string    `json:"messageRef"`
+	OccurredAt time.Time `json:"occurredAt"`
+
+	// Person The person it acted for.
+	Person *ConnectActor `json:"person,omitempty"`
+
+	// ThreadRef The vendor's conversation id.
+	ThreadRef string `json:"threadRef"`
+}
+
+// ConnectInteractionBatch defines model for ConnectInteractionBatch.
+type ConnectInteractionBatch struct {
+	Interactions []ConnectInteraction `json:"interactions"`
+}
+
+// ConnectInteractionBatchResult defines model for ConnectInteractionBatchResult.
+type ConnectInteractionBatchResult struct {
+	Results []ConnectInteractionResult `json:"results"`
+}
+
+// ConnectInteractionResult defines model for ConnectInteractionResult.
+type ConnectInteractionResult struct {
+	// DecisionId The decision this batch wrote or found for the interaction. The nil UUID
+	// means nothing has decided it yet: an export sent an audit's row whose
+	// Decide failed or hasn't run. The audit's run decides it, or a later one if
+	// its Decide failed.
+	DecisionId Uuid `json:"decisionId"`
+
+	// InteractionId An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	InteractionId Uuid   `json:"interactionId"`
+	MessageRef    string `json:"messageRef"`
+
+	// Status connect.interaction.status
+	Status    ConnectInteractionStatus `json:"status"`
+	ThreadRef string                   `json:"threadRef"`
+}
+
+// ConnectInteractionStatus connect.interaction.status
+type ConnectInteractionStatus string
+
+// ConnectItem Something the vendor's AI read.
+type ConnectItem struct {
+	// LabelAtCheck The label id Connect saw when it looked the file up itself: every export item, and an audit item for a file the audit lists only in `Contexts`.
+	LabelAtCheck *string `json:"labelAtCheck,omitempty"`
+
+	// LabelAtRead The label id the vendor's audit says it carried when it was read. A file carries at most one sensitivity label. Audit runs only.
+	LabelAtRead *string `json:"labelAtRead,omitempty"`
+
+	// Ref A stable reference Connect derives, such as a keyed hash of the file's SharePoint id, or of its URL without one. Never a name.
+	Ref string `json:"ref"`
+
+	// ResourceKey The resource it belongs to, when Connect's config maps it.
+	ResourceKey *string `json:"resourceKey,omitempty"`
+}
+
+// ConnectLabel defines model for ConnectLabel.
+type ConnectLabel struct {
+	// ExternalId The vendor's stable id. Never matched on the name.
+	ExternalId       string  `json:"externalId"`
+	Name             *string `json:"name,omitempty"`
+	ParentExternalId *string `json:"parentExternalId,omitempty"`
+	Priority         *int32  `json:"priority,omitempty"`
+}
+
+// ConnectLabelBatch The account's whole label catalogue. A known label missing from it is retired.
+// Never empty: an empty answer from the vendor is far likelier a fault than an
+// account with no labels, and would retire the whole catalogue.
+type ConnectLabelBatch struct {
+	Labels []ConnectLabel `json:"labels"`
+}
+
+// ConnectLabelResult defines model for ConnectLabelResult.
+type ConnectLabelResult struct {
+	Retired  int32 `json:"retired"`
+	Upserted int32 `json:"upserted"`
+}
+
+// ConnectRun defines model for ConnectRun.
+type ConnectRun struct {
+	// Cursor Where the source's last successful run got to. Absent on its first run. Opaque to the registry.
+	Cursor     *string    `json:"cursor,omitempty"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+
+	// Id An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	Id Uuid `json:"id"`
+
+	// Kind Which feed a run reads: connect.source.kind, without inventory.
+	Kind ConnectSourceKind `json:"kind"`
+
+	// SourceId An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	SourceId  Uuid             `json:"sourceId"`
+	StartedAt time.Time        `json:"startedAt"`
+	Status    ConnectRunStatus `json:"status"`
+}
+
+// ConnectRunCreate Opens a run. The source is created on first use, keyed by vendor, kind and account.
+type ConnectRunCreate struct {
+	// AccountRef The vendor account, such as a tenant id.
+	AccountRef string `json:"accountRef"`
+
+	// Kind Which feed a run reads: connect.source.kind, without inventory.
+	Kind ConnectSourceKind `json:"kind"`
+
+	// Vendor The adapter key, such as `microsoft`.
+	Vendor string `json:"vendor"`
+}
+
+// ConnectRunFail defines model for ConnectRunFail.
+type ConnectRunFail struct {
+	// Code A stable code, such as microsoft_throttled. Never a message from the vendor.
+	Code        string `json:"code"`
+	RecordsRead *int32 `json:"recordsRead,omitempty"`
+}
+
+// ConnectRunStatus defines model for ConnectRunStatus.
+type ConnectRunStatus string
+
+// ConnectRunSucceed defines model for ConnectRunSucceed.
+type ConnectRunSucceed struct {
+	// CursorAfter Where the next run starts. Absent leaves the source's cursor as it was.
+	CursorAfter *string `json:"cursorAfter,omitempty"`
+	RecordsRead int32   `json:"recordsRead"`
+}
+
+// ConnectSourceKind Which feed a run reads: connect.source.kind, without inventory.
+type ConnectSourceKind string
 
 // DataClass vocab.data_class
 type DataClass string
@@ -652,11 +866,41 @@ type EvidencePacksListParams struct {
 	Limit  *AuroHttpPageParamsLimit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ConnectRunsCreateJSONRequestBody defines body for ConnectRunsCreate for application/json ContentType.
+type ConnectRunsCreateJSONRequestBody = ConnectRunCreate
+
+// ConnectRunsFailJSONRequestBody defines body for ConnectRunsFail for application/json ContentType.
+type ConnectRunsFailJSONRequestBody = ConnectRunFail
+
+// ConnectRunsPutInteractionsJSONRequestBody defines body for ConnectRunsPutInteractions for application/json ContentType.
+type ConnectRunsPutInteractionsJSONRequestBody = ConnectInteractionBatch
+
+// ConnectRunsPutLabelsJSONRequestBody defines body for ConnectRunsPutLabels for application/json ContentType.
+type ConnectRunsPutLabelsJSONRequestBody = ConnectLabelBatch
+
+// ConnectRunsSucceedJSONRequestBody defines body for ConnectRunsSucceed for application/json ContentType.
+type ConnectRunsSucceedJSONRequestBody = ConnectRunSucceed
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
 	// (GET /api/v1/approvals)
 	ApprovalsList(w http.ResponseWriter, r *http.Request, params ApprovalsListParams)
+
+	// (POST /api/v1/connect-runs)
+	ConnectRunsCreate(w http.ResponseWriter, r *http.Request)
+
+	// (POST /api/v1/connect-runs/{id}/fail)
+	ConnectRunsFail(w http.ResponseWriter, r *http.Request, id Uuid)
+
+	// (PUT /api/v1/connect-runs/{id}/interactions)
+	ConnectRunsPutInteractions(w http.ResponseWriter, r *http.Request, id Uuid)
+
+	// (PUT /api/v1/connect-runs/{id}/labels)
+	ConnectRunsPutLabels(w http.ResponseWriter, r *http.Request, id Uuid)
+
+	// (POST /api/v1/connect-runs/{id}/succeed)
+	ConnectRunsSucceed(w http.ResponseWriter, r *http.Request, id Uuid)
 
 	// (GET /api/v1/decisions)
 	DecisionsList(w http.ResponseWriter, r *http.Request, params DecisionsListParams)
@@ -733,6 +977,124 @@ func (siw *ServerInterfaceWrapper) ApprovalsList(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ApprovalsList(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectRunsCreate operation middleware
+func (siw *ServerInterfaceWrapper) ConnectRunsCreate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectRunsCreate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectRunsFail operation middleware
+func (siw *ServerInterfaceWrapper) ConnectRunsFail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectRunsFail(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectRunsPutInteractions operation middleware
+func (siw *ServerInterfaceWrapper) ConnectRunsPutInteractions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectRunsPutInteractions(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectRunsPutLabels operation middleware
+func (siw *ServerInterfaceWrapper) ConnectRunsPutLabels(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectRunsPutLabels(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConnectRunsSucceed operation middleware
+func (siw *ServerInterfaceWrapper) ConnectRunsSucceed(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConnectRunsSucceed(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1086,6 +1448,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/approvals", wrapper.ApprovalsList)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/connect-runs", wrapper.ConnectRunsCreate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/connect-runs/{id}/fail", wrapper.ConnectRunsFail)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/connect-runs/{id}/interactions", wrapper.ConnectRunsPutInteractions)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/connect-runs/{id}/labels", wrapper.ConnectRunsPutLabels)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/connect-runs/{id}/succeed", wrapper.ConnectRunsSucceed)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions", wrapper.DecisionsList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/{id}", wrapper.DecisionsGet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/evidence-packs", wrapper.EvidencePacksList)
@@ -1123,6 +1490,205 @@ type ApprovalsListdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ApprovalsListdefaultApplicationProblemPlusJSONResponse) VisitApprovalsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsCreateRequestObject struct {
+	Body *ConnectRunsCreateJSONRequestBody
+}
+
+type ConnectRunsCreateResponseObject interface {
+	VisitConnectRunsCreateResponse(w http.ResponseWriter) error
+}
+
+type ConnectRunsCreate201JSONResponse ConnectRun
+
+func (response ConnectRunsCreate201JSONResponse) VisitConnectRunsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsCreatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConnectRunsCreatedefaultApplicationProblemPlusJSONResponse) VisitConnectRunsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsFailRequestObject struct {
+	Id   Uuid `json:"id"`
+	Body *ConnectRunsFailJSONRequestBody
+}
+
+type ConnectRunsFailResponseObject interface {
+	VisitConnectRunsFailResponse(w http.ResponseWriter) error
+}
+
+type ConnectRunsFail200JSONResponse ConnectRun
+
+func (response ConnectRunsFail200JSONResponse) VisitConnectRunsFailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsFaildefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConnectRunsFaildefaultApplicationProblemPlusJSONResponse) VisitConnectRunsFailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsPutInteractionsRequestObject struct {
+	Id   Uuid `json:"id"`
+	Body *ConnectRunsPutInteractionsJSONRequestBody
+}
+
+type ConnectRunsPutInteractionsResponseObject interface {
+	VisitConnectRunsPutInteractionsResponse(w http.ResponseWriter) error
+}
+
+type ConnectRunsPutInteractions200JSONResponse ConnectInteractionBatchResult
+
+func (response ConnectRunsPutInteractions200JSONResponse) VisitConnectRunsPutInteractionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsPutInteractionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConnectRunsPutInteractionsdefaultApplicationProblemPlusJSONResponse) VisitConnectRunsPutInteractionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsPutLabelsRequestObject struct {
+	Id   Uuid `json:"id"`
+	Body *ConnectRunsPutLabelsJSONRequestBody
+}
+
+type ConnectRunsPutLabelsResponseObject interface {
+	VisitConnectRunsPutLabelsResponse(w http.ResponseWriter) error
+}
+
+type ConnectRunsPutLabels200JSONResponse ConnectLabelResult
+
+func (response ConnectRunsPutLabels200JSONResponse) VisitConnectRunsPutLabelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsPutLabelsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConnectRunsPutLabelsdefaultApplicationProblemPlusJSONResponse) VisitConnectRunsPutLabelsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsSucceedRequestObject struct {
+	Id   Uuid `json:"id"`
+	Body *ConnectRunsSucceedJSONRequestBody
+}
+
+type ConnectRunsSucceedResponseObject interface {
+	VisitConnectRunsSucceedResponse(w http.ResponseWriter) error
+}
+
+type ConnectRunsSucceed200JSONResponse ConnectRun
+
+func (response ConnectRunsSucceed200JSONResponse) VisitConnectRunsSucceedResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConnectRunsSucceeddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ConnectRunsSucceeddefaultApplicationProblemPlusJSONResponse) VisitConnectRunsSucceedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -1346,6 +1912,21 @@ type StrictServerInterface interface {
 	// (GET /api/v1/approvals)
 	ApprovalsList(ctx context.Context, request ApprovalsListRequestObject) (ApprovalsListResponseObject, error)
 
+	// (POST /api/v1/connect-runs)
+	ConnectRunsCreate(ctx context.Context, request ConnectRunsCreateRequestObject) (ConnectRunsCreateResponseObject, error)
+
+	// (POST /api/v1/connect-runs/{id}/fail)
+	ConnectRunsFail(ctx context.Context, request ConnectRunsFailRequestObject) (ConnectRunsFailResponseObject, error)
+
+	// (PUT /api/v1/connect-runs/{id}/interactions)
+	ConnectRunsPutInteractions(ctx context.Context, request ConnectRunsPutInteractionsRequestObject) (ConnectRunsPutInteractionsResponseObject, error)
+
+	// (PUT /api/v1/connect-runs/{id}/labels)
+	ConnectRunsPutLabels(ctx context.Context, request ConnectRunsPutLabelsRequestObject) (ConnectRunsPutLabelsResponseObject, error)
+
+	// (POST /api/v1/connect-runs/{id}/succeed)
+	ConnectRunsSucceed(ctx context.Context, request ConnectRunsSucceedRequestObject) (ConnectRunsSucceedResponseObject, error)
+
 	// (GET /api/v1/decisions)
 	DecisionsList(ctx context.Context, request DecisionsListRequestObject) (DecisionsListResponseObject, error)
 
@@ -1420,6 +2001,169 @@ func (sh *strictHandler) ApprovalsList(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApprovalsListResponseObject); ok {
 		if err := validResponse.VisitApprovalsListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConnectRunsCreate operation middleware
+func (sh *strictHandler) ConnectRunsCreate(w http.ResponseWriter, r *http.Request) {
+	var request ConnectRunsCreateRequestObject
+
+	var body ConnectRunsCreateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConnectRunsCreate(ctx, request.(ConnectRunsCreateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConnectRunsCreate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConnectRunsCreateResponseObject); ok {
+		if err := validResponse.VisitConnectRunsCreateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConnectRunsFail operation middleware
+func (sh *strictHandler) ConnectRunsFail(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request ConnectRunsFailRequestObject
+
+	request.Id = id
+
+	var body ConnectRunsFailJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConnectRunsFail(ctx, request.(ConnectRunsFailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConnectRunsFail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConnectRunsFailResponseObject); ok {
+		if err := validResponse.VisitConnectRunsFailResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConnectRunsPutInteractions operation middleware
+func (sh *strictHandler) ConnectRunsPutInteractions(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request ConnectRunsPutInteractionsRequestObject
+
+	request.Id = id
+
+	var body ConnectRunsPutInteractionsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConnectRunsPutInteractions(ctx, request.(ConnectRunsPutInteractionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConnectRunsPutInteractions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConnectRunsPutInteractionsResponseObject); ok {
+		if err := validResponse.VisitConnectRunsPutInteractionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConnectRunsPutLabels operation middleware
+func (sh *strictHandler) ConnectRunsPutLabels(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request ConnectRunsPutLabelsRequestObject
+
+	request.Id = id
+
+	var body ConnectRunsPutLabelsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConnectRunsPutLabels(ctx, request.(ConnectRunsPutLabelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConnectRunsPutLabels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConnectRunsPutLabelsResponseObject); ok {
+		if err := validResponse.VisitConnectRunsPutLabelsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConnectRunsSucceed operation middleware
+func (sh *strictHandler) ConnectRunsSucceed(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request ConnectRunsSucceedRequestObject
+
+	request.Id = id
+
+	var body ConnectRunsSucceedJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ConnectRunsSucceed(ctx, request.(ConnectRunsSucceedRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConnectRunsSucceed")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConnectRunsSucceedResponseObject); ok {
+		if err := validResponse.VisitConnectRunsSucceedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1560,54 +2304,84 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

@@ -25,7 +25,7 @@ Auro's own identity is plain OIDC. Entra is one configured issuer, not a depende
 
 The auth code is tested against Keycloak, Authentik and Entra. Entra sign-in was tested from a laptop against the demo tenant on Fri 6 Nov 2026, ahead of the Fri 13 Nov deadline, so it isn't first exercised on UAT. The registry signed a person in through the demo tenant's console app (ADR-013). It read their `oid` as the subject, their name from `name` and their role from the app's roles, and it created an observed principal on the first sign-in. The [registry's README](../../cmd/registry/README.md#sign-in-with-entra) has the steps to repeat it.
 
-On DAE, the hook, Connect and Teams still report Entra IDs. `demo/northwind/` seeds links between those and the Keycloak identities.
+On DAE, the hook, Connect and Teams still report Entra IDs. `demo/northwind/seed.sql` links them to Northwind's people as a second identity on each principal, but only when the `auro.seed_microsoft_*` settings name the demo tenant and the object ids (AURO-76), since neither goes in the repo. Without them, a person Connect reports becomes an observed principal of their own.
 
 ## Overrides
 

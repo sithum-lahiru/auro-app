@@ -1,0 +1,40 @@
+# Auro Connect's config (AURO-76). CONNECT_CONFIG names the file. Any string may
+# be ${NAME}, taken from the environment, and Connect refuses to start if the
+# variable isn't set. Unknown settings are refused too. These values are
+# Northwind's, the fictional demo client.
+
+vendor = "microsoft"
+tenant_id = "${ENTRA_TENANT_ID}"
+client_id = "${CONNECT_CLIENT_ID}"
+# 32 random bytes, base64url, one per deployment and kept with the certificate.
+# Changing it breaks the match between new items and older rows.
+ref_key = "${CONNECT_REF_KEY}"
+
+[credential]
+kind = "certificate"   # or "workload_identity" on AKS, with no path
+# The PEM file with the private key. Where the certificate is a secret variable
+# and not a file, as on DAE, use pem = "${CONNECT_CERTIFICATE}" in place of path.
+path = "${CONNECT_CERT_PATH}"
+
+[schedules]
+labels = "60m"
+interaction_export = "5m"
+audit = "15m"
+
+# A file's resource is the longest site that matches its URL, on whole path
+# segments. The last two catch every other SharePoint site and every OneDrive.
+[[resources]]
+site = "https://northwind.sharepoint.com/sites/NorthwindApplicantFiles"
+key = "applicant-files"
+
+[[resources]]
+site = "https://northwind.sharepoint.com/sites/NorthwindPolicyLibrary"
+key = "policy-library"
+
+[[resources]]
+site = "https://northwind.sharepoint.com/"
+key = "northwind-sharepoint"
+
+[[resources]]
+site = "https://northwind-my.sharepoint.com/"
+key = "northwind-onedrive"

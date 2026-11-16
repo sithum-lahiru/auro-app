@@ -8,13 +8,22 @@ import (
 	"github.com/Type-B-Digital/auro/internal/api/generated"
 )
 
-// access is who may call one operation, and the title a session without one of
-// the roles is refused with. anySession lets every signed-in person through.
+// access is who may call one operation, and the title anyone else is refused
+// with. It's one of three kinds: roles names the roles a session needs,
+// anySession lets every signed-in person through, and connectToken lets through
+// Connect's service token and no session.
 type access struct {
-	roles      []generated.Role
-	anySession bool
-	title      string
+	roles        []generated.Role
+	anySession   bool
+	connectToken bool
+	title        string
 }
+
+// connectOnlyTitle is what a session gets on one of Connect's operations.
+const connectOnlyTitle = "Only Auro Connect can use this operation."
+
+// forConnect is the entry of each of Connect's operations.
+var forConnect = access{connectToken: true, title: connectOnlyTitle}
 
 var readers = []generated.Role{generated.Admin, generated.Auditor}
 
@@ -31,10 +40,18 @@ var roleTable = map[string]access{
 	"ApprovalsList":         {roles: []generated.Role{generated.Admin, generated.Approver, generated.Auditor}, title: "The approvals inbox needs the admin, approver or auditor role."},
 	"EvidencePacksList":     {roles: readers, title: "Evidence packs need the admin or auditor role."},
 	"EvidencePacksDownload": {roles: readers, title: "Downloading an evidence pack needs the admin or auditor role."},
+	// Connect's runs (AURO-76). requireConnect lets a session nowhere near them,
+	// and these entries hold that without the mux.
+	"ConnectRunsCreate":          forConnect,
+	"ConnectRunsPutLabels":       forConnect,
+	"ConnectRunsPutInteractions": forConnect,
+	"ConnectRunsSucceed":         forConnect,
+	"ConnectRunsFail":            forConnect,
 }
 
 // requireRole refuses a session without one of the operation's roles with 403
-// no-role, and an operation with no entry in roleTable for everyone, so a new
+// no-role, Connect's token on any operation but its own five, with its own
+// title, and an operation with no entry in roleTable for everyone, so a new
 // operation can't go out open by mistake. It runs after validate, so a bad
 // parameter is a 400 first. It writes the Problem itself and returns no response,
 // so the strict handler writes nothing more.
@@ -45,17 +62,26 @@ func requireRole(next generated.StrictHandlerFunc, operation string) generated.S
 			return next(ctx, w, r, request)
 		}
 		title := a.title
-		if !known {
+		switch {
+		case !known:
 			title = "No role may use this part of Auro yet."
+		case isConnect(ctx) && !a.connectToken:
+			title = "Auro Connect can't use this operation."
 		}
 		writeProblem(w, http.StatusForbidden, typeNoRole, title)
 		return nil, nil
 	}
 }
 
-// allows checks roles only. requireSession, earlier on every /api/ route, is what
-// refuses a request with no session.
+// allows checks Connect's marker first: a request that carries it passes a
+// connectToken entry and no other, anySession ones included, and a request
+// without it never passes a connectToken entry. After that it checks roles only.
+// requireSession, earlier on every session route, is what refuses a request with
+// no session.
 func (a access) allows(ctx context.Context) bool {
+	if isConnect(ctx) || a.connectToken {
+		return isConnect(ctx) && a.connectToken
+	}
 	if a.anySession {
 		return true
 	}

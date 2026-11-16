@@ -1,0 +1,26 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectActor.json",
+    "type": "object",
+    "properties": {
+        "type": {
+            "$ref": "PrincipalType.json"
+        },
+        "issuer": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+        },
+        "subject": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+        }
+    },
+    "required": [
+        "type",
+        "issuer",
+        "subject"
+    ],
+    "description": "A principal as the vendor names it: an issuer URI and the vendor's id (ADR-012)."
+}

@@ -30,6 +30,19 @@ type fixture struct {
 
 func newFixture(t *testing.T, publicURL string) *fixture {
 	t.Helper()
+	return newConnectFixture(t, publicURL, nil)
+}
+
+// newConnectFixture is a fixture whose registry takes connect as Connect's token,
+// or none when it's nil.
+func newConnectFixture(t *testing.T, publicURL string, connect *api.ConnectToken) *fixture {
+	t.Helper()
+	return newServingFixture(t, publicURL, connect, &api.Server{})
+}
+
+// newServingFixture is newConnectFixture serving srv.
+func newServingFixture(t *testing.T, publicURL string, connect *api.ConnectToken, srv *api.Server) *fixture {
+	t.Helper()
 	f := &fixture{
 		store: authtest.NewStore(),
 		issuer: &authtest.Issuer{
@@ -39,8 +52,11 @@ func newFixture(t *testing.T, publicURL string) *fixture {
 		logs: &bytes.Buffer{},
 	}
 	f.svc = auth.New(f.store, f.issuer, publicURL)
-	cfg := api.Config{PublicURL: publicURL, IssuerURL: "https://issuer.northwind.test", Logger: slog.New(slog.NewJSONHandler(f.logs, nil))}
-	f.h = api.NewHandler(cfg, f.svc, &api.Server{})
+	cfg := api.Config{
+		PublicURL: publicURL, IssuerURL: "https://issuer.northwind.test",
+		Logger: slog.New(slog.NewJSONHandler(f.logs, nil)), Connect: connect,
+	}
+	f.h = api.NewHandler(cfg, f.svc, srv)
 	return f
 }
 

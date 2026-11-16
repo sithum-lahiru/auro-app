@@ -17,12 +17,16 @@ import {
 } from 'msw';
 import type {
   HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import {
   Action,
   ApprovalStatus,
+  ConnectInteractionStatus,
+  ConnectRunStatus,
+  ConnectSourceKind,
   DataClass,
   DecisionKind,
   EntryPoint,
@@ -35,6 +39,14 @@ import {
 } from '../model';
 import type {
   ApprovalSummaryPage,
+  ConnectInteractionBatch,
+  ConnectInteractionBatchResult,
+  ConnectLabelBatch,
+  ConnectLabelResult,
+  ConnectRun,
+  ConnectRunCreate,
+  ConnectRunFail,
+  ConnectRunSucceed,
   DecisionDetail,
   DecisionSummaryPage,
   EvidencePackPage,
@@ -43,6 +55,16 @@ import type {
 
 
 export const getApprovalsListResponseMock = (overrideResponse: Partial<Extract<ApprovalSummaryPage, object>> = {}): ApprovalSummaryPage => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), status: faker.helpers.arrayElement(Object.values(ApprovalStatus)), requestedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', decidedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), decidedBy: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), actor: {id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, onBehalfOf: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), action: faker.helpers.arrayElement(Object.values(Action)), resource: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ResourceType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), rule: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), policy: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), pendingDecisionId: faker.helpers.arrayElement([faker.string.uuid(), undefined])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
+export const getConnectRunsCreateResponseMock = (overrideResponse: Partial<Extract<ConnectRun, object>> = {}): ConnectRun => ({id: faker.string.uuid(), sourceId: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(ConnectSourceKind)), status: faker.helpers.arrayElement(Object.values(ConnectRunStatus)), cursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), startedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), ...overrideResponse})
+
+export const getConnectRunsFailResponseMock = (overrideResponse: Partial<Extract<ConnectRun, object>> = {}): ConnectRun => ({id: faker.string.uuid(), sourceId: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(ConnectSourceKind)), status: faker.helpers.arrayElement(Object.values(ConnectRunStatus)), cursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), startedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), ...overrideResponse})
+
+export const getConnectRunsPutInteractionsResponseMock = (overrideResponse: Partial<Extract<ConnectInteractionBatchResult, object>> = {}): ConnectInteractionBatchResult => ({results: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({threadRef: faker.string.alpha({length: {min: 10, max: 20}}), messageRef: faker.string.alpha({length: {min: 10, max: 20}}), interactionId: faker.string.uuid(), status: faker.helpers.arrayElement(Object.values(ConnectInteractionStatus)), decisionId: faker.string.uuid()})), ...overrideResponse})
+
+export const getConnectRunsPutLabelsResponseMock = (overrideResponse: Partial<Extract<ConnectLabelResult, object>> = {}): ConnectLabelResult => ({upserted: faker.number.int(), retired: faker.number.int(), ...overrideResponse})
+
+export const getConnectRunsSucceedResponseMock = (overrideResponse: Partial<Extract<ConnectRun, object>> = {}): ConnectRun => ({id: faker.string.uuid(), sourceId: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(ConnectSourceKind)), status: faker.helpers.arrayElement(Object.values(ConnectRunStatus)), cursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), startedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), ...overrideResponse})
 
 export const getDecisionsListResponseMock = (overrideResponse: Partial<Extract<DecisionSummaryPage, object>> = {}): DecisionSummaryPage => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), at: faker.date.past().toISOString().slice(0, 19) + 'Z', entryPoint: faker.helpers.arrayElement(Object.values(EntryPoint)), kind: faker.helpers.arrayElement(Object.values(DecisionKind)), actor: {id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, onBehalfOf: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), action: faker.helpers.arrayElement(Object.values(Action)), resource: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ResourceType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), dataClasses: faker.helpers.arrayElements(Object.values(DataClass)), result: faker.helpers.arrayElement(Object.values(Result)), reason: faker.string.alpha({length: {min: 10, max: 20}}), rule: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), policy: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), approvalId: faker.helpers.arrayElement([faker.string.uuid(), undefined])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
 
@@ -62,6 +84,66 @@ export const getApprovalsListMockHandler = (overrideResponse?: ApprovalSummaryPa
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getApprovalsListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getConnectRunsCreateMockHandler = (overrideResponse?: ConnectRun | ((info: Parameters<HttpResponseResolver<PathParams, ConnectRunCreate>>[0]) => Promise<ConnectRun> | ConnectRun), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ConnectRunCreate>('*/api/v1/connect-runs', async (info: Parameters<HttpResponseResolver<PathParams, ConnectRunCreate>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getConnectRunsCreateResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getConnectRunsFailMockHandler = (overrideResponse?: ConnectRun | ((info: Parameters<HttpResponseResolver<{ id: string }, ConnectRunFail>>[0]) => Promise<ConnectRun> | ConnectRun), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, ConnectRunFail>('*/api/v1/connect-runs/:id/fail', async (info: Parameters<HttpResponseResolver<{ id: string }, ConnectRunFail>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getConnectRunsFailResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getConnectRunsPutInteractionsMockHandler = (overrideResponse?: ConnectInteractionBatchResult | ((info: Parameters<HttpResponseResolver<{ id: string }, ConnectInteractionBatch>>[0]) => Promise<ConnectInteractionBatchResult> | ConnectInteractionBatchResult), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, ConnectInteractionBatch>('*/api/v1/connect-runs/:id/interactions', async (info: Parameters<HttpResponseResolver<{ id: string }, ConnectInteractionBatch>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getConnectRunsPutInteractionsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getConnectRunsPutLabelsMockHandler = (overrideResponse?: ConnectLabelResult | ((info: Parameters<HttpResponseResolver<{ id: string }, ConnectLabelBatch>>[0]) => Promise<ConnectLabelResult> | ConnectLabelResult), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, ConnectLabelBatch>('*/api/v1/connect-runs/:id/labels', async (info: Parameters<HttpResponseResolver<{ id: string }, ConnectLabelBatch>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getConnectRunsPutLabelsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getConnectRunsSucceedMockHandler = (overrideResponse?: ConnectRun | ((info: Parameters<HttpResponseResolver<{ id: string }, ConnectRunSucceed>>[0]) => Promise<ConnectRun> | ConnectRun), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, ConnectRunSucceed>('*/api/v1/connect-runs/:id/succeed', async (info: Parameters<HttpResponseResolver<{ id: string }, ConnectRunSucceed>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getConnectRunsSucceedResponseMock(),
       { status: 200
       })
   }, options)
@@ -129,6 +211,11 @@ export const getGetMeMockHandler = (overrideResponse?: Me | ((info: Parameters<H
 }
 export const getAuroAPIMock = () => [
   getApprovalsListMockHandler(),
+  getConnectRunsCreateMockHandler(),
+  getConnectRunsFailMockHandler(),
+  getConnectRunsPutInteractionsMockHandler(),
+  getConnectRunsPutLabelsMockHandler(),
+  getConnectRunsSucceedMockHandler(),
   getDecisionsListMockHandler(),
   getDecisionsGetMockHandler(),
   getEvidencePacksListMockHandler(),

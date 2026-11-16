@@ -9,7 +9,8 @@
 -- Ids are fixed so rows can point at each other. In 5eedTT00-..., TT is the table:
 -- 01 principal, 02 identity, 03 group, 04 resource, 05 model approval, 06 label
 -- mapping, 07 rule, 08 policy, 09 policy scope, 0a Connect source, 0b apply,
--- 0c approval, 0d interaction, 0e decision, 0f evidence pack.
+-- 0c approval, 0d interaction, 0e decision, 0f evidence pack. Rows built from the
+-- auro.seed_microsoft_* settings take random ids, since nothing points at them.
 
 -- People are the realm's three users. The agents are Northwind's intake agent and
 -- the two vendor agents the hook and Connect scenes meet.
@@ -37,6 +38,57 @@ FROM (VALUES
   ('5eed0200-0000-4000-8000-000000000002', '5eed0100-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002'),
   ('5eed0200-0000-4000-8000-000000000003', '5eed0100-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003')
 ) AS people (id, principal_id, subject);
+
+-- Microsoft 365 Copilot as Connect names it (AURO-76). It's a vendor's identity,
+-- but the seed declares it, so it isn't observed.
+INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at)
+VALUES ('5eed0200-0000-4000-8000-000000000004', '5eed0100-0000-4000-8000-000000000006',
+        'urn:auro:microsoft:copilot', 'microsoft-365-copilot', 'vendor', 'seeded', now());
+
+-- Northwind's people as the demo tenant's Entra knows them (AURO-76).
+-- auro.seed_microsoft_tenant names the tenant, and auro.seed_microsoft_people
+-- pairs each person key with an object id, as maya.chen=<object id>,... Neither
+-- is in the repo, and without both nothing is added. A key that names no seeded
+-- person fails the seed, which names the key and never an object id.
+DO $$
+DECLARE
+  tenant text := nullif(current_setting('auro.seed_microsoft_tenant', true), '');
+  people text := nullif(current_setting('auro.seed_microsoft_people', true), '');
+  pair text;
+  person_key text;
+  object_id text;
+  person uuid;
+  n int := 0;
+BEGIN
+  IF tenant IS NULL OR people IS NULL THEN
+    RETURN;
+  END IF;
+  FOREACH pair IN ARRAY string_to_array(people, ',') LOOP
+    CONTINUE WHEN btrim(pair) = ''; -- a trailing or doubled comma
+    n := n + 1;
+    person_key := btrim(split_part(pair, '=', 1));
+    object_id := btrim(split_part(pair, '=', 2));
+    SELECT id INTO person FROM registry.principal WHERE key = person_key AND type = 'person';
+    -- A key missing or swapped would put the object id here, so only a key's shape is echoed.
+    IF person IS NULL AND person_key ~ '^[a-z]+(\.[a-z]+)*$' THEN
+      RAISE EXCEPTION 'auro.seed_microsoft_people names %, which is no seeded person', person_key;
+    ELSIF person IS NULL THEN
+      RAISE EXCEPTION 'auro.seed_microsoft_people pair % has no seeded person key before its =', n;
+    END IF;
+    IF object_id = '' THEN
+      RAISE EXCEPTION 'auro.seed_microsoft_people gives % no object id', person_key;
+    END IF;
+    -- Postgres's own error would print the key, the tenant and the object id.
+    BEGIN
+      INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at)
+      VALUES (gen_random_uuid(), person, 'https://login.microsoftonline.com/' || tenant || '/v2.0', object_id,
+              'oidc', 'seeded', now());
+    EXCEPTION WHEN unique_violation THEN
+      RAISE EXCEPTION 'auro.seed_microsoft_people gives % an object id that already has an identity', person_key;
+    END;
+  END LOOP;
+END
+$$;
 
 -- An agent is named by its token's client, the claim the deployment's
 -- AGENTGATEWAY_AGENT_CLAIM names: azp, for Keycloak and Entra (AURO-8). The intake
@@ -99,6 +151,24 @@ VALUES
   ('5eed0400-0000-4000-8000-000000000004', 'system', 'case-system', 'Case system', 'seeded', 'active', NULL, '{pii,internal}', 'CA', '{}',
    '{}', '5eed0100-0000-4000-8000-000000000002', now(), now());
 
+-- What Connect reads in Microsoft 365 (AURO-76): one system, and data sources in
+-- it, since D-002's loader refuses a data source that belongs to no system. The
+-- policy library holds internal files. The SharePoint and OneDrive catch-alls
+-- declare no class, so a file's own labels decide. Each has a residency and a
+-- coverage, empty since Northwind names no contractual requirements, because
+-- the Authorizer refuses a ruleset with a resource that lacks either (AURO-19).
+INSERT INTO registry.resource (id, type, key, display_name, source, status, data_classes, residency, coverage, system_id,
+                               owner_id, created_at, updated_at)
+VALUES
+  ('5eed0400-0000-4000-8000-000000000005', 'system', 'northwind-m365', 'Northwind Microsoft 365', 'seeded', 'active', '{}', 'CA', '{}', NULL,
+   '5eed0100-0000-4000-8000-000000000002', now(), now()),
+  ('5eed0400-0000-4000-8000-000000000006', 'data_source', 'policy-library', 'Policy library', 'seeded', 'active', '{internal}', 'CA', '{}',
+   '5eed0400-0000-4000-8000-000000000005', '5eed0100-0000-4000-8000-000000000002', now(), now()),
+  ('5eed0400-0000-4000-8000-000000000007', 'data_source', 'northwind-sharepoint', 'Northwind SharePoint', 'seeded', 'active', '{}', 'CA', '{}',
+   '5eed0400-0000-4000-8000-000000000005', '5eed0100-0000-4000-8000-000000000002', now(), now()),
+  ('5eed0400-0000-4000-8000-000000000008', 'data_source', 'northwind-onedrive', 'Northwind OneDrive', 'seeded', 'active', '{}', 'CA', '{}',
+   '5eed0400-0000-4000-8000-000000000005', '5eed0100-0000-4000-8000-000000000002', now(), now());
+
 INSERT INTO registry.model (resource_id, family, provider, kind, deployment_kind, region)
 VALUES
   ('5eed0400-0000-4000-8000-000000000001', 'gpt-4o', 'openai', 'frontier_api', 'api', 'us'),
@@ -117,6 +187,45 @@ VALUES
   ('5eed0600-0000-4000-8000-000000000001', 'microsoft', 'northwind-tenant', 'label-public', 'public'),
   ('5eed0600-0000-4000-8000-000000000002', 'microsoft', 'northwind-tenant', 'label-general', 'internal'),
   ('5eed0600-0000-4000-8000-000000000003', 'microsoft', 'northwind-tenant', 'label-applicant-confidential', 'pii');
+
+-- The demo tenant's own labels (AURO-76), from auro.seed_microsoft_tenant and
+-- auro.seed_microsoft_labels, a list of <label id>=<data class> pairs. Without
+-- both nothing is added. An unknown data class or a label mapped twice fails
+-- the seed, and the error names neither the tenant nor a label id.
+DO $$
+DECLARE
+  tenant text := nullif(current_setting('auro.seed_microsoft_tenant', true), '');
+  labels text := nullif(current_setting('auro.seed_microsoft_labels', true), '');
+  pair text;
+  data_class text;
+  n int := 0;
+BEGIN
+  IF tenant IS NULL OR labels IS NULL THEN
+    RETURN;
+  END IF;
+  FOREACH pair IN ARRAY string_to_array(labels, ',') LOOP
+    CONTINUE WHEN btrim(pair) = ''; -- a trailing or doubled comma
+    n := n + 1;
+    data_class := btrim(split_part(pair, '=', 2));
+    IF btrim(split_part(pair, '=', 1)) = '' THEN
+      RAISE EXCEPTION 'auro.seed_microsoft_labels pair % has no label id', n;
+    END IF;
+    BEGIN
+      INSERT INTO registry.label_mapping (id, vendor, account_ref, external_id, data_class)
+      VALUES (gen_random_uuid(), 'microsoft', tenant, btrim(split_part(pair, '=', 1)), data_class::vocab.data_class);
+    EXCEPTION
+      -- A swapped pair would put the label id here, so only a data class's shape is echoed.
+      WHEN invalid_text_representation THEN
+        IF data_class ~ '^[a-z_]+$' THEN
+          RAISE EXCEPTION 'auro.seed_microsoft_labels pair % gives the data class "%", which isn''t one', n, data_class;
+        END IF;
+        RAISE EXCEPTION 'auro.seed_microsoft_labels pair % has no data class after its =', n;
+      WHEN unique_violation THEN
+        RAISE EXCEPTION 'auro.seed_microsoft_labels maps one label id twice, or one the seed already maps';
+    END;
+  END LOOP;
+END
+$$;
 
 -- Three packs: the Privacy Act starter and Approved models, Auro's defaults, and
 -- Northwind's own access rules. Each condition is one Cedar policy, copied
@@ -268,14 +377,7 @@ VALUES
   ('5eed0900-0000-4000-8000-000000000001', '5eed0800-0000-4000-8000-000000000001', 'principal_type', 'agent'),
   ('5eed0900-0000-4000-8000-000000000002', '5eed0800-0000-4000-8000-000000000001', 'principal_type', 'vendor_agent');
 
--- One source per feed of the made-up tenant, switched off, so nothing tries to
--- sync a tenant that doesn't exist.
-INSERT INTO connect.source (id, vendor, kind, account_ref, enabled, created_at, updated_at)
-VALUES
-  ('5eed0a00-0000-4000-8000-000000000001', 'microsoft', 'interaction_export', 'northwind-tenant', false, now(), now()),
-  ('5eed0a00-0000-4000-8000-000000000002', 'microsoft', 'audit', 'northwind-tenant', false, now(), now()),
-  ('5eed0a00-0000-4000-8000-000000000003', 'microsoft', 'labels', 'northwind-tenant', false, now(), now()),
-  ('5eed0a00-0000-4000-8000-000000000004', 'microsoft', 'inventory', 'northwind-tenant', false, now(), now());
+-- No connect.source rows: Connect creates each source on its first run (AURO-76).
 
 -- The ruleset every seeded decision was made under.
 INSERT INTO registry.apply (id, ref, commit_sha, repo, applied_by_id, started_at, finished_at, status, summary)

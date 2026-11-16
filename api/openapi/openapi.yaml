@@ -10,6 +10,7 @@ tags:
   - name: Decisions
   - name: Approvals
   - name: Evidence
+  - name: Connect
 paths:
   /api/v1/approvals:
     get:
@@ -41,6 +42,166 @@ paths:
                 $ref: '#/components/schemas/Problem'
       tags:
         - Approvals
+  /api/v1/connect-runs:
+    post:
+      operationId: ConnectRuns_create
+      description: Opens a run. 409 `run-in-progress` while another run of the same source is running.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectRun'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Connect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectRunCreate'
+      security:
+        - BearerAuth: []
+  /api/v1/connect-runs/{id}/fail:
+    post:
+      operationId: ConnectRuns_fail
+      description: Closes a run as failed. The source's cursor stays where it was.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectRun'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Connect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectRunFail'
+      security:
+        - BearerAuth: []
+  /api/v1/connect-runs/{id}/interactions:
+    put:
+      operationId: ConnectRuns_putInteractions
+      description: Records interactions and has each one decided. Export and audit runs only, while running.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectInteractionBatchResult'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Connect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectInteractionBatch'
+      security:
+        - BearerAuth: []
+  /api/v1/connect-runs/{id}/labels:
+    put:
+      operationId: ConnectRuns_putLabels
+      description: Replaces the account's label catalogue. Labels runs only, while running.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectLabelResult'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Connect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectLabelBatch'
+      security:
+        - BearerAuth: []
+  /api/v1/connect-runs/{id}/succeed:
+    post:
+      operationId: ConnectRuns_succeed
+      description: Closes a run as succeeded and moves the source's cursor.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectRun'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Connect
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectRunSucceed'
+      security:
+        - BearerAuth: []
   /api/v1/decisions:
     get:
       operationId: Decisions_list
@@ -284,6 +445,274 @@ components:
           type: string
           description: Opaque. Pass it back as cursor for the next page.
       description: One page of a list. items is never null; nextCursor is absent on the last page.
+    ConnectActor:
+      type: object
+      required:
+        - type
+        - issuer
+        - subject
+      properties:
+        type:
+          $ref: '#/components/schemas/PrincipalType'
+        issuer:
+          type: string
+          minLength: 1
+          maxLength: 512
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 512
+      description: "A principal as the vendor names it: an issuer URI and the vendor's id (ADR-012)."
+    ConnectInteraction:
+      type: object
+      required:
+        - threadRef
+        - messageRef
+        - occurredAt
+        - agent
+        - items
+      properties:
+        threadRef:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The vendor's conversation id.
+        messageRef:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The vendor's id for the person's prompt.
+        occurredAt:
+          type: string
+          format: date-time
+        agent:
+          allOf:
+            - $ref: '#/components/schemas/ConnectActor'
+          description: The vendor agent that acted, such as Microsoft 365 Copilot.
+        person:
+          allOf:
+            - $ref: '#/components/schemas/ConnectActor'
+          description: The person it acted for.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectItem'
+          maxItems: 32
+        appClass:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,63}$
+          description: |-
+            The vendor's app the person used, such as `word` or `chat`, as Connect's own
+            fixed table names it. Never the vendor's raw value. Copied to the decision's
+            `refs.app_class`.
+    ConnectInteractionBatch:
+      type: object
+      required:
+        - interactions
+      properties:
+        interactions:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectInteraction'
+          minItems: 1
+          maxItems: 100
+    ConnectInteractionBatchResult:
+      type: object
+      required:
+        - results
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectInteractionResult'
+    ConnectInteractionResult:
+      type: object
+      required:
+        - threadRef
+        - messageRef
+        - interactionId
+        - status
+        - decisionId
+      properties:
+        threadRef:
+          type: string
+        messageRef:
+          type: string
+        interactionId:
+          $ref: '#/components/schemas/uuid'
+        status:
+          $ref: '#/components/schemas/ConnectInteractionStatus'
+        decisionId:
+          allOf:
+            - $ref: '#/components/schemas/uuid'
+          description: |-
+            The decision this batch wrote or found for the interaction. The nil UUID
+            means nothing has decided it yet: an export sent an audit's row whose
+            Decide failed or hasn't run. The audit's run decides it, or a later one if
+            its Decide failed.
+    ConnectInteractionStatus:
+      type: string
+      enum:
+        - provisional
+        - confirmed
+        - unmatched
+        - unverified
+      description: connect.interaction.status
+    ConnectItem:
+      type: object
+      required:
+        - ref
+      properties:
+        ref:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: A stable reference Connect derives, such as a keyed hash of the file's SharePoint id, or of its URL without one. Never a name.
+        resourceKey:
+          type: string
+          pattern: ^[a-z0-9][a-z0-9._-]{0,127}$
+          description: The resource it belongs to, when Connect's config maps it.
+        labelAtRead:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The label id the vendor's audit says it carried when it was read. A file carries at most one sensitivity label. Audit runs only.
+        labelAtCheck:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: 'The label id Connect saw when it looked the file up itself: every export item, and an audit item for a file the audit lists only in `Contexts`.'
+      description: Something the vendor's AI read.
+    ConnectLabel:
+      type: object
+      required:
+        - externalId
+      properties:
+        externalId:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The vendor's stable id. Never matched on the name.
+        name:
+          type: string
+          maxLength: 256
+        priority:
+          type: integer
+          format: int32
+        parentExternalId:
+          type: string
+          maxLength: 256
+    ConnectLabelBatch:
+      type: object
+      required:
+        - labels
+      properties:
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectLabel'
+          minItems: 1
+          maxItems: 1000
+      description: |-
+        The account's whole label catalogue. A known label missing from it is retired.
+        Never empty: an empty answer from the vendor is far likelier a fault than an
+        account with no labels, and would retire the whole catalogue.
+    ConnectLabelResult:
+      type: object
+      required:
+        - upserted
+        - retired
+      properties:
+        upserted:
+          type: integer
+          format: int32
+        retired:
+          type: integer
+          format: int32
+    ConnectRun:
+      type: object
+      required:
+        - id
+        - sourceId
+        - kind
+        - status
+        - startedAt
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        sourceId:
+          $ref: '#/components/schemas/uuid'
+        kind:
+          $ref: '#/components/schemas/ConnectSourceKind'
+        status:
+          $ref: '#/components/schemas/ConnectRunStatus'
+        cursor:
+          type: string
+          description: Where the source's last successful run got to. Absent on its first run. Opaque to the registry.
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+    ConnectRunCreate:
+      type: object
+      required:
+        - vendor
+        - kind
+        - accountRef
+      properties:
+        vendor:
+          type: string
+          pattern: ^[a-z][a-z0-9-]{0,63}$
+          description: The adapter key, such as `microsoft`.
+        kind:
+          $ref: '#/components/schemas/ConnectSourceKind'
+        accountRef:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The vendor account, such as a tenant id.
+      description: Opens a run. The source is created on first use, keyed by vendor, kind and account.
+    ConnectRunFail:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,63}$
+          description: A stable code, such as microsoft_throttled. Never a message from the vendor.
+        recordsRead:
+          type: integer
+          format: int32
+          minimum: 0
+    ConnectRunStatus:
+      type: string
+      enum:
+        - running
+        - succeeded
+        - failed
+    ConnectRunSucceed:
+      type: object
+      required:
+        - recordsRead
+      properties:
+        cursorAfter:
+          type: string
+          maxLength: 1024
+          description: Where the next run starts. Absent leaves the source's cursor as it was.
+        recordsRead:
+          type: integer
+          format: int32
+          minimum: 0
+    ConnectSourceKind:
+      type: string
+      enum:
+        - labels
+        - interaction_export
+        - audit
+      description: 'Which feed a run reads: connect.source.kind, without inventory.'
     DataClass:
       type: string
       enum:
@@ -651,3 +1080,7 @@ components:
       type: string
       format: uuid
       description: 'An Auro id: a UUIDv7 made in Go (docs/data-model.md).'
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: Bearer

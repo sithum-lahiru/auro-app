@@ -1,0 +1,38 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectRun.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "sourceId": {
+            "$ref": "uuid.json"
+        },
+        "kind": {
+            "$ref": "ConnectSourceKind.json"
+        },
+        "status": {
+            "$ref": "ConnectRunStatus.json"
+        },
+        "cursor": {
+            "type": "string",
+            "description": "Where the source's last successful run got to. Absent on its first run. Opaque to the registry."
+        },
+        "startedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "finishedAt": {
+            "type": "string",
+            "format": "date-time"
+        }
+    },
+    "required": [
+        "id",
+        "sourceId",
+        "kind",
+        "status",
+        "startedAt"
+    ]
+}

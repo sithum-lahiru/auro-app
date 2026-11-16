@@ -1,0 +1,20 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectRunFail.json",
+    "type": "object",
+    "properties": {
+        "code": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "description": "A stable code, such as microsoft_throttled. Never a message from the vendor."
+        },
+        "recordsRead": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+        }
+    },
+    "required": [
+        "code"
+    ]
+}

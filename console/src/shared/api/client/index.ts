@@ -9,6 +9,7 @@
  */
 import {
   useInfiniteQuery,
+  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
@@ -17,12 +18,15 @@ import type {
   DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
   InfiniteData,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
   UseInfiniteQueryOptions,
   UseInfiniteQueryResult,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -30,6 +34,14 @@ import type {
 import type {
   ApprovalSummaryPage,
   ApprovalsListParams,
+  ConnectInteractionBatch,
+  ConnectInteractionBatchResult,
+  ConnectLabelBatch,
+  ConnectLabelResult,
+  ConnectRun,
+  ConnectRunCreate,
+  ConnectRunFail,
+  ConnectRunSucceed,
   DecisionDetail,
   DecisionSummaryPage,
   DecisionsListParams,
@@ -276,6 +288,595 @@ export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList
 
 
 
+
+export type connectRunsCreateResponse201 = {
+  data: ConnectRun
+  status: 201
+}
+
+export type connectRunsCreateResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 201>
+}
+
+export type connectRunsCreateResponseSuccess = (connectRunsCreateResponse201) & {
+  headers: Headers;
+};
+export type connectRunsCreateResponseError = (connectRunsCreateResponseDefault) & {
+  headers: Headers;
+};
+
+export const getConnectRunsCreateUrl = () => {
+
+
+
+
+  return `/api/v1/connect-runs`
+}
+
+/**
+ * Opens a run. 409 `run-in-progress` while another run of the same source is running.
+ */
+export const connectRunsCreate = async (connectRunCreate: ConnectRunCreate, options?: RequestInit): Promise<connectRunsCreateResponseSuccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getConnectRunsCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(connectRunCreate)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: connectRunsCreateResponseError['data'], status?: number} = new globalThis.Error();
+    const data : connectRunsCreateResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: connectRunsCreateResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as connectRunsCreateResponseSuccess
+}
+
+
+
+
+
+export const getConnectRunsCreateMutationKey = () => ['connectRunsCreate'] as const;
+
+export const getConnectRunsCreateMutationOptions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsCreate>>, TError,ConnectRunsCreateMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof connectRunsCreate>>, TError,ConnectRunsCreateMutationVariables, TContext> => {
+
+const mutationKey = getConnectRunsCreateMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectRunsCreate>>, ConnectRunsCreateMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  connectRunsCreate(data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectRunsCreateMutationResult = NonNullable<Awaited<ReturnType<typeof connectRunsCreate>>>
+    export type ConnectRunsCreateMutationBody = ConnectRunCreate
+    export type ConnectRunsCreateMutationError = globalThis.Error & { info?: Problem; status?: number }
+    export type ConnectRunsCreateMutationVariables = {data: ConnectRunCreate}
+
+    /** Opens a run. 409 `run-in-progress` while another run of the same source is running. */
+export const useConnectRunsCreate = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsCreate>>, TError,ConnectRunsCreateMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectRunsCreate>>,
+        TError,
+        ConnectRunsCreateMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConnectRunsCreateMutationOptions(options), queryClient);
+    }
+
+export type connectRunsFailResponse200 = {
+  data: ConnectRun
+  status: 200
+}
+
+export type connectRunsFailResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type connectRunsFailResponseSuccess = (connectRunsFailResponse200) & {
+  headers: Headers;
+};
+export type connectRunsFailResponseError = (connectRunsFailResponseDefault) & {
+  headers: Headers;
+};
+
+export const getConnectRunsFailUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/connect-runs/${id}/fail`
+}
+
+/**
+ * Closes a run as failed. The source's cursor stays where it was.
+ */
+export const connectRunsFail = async (id: Uuid,
+    connectRunFail: ConnectRunFail, options?: RequestInit): Promise<connectRunsFailResponseSuccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getConnectRunsFailUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(connectRunFail)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: connectRunsFailResponseError['data'], status?: number} = new globalThis.Error();
+    const data : connectRunsFailResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: connectRunsFailResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as connectRunsFailResponseSuccess
+}
+
+
+
+
+
+export const getConnectRunsFailMutationKey = () => ['connectRunsFail'] as const;
+
+export const getConnectRunsFailMutationOptions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsFail>>, TError,ConnectRunsFailMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof connectRunsFail>>, TError,ConnectRunsFailMutationVariables, TContext> => {
+
+const mutationKey = getConnectRunsFailMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectRunsFail>>, ConnectRunsFailMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  connectRunsFail(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectRunsFailMutationResult = NonNullable<Awaited<ReturnType<typeof connectRunsFail>>>
+    export type ConnectRunsFailMutationBody = ConnectRunFail
+    export type ConnectRunsFailMutationError = globalThis.Error & { info?: Problem; status?: number }
+    export type ConnectRunsFailMutationVariables = {id: Uuid;data: ConnectRunFail}
+
+    /** Closes a run as failed. The source's cursor stays where it was. */
+export const useConnectRunsFail = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsFail>>, TError,ConnectRunsFailMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectRunsFail>>,
+        TError,
+        ConnectRunsFailMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConnectRunsFailMutationOptions(options), queryClient);
+    }
+
+export type connectRunsPutInteractionsResponse200 = {
+  data: ConnectInteractionBatchResult
+  status: 200
+}
+
+export type connectRunsPutInteractionsResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type connectRunsPutInteractionsResponseSuccess = (connectRunsPutInteractionsResponse200) & {
+  headers: Headers;
+};
+export type connectRunsPutInteractionsResponseError = (connectRunsPutInteractionsResponseDefault) & {
+  headers: Headers;
+};
+
+export const getConnectRunsPutInteractionsUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/connect-runs/${id}/interactions`
+}
+
+/**
+ * Records interactions and has each one decided. Export and audit runs only, while running.
+ */
+export const connectRunsPutInteractions = async (id: Uuid,
+    connectInteractionBatch: ConnectInteractionBatch, options?: RequestInit): Promise<connectRunsPutInteractionsResponseSuccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getConnectRunsPutInteractionsUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(connectInteractionBatch)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: connectRunsPutInteractionsResponseError['data'], status?: number} = new globalThis.Error();
+    const data : connectRunsPutInteractionsResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: connectRunsPutInteractionsResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as connectRunsPutInteractionsResponseSuccess
+}
+
+
+
+
+
+export const getConnectRunsPutInteractionsMutationKey = () => ['connectRunsPutInteractions'] as const;
+
+export const getConnectRunsPutInteractionsMutationOptions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsPutInteractions>>, TError,ConnectRunsPutInteractionsMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof connectRunsPutInteractions>>, TError,ConnectRunsPutInteractionsMutationVariables, TContext> => {
+
+const mutationKey = getConnectRunsPutInteractionsMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectRunsPutInteractions>>, ConnectRunsPutInteractionsMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  connectRunsPutInteractions(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectRunsPutInteractionsMutationResult = NonNullable<Awaited<ReturnType<typeof connectRunsPutInteractions>>>
+    export type ConnectRunsPutInteractionsMutationBody = ConnectInteractionBatch
+    export type ConnectRunsPutInteractionsMutationError = globalThis.Error & { info?: Problem; status?: number }
+    export type ConnectRunsPutInteractionsMutationVariables = {id: Uuid;data: ConnectInteractionBatch}
+
+    /** Records interactions and has each one decided. Export and audit runs only, while running. */
+export const useConnectRunsPutInteractions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsPutInteractions>>, TError,ConnectRunsPutInteractionsMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectRunsPutInteractions>>,
+        TError,
+        ConnectRunsPutInteractionsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConnectRunsPutInteractionsMutationOptions(options), queryClient);
+    }
+
+export type connectRunsPutLabelsResponse200 = {
+  data: ConnectLabelResult
+  status: 200
+}
+
+export type connectRunsPutLabelsResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type connectRunsPutLabelsResponseSuccess = (connectRunsPutLabelsResponse200) & {
+  headers: Headers;
+};
+export type connectRunsPutLabelsResponseError = (connectRunsPutLabelsResponseDefault) & {
+  headers: Headers;
+};
+
+export const getConnectRunsPutLabelsUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/connect-runs/${id}/labels`
+}
+
+/**
+ * Replaces the account's label catalogue. Labels runs only, while running.
+ */
+export const connectRunsPutLabels = async (id: Uuid,
+    connectLabelBatch: ConnectLabelBatch, options?: RequestInit): Promise<connectRunsPutLabelsResponseSuccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getConnectRunsPutLabelsUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(connectLabelBatch)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: connectRunsPutLabelsResponseError['data'], status?: number} = new globalThis.Error();
+    const data : connectRunsPutLabelsResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: connectRunsPutLabelsResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as connectRunsPutLabelsResponseSuccess
+}
+
+
+
+
+
+export const getConnectRunsPutLabelsMutationKey = () => ['connectRunsPutLabels'] as const;
+
+export const getConnectRunsPutLabelsMutationOptions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsPutLabels>>, TError,ConnectRunsPutLabelsMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof connectRunsPutLabels>>, TError,ConnectRunsPutLabelsMutationVariables, TContext> => {
+
+const mutationKey = getConnectRunsPutLabelsMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectRunsPutLabels>>, ConnectRunsPutLabelsMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  connectRunsPutLabels(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectRunsPutLabelsMutationResult = NonNullable<Awaited<ReturnType<typeof connectRunsPutLabels>>>
+    export type ConnectRunsPutLabelsMutationBody = ConnectLabelBatch
+    export type ConnectRunsPutLabelsMutationError = globalThis.Error & { info?: Problem; status?: number }
+    export type ConnectRunsPutLabelsMutationVariables = {id: Uuid;data: ConnectLabelBatch}
+
+    /** Replaces the account's label catalogue. Labels runs only, while running. */
+export const useConnectRunsPutLabels = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsPutLabels>>, TError,ConnectRunsPutLabelsMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectRunsPutLabels>>,
+        TError,
+        ConnectRunsPutLabelsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConnectRunsPutLabelsMutationOptions(options), queryClient);
+    }
+
+export type connectRunsSucceedResponse200 = {
+  data: ConnectRun
+  status: 200
+}
+
+export type connectRunsSucceedResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type connectRunsSucceedResponseSuccess = (connectRunsSucceedResponse200) & {
+  headers: Headers;
+};
+export type connectRunsSucceedResponseError = (connectRunsSucceedResponseDefault) & {
+  headers: Headers;
+};
+
+export const getConnectRunsSucceedUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/connect-runs/${id}/succeed`
+}
+
+/**
+ * Closes a run as succeeded and moves the source's cursor.
+ */
+export const connectRunsSucceed = async (id: Uuid,
+    connectRunSucceed: ConnectRunSucceed, options?: RequestInit): Promise<connectRunsSucceedResponseSuccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getConnectRunsSucceedUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(connectRunSucceed)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: connectRunsSucceedResponseError['data'], status?: number} = new globalThis.Error();
+    const data : connectRunsSucceedResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: connectRunsSucceedResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as connectRunsSucceedResponseSuccess
+}
+
+
+
+
+
+export const getConnectRunsSucceedMutationKey = () => ['connectRunsSucceed'] as const;
+
+export const getConnectRunsSucceedMutationOptions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsSucceed>>, TError,ConnectRunsSucceedMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof connectRunsSucceed>>, TError,ConnectRunsSucceedMutationVariables, TContext> => {
+
+const mutationKey = getConnectRunsSucceedMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof connectRunsSucceed>>, ConnectRunsSucceedMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  connectRunsSucceed(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConnectRunsSucceedMutationResult = NonNullable<Awaited<ReturnType<typeof connectRunsSucceed>>>
+    export type ConnectRunsSucceedMutationBody = ConnectRunSucceed
+    export type ConnectRunsSucceedMutationError = globalThis.Error & { info?: Problem; status?: number }
+    export type ConnectRunsSucceedMutationVariables = {id: Uuid;data: ConnectRunSucceed}
+
+    /** Closes a run as succeeded and moves the source's cursor. */
+export const useConnectRunsSucceed = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof connectRunsSucceed>>, TError,ConnectRunsSucceedMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof connectRunsSucceed>>,
+        TError,
+        ConnectRunsSucceedMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConnectRunsSucceedMutationOptions(options), queryClient);
+    }
 
 export type decisionsListResponse200 = {
   data: DecisionSummaryPage

@@ -33,8 +33,22 @@ The registry reads these only when serving, and stops at start-up, naming the va
 | `ADDR` | The address to listen on. The default is `127.0.0.1:8080`, and the image sets `:8080` |
 | `KEYCLOAK_PUBLIC_URL`, `KEYCLOAK_AURO_CLIENT_SECRET` | Named by the issuer file, for its URL and client secret |
 | `ENTRA_TENANT_ID`, `ENTRA_CONSOLE_CLIENT_ID`, `AURO_CONSOLE_IDENTITY_CLIENT_ID` | Named by `issuers.entra.yaml`: the tenant, the console app's client ID, and the client ID of the VM identity its federated credential trusts. None is secret, but each is a client's, so they live in the deployment, never in the repo |
+| `AURO_CONNECT_TOKEN_SHA256` | Optional. The SHA-256 of Connect's token, as 64 hex characters ([Connect](../../python/connect/README.md#read-the-demo-tenant-from-a-laptop) says how to make both). With it set, the registry needs its database at start-up, to make the `connect` principal. Unset, Connect's operations answer 401 |
+| `AURO_AUTHORIZER_ADDR` | Optional. The Authorizer's host and port, for deciding Connect's interactions. Unset, every interactions batch answers 503, while runs and labels still work |
+
+`make run-registry` doesn't pass the last two on from `.env`. They reach the registry from the shell, as in `AURO_CONNECT_TOKEN_SHA256=<hash> AURO_AUTHORIZER_ADDR=<host:port> make run-registry`.
 
 To sign in through the console's dev server instead, run `make run-registry AURO_PUBLIC_URL=http://127.0.0.1:5173`, or set it in `.env`, and open the [console](../../console/README.md) on 5173.
+
+### Cutting Connect off
+
+Retire Connect's principal, the `app` with key `connect`, in the Postgres terminal:
+
+```sql
+UPDATE registry.principal SET status = 'retired', retired_at = now(), updated_at = now() WHERE key = 'connect';
+```
+
+Connect's next call answers 401 `no-session` and writes nothing, with no restart. Then unset `AURO_CONNECT_TOKEN_SHA256` before the registry next restarts: with the hash set and the principal retired, it refuses to start. Auro never reactivates a retired principal.
 
 ## Sign in with Entra
 
@@ -72,6 +86,14 @@ On a laptop, use the make targets, which read `.env`:
 make db-migrate   # pending migrations only
 make db-reset     # recreate the database, bootstrap, logins, migrate, seed
 ```
+
+To link Northwind's people and labels to the demo tenant for Connect (AURO-76), set these in `.env` before `make db-reset`. They're optional: unset, the seed adds no Microsoft identity or label mapping. `scripts/db-reset.sh` passes them to the seed by name, so no value is printed.
+
+| Value | Holds |
+|---|---|
+| `AURO_SEED_MICROSOFT_TENANT` | The demo tenant's id |
+| `AURO_SEED_MICROSOFT_LABELS` | `<label id>=<data class>` pairs, separated by commas, with Personal Information's id `=pii` |
+| `AURO_SEED_MICROSOFT_PEOPLE` | `<person key>=<object id>` pairs, such as `maya.chen=<object id>` |
 
 ## Test
 

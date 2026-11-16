@@ -7,6 +7,7 @@ import "./http.tsp";
 import "./console.tsp";
 import "./models.tsp";
 import "./policy-cases.tsp";
+import "./connect.tsp";
 
 using Http;
 using JsonSchema;

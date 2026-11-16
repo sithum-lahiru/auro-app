@@ -153,7 +153,7 @@ func (c *conventionChecker) schema(where string, ref *openapi3.SchemaRef) {
 		case !camelCase.MatchString(name):
 			c.add(at, "is not camelCase")
 		}
-		if (name == "id" || strings.HasSuffix(name, "Id")) && prop.Ref != uuidRef {
+		if isAuroID(name) && !isUUID(prop) {
 			c.add(at, "is not the uuid scalar")
 		}
 		c.schema(at, prop)
@@ -163,6 +163,27 @@ func (c *conventionChecker) schema(where string, ref *openapi3.SchemaRef) {
 		c.schema(where, r)
 	}
 	c.schema(where+"{}", s.AdditionalProperties.Schema)
+}
+
+// isAuroID is a field that names an Auro id. A vendor's own id, externalId or
+// …ExternalId, is the vendor's string (docs/data-model.md's external_id).
+func isAuroID(name string) bool {
+	if name == "externalId" || strings.HasSuffix(name, "ExternalId") {
+		return false
+	}
+	return name == "id" || strings.HasSuffix(name, "Id")
+}
+
+// isUUID is the uuid scalar, directly or as the one entry of an allOf, which is
+// how TypeSpec emits a uuid field with a doc comment of its own. A wrapper that
+// sets its own type isn't the scalar.
+func isUUID(prop *openapi3.SchemaRef) bool {
+	if prop.Ref == uuidRef {
+		return true
+	}
+	v := prop.Value
+	return v != nil && len(v.AllOf) == 1 && v.AllOf[0].Ref == uuidRef &&
+		(v.Type == nil || len(*v.Type) == 0)
 }
 
 // isProblemResponse is a default response whose only body is the Problem, as
@@ -275,6 +296,17 @@ func TestTheConventionsCheck(t *testing.T) {
 			"Thing.id: is not the uuid scalar"},
 		{"an …Id that isn't the uuid scalar", "ownerId: {$ref: '#/components/schemas/uuid'}", "ownerId: {type: integer}",
 			"Thing.ownerId: is not the uuid scalar"},
+		{"a uuid with a doc comment of its own", "ownerId: {$ref: '#/components/schemas/uuid'}",
+			"ownerId: {allOf: [{$ref: '#/components/schemas/uuid'}], description: The owner.}",
+			""},
+		{"an allOf that isn't only the uuid scalar", "ownerId: {$ref: '#/components/schemas/uuid'}",
+			"ownerId: {allOf: [{$ref: '#/components/schemas/uuid'}, {maxLength: 36}]}",
+			"Thing.ownerId: is not the uuid scalar"},
+		{"an allOf that sets its own type", "ownerId: {$ref: '#/components/schemas/uuid'}",
+			"ownerId: {allOf: [{$ref: '#/components/schemas/uuid'}], type: integer}",
+			"Thing.ownerId: is not the uuid scalar"},
+		{"a vendor's own id", "key: {type: string}", "externalId: {type: string}, parentExternalId: {type: string}",
+			""},
 		{"a file shape no operation reaches", "    ThingPage:\n",
 			"    ModelList:\n      type: object\n      properties: {schema_version: {type: integer}, total: {type: integer}, model_id: {type: string}}\n    ThingPage:\n",
 			""},

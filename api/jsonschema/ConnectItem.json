@@ -1,0 +1,34 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectItem.json",
+    "type": "object",
+    "properties": {
+        "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "A stable reference Connect derives, such as a keyed hash of the file's SharePoint id, or of its URL without one. Never a name."
+        },
+        "resourceKey": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,127}$",
+            "description": "The resource it belongs to, when Connect's config maps it."
+        },
+        "labelAtRead": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The label id the vendor's audit says it carried when it was read. A file carries at most one sensitivity label. Audit runs only."
+        },
+        "labelAtCheck": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The label id Connect saw when it looked the file up itself: every export item, and an audit item for a file the audit lists only in `Contexts`."
+        }
+    },
+    "required": [
+        "ref"
+    ],
+    "description": "Something the vendor's AI read."
+}

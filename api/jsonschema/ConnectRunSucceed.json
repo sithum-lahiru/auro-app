@@ -1,0 +1,20 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectRunSucceed.json",
+    "type": "object",
+    "properties": {
+        "cursorAfter": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "Where the next run starts. Absent leaves the source's cursor as it was."
+        },
+        "recordsRead": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+        }
+    },
+    "required": [
+        "recordsRead"
+    ]
+}

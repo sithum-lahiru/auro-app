@@ -1,11 +1,16 @@
 package db_test
 
 import (
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Type-B-Digital/auro/internal/db"
 	"github.com/Type-B-Digital/auro/internal/db/dbtest"
@@ -101,6 +106,13 @@ func TestDB(t *testing.T) {
 	// meets tables that hold rows.
 	t.Run("the Northwind seed loads", func(t *testing.T) {
 		d.Seed(t)
+
+		// The Authorizer refuses a ruleset with a resource that has no residency
+		// or no coverage (AURO-19), so what Connect reads in Microsoft 365 has both.
+		wantCount(t, d, `
+			SELECT count(*) FROM registry.resource
+			WHERE key IN ('northwind-m365', 'policy-library', 'northwind-sharepoint', 'northwind-onedrive')
+			  AND residency IS NOT NULL AND coverage IS NOT NULL`, 4)
 
 		// The data-model delta's "the seed loads", which AURO-67's locked copy
 		// predates: northwind-access is Northwind's own.
@@ -222,4 +234,58 @@ func wantStrings(t *testing.T, d *dbtest.DB, sql string, want ...string) {
 	if !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q: %s", got, want, sql)
 	}
+}
+
+// seedWith seeds a new database with the auro.seed_microsoft_* settings, and
+// answers the seed's error.
+func seedWith(t *testing.T, settings map[string]string) error {
+	t.Helper()
+	d := dbtest.New(t)
+	seed, err := os.ReadFile(filepath.Join("..", "..", "demo", "northwind", "seed.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := pgx.Connect(t.Context(), d.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(t.Context()) }()
+	for k, v := range settings {
+		if _, err := conn.Exec(t.Context(), `SELECT set_config($1, $2, false)`, "auro.seed_microsoft_"+k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := conn.Exec(t.Context(), "SET ROLE auro_migrate"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = conn.PgConn().Exec(t.Context(), string(seed)).ReadAll()
+	if pgErr := (*pgconn.PgError)(nil); errors.As(err, &pgErr) && pgErr.Detail != "" {
+		return fmt.Errorf("%w; DETAIL: %s", err, pgErr.Detail) // so a test sees it
+	}
+	return err
+}
+
+// The seed's own messages replace Postgres's, whose DETAIL would print the
+// tenant, an object id or a label id.
+func TestTheSeedNamesNoMicrosoftID(t *testing.T) {
+	for _, c := range []struct {
+		name, people, labels, want string
+	}{
+		{"a people pair with its key swapped", "nw-oid-secret=maya.chen", "", "pair 1 has no seeded person key"},
+		{"an object id given twice", "maya.chen=nw-oid-secret,priya.nair=nw-oid-secret", "", "already has an identity"},
+		{"a labels pair swapped", "", "nw-label-a=internal,pii=nw-label-secret", "pair 2 has no data class"},
+		{"a label mapped twice", "", "nw-label-secret=pii,nw-label-secret=internal", "maps one label id twice"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			err := seedWith(t, map[string]string{"tenant": "nw-tenant-secret", "people": c.people, "labels": c.labels})
+			if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "secret") {
+				t.Errorf("the seed answered %v, want %q and no id", err, c.want)
+			}
+		})
+	}
+	t.Run("blank entries are skipped", func(t *testing.T) {
+		if err := seedWith(t, map[string]string{"tenant": "nw-tenant", "people": "maya.chen=nw-oid-1,,", "labels": ",nw-label-1=pii,"}); err != nil {
+			t.Errorf("the seed answered %v, want it to load", err)
+		}
+	})
 }

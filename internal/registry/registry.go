@@ -1,6 +1,6 @@
 // Package registry holds Auro's principals, their identities and their groups
-// (ADR-012, docs/data-model.md). Its functions join the caller's transaction, so
-// a sign-in is one transaction across this area and internal/auth.
+// (ADR-012, docs/data-model.md). Its sign-in functions join the caller's
+// transaction, so a sign-in is one transaction across this area and internal/auth.
 package registry
 
 import (
@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Type-B-Digital/auro/internal/identity"
 	"github.com/Type-B-Digital/auro/internal/policy"
@@ -18,6 +19,50 @@ import (
 
 // ErrRetired is what EnsurePrincipal returns for a retired principal.
 var ErrRetired = errors.New("registry: principal retired")
+
+// ErrConnectUnusable is what EnsureConnect returns when the connect principal
+// exists but isn't an active app.
+var ErrConnectUnusable = errors.New("registry: the connect principal isn't an active app")
+
+// EnsureConnect returns the id of Connect's principal, the app with key connect,
+// and creates it as seeded and active if it's missing. One that exists is never
+// changed, so a retired one stays retired: EnsureConnect returns
+// ErrConnectUnusable for it, and for a connect principal of any other type. It
+// joins no caller's transaction and needs none of its own: the insert does
+// nothing when the row exists, and the read that follows sees whichever row won.
+func EnsureConnect(ctx context.Context, pool *pgxpool.Pool) (uuid.UUID, error) {
+	q := queries.New(pool)
+	id, err := uuid.NewV7()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := q.InsertConnect(ctx, id); err != nil {
+		return uuid.Nil, fmt.Errorf("registry: add the connect principal: %w", err)
+	}
+	p, err := q.GetConnect(ctx)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("registry: read the connect principal: %w", err)
+	}
+	if p.Type != queries.VocabPrincipalTypeApp || p.Status != "active" {
+		return uuid.Nil, fmt.Errorf("%w: its type is %s and its status %s, and Auro never changes either", ErrConnectUnusable, p.Type, p.Status)
+	}
+	return p.ID, nil
+}
+
+// ConnectActive returns ErrConnectUnusable unless id is still Connect's principal,
+// an active app. It joins the caller's transaction, so a Connect operation reads
+// it first and writes nothing once someone has retired the principal. The nil
+// UUID, when no token is configured, is never active.
+func ConnectActive(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	ok, err := queries.New(tx).ConnectIsActive(ctx, id)
+	if err != nil {
+		return fmt.Errorf("registry: read the connect principal: %w", err)
+	}
+	if !ok {
+		return ErrConnectUnusable
+	}
+	return nil
+}
 
 // EnsurePrincipal resolves claims to one principal by issuer and subject, never by
 // email. A subject seen for the first time becomes an observed person with one
@@ -144,4 +189,18 @@ func ReplaceObservedGroups(ctx context.Context, tx pgx.Tx, principalID uuid.UUID
 		return fmt.Errorf("registry: add the observed groups: %w", err)
 	}
 	return nil
+}
+
+// ResourceIDs maps each key that names a resource to its id, joining the
+// caller's transaction. A key that names none is left out.
+func ResourceIDs(ctx context.Context, tx pgx.Tx, keys []string) (map[string]uuid.UUID, error) {
+	rows, err := queries.New(tx).ResourceIDsByKey(ctx, keys)
+	if err != nil {
+		return nil, fmt.Errorf("registry: look up the resources: %w", err)
+	}
+	ids := make(map[string]uuid.UUID, len(rows))
+	for _, r := range rows {
+		ids[r.Key] = r.ID
+	}
+	return ids, nil
 }

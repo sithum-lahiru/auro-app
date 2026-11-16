@@ -81,10 +81,13 @@ Do these in order, because later steps depend on earlier ones.
 7. **Domains.** Check DNS for both domains, then assign `https://auro-dae.typeb-lab.online:8080` to `registry` and `https://auro-dae-auth.typeb-lab.online:8080` to `keycloak`. Coolify generates the routes and the TLS certificates. The auth domain must be right before the first deploy, because it becomes the issuer.
 8. **The deploy values in GitHub.** On the `dae` environment, add the secret `COOLIFY_API_TOKEN` and the variables `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL` and `ISSUER_URL`. The webhook URL is `https://<coolify-host>/api/v1/deploy?uuid=<resource-uuid>&force=true`, and `ISSUER_URL` is the whole issuer, `https://auro-dae-auth.typeb-lab.online/realms/auro`.
 9. **First deploy.** Run the workflow from `develop` with `deploy` ticked. `migrate` runs first and then shows as exited, which is expected.
-10. **The Northwind seed.** Once, after the first deploy, load the fictional demo data in the Postgres terminal. Open `psql -U postgres -d auro`, run these, paste `demo/northwind/seed.sql`, then `COMMIT;`. The issuer is `KEYCLOAK_PUBLIC_URL` plus `/realms/auro`, so seeded people match their sign-ins. A second run fails on the seed's fixed ids and changes nothing.
+10. **The Northwind seed.** Once, after the first deploy, load the fictional demo data in the Postgres terminal. Open `psql -U postgres -d auro`, run these, paste `demo/northwind/seed.sql`, then `COMMIT;`. The issuer is `KEYCLOAK_PUBLIC_URL` plus `/realms/auro`, so seeded people match their sign-ins. A second run fails on the seed's fixed ids and changes nothing. The three `auro.seed_microsoft_*` values link Northwind's people and labels to the demo tenant, for Connect (AURO-76). Leave them out and the seed adds no Microsoft identity or label mapping. Type them in the terminal, never into a file in the repo.
 
     ```sql
     SET auro.seed_issuer = 'https://auro-dae-auth.typeb-lab.online/realms/auro';
+    SET auro.seed_microsoft_tenant = '<tenant id>';
+    SET auro.seed_microsoft_labels = '<label id>=pii,<label id>=internal';
+    SET auro.seed_microsoft_people = 'maya.chen=<object id>,jordan.blake=<object id>';
     SET ROLE auro_migrate;
     BEGIN;
     ```
@@ -274,6 +277,17 @@ agentgateway joins DAE from AURO-7 on, with no domain and placeholder provider k
        print(port, "open" if s.connect_ex(("<address>", port)) == 0 else "closed"); s.close()
    '
    ```
+
+## Connect on DAE
+
+Connect (AURO-76) is deployed but not configured. With `CONNECT_CONFIG` empty it serves `/healthz` and reads nothing, and it stays that way until its config file's mount is built (AURO-126). So all eight Connect values in `coolify.env.example` are empty, and a deploy works without them.
+
+To turn it on later:
+
+1. **The certificate.** Make DAE its own certificate, never the laptop's, and upload its public half to Connect's app ([Entra apps](../deploy/entra/README.md#auro-connect)). Its private key must be unencrypted, so pass `-noenc` to `openssl req`: Connect refuses an encrypted one. Put the PEM, with its private key, in `CONNECT_CERTIFICATE` as a locked, multiline secret variable (ADR-006). It's never a file on the host.
+2. **The other values.** Set the registry's two, with `AURO_AUTHORIZER_ADDR` as `authorizer:9090`. Then set `AURO_API_TOKEN`, `ENTRA_TENANT_ID`, `CONNECT_CLIENT_ID` and `CONNECT_REF_KEY`, as [Connect's README](../python/connect/README.md#read-the-demo-tenant-from-a-laptop) makes them.
+3. **The config file.** It holds the tenant's site URLs, so it isn't in the repo or the image. It names every secret as `${NAME}`, with `pem = "${CONNECT_CERTIFICATE}"` in place of `path`. **How the file reaches the container is still open.** A Coolify file mount needs a `content:` key that `docker compose config` refuses, and the locked deploy tests run that command on `coolify.yaml`. The choice is a Compose `configs` entry filled from a variable, which is tried on Coolify first. That trial comes after AURO-76's final PR.
+4. **`CONNECT_CONFIG`.** Set it to the file's path in the container, and redeploy.
 
 ## Adding ISSUER_URL to the running DAE
 

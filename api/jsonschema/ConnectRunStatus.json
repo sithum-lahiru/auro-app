@@ -1,0 +1,10 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectRunStatus.json",
+    "type": "string",
+    "enum": [
+        "running",
+        "succeeded",
+        "failed"
+    ]
+}

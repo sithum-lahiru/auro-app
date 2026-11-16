@@ -87,6 +87,49 @@ func TestNewHandlerStopsOnABadIssuerFile(t *testing.T) {
 	}
 }
 
+func TestTheConnectTokenHash(t *testing.T) {
+	const hash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+	if got, err := loadConfig(env(complete())); err != nil || got.connectToken != nil {
+		t.Errorf("unset: got %v, %v, want no token and no error", got.connectToken, err)
+	}
+	for _, value := range []string{hash, strings.ToUpper(hash)} {
+		vars := complete()
+		vars[connectTokenEnv] = value
+		got, err := loadConfig(env(vars))
+		if err != nil || got.connectToken == nil || got.connectToken[0] != 0x9f || got.connectToken[31] != 0x08 {
+			t.Errorf("%s: got %v, %v", value, got.connectToken, err)
+		}
+	}
+	for _, c := range []struct{ name, value string }{
+		{"63 hex characters", hash[:63]},
+		{"65 hex characters", hash + "a"},
+		{"a character that isn't hex", hash[:63] + "g"},
+		{"the token rather than its hash", "Kq3v9yNw2xT8rLpB5mHcZ1dFgJ7sUeA4oXiVbQ6tWkY"},
+		{"the hash of an empty string", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+	} {
+		vars := complete()
+		vars[connectTokenEnv] = c.value
+		_, err := loadConfig(env(vars))
+		if err == nil || !strings.Contains(err.Error(), connectTokenEnv) {
+			t.Errorf("%s: got %v, want an error naming %s", c.name, err, connectTokenEnv)
+		} else if strings.Contains(err.Error(), c.value) || strings.Contains(err.Error(), "'g'") {
+			t.Errorf("%s: the error holds the value: %v", c.name, err)
+		}
+	}
+}
+
+func TestTheAuthorizerAddress(t *testing.T) {
+	if d, err := decider(env(nil)); d != nil || err != nil {
+		t.Errorf("unset gave %v, %v, want no client and no error", d, err)
+	}
+	if d, err := decider(env(map[string]string{authorizerEnv: "authorizer:9090"})); d == nil || err != nil {
+		t.Errorf("set gave %v, %v, want a client, even with nothing listening", d, err)
+	}
+	if _, err := decider(env(map[string]string{authorizerEnv: "%zz"})); err == nil || !strings.Contains(err.Error(), authorizerEnv) {
+		t.Errorf("an address that doesn't parse gave %v, want an error naming %s", err, authorizerEnv)
+	}
+}
+
 func TestEvidenceDir(t *testing.T) {
 	file := t.TempDir() + "/pack.pdf"
 	if err := os.WriteFile(file, []byte("%PDF-1.4\n"), 0o600); err != nil {

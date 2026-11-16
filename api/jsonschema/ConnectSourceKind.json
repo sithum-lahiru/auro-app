@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectSourceKind.json",
+    "type": "string",
+    "enum": [
+        "labels",
+        "interaction_export",
+        "audit"
+    ],
+    "description": "Which feed a run reads: connect.source.kind, without inventory."
+}

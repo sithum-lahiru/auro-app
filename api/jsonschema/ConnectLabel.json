@@ -1,0 +1,29 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectLabel.json",
+    "type": "object",
+    "properties": {
+        "externalId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The vendor's stable id. Never matched on the name."
+        },
+        "name": {
+            "type": "string",
+            "maxLength": 256
+        },
+        "priority": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+        },
+        "parentExternalId": {
+            "type": "string",
+            "maxLength": 256
+        }
+    },
+    "required": [
+        "externalId"
+    ]
+}

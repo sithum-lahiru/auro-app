@@ -1,0 +1,30 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ConnectInteractionResult.json",
+    "type": "object",
+    "properties": {
+        "threadRef": {
+            "type": "string"
+        },
+        "messageRef": {
+            "type": "string"
+        },
+        "interactionId": {
+            "$ref": "uuid.json"
+        },
+        "status": {
+            "$ref": "ConnectInteractionStatus.json"
+        },
+        "decisionId": {
+            "$ref": "uuid.json",
+            "description": "The decision this batch wrote or found for the interaction. The nil UUID\nmeans nothing has decided it yet: an export sent an audit's row whose\nDecide failed or hasn't run. The audit's run decides it, or a later one if\nits Decide failed."
+        }
+    },
+    "required": [
+        "threadRef",
+        "messageRef",
+        "interactionId",
+        "status",
+        "decisionId"
+    ]
+}

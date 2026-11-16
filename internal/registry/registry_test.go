@@ -444,3 +444,89 @@ func TestReplaceObservedGroups(t *testing.T) {
 		}
 	})
 }
+
+func TestEnsureConnect(t *testing.T) {
+	t.Run("missing, then present", func(t *testing.T) {
+		d := dbtest.New(t)
+		d.Seed(t)
+		pool := d.PoolAs(t, "auro_registry")
+
+		first, err := registry.EnsureConnect(t.Context(), pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var kind, source, status string
+		var name *string
+		err = d.Pool.QueryRow(t.Context(), `
+			SELECT type::text, source::text, status, display_name FROM registry.principal
+			WHERE id = $1 AND key = 'connect'`, first).Scan(&kind, &source, &status, &name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kind != "app" || source != "seeded" || status != "active" || name == nil || *name != "Auro Connect" {
+			t.Errorf("the connect principal is %s %s %s %v", kind, source, status, name)
+		}
+
+		again, err := registry.EnsureConnect(t.Context(), pool)
+		if err != nil || again != first {
+			t.Errorf("the second start gave %v, %v, want %v", again, err, first)
+		}
+		if n := count(t, d, `SELECT count(*) FROM registry.principal WHERE key = 'connect'`); n != 1 {
+			t.Errorf("%d connect principals, want 1", n)
+		}
+	})
+
+	for _, c := range []struct{ name, kind, status string }{
+		{"retired", "app", "retired"},
+		{"not an app", "person", "active"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := dbtest.New(t)
+			id := uuid.Must(uuid.NewV7())
+			_, err := d.Pool.Exec(t.Context(), `
+				INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
+				VALUES ($1, $2, 'connect', 'Auro Connect', 'seeded', $3, now(), now())`, id, c.kind, c.status)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := registry.EnsureConnect(t.Context(), d.PoolAs(t, "auro_registry")); !errors.Is(err, registry.ErrConnectUnusable) {
+				t.Errorf("got %v, want ErrConnectUnusable", err)
+			}
+			var kind, status string
+			if err := d.Pool.QueryRow(t.Context(), `SELECT type::text, status FROM registry.principal WHERE id = $1`, id).Scan(&kind, &status); err != nil {
+				t.Fatal(err)
+			}
+			if kind != c.kind || status != c.status {
+				t.Errorf("the principal became %s %s, want it left %s %s", kind, status, c.kind, c.status)
+			}
+		})
+	}
+}
+
+func TestConnectActive(t *testing.T) {
+	d := dbtest.New(t)
+	d.Seed(t)
+	pool := d.PoolAs(t, "auro_registry")
+	connect, err := registry.EnsureConnect(t.Context(), pool)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(id uuid.UUID) error {
+		return pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error { return registry.ConnectActive(t.Context(), tx, id) })
+	}
+	if err := check(connect); err != nil {
+		t.Errorf("the active connect principal answered %v, want nil", err)
+	}
+	maya := uuid.MustParse("5eed0100-0000-4000-8000-000000000001") // seeded, active, but a person
+	for name, id := range map[string]uuid.UUID{"no token's nil UUID": uuid.Nil, "another principal": maya, "an unknown id": uuid.Must(uuid.NewV7())} {
+		if err := check(id); !errors.Is(err, registry.ErrConnectUnusable) {
+			t.Errorf("%s answered %v, want ErrConnectUnusable", name, err)
+		}
+	}
+	if _, err := d.Pool.Exec(t.Context(), `UPDATE registry.principal SET status = 'retired' WHERE id = $1`, connect); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(connect); !errors.Is(err, registry.ErrConnectUnusable) {
+		t.Errorf("the retired connect principal answered %v, want ErrConnectUnusable", err)
+	}
+}

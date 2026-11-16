@@ -41,6 +41,13 @@ sql:
         out: internal/auth/internal/queries
   - engine: postgresql
     schema: internal/db/migrations
+    queries: internal/connect/queries.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/connect/internal/queries
+  - engine: postgresql
+    schema: internal/db/migrations
     queries: internal/evidence/queries.sql
     gen:
       go:

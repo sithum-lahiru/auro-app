@@ -58,6 +58,27 @@ FROM registry.group_mapping m
 JOIN registry."group" g ON g.id = m.group_id AND g.status = 'active'
 WHERE m.issuer = @issuer AND m.claim_value = ANY(@claim_values::text[]);
 
+-- name: InsertConnect :exec
+-- Connect's app principal, made at start-up when its token is configured. One that
+-- already exists is left as it is, whatever its state.
+INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
+VALUES (@id, 'app', 'connect', 'Auro Connect', 'seeded', 'active', now(), now())
+ON CONFLICT (key) DO NOTHING;
+
+-- name: GetConnect :one
+SELECT id, type, status FROM registry.principal WHERE key = 'connect';
+
+-- name: ConnectIsActive :one
+-- Whether id is still Connect's principal, an active app.
+SELECT EXISTS (
+  SELECT 1 FROM registry.principal
+  WHERE id = @id AND key = 'connect' AND type = 'app' AND status = 'active'
+);
+
+-- name: ResourceIDsByKey :many
+-- The resources a set of keys names. An unknown key has no row.
+SELECT id, key::text AS key FROM registry.resource WHERE key = ANY(@keys::text[]);
+
 -- The Authorizer's ruleset (AURO-19). Each query reads one part of
 -- policy.Source, and Ruleset runs them all in one REPEATABLE READ transaction.
 -- "Registered" is declared or seeded, active, and keyed (AURO-89): observed rows

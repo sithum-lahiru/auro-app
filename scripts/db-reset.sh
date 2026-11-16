@@ -21,6 +21,11 @@ for name in AURO_MIGRATE_DATABASE_URL AURO_REGISTRY_LOGIN_PASSWORD AURO_AUTHORIZ
   export "$name=$(value "$name")"
   [ -n "${!name}" ] || { echo "$name is not set. Copy it from deploy/.env.example to .env" >&2; exit 1; }
 done
+# The demo tenant's values for the seed (AURO-76) are optional. Unset, each is
+# empty, and the seed adds no Microsoft identity or label mapping.
+for name in AURO_SEED_MICROSOFT_TENANT AURO_SEED_MICROSOFT_LABELS AURO_SEED_MICROSOFT_PEOPLE; do
+  export "$name=$(value "$name")"
+done
 db=$(value POSTGRES_DB)
 db=${db:-auro}
 user=$(value POSTGRES_USER)
@@ -31,6 +36,7 @@ user=${user:-postgres}
 psql() {
   "${compose[@]}" exec -T \
     -e AURO_REGISTRY_LOGIN_PASSWORD -e AURO_AUTHORIZER_LOGIN_PASSWORD \
+    -e AURO_SEED_MICROSOFT_TENANT -e AURO_SEED_MICROSOFT_LABELS -e AURO_SEED_MICROSOFT_PEOPLE \
     postgres psql --quiet -v ON_ERROR_STOP=1 -U "$user" "$@"
 }
 
@@ -58,9 +64,20 @@ SQL
 echo "==> migrate"
 go run ./cmd/registry -migrate
 
+# The tenant values reach the seed by name, through \getenv and :'name', so none
+# is on a command line or printed. A drop and recreate loses any ALTER DATABASE
+# SET, so they're session SETs here.
 echo "==> seed"
 {
-  echo "SET ROLE auro_migrate;"
+  cat <<'SQL'
+\getenv seed_tenant AURO_SEED_MICROSOFT_TENANT
+\getenv seed_labels AURO_SEED_MICROSOFT_LABELS
+\getenv seed_people AURO_SEED_MICROSOFT_PEOPLE
+SET auro.seed_microsoft_tenant = :'seed_tenant';
+SET auro.seed_microsoft_labels = :'seed_labels';
+SET auro.seed_microsoft_people = :'seed_people';
+SET ROLE auro_migrate;
+SQL
   cat demo/northwind/seed.sql
 } | psql -d "$db" --single-transaction
 
