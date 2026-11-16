@@ -49,6 +49,12 @@ services:
       ENTRA_CONSOLE_CLIENT_ID: ${ENTRA_CONSOLE_CLIENT_ID:?set to the Auro console app's client ID}
       AURO_CONSOLE_IDENTITY_CLIENT_ID: ${AURO_CONSOLE_IDENTITY_CLIENT_ID:?set to tofu's console_identity_client_id output}
       DATABASE_URL: ${DATABASE_URL:?set to the auro database URL for auro_registry_login in the Coolify Postgres}
+      # Evidence pack files (AURO-64), fixed here rather than a Coolify value, as on
+      # DAE. The registry only reads them. docs/DEPLOYMENT.md's UAT step 13 copies
+      # the sample pack in, and a reset keeps the volume.
+      AURO_EVIDENCE_DIR: /var/lib/auro/evidence
+    volumes:
+      - evidence-packs:/var/lib/auro/evidence:ro
     healthcheck:
       # The image has no shell, so the binary checks itself.
       test: ["CMD", "/registry", "-healthcheck"]
@@ -117,3 +123,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+volumes:
+  # Evidence pack files. V-003's evidence service will mount it read-write.
+  evidence-packs:

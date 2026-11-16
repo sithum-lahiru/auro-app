@@ -42,3 +42,5 @@
 
 - **Low.** UAT's first-time setup in `docs/DEPLOYMENT.md` gains step 13, which copies the sample evidence pack into UAT's `evidence-packs` volume once per VM, as AURO-64's DAE step 11 does (#300). No task lists it. Task 4.1 and the drift check cover the volume itself, but a new volume starts empty, so without the file the walkthrough's steps 15 and 16, the check after a reset and the Proof beat would fail on a 500. Whichever of #255 and #300 merges second adds `AURO_EVIDENCE_DIR` and the read-only mount to `coolify.uat.yaml`. Thahsan, in his review of #300, 16 Nov 2026.
 
+- **Low.** That didn't happen: #255 merged second, at 16:19 after #300 at 16:13, without the evidence lines, so `develop` failed the drift check until #310 added `AURO_EVIDENCE_DIR`, the read-only mount and the top-level `evidence-packs` volume to `coolify.uat.yaml`, copied from `coolify.yaml`. Added after the archive, on #310, as #162 did for AURO-86's. Thahsan's review of #310, 16 Nov 2026.
+
