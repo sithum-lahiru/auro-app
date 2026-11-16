@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "RuleRef.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "key": {
+            "type": "string"
+        },
+        "description": {
+            "type": "string"
+        }
+    },
+    "required": [
+        "id",
+        "key"
+    ],
+    "description": "The winning rule. description is the plain-language line from the policy repo."
+}

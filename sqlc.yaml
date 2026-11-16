@@ -41,6 +41,20 @@ sql:
         out: internal/auth/internal/queries
   - engine: postgresql
     schema: internal/db/migrations
+    queries: internal/evidence/queries.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/evidence/internal/queries
+  - engine: postgresql
+    schema: internal/db/migrations
+    queries: internal/approvals/queries.sql
+    gen:
+      go:
+        <<: *go
+        out: internal/approvals/internal/queries
+  - engine: postgresql
+    schema: internal/db/migrations
     queries: internal/decisionlog/queries.sql
     gen:
       go:

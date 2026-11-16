@@ -14,9 +14,9 @@ import (
 	"github.com/Type-B-Digital/auro/internal/api/generated"
 )
 
-// failing is a Server whose every operation fails, with an error that names
-// something a browser shouldn't see.
-type failing struct{}
+// failing is a Server whose GetMe fails, with an error that names something a
+// browser shouldn't see.
+type failing struct{ Server }
 
 func (failing) GetMe(context.Context, generated.GetMeRequestObject) (generated.GetMeResponseObject, error) {
 	return nil, errors.New(`relation "registry.northwind_internal" does not exist`)
@@ -32,7 +32,7 @@ func TestAFailureIsAProblemAndALogLine(t *testing.T) {
 	var logs bytes.Buffer
 	h := &routes{log: slog.New(slog.NewJSONHandler(&logs, nil))}
 	rec := httptest.NewRecorder()
-	h.apiHandler(failing{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/me", nil))
+	h.apiHandler(&failing{}).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/me", nil))
 
 	var p struct {
 		Type   string `json:"type"`

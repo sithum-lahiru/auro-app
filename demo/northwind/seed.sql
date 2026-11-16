@@ -9,7 +9,7 @@
 -- Ids are fixed so rows can point at each other. In 5eedTT00-..., TT is the table:
 -- 01 principal, 02 identity, 03 group, 04 resource, 05 model approval, 06 label
 -- mapping, 07 rule, 08 policy, 09 policy scope, 0a Connect source, 0b apply,
--- 0c approval, 0d interaction, 0e decision.
+-- 0c approval, 0d interaction, 0e decision, 0f evidence pack.
 
 -- People are the realm's three users. The agents are Northwind's intake agent and
 -- the two vendor agents the hook and Connect scenes meet.
@@ -367,3 +367,15 @@ VALUES
    '5eed0700-0000-4000-8000-000000000005', '5eed0800-0000-4000-8000-000000000001',
    '[{"rule_id": "5eed0700-0000-4000-8000-000000000005", "policy_id": "5eed0800-0000-4000-8000-000000000001", "effect": "require_approval"}]',
    '5eed0b00-0000-4000-8000-000000000001', '5eed0c00-0000-4000-8000-000000000001', NULL, NULL, '{}', '{}');
+
+-- Scene 5: the evidence pack to download (AURO-64). The file is a hand-made sample
+-- in demo/northwind/evidence, read through AURO_EVIDENCE_DIR, and sha256 is its
+-- hash. V-003's generator replaces it. On a database seeded before this row,
+-- docs/DEPLOYMENT.md inserts it on its own.
+INSERT INTO evidence.pack (id, pack_key, period_start, period_end, status, storage_key, sha256, created_at, finished_at)
+VALUES
+  ('5eed0f00-0000-4000-8000-000000000001', 'privacy-act-starter',
+   date_trunc('month', now() AT TIME ZONE 'UTC')::date,
+   (date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month' - interval '1 day')::date,
+   'ready', 'northwind/privacy-act-starter-sample.pdf',
+   decode('2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436', 'hex'), now(), now());

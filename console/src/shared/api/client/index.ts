@@ -8,23 +8,36 @@
  * OpenAPI spec version: 0.0.0
  */
 import {
+  useInfiniteQuery,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
+  DefinedUseInfiniteQueryResult,
   DefinedUseQueryResult,
+  InfiniteData,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseInfiniteQueryOptions,
+  UseInfiniteQueryResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
 
 import type {
+  ApprovalSummaryPage,
+  ApprovalsListParams,
+  DecisionDetail,
+  DecisionSummaryPage,
+  DecisionsListParams,
+  EvidencePackPage,
+  EvidencePacksListParams,
   Me,
-  Problem
+  Problem,
+  Uuid
 } from '../model';
 
 export type HTTPStatusCode1xx = 100 | 101 | 102 | 103;
@@ -51,6 +64,924 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export type approvalsListResponse200 = {
+  data: ApprovalSummaryPage
+  status: 200
+}
+
+export type approvalsListResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type approvalsListResponseSuccess = (approvalsListResponse200) & {
+  headers: Headers;
+};
+export type approvalsListResponseError = (approvalsListResponseDefault) & {
+  headers: Headers;
+};
+
+export const getApprovalsListUrl = (params?: ApprovalsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/approvals?${stringifiedParams}` : `/api/v1/approvals`
+}
+
+/**
+ * Newest first, by requestedAt then id. Approve and deny belong to T-004.
+ */
+export const approvalsList = async (params?: ApprovalsListParams, options?: RequestInit): Promise<approvalsListResponseSuccess> => {
+
+  const res = await fetch(getApprovalsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: approvalsListResponseError['data'], status?: number} = new globalThis.Error();
+    const data : approvalsListResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: approvalsListResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as approvalsListResponseSuccess
+}
+
+
+
+
+
+export const getApprovalsListInfiniteQueryKey = (params?: ApprovalsListParams,) => {
+    return [
+    'infinite', `/api/v1/approvals`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getApprovalsListQueryKey = (params?: ApprovalsListParams,) => {
+    return [
+    `/api/v1/approvals`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getApprovalsListInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApprovalsListInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof approvalsList>>, QueryKey, ApprovalsListParams['cursor']> = ({ signal, pageParam }) => approvalsList({...params, 'cursor': pageParam ?? params?.['cursor']}, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApprovalsListInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof approvalsList>>>
+export type ApprovalsListInfiniteQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  ApprovalsListParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof approvalsList>>,
+          TError,
+          Awaited<ReturnType<typeof approvalsList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof approvalsList>>,
+          TError,
+          Awaited<ReturnType<typeof approvalsList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApprovalsListInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getApprovalsListQueryOptions = <TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getApprovalsListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof approvalsList>>> = ({ signal }) => approvalsList(params, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ApprovalsListQueryResult = NonNullable<Awaited<ReturnType<typeof approvalsList>>>
+export type ApprovalsListQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  ApprovalsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof approvalsList>>,
+          TError,
+          Awaited<ReturnType<typeof approvalsList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof approvalsList>>,
+          TError,
+          Awaited<ReturnType<typeof approvalsList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getApprovalsListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type decisionsListResponse200 = {
+  data: DecisionSummaryPage
+  status: 200
+}
+
+export type decisionsListResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type decisionsListResponseSuccess = (decisionsListResponse200) & {
+  headers: Headers;
+};
+export type decisionsListResponseError = (decisionsListResponseDefault) & {
+  headers: Headers;
+};
+
+export const getDecisionsListUrl = (params?: DecisionsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/decisions?${stringifiedParams}` : `/api/v1/decisions`
+}
+
+/**
+ * Newest first, by at then id. Only the latest row of each correction chain.
+ * from defaults to 30 days before now, and to to now.
+ */
+export const decisionsList = async (params?: DecisionsListParams, options?: RequestInit): Promise<decisionsListResponseSuccess> => {
+
+  const res = await fetch(getDecisionsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: decisionsListResponseError['data'], status?: number} = new globalThis.Error();
+    const data : decisionsListResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: decisionsListResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as decisionsListResponseSuccess
+}
+
+
+
+
+
+export const getDecisionsListInfiniteQueryKey = (params?: DecisionsListParams,) => {
+    return [
+    'infinite', `/api/v1/decisions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getDecisionsListQueryKey = (params?: DecisionsListParams,) => {
+    return [
+    `/api/v1/decisions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDecisionsListInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof decisionsList>>, DecisionsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: DecisionsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData, QueryKey, DecisionsListParams['cursor']>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDecisionsListInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof decisionsList>>, QueryKey, DecisionsListParams['cursor']> = ({ signal, pageParam }) => decisionsList({...params, 'cursor': pageParam ?? params?.['cursor']}, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData, QueryKey, DecisionsListParams['cursor']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DecisionsListInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof decisionsList>>>
+export type DecisionsListInfiniteQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/**
+ * Newest first, by at then id. Only the latest row of each correction chain.
+ * from defaults to 30 days before now, and to to now.
+ */
+export function useDecisionsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof decisionsList>>, DecisionsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  DecisionsListParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData, QueryKey, DecisionsListParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof decisionsList>>,
+          TError,
+          Awaited<ReturnType<typeof decisionsList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first, by at then id. Only the latest row of each correction chain.
+ * from defaults to 30 days before now, and to to now.
+ */
+export function useDecisionsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof decisionsList>>, DecisionsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: DecisionsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData, QueryKey, DecisionsListParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof decisionsList>>,
+          TError,
+          Awaited<ReturnType<typeof decisionsList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first, by at then id. Only the latest row of each correction chain.
+ * from defaults to 30 days before now, and to to now.
+ */
+export function useDecisionsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof decisionsList>>, DecisionsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: DecisionsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData, QueryKey, DecisionsListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first, by at then id. Only the latest row of each correction chain.
+ * from defaults to 30 days before now, and to to now.
+ */
+export function useDecisionsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof decisionsList>>, DecisionsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: DecisionsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData, QueryKey, DecisionsListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDecisionsListInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getDecisionsListQueryOptions = <TData = Awaited<ReturnType<typeof decisionsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: DecisionsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDecisionsListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof decisionsList>>> = ({ signal }) => decisionsList(params, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DecisionsListQueryResult = NonNullable<Awaited<ReturnType<typeof decisionsList>>>
+export type DecisionsListQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/**
+ * Newest first, by at then id. Only the latest row of each correction chain.
+ * from defaults to 30 days before now, and to to now.
+ */
+export function useDecisionsList<TData = Awaited<ReturnType<typeof decisionsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  DecisionsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof decisionsList>>,
+          TError,
+          Awaited<ReturnType<typeof decisionsList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first, by at then id. Only the latest row of each correction chain.
+ * from defaults to 30 days before now, and to to now.
+ */
+export function useDecisionsList<TData = Awaited<ReturnType<typeof decisionsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: DecisionsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof decisionsList>>,
+          TError,
+          Awaited<ReturnType<typeof decisionsList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first, by at then id. Only the latest row of each correction chain.
+ * from defaults to 30 days before now, and to to now.
+ */
+export function useDecisionsList<TData = Awaited<ReturnType<typeof decisionsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: DecisionsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Newest first, by at then id. Only the latest row of each correction chain.
+ * from defaults to 30 days before now, and to to now.
+ */
+export function useDecisionsList<TData = Awaited<ReturnType<typeof decisionsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: DecisionsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDecisionsListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type decisionsGetResponse200 = {
+  data: DecisionDetail
+  status: 200
+}
+
+export type decisionsGetResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type decisionsGetResponseSuccess = (decisionsGetResponse200) & {
+  headers: Headers;
+};
+export type decisionsGetResponseError = (decisionsGetResponseDefault) & {
+  headers: Headers;
+};
+
+export const getDecisionsGetUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/decisions/${id}`
+}
+
+export const decisionsGet = async (id: Uuid, options?: RequestInit): Promise<decisionsGetResponseSuccess> => {
+
+  const res = await fetch(getDecisionsGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: decisionsGetResponseError['data'], status?: number} = new globalThis.Error();
+    const data : decisionsGetResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: decisionsGetResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as decisionsGetResponseSuccess
+}
+
+
+
+
+
+export const getDecisionsGetQueryKey = (id: Uuid,) => {
+    return [
+    `/api/v1/decisions/${id}`
+    ] as const;
+    }
+
+
+export const getDecisionsGetQueryOptions = <TData = Awaited<ReturnType<typeof decisionsGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(id: Uuid, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsGet>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDecisionsGetQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof decisionsGet>>> = ({ signal }) => decisionsGet(id, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof decisionsGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type DecisionsGetQueryResult = NonNullable<Awaited<ReturnType<typeof decisionsGet>>>
+export type DecisionsGetQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+export function useDecisionsGet<TData = Awaited<ReturnType<typeof decisionsGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ id: Uuid, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof decisionsGet>>,
+          TError,
+          Awaited<ReturnType<typeof decisionsGet>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDecisionsGet<TData = Awaited<ReturnType<typeof decisionsGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ id: Uuid, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof decisionsGet>>,
+          TError,
+          Awaited<ReturnType<typeof decisionsGet>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDecisionsGet<TData = Awaited<ReturnType<typeof decisionsGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ id: Uuid, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsGet>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useDecisionsGet<TData = Awaited<ReturnType<typeof decisionsGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ id: Uuid, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof decisionsGet>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getDecisionsGetQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type evidencePacksListResponse200 = {
+  data: EvidencePackPage
+  status: 200
+}
+
+export type evidencePacksListResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type evidencePacksListResponseSuccess = (evidencePacksListResponse200) & {
+  headers: Headers;
+};
+export type evidencePacksListResponseError = (evidencePacksListResponseDefault) & {
+  headers: Headers;
+};
+
+export const getEvidencePacksListUrl = (params?: EvidencePacksListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/evidence-packs?${stringifiedParams}` : `/api/v1/evidence-packs`
+}
+
+/**
+ * Newest first, by createdAt then id.
+ */
+export const evidencePacksList = async (params?: EvidencePacksListParams, options?: RequestInit): Promise<evidencePacksListResponseSuccess> => {
+
+  const res = await fetch(getEvidencePacksListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: evidencePacksListResponseError['data'], status?: number} = new globalThis.Error();
+    const data : evidencePacksListResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: evidencePacksListResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as evidencePacksListResponseSuccess
+}
+
+
+
+
+
+export const getEvidencePacksListInfiniteQueryKey = (params?: EvidencePacksListParams,) => {
+    return [
+    'infinite', `/api/v1/evidence-packs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getEvidencePacksListQueryKey = (params?: EvidencePacksListParams,) => {
+    return [
+    `/api/v1/evidence-packs`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getEvidencePacksListInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof evidencePacksList>>, EvidencePacksListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: EvidencePacksListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData, QueryKey, EvidencePacksListParams['cursor']>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEvidencePacksListInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof evidencePacksList>>, QueryKey, EvidencePacksListParams['cursor']> = ({ signal, pageParam }) => evidencePacksList({...params, 'cursor': pageParam ?? params?.['cursor']}, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData, QueryKey, EvidencePacksListParams['cursor']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EvidencePacksListInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof evidencePacksList>>>
+export type EvidencePacksListInfiniteQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** Newest first, by createdAt then id. */
+export function useEvidencePacksListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof evidencePacksList>>, EvidencePacksListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  EvidencePacksListParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData, QueryKey, EvidencePacksListParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof evidencePacksList>>,
+          TError,
+          Awaited<ReturnType<typeof evidencePacksList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by createdAt then id. */
+export function useEvidencePacksListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof evidencePacksList>>, EvidencePacksListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: EvidencePacksListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData, QueryKey, EvidencePacksListParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof evidencePacksList>>,
+          TError,
+          Awaited<ReturnType<typeof evidencePacksList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by createdAt then id. */
+export function useEvidencePacksListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof evidencePacksList>>, EvidencePacksListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: EvidencePacksListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData, QueryKey, EvidencePacksListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by createdAt then id. */
+export function useEvidencePacksListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof evidencePacksList>>, EvidencePacksListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: EvidencePacksListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData, QueryKey, EvidencePacksListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEvidencePacksListInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getEvidencePacksListQueryOptions = <TData = Awaited<ReturnType<typeof evidencePacksList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: EvidencePacksListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEvidencePacksListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof evidencePacksList>>> = ({ signal }) => evidencePacksList(params, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EvidencePacksListQueryResult = NonNullable<Awaited<ReturnType<typeof evidencePacksList>>>
+export type EvidencePacksListQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** Newest first, by createdAt then id. */
+export function useEvidencePacksList<TData = Awaited<ReturnType<typeof evidencePacksList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  EvidencePacksListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof evidencePacksList>>,
+          TError,
+          Awaited<ReturnType<typeof evidencePacksList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by createdAt then id. */
+export function useEvidencePacksList<TData = Awaited<ReturnType<typeof evidencePacksList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: EvidencePacksListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof evidencePacksList>>,
+          TError,
+          Awaited<ReturnType<typeof evidencePacksList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by createdAt then id. */
+export function useEvidencePacksList<TData = Awaited<ReturnType<typeof evidencePacksList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: EvidencePacksListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Newest first, by createdAt then id. */
+export function useEvidencePacksList<TData = Awaited<ReturnType<typeof evidencePacksList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: EvidencePacksListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEvidencePacksListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type evidencePacksDownloadResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type evidencePacksDownloadResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type evidencePacksDownloadResponseSuccess = (evidencePacksDownloadResponse200) & {
+  headers: Headers;
+};
+export type evidencePacksDownloadResponseError = (evidencePacksDownloadResponseDefault) & {
+  headers: Headers;
+};
+
+export const getEvidencePacksDownloadUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/evidence-packs/${id}/file`
+}
+
+/**
+ * A ready pack as an attachment, after checking its SHA-256. A pack that isn't ready answers 409 not-ready.
+ */
+export const evidencePacksDownload = async (id: Uuid, options?: RequestInit): Promise<evidencePacksDownloadResponseSuccess> => {
+
+  const res = await fetch(getEvidencePacksDownloadUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+  if (!res.ok) {
+    const errorBody = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+    const err: globalThis.Error & {info?: evidencePacksDownloadResponseError['data'], status?: number} = new globalThis.Error();
+    const data : evidencePacksDownloadResponseError['data'] = errorBody ? JSON.parse(errorBody) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const body = [204, 205, 304].includes(res.status) ? null : await res.blob();
+  const data: evidencePacksDownloadResponseSuccess['data'] = body as evidencePacksDownloadResponseSuccess['data']
+  return { data, status: res.status, headers: res.headers } as evidencePacksDownloadResponseSuccess
+}
+
+
+
+
+
+export const getEvidencePacksDownloadQueryKey = (id: Uuid,) => {
+    return [
+    `/api/v1/evidence-packs/${id}/file`
+    ] as const;
+    }
+
+
+export const getEvidencePacksDownloadQueryOptions = <TData = Awaited<ReturnType<typeof evidencePacksDownload>>, TError = globalThis.Error & { info?: Problem; status?: number }>(id: Uuid, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksDownload>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getEvidencePacksDownloadQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof evidencePacksDownload>>> = ({ signal }) => evidencePacksDownload(id, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof evidencePacksDownload>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type EvidencePacksDownloadQueryResult = NonNullable<Awaited<ReturnType<typeof evidencePacksDownload>>>
+export type EvidencePacksDownloadQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** A ready pack as an attachment, after checking its SHA-256. A pack that isn't ready answers 409 not-ready. */
+export function useEvidencePacksDownload<TData = Awaited<ReturnType<typeof evidencePacksDownload>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ id: Uuid, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksDownload>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof evidencePacksDownload>>,
+          TError,
+          Awaited<ReturnType<typeof evidencePacksDownload>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** A ready pack as an attachment, after checking its SHA-256. A pack that isn't ready answers 409 not-ready. */
+export function useEvidencePacksDownload<TData = Awaited<ReturnType<typeof evidencePacksDownload>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ id: Uuid, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksDownload>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof evidencePacksDownload>>,
+          TError,
+          Awaited<ReturnType<typeof evidencePacksDownload>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** A ready pack as an attachment, after checking its SHA-256. A pack that isn't ready answers 409 not-ready. */
+export function useEvidencePacksDownload<TData = Awaited<ReturnType<typeof evidencePacksDownload>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ id: Uuid, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksDownload>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** A ready pack as an attachment, after checking its SHA-256. A pack that isn't ready answers 409 not-ready. */
+export function useEvidencePacksDownload<TData = Awaited<ReturnType<typeof evidencePacksDownload>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ id: Uuid, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof evidencePacksDownload>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getEvidencePacksDownloadQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export type getMeResponse200 = {
   data: Me

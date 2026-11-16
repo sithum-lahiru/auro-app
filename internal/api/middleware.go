@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"time"
@@ -101,9 +102,11 @@ func (h *routes) redirectWithoutSession(next http.Handler) http.Handler {
 
 // requestInfo is what an API request's log line learns from the layers inside it.
 // apiRequest puts one in the context, and requireSession fills in the principal.
+// log is the handler's logger, for an operation that logs an event of its own.
 type requestInfo struct {
 	id          string
 	principalID uuid.UUID
+	log         *slog.Logger
 }
 
 type requestInfoKey struct{}
@@ -128,7 +131,7 @@ func requestIDFrom(ctx context.Context) string {
 // means one request Auro served.
 func (h *routes) apiRequest(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		info := &requestInfo{id: uuid.Must(uuid.NewV7()).String()}
+		info := &requestInfo{id: uuid.Must(uuid.NewV7()).String(), log: h.log}
 		w.Header().Set("X-Request-Id", info.id)
 		private(w.Header())
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}

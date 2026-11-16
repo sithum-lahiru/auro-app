@@ -1,0 +1,101 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "DecisionDetail.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "at": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "entryPoint": {
+            "$ref": "EntryPoint.json"
+        },
+        "kind": {
+            "$ref": "DecisionKind.json"
+        },
+        "actor": {
+            "$ref": "PrincipalRef.json"
+        },
+        "onBehalfOf": {
+            "$ref": "PrincipalRef.json"
+        },
+        "action": {
+            "$ref": "Action.json"
+        },
+        "resource": {
+            "$ref": "ResourceRef.json"
+        },
+        "dataClasses": {
+            "type": "array",
+            "items": {
+                "$ref": "DataClass.json"
+            }
+        },
+        "result": {
+            "$ref": "Result.json"
+        },
+        "reason": {
+            "type": "string"
+        },
+        "rule": {
+            "$ref": "RuleRef.json"
+        },
+        "policy": {
+            "$ref": "PolicyRef.json"
+        },
+        "approvalId": {
+            "$ref": "uuid.json"
+        },
+        "identification": {
+            "$ref": "Identification.json"
+        },
+        "routedTo": {
+            "$ref": "ResourceRef.json"
+        },
+        "applyId": {
+            "$ref": "uuid.json"
+        },
+        "latencyMs": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+        },
+        "failure": {
+            "type": "boolean"
+        },
+        "hash": {
+            "type": "string",
+            "description": "Lower-case hex. Absent until V-001 fills the chain."
+        },
+        "prevHash": {
+            "type": "string"
+        },
+        "approval": {
+            "$ref": "ApprovalSummary.json"
+        },
+        "history": {
+            "type": "array",
+            "items": {
+                "$ref": "DecisionSummary.json"
+            },
+            "description": "Earlier rows of the same chain, oldest first: a superseded observation, or the pending row an approval closed."
+        }
+    },
+    "required": [
+        "id",
+        "at",
+        "entryPoint",
+        "kind",
+        "actor",
+        "action",
+        "dataClasses",
+        "result",
+        "reason",
+        "identification",
+        "failure",
+        "history"
+    ]
+}

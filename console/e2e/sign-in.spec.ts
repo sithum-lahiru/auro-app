@@ -46,7 +46,7 @@ function endSession(cookie: string) {
 }
 
 test("a pasted link survives sign-in", async ({ page, baseURL }) => {
-  const pasted = "/decisions?status=denied&page=2";
+  const pasted = "/decisions?entryPoint=hook&result=deny";
   await page.goto(pasted);
   await signIn(page, "maya.chen");
 
@@ -77,7 +77,7 @@ test("a session ending mid-use", async ({ page, context, baseURL }) => {
   page.on("request", (r) => {
     if (new URL(r.url()).pathname === "/auth/login") logins++;
   });
-  const next = "/decisions?status=approved";
+  const next = "/decisions?result=allow";
   await page.goto(next);
 
   // Keycloak still has its own session, so it sends the browser straight back.

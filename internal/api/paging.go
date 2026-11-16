@@ -1,0 +1,42 @@
+package api
+
+import (
+	"net/http"
+
+	"github.com/Type-B-Digital/auro/internal/api/generated"
+	"github.com/Type-B-Digital/auro/internal/page"
+)
+
+// defaultLimit is PageParams' limit when a request sends none (http.tsp). validate
+// has already refused any limit outside 1 to 200.
+const defaultLimit = 50
+
+// badCursor answers a cursor page.Parse refused. The contract can't refuse one,
+// because a cursor is any string to it.
+var badCursor = problem(http.StatusBadRequest, typeInvalidRequest, "This cursor didn't come from Auro. Start again from the first page.")
+
+// pageArgs reads a list's cursor and limit. ok is false for a cursor Auro didn't
+// write.
+func pageArgs(cursor *generated.AuroHttpPageParamsCursor, limit *generated.AuroHttpPageParamsLimit) (after *page.Cursor, n int, ok bool) {
+	n = defaultLimit
+	if limit != nil {
+		n = int(*limit)
+	}
+	if cursor == nil {
+		return nil, n, true
+	}
+	c, err := page.Parse(*cursor)
+	if err != nil {
+		return nil, 0, false
+	}
+	return &c, n, true
+}
+
+// nextCursor is a page's nextCursor, absent on the last page.
+func nextCursor(c *page.Cursor) *string {
+	if c == nil {
+		return nil
+	}
+	s := c.String()
+	return &s
+}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"log/slog"
+	"os"
 	"strings"
 	"testing"
 )
@@ -83,5 +84,28 @@ func TestNewHandlerStopsOnABadIssuerFile(t *testing.T) {
 	vars["AURO_ISSUERS_FILE"] = t.TempDir() + "/missing.yaml"
 	if _, _, err := newHandler(env(vars), slog.Default()); err == nil || !strings.Contains(err.Error(), "AURO_ISSUERS_FILE") {
 		t.Fatalf("got %v, want an error naming AURO_ISSUERS_FILE", err)
+	}
+}
+
+func TestEvidenceDir(t *testing.T) {
+	file := t.TempDir() + "/pack.pdf"
+	if err := os.WriteFile(file, []byte("%PDF-1.4\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, value string
+		ok          bool
+	}{
+		{"unset", "", true},
+		{"a directory", t.TempDir(), true},
+		{"missing", t.TempDir() + "/missing", false},
+		{"a file", file, false},
+	} {
+		vars := complete()
+		vars["AURO_EVIDENCE_DIR"] = c.value
+		_, err := loadConfig(env(vars))
+		if c.ok != (err == nil) || (err != nil && !strings.Contains(err.Error(), "AURO_EVIDENCE_DIR")) {
+			t.Errorf("%s: got %v", c.name, err)
+		}
 	}
 }

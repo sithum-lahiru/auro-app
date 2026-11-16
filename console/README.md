@@ -1,6 +1,6 @@
 # Console
 
-A Vite React app, built to static files and embedded in the registry binary (ADR-015, ADR-016, ADR-017). It loads only for a signed-in person, in a frame with their name, roles and Sign out, around one page, "Nothing to show yet". The rules are in [CLAUDE.md](CLAUDE.md).
+A Vite React app, built to static files and embedded in the registry binary (ADR-015, ADR-016, ADR-017). It loads only for a signed-in person, in a frame with their name, roles, Sign out and links to the screens their roles can read. `/` sends an approver with no other role to Approvals, and everyone else to Decisions. The rules are in [CLAUDE.md](CLAUDE.md).
 
 ## Run
 

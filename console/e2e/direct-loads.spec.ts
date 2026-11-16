@@ -1,0 +1,256 @@
+import { expect, type Page, test } from "@playwright/test";
+import type {
+  ApprovalSummary,
+  DecisionDetail,
+  DecisionSummary,
+  EvidencePack,
+  Me,
+  PolicyRef,
+  PrincipalRef,
+  ResourceRef,
+  RuleRef,
+} from "../src/shared/api/model";
+
+// A link someone shares opens the same view (ADR-017), and a value the screen
+// doesn't understand leaves the URL. The dev server has no Go server behind it,
+// so the API is answered in the browser with fictional Northwind rows, and each
+// list request is recorded to check the filters it asked for.
+
+const decisionId = "6f1d2c3b-4a5e-4f60-8a71-b2c3d4e5f607";
+const approvalId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+const readyPackId = "9e8d7c6b-5a49-4382-9716-a5b4c3d2e1f0";
+const generatingPackId = "0f1e2d3c-4b5a-4968-8776-655443322110";
+
+const maya = {
+  id: "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f901",
+  type: "person",
+  displayName: "Maya Chen",
+} satisfies PrincipalRef;
+const helper = {
+  id: "3c4d5e6f-7081-4293-a4b5-c6d7e8f90a12",
+  type: "agent",
+  displayName: "Applicant helper",
+} satisfies PrincipalRef;
+const caseFiles = {
+  id: "4d5e6f70-8192-43a4-b5c6-d7e8f90a1b23",
+  type: "tool",
+  displayName: "send_case_file",
+} satisfies ResourceRef;
+const rule = {
+  id: "5e6f7081-92a3-44b5-c6d7-e8f90a1b2c34",
+  key: "case-files-stay-in-the-agency",
+  description: "Case files never leave the agency.",
+} satisfies RuleRef;
+const policy = {
+  id: "6f708192-a3b4-45c6-d7e8-f90a1b2c3d45",
+  key: "northwind-privacy",
+  name: "Northwind privacy",
+  version: "3",
+} satisfies PolicyRef;
+
+const blocked = {
+  id: decisionId,
+  at: "2026-11-12T10:15:00Z",
+  entryPoint: "hook",
+  kind: "decision",
+  actor: helper,
+  onBehalfOf: maya,
+  action: "call",
+  resource: caseFiles,
+  dataClasses: ["pii"],
+  result: "deny",
+  reason: "Case files stay inside Northwind Housing Agency.",
+  rule,
+  policy,
+} satisfies DecisionSummary;
+
+const pendingApproval = {
+  id: approvalId,
+  status: "pending",
+  requestedAt: "2026-11-12T10:20:00Z",
+  expiresAt: "2099-11-12T10:20:00Z",
+  actor: helper,
+  onBehalfOf: maya,
+  action: "write",
+  resource: {
+    id: "708192a3-b4c5-46d7-e8f9-0a1b2c3d4e56",
+    type: "tool",
+    displayName: "update_case",
+  },
+  rule: { id: "8192a3b4-c5d6-47e8-f90a-1b2c3d4e5f67", key: "case-updates-need-approval" },
+  policy,
+} satisfies ApprovalSummary;
+
+const packs = [
+  {
+    id: readyPackId,
+    packKey: "northwind/privacy-act-starter-sample",
+    periodStart: "2026-10-01",
+    periodEnd: "2026-10-31",
+    status: "ready",
+    createdAt: "2026-11-01T08:00:00Z",
+    finishedAt: "2026-11-01T08:02:00Z",
+    sha256: "0".repeat(64),
+  },
+  {
+    id: generatingPackId,
+    packKey: "northwind/privacy-act-november",
+    periodStart: "2026-11-01",
+    periodEnd: "2026-11-30",
+    status: "generating",
+    createdAt: "2026-11-16T08:00:00Z",
+  },
+] satisfies EvidencePack[];
+
+/** Answers /api/v1/me and the three lists, and returns each list's requested query. */
+async function stubApi(page: Page) {
+  const asked = {
+    decisions: [] as URLSearchParams[],
+    approvals: [] as URLSearchParams[],
+    packs: [] as URLSearchParams[],
+  };
+  await page.route("**/api/v1/me", (route) =>
+    route.fulfill({ json: { displayName: "Maya Chen", roles: ["admin"] } satisfies Me }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/v1/decisions",
+    (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      asked.decisions.push(query);
+      route.fulfill({ json: { items: [blocked] } });
+    },
+  );
+  await page.route(`**/api/v1/decisions/${decisionId}`, (route) =>
+    route.fulfill({
+      json: {
+        ...blocked,
+        identification: "asserted",
+        failure: false,
+        latencyMs: 4,
+        history: [],
+      } satisfies DecisionDetail,
+    }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/v1/approvals",
+    (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      asked.approvals.push(query);
+      const status = query.get("status") ?? "pending";
+      const approval =
+        status === "approved"
+          ? { ...pendingApproval, status, decidedAt: "2026-11-12T10:25:00Z", decidedBy: maya }
+          : pendingApproval;
+      route.fulfill({ json: { items: [approval] } });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/api/v1/evidence-packs",
+    (route) => {
+      asked.packs.push(new URL(route.request().url()).searchParams);
+      route.fulfill({ json: { items: packs } });
+    },
+  );
+  return asked;
+}
+
+/** Whether the URL has exactly these search params, in any order. */
+function sameParams(url: URL, want: Record<string, string>) {
+  const got = Object.fromEntries(url.searchParams);
+  return (
+    JSON.stringify(got, Object.keys(got).sort()) === JSON.stringify(want, Object.keys(want).sort())
+  );
+}
+
+test("a shared /decisions link opens with its filters and its decision", async ({ page }) => {
+  const asked = await stubApi(page);
+
+  await page.goto(`/decisions?entryPoint=hook&result=deny&decision=${decisionId}`);
+
+  const panel = page.getByRole("region", { name: "Decision" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(blocked.reason)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Source/ })).toContainText("Live hook");
+  await expect(page.getByRole("button", { name: /Result/ })).toContainText("Blocked or flagged");
+  await expect(
+    page.getByRole("grid", { name: "Decisions" }).getByText(blocked.reason),
+  ).toBeVisible();
+
+  const query = asked.decisions.at(-1);
+  expect(query?.get("entryPoint")).toBe("hook");
+  expect(query?.get("result")).toBe("deny");
+  await expect(page).toHaveURL(
+    (url) =>
+      url.pathname === "/decisions" &&
+      sameParams(url, { entryPoint: "hook", result: "deny", decision: decisionId }),
+  );
+});
+
+test("/approvals opens on the pending inbox, and ?status=approved on the approved list", async ({
+  page,
+}) => {
+  const asked = await stubApi(page);
+
+  await page.goto("/approvals");
+
+  const approvals = page.getByRole("grid", { name: "Approvals" });
+  await expect(approvals.getByText("Applicant helper")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Status/ })).toContainText("Pending");
+  expect(asked.approvals.at(-1)?.get("status") ?? "pending").toBe("pending");
+  await expect(page).toHaveURL("/approvals");
+
+  await page.goto("/approvals?status=approved");
+
+  await expect(page.getByRole("button", { name: /Status/ })).toContainText("Approved");
+  await expect(approvals.getByText("Applicant helper")).toBeVisible();
+  expect(asked.approvals.at(-1)?.get("status")).toBe("approved");
+  await expect(page).toHaveURL("/approvals?status=approved");
+});
+
+test("/evidence opens on the pack list, with a download only for a ready pack", async ({
+  page,
+}) => {
+  const asked = await stubApi(page);
+
+  await page.goto("/evidence");
+
+  await expect(page.getByRole("heading", { name: "Evidence", exact: true })).toBeVisible();
+  const table = page.getByRole("grid", { name: "Evidence packs" });
+  await expect(table.getByRole("row")).toHaveCount(3);
+  const downloads = table.getByRole("link", { name: "Download" });
+  await expect(downloads).toHaveCount(1);
+  await expect(downloads).toHaveAttribute("href", `/api/v1/evidence-packs/${readyPackId}/file`);
+  // Every request is for the first page, with no cursor or filter.
+  expect(new Set(asked.packs.map(String))).toEqual(new Set([""]));
+  await expect(page).toHaveURL("/evidence");
+});
+
+test("a bad value leaves the /decisions URL, and the screen shows the default", async ({
+  page,
+}) => {
+  const asked = await stubApi(page);
+
+  await page.goto("/decisions?entryPoint=fax&result=deny&decision=not-a-uuid");
+
+  await expect(
+    page.getByRole("grid", { name: "Decisions" }).getByText(blocked.reason),
+  ).toBeVisible();
+  await expect(page).toHaveURL((url) => sameParams(url, { result: "deny" }));
+  await expect(page.getByRole("button", { name: /Source/ })).toContainText("All");
+  await expect(page.getByRole("button", { name: /Result/ })).toContainText("Blocked or flagged");
+  await expect(page.getByRole("region", { name: "Decision" })).toHaveCount(0);
+  const query = asked.decisions.at(-1);
+  expect(query?.has("entryPoint")).toBe(false);
+  expect(query?.get("result")).toBe("deny");
+});
+
+test("a bad or default status leaves the /approvals URL", async ({ page }) => {
+  await stubApi(page);
+
+  for (const status of ["thursday", "pending"]) {
+    await page.goto(`/approvals?status=${status}`);
+
+    await expect(page.getByRole("button", { name: /Status/ })).toContainText("Pending");
+    await expect(page).toHaveURL("/approvals");
+  }
+});

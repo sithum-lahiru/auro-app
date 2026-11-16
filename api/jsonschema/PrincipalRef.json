@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PrincipalRef.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "type": {
+            "$ref": "PrincipalType.json"
+        },
+        "displayName": {
+            "type": "string"
+        }
+    },
+    "required": [
+        "id",
+        "type"
+    ],
+    "description": "A principal as the console names it. displayName is absent for an observed principal with no name."
+}

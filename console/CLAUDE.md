@@ -38,7 +38,7 @@ Ask: if I sent this URL to a colleague, should they see the same thing? If yes, 
 | Open dropdown, unsaved form text, toast | Local component or Container state |
 
 - There is no global client store.
-- Each route validates its search params. A bad value falls back to the default, and defaults stay out of the URL.
+- Each route validates its search params. A bad value falls back to the default, and defaults stay out of the URL. `validateSearch` alone leaves a bad value in the URL and in `useSearch`, so drop it in `beforeLoad` with a `replace` redirect, as `routes/decisions.tsx` does.
 - Changing a filter replaces the history entry, and opening a different item adds one.
 - Search text a user typed can go in the URL. Anything the app writes itself is an ID or a fixed value, never a name, record content or a token.
 - A link to something the viewer can't see shows the denied state with its plain reason.

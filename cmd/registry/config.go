@@ -7,13 +7,17 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Type-B-Digital/auro/internal/api"
+	"github.com/Type-B-Digital/auro/internal/approvals"
 	"github.com/Type-B-Digital/auro/internal/auth"
 	"github.com/Type-B-Digital/auro/internal/azurevm"
+	"github.com/Type-B-Digital/auro/internal/decisionlog"
+	"github.com/Type-B-Digital/auro/internal/evidence"
 	"github.com/Type-B-Digital/auro/internal/identity"
 )
 
@@ -23,6 +27,9 @@ type config struct {
 	publicURL   string
 	issuersFile string
 	databaseURL string
+	// evidenceDir is optional. Without it the evidence list still works, and a
+	// download answers 500 and logs evidence.file_failed.
+	evidenceDir string
 }
 
 // loadConfig reads the env, and names every missing value at once.
@@ -31,6 +38,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 		publicURL:   getenv("AURO_PUBLIC_URL"),
 		issuersFile: getenv("AURO_ISSUERS_FILE"),
 		databaseURL: getenv("DATABASE_URL"),
+		evidenceDir: getenv("AURO_EVIDENCE_DIR"),
 	}
 	var missing []string
 	for _, v := range []struct{ name, value string }{
@@ -50,6 +58,13 @@ func loadConfig(getenv func(string) string) (config, error) {
 		return config{}, fmt.Errorf("AURO_PUBLIC_URL %s: %w", c.publicURL, err)
 	}
 	c.publicURL = origin
+	if c.evidenceDir != "" {
+		if info, err := os.Stat(c.evidenceDir); err != nil {
+			return config{}, fmt.Errorf("AURO_EVIDENCE_DIR: %w", err)
+		} else if !info.IsDir() {
+			return config{}, fmt.Errorf("AURO_EVIDENCE_DIR %s: is not a directory", c.evidenceDir)
+		}
+	}
 	return c, nil
 }
 
@@ -110,7 +125,12 @@ func newHandler(getenv func(string) string, logger *slog.Logger) (http.Handler, 
 	if err != nil {
 		return nil, nil, fmt.Errorf("DATABASE_URL: %w", err)
 	}
+	packs, err := evidence.New(pool, c.evidenceDir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("AURO_EVIDENCE_DIR: %w", err)
+	}
 	svc := auth.New(auth.NewPostgres(pool), issuer, c.publicURL)
 	cfg := api.Config{PublicURL: c.publicURL, IssuerURL: issuer.URL(), Logger: logger}
-	return api.NewHandler(cfg, svc, &api.Server{}), pool, nil
+	srv := &api.Server{Decisions: decisionlog.NewReader(pool), Approvals: approvals.NewReader(pool), Evidence: packs}
+	return api.NewHandler(cfg, svc, srv), pool, nil
 }

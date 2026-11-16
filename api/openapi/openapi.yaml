@@ -6,8 +6,174 @@ info:
     The Auro API: the one way in for the console, the CLI and the Python
     services (ADR-014). Every operation is under /api/v1 and follows ADR-030.
     Operations and models arrive with their own tickets.
-tags: []
+tags:
+  - name: Decisions
+  - name: Approvals
+  - name: Evidence
 paths:
+  /api/v1/approvals:
+    get:
+      operationId: Approvals_list
+      description: Newest first, by requestedAt then id. Approve and deny belong to T-004.
+      parameters:
+        - $ref: '#/components/parameters/AuroHttp.PageParams.cursor'
+        - $ref: '#/components/parameters/AuroHttp.PageParams.limit'
+        - name: status
+          in: query
+          required: false
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/ApprovalStatus'
+            default: pending
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalSummaryPage'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Approvals
+  /api/v1/decisions:
+    get:
+      operationId: Decisions_list
+      description: |-
+        Newest first, by at then id. Only the latest row of each correction chain.
+        from defaults to 30 days before now, and to to now.
+      parameters:
+        - $ref: '#/components/parameters/AuroHttp.PageParams.cursor'
+        - $ref: '#/components/parameters/AuroHttp.PageParams.limit'
+        - name: entryPoint
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/EntryPoint'
+          explode: false
+        - name: result
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Result'
+          explode: false
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/DecisionKind'
+          explode: false
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          explode: false
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionSummaryPage'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Decisions
+  /api/v1/decisions/{id}:
+    get:
+      operationId: Decisions_get
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionDetail'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Decisions
+  /api/v1/evidence-packs:
+    get:
+      operationId: EvidencePacks_list
+      description: Newest first, by createdAt then id.
+      parameters:
+        - $ref: '#/components/parameters/AuroHttp.PageParams.cursor'
+        - $ref: '#/components/parameters/AuroHttp.PageParams.limit'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EvidencePackPage'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Evidence
+  /api/v1/evidence-packs/{id}/file:
+    get:
+      operationId: EvidencePacks_download
+      description: A ready pack as an attachment, after checking its SHA-256. A pack that isn't ready answers 409 not-ready.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          headers:
+            content-disposition:
+              required: true
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Evidence
   /api/v1/me:
     get:
       operationId: getMe
@@ -27,6 +193,26 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
 components:
+  parameters:
+    AuroHttp.PageParams.cursor:
+      name: cursor
+      in: query
+      required: false
+      description: The previous page's nextCursor. Absent for the first page.
+      schema:
+        type: string
+      explode: false
+    AuroHttp.PageParams.limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+        maximum: 200
+        default: 50
+      explode: false
   schemas:
     Action:
       type: string
@@ -37,6 +223,67 @@ components:
         - call
         - export
       description: vocab.action
+    ApprovalStatus:
+      type: string
+      enum:
+        - pending
+        - approved
+        - denied
+        - expired
+        - cancelled
+      description: approvals.approval.status
+    ApprovalSummary:
+      type: object
+      required:
+        - id
+        - status
+        - requestedAt
+        - expiresAt
+        - actor
+        - action
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        status:
+          $ref: '#/components/schemas/ApprovalStatus'
+        requestedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        decidedAt:
+          type: string
+          format: date-time
+        decidedBy:
+          $ref: '#/components/schemas/PrincipalRef'
+        actor:
+          $ref: '#/components/schemas/PrincipalRef'
+        onBehalfOf:
+          $ref: '#/components/schemas/PrincipalRef'
+        action:
+          $ref: '#/components/schemas/Action'
+        resource:
+          $ref: '#/components/schemas/ResourceRef'
+        rule:
+          $ref: '#/components/schemas/RuleRef'
+        policy:
+          $ref: '#/components/schemas/PolicyRef'
+        pendingDecisionId:
+          $ref: '#/components/schemas/uuid'
+    ApprovalSummaryPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApprovalSummary'
+        nextCursor:
+          type: string
+          description: Opaque. Pass it back as cursor for the next page.
+      description: One page of a list. items is never null; nextCursor is absent on the last page.
     DataClass:
       type: string
       enum:
@@ -46,6 +293,140 @@ components:
         - internal
         - public
       description: vocab.data_class
+    DecisionDetail:
+      type: object
+      required:
+        - id
+        - at
+        - entryPoint
+        - kind
+        - actor
+        - action
+        - dataClasses
+        - result
+        - reason
+        - identification
+        - failure
+        - history
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        at:
+          type: string
+          format: date-time
+        entryPoint:
+          $ref: '#/components/schemas/EntryPoint'
+        kind:
+          $ref: '#/components/schemas/DecisionKind'
+        actor:
+          $ref: '#/components/schemas/PrincipalRef'
+        onBehalfOf:
+          $ref: '#/components/schemas/PrincipalRef'
+        action:
+          $ref: '#/components/schemas/Action'
+        resource:
+          $ref: '#/components/schemas/ResourceRef'
+        dataClasses:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataClass'
+        result:
+          $ref: '#/components/schemas/Result'
+        reason:
+          type: string
+        rule:
+          $ref: '#/components/schemas/RuleRef'
+        policy:
+          $ref: '#/components/schemas/PolicyRef'
+        approvalId:
+          $ref: '#/components/schemas/uuid'
+        identification:
+          $ref: '#/components/schemas/Identification'
+        routedTo:
+          $ref: '#/components/schemas/ResourceRef'
+        applyId:
+          $ref: '#/components/schemas/uuid'
+        latencyMs:
+          type: integer
+          format: int32
+        failure:
+          type: boolean
+        hash:
+          type: string
+          description: Lower-case hex. Absent until V-001 fills the chain.
+        prevHash:
+          type: string
+        approval:
+          $ref: '#/components/schemas/ApprovalSummary'
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/DecisionSummary'
+          description: 'Earlier rows of the same chain, oldest first: a superseded observation, or the pending row an approval closed.'
+    DecisionKind:
+      type: string
+      enum:
+        - decision
+        - observation
+      description: decisions.decision.kind
+    DecisionSummary:
+      type: object
+      required:
+        - id
+        - at
+        - entryPoint
+        - kind
+        - actor
+        - action
+        - dataClasses
+        - result
+        - reason
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        at:
+          type: string
+          format: date-time
+        entryPoint:
+          $ref: '#/components/schemas/EntryPoint'
+        kind:
+          $ref: '#/components/schemas/DecisionKind'
+        actor:
+          $ref: '#/components/schemas/PrincipalRef'
+        onBehalfOf:
+          $ref: '#/components/schemas/PrincipalRef'
+        action:
+          $ref: '#/components/schemas/Action'
+        resource:
+          $ref: '#/components/schemas/ResourceRef'
+        dataClasses:
+          type: array
+          items:
+            $ref: '#/components/schemas/DataClass'
+        result:
+          $ref: '#/components/schemas/Result'
+        reason:
+          type: string
+        rule:
+          $ref: '#/components/schemas/RuleRef'
+        policy:
+          $ref: '#/components/schemas/PolicyRef'
+        approvalId:
+          $ref: '#/components/schemas/uuid'
+      description: One row of the decision log, as a list shows it. Metadata only (ADR-022).
+    DecisionSummaryPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/DecisionSummary'
+        nextCursor:
+          type: string
+          description: Opaque. Pass it back as cursor for the next page.
+      description: One page of a list. items is never null; nextCursor is absent on the last page.
     Effect:
       type: string
       enum:
@@ -62,6 +443,58 @@ components:
         - hook
         - connect
       description: vocab.entry_point
+    EvidencePack:
+      type: object
+      required:
+        - id
+        - packKey
+        - periodStart
+        - periodEnd
+        - status
+        - createdAt
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        packKey:
+          type: string
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        status:
+          $ref: '#/components/schemas/EvidencePackStatus'
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        sha256:
+          type: string
+          description: Lower-case hex, present when status is ready.
+    EvidencePackPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EvidencePack'
+        nextCursor:
+          type: string
+          description: Opaque. Pass it back as cursor for the next page.
+      description: One page of a list. items is never null; nextCursor is absent on the last page.
+    EvidencePackStatus:
+      type: string
+      enum:
+        - queued
+        - generating
+        - ready
+        - failed
+      description: evidence.pack.status
     Health:
       type: object
       required:
@@ -108,6 +541,33 @@ components:
         - observed
         - seeded
       description: vocab.object_source
+    PolicyRef:
+      type: object
+      required:
+        - id
+        - key
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+    PrincipalRef:
+      type: object
+      required:
+        - id
+        - type
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        type:
+          $ref: '#/components/schemas/PrincipalType'
+        displayName:
+          type: string
+      description: A principal as the console names it. displayName is absent for an observed principal with no name.
     PrincipalType:
       type: string
       enum:
@@ -140,6 +600,18 @@ components:
         operation, so no operation lists its own error codes. title is one plain
         sentence a person can read. Nothing in it comes from a request value, a
         prompt, a payload or personal information.
+    ResourceRef:
+      type: object
+      required:
+        - id
+        - type
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        type:
+          $ref: '#/components/schemas/ResourceType'
+        displayName:
+          type: string
     ResourceType:
       type: string
       enum:
@@ -162,6 +634,19 @@ components:
         - approver
         - auditor
       description: 'What a signed-in person may do in Auro. A closed set: anything else an issuer sends is dropped.'
+    RuleRef:
+      type: object
+      required:
+        - id
+        - key
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        description:
+          type: string
+      description: The winning rule. description is the plain-language line from the policy repo.
     uuid:
       type: string
       format: uuid

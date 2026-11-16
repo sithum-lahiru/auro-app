@@ -1,6 +1,6 @@
 // Package decisionlog writes the decision log: one row for each decision the
-// Authorizer makes, metadata only (ADR-021, ADR-022). Nothing else inserts into
-// decisions.decision.
+// Authorizer makes, metadata only (ADR-021, ADR-022), and reads it for the
+// console. Nothing else inserts into decisions.decision.
 package decisionlog
 
 import (

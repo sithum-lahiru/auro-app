@@ -4,6 +4,7 @@ import {
   type ErrorComponentProps,
   Outlet,
   useRouter,
+  useRouterState,
 } from "@tanstack/react-router";
 import { SessionFrame } from "../features/session";
 import { EmptyState } from "../shared/components/layout/EmptyState";
@@ -26,12 +27,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 // is a Page, the only layer that may use the router (ADR-017).
 function RootPage() {
   const router = useRouter();
+  const currentPath = useRouterState({ select: (state) => state.location.pathname });
   return (
     <RouterBridge
       navigate={(href) => router.navigate({ to: href })}
       useHref={(href) => router.buildLocation({ to: href }).href}
     >
-      <SessionFrame>
+      <SessionFrame currentPath={currentPath}>
         <Outlet />
       </SessionFrame>
     </RouterBridge>

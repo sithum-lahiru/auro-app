@@ -11,5 +11,8 @@ go.sum linguist-generated=true
 python/uv.lock linguist-generated=true
 yarn.lock linguist-generated=true
 
+# The seed and DEPLOYMENT.md hold these files' SHA-256, so no checkout may convert their line endings.
+demo/northwind/evidence/** binary
+
 # Vendored contracts are copied byte for byte, so Git never converts their line endings.
 third_party/** -text

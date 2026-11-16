@@ -17,7 +17,7 @@ fi
 # value is left to the registry, which names it and stops.
 environment=$(docker compose --env-file .env -f deploy/compose/compose.yaml config --environment)
 value() { printf '%s\n' "$environment" | sed -n "s/^$1=//p" | tail -n 1; }
-for name in AURO_PUBLIC_URL AURO_ISSUERS_FILE DATABASE_URL KEYCLOAK_PUBLIC_URL KEYCLOAK_AURO_CLIENT_SECRET; do
+for name in AURO_PUBLIC_URL AURO_ISSUERS_FILE DATABASE_URL KEYCLOAK_PUBLIC_URL KEYCLOAK_AURO_CLIENT_SECRET AURO_EVIDENCE_DIR; do
   export "$name=$(value "$name")"
 done
 

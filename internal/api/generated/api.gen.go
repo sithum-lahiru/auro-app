@@ -11,13 +11,17 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"path"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
@@ -48,6 +52,33 @@ func (e Action) Valid() bool {
 	}
 }
 
+// Defines values for ApprovalStatus.
+const (
+	ApprovalStatusApproved  ApprovalStatus = "approved"
+	ApprovalStatusCancelled ApprovalStatus = "cancelled"
+	ApprovalStatusDenied    ApprovalStatus = "denied"
+	ApprovalStatusExpired   ApprovalStatus = "expired"
+	ApprovalStatusPending   ApprovalStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ApprovalStatus enum.
+func (e ApprovalStatus) Valid() bool {
+	switch e {
+	case ApprovalStatusApproved:
+		return true
+	case ApprovalStatusCancelled:
+		return true
+	case ApprovalStatusDenied:
+		return true
+	case ApprovalStatusExpired:
+		return true
+	case ApprovalStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DataClass.
 const (
 	Internal DataClass = "internal"
@@ -69,6 +100,24 @@ func (e DataClass) Valid() bool {
 	case Pii:
 		return true
 	case Public:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DecisionKind.
+const (
+	Decision    DecisionKind = "decision"
+	Observation DecisionKind = "observation"
+)
+
+// Valid indicates whether the value is a known member of the DecisionKind enum.
+func (e DecisionKind) Valid() bool {
+	switch e {
+	case Decision:
+		return true
+	case Observation:
 		return true
 	default:
 		return false
@@ -117,6 +166,30 @@ func (e EntryPoint) Valid() bool {
 	case Gateway:
 		return true
 	case Hook:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EvidencePackStatus.
+const (
+	Failed     EvidencePackStatus = "failed"
+	Generating EvidencePackStatus = "generating"
+	Queued     EvidencePackStatus = "queued"
+	Ready      EvidencePackStatus = "ready"
+)
+
+// Valid indicates whether the value is a known member of the EvidencePackStatus enum.
+func (e EvidencePackStatus) Valid() bool {
+	switch e {
+	case Failed:
+		return true
+	case Generating:
+		return true
+	case Queued:
+		return true
+	case Ready:
 		return true
 	default:
 		return false
@@ -273,14 +346,184 @@ func (e Role) Valid() bool {
 // Action vocab.action
 type Action string
 
+// ApprovalStatus approvals.approval.status
+type ApprovalStatus string
+
+// ApprovalSummary defines model for ApprovalSummary.
+type ApprovalSummary struct {
+	// Action vocab.action
+	Action Action `json:"action"`
+
+	// Actor A principal as the console names it. displayName is absent for an observed principal with no name.
+	Actor     PrincipalRef `json:"actor"`
+	DecidedAt *time.Time   `json:"decidedAt,omitempty"`
+
+	// DecidedBy A principal as the console names it. displayName is absent for an observed principal with no name.
+	DecidedBy *PrincipalRef `json:"decidedBy,omitempty"`
+	ExpiresAt time.Time     `json:"expiresAt"`
+
+	// Id An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	Id Uuid `json:"id"`
+
+	// OnBehalfOf A principal as the console names it. displayName is absent for an observed principal with no name.
+	OnBehalfOf *PrincipalRef `json:"onBehalfOf,omitempty"`
+
+	// PendingDecisionId An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	PendingDecisionId *Uuid        `json:"pendingDecisionId,omitempty"`
+	Policy            *PolicyRef   `json:"policy,omitempty"`
+	RequestedAt       time.Time    `json:"requestedAt"`
+	Resource          *ResourceRef `json:"resource,omitempty"`
+
+	// Rule The winning rule. description is the plain-language line from the policy repo.
+	Rule *RuleRef `json:"rule,omitempty"`
+
+	// Status approvals.approval.status
+	Status ApprovalStatus `json:"status"`
+}
+
+// ApprovalSummaryPage One page of a list. items is never null; nextCursor is absent on the last page.
+type ApprovalSummaryPage struct {
+	Items []ApprovalSummary `json:"items"`
+
+	// NextCursor Opaque. Pass it back as cursor for the next page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
 // DataClass vocab.data_class
 type DataClass string
+
+// DecisionDetail defines model for DecisionDetail.
+type DecisionDetail struct {
+	// Action vocab.action
+	Action Action `json:"action"`
+
+	// Actor A principal as the console names it. displayName is absent for an observed principal with no name.
+	Actor PrincipalRef `json:"actor"`
+
+	// ApplyId An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	ApplyId  *Uuid            `json:"applyId,omitempty"`
+	Approval *ApprovalSummary `json:"approval,omitempty"`
+
+	// ApprovalId An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	ApprovalId  *Uuid       `json:"approvalId,omitempty"`
+	At          time.Time   `json:"at"`
+	DataClasses []DataClass `json:"dataClasses"`
+
+	// EntryPoint vocab.entry_point
+	EntryPoint EntryPoint `json:"entryPoint"`
+	Failure    bool       `json:"failure"`
+
+	// Hash Lower-case hex. Absent until V-001 fills the chain.
+	Hash *string `json:"hash,omitempty"`
+
+	// History Earlier rows of the same chain, oldest first: a superseded observation, or the pending row an approval closed.
+	History []DecisionSummary `json:"history"`
+
+	// Id An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	Id Uuid `json:"id"`
+
+	// Identification vocab.identification
+	Identification Identification `json:"identification"`
+
+	// Kind decisions.decision.kind
+	Kind      DecisionKind `json:"kind"`
+	LatencyMs *int32       `json:"latencyMs,omitempty"`
+
+	// OnBehalfOf A principal as the console names it. displayName is absent for an observed principal with no name.
+	OnBehalfOf *PrincipalRef `json:"onBehalfOf,omitempty"`
+	Policy     *PolicyRef    `json:"policy,omitempty"`
+	PrevHash   *string       `json:"prevHash,omitempty"`
+	Reason     string        `json:"reason"`
+	Resource   *ResourceRef  `json:"resource,omitempty"`
+
+	// Result vocab.result
+	Result   Result       `json:"result"`
+	RoutedTo *ResourceRef `json:"routedTo,omitempty"`
+
+	// Rule The winning rule. description is the plain-language line from the policy repo.
+	Rule *RuleRef `json:"rule,omitempty"`
+}
+
+// DecisionKind decisions.decision.kind
+type DecisionKind string
+
+// DecisionSummary One row of the decision log, as a list shows it. Metadata only (ADR-022).
+type DecisionSummary struct {
+	// Action vocab.action
+	Action Action `json:"action"`
+
+	// Actor A principal as the console names it. displayName is absent for an observed principal with no name.
+	Actor PrincipalRef `json:"actor"`
+
+	// ApprovalId An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	ApprovalId  *Uuid       `json:"approvalId,omitempty"`
+	At          time.Time   `json:"at"`
+	DataClasses []DataClass `json:"dataClasses"`
+
+	// EntryPoint vocab.entry_point
+	EntryPoint EntryPoint `json:"entryPoint"`
+
+	// Id An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	Id Uuid `json:"id"`
+
+	// Kind decisions.decision.kind
+	Kind DecisionKind `json:"kind"`
+
+	// OnBehalfOf A principal as the console names it. displayName is absent for an observed principal with no name.
+	OnBehalfOf *PrincipalRef `json:"onBehalfOf,omitempty"`
+	Policy     *PolicyRef    `json:"policy,omitempty"`
+	Reason     string        `json:"reason"`
+	Resource   *ResourceRef  `json:"resource,omitempty"`
+
+	// Result vocab.result
+	Result Result `json:"result"`
+
+	// Rule The winning rule. description is the plain-language line from the policy repo.
+	Rule *RuleRef `json:"rule,omitempty"`
+}
+
+// DecisionSummaryPage One page of a list. items is never null; nextCursor is absent on the last page.
+type DecisionSummaryPage struct {
+	Items []DecisionSummary `json:"items"`
+
+	// NextCursor Opaque. Pass it back as cursor for the next page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
 
 // Effect vocab.effect
 type Effect string
 
 // EntryPoint vocab.entry_point
 type EntryPoint string
+
+// EvidencePack defines model for EvidencePack.
+type EvidencePack struct {
+	CreatedAt  time.Time  `json:"createdAt"`
+	FinishedAt *time.Time `json:"finishedAt,omitempty"`
+
+	// Id An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	Id          Uuid               `json:"id"`
+	PackKey     string             `json:"packKey"`
+	PeriodEnd   openapi_types.Date `json:"periodEnd"`
+	PeriodStart openapi_types.Date `json:"periodStart"`
+
+	// Sha256 Lower-case hex, present when status is ready.
+	Sha256 *string `json:"sha256,omitempty"`
+
+	// Status evidence.pack.status
+	Status EvidencePackStatus `json:"status"`
+}
+
+// EvidencePackPage One page of a list. items is never null; nextCursor is absent on the last page.
+type EvidencePackPage struct {
+	Items []EvidencePack `json:"items"`
+
+	// NextCursor Opaque. Pass it back as cursor for the next page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// EvidencePackStatus evidence.pack.status
+type EvidencePackStatus string
 
 // Health What a service reports at its health endpoint. The operations arrive with
 // each service's own ticket; the model is here so every generator has one
@@ -306,6 +549,26 @@ type Me struct {
 // ObjectSource vocab.object_source
 type ObjectSource string
 
+// PolicyRef defines model for PolicyRef.
+type PolicyRef struct {
+	// Id An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	Id      Uuid    `json:"id"`
+	Key     string  `json:"key"`
+	Name    *string `json:"name,omitempty"`
+	Version *string `json:"version,omitempty"`
+}
+
+// PrincipalRef A principal as the console names it. displayName is absent for an observed principal with no name.
+type PrincipalRef struct {
+	DisplayName *string `json:"displayName,omitempty"`
+
+	// Id An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	Id Uuid `json:"id"`
+
+	// Type vocab.principal_type
+	Type PrincipalType `json:"type"`
+}
+
 // PrincipalType vocab.principal_type
 type PrincipalType string
 
@@ -324,6 +587,17 @@ type Problem struct {
 	Type *string `json:"type,omitempty"`
 }
 
+// ResourceRef defines model for ResourceRef.
+type ResourceRef struct {
+	DisplayName *string `json:"displayName,omitempty"`
+
+	// Id An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	Id Uuid `json:"id"`
+
+	// Type vocab.resource_type. `model` is a TypeSpec keyword, so it is escaped.
+	Type ResourceType `json:"type"`
+}
+
 // ResourceType vocab.resource_type. `model` is a TypeSpec keyword, so it is escaped.
 type ResourceType string
 
@@ -333,11 +607,68 @@ type Result string
 // Role What a signed-in person may do in Auro. A closed set: anything else an issuer sends is dropped.
 type Role string
 
+// RuleRef The winning rule. description is the plain-language line from the policy repo.
+type RuleRef struct {
+	Description *string `json:"description,omitempty"`
+
+	// Id An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	Id  Uuid   `json:"id"`
+	Key string `json:"key"`
+}
+
 // Uuid An Auro id: a UUIDv7 made in Go (docs/data-model.md).
 type Uuid = openapi_types.UUID
 
+// AuroHttpPageParamsCursor defines model for AuroHttp.PageParams.cursor.
+type AuroHttpPageParamsCursor = string
+
+// AuroHttpPageParamsLimit defines model for AuroHttp.PageParams.limit.
+type AuroHttpPageParamsLimit = int32
+
+// ApprovalsListParams defines parameters for ApprovalsList.
+type ApprovalsListParams struct {
+	// Cursor The previous page's nextCursor. Absent for the first page.
+	Cursor *AuroHttpPageParamsCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *AuroHttpPageParamsLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	Status *ApprovalStatus           `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// DecisionsListParams defines parameters for DecisionsList.
+type DecisionsListParams struct {
+	// Cursor The previous page's nextCursor. Absent for the first page.
+	Cursor     *AuroHttpPageParamsCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit      *AuroHttpPageParamsLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+	EntryPoint *EntryPoint               `form:"entryPoint,omitempty" json:"entryPoint,omitempty"`
+	Result     *Result                   `form:"result,omitempty" json:"result,omitempty"`
+	Kind       *DecisionKind             `form:"kind,omitempty" json:"kind,omitempty"`
+	From       *time.Time                `form:"from,omitempty" json:"from,omitempty"`
+	To         *time.Time                `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// EvidencePacksListParams defines parameters for EvidencePacksList.
+type EvidencePacksListParams struct {
+	// Cursor The previous page's nextCursor. Absent for the first page.
+	Cursor *AuroHttpPageParamsCursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *AuroHttpPageParamsLimit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+
+	// (GET /api/v1/approvals)
+	ApprovalsList(w http.ResponseWriter, r *http.Request, params ApprovalsListParams)
+
+	// (GET /api/v1/decisions)
+	DecisionsList(w http.ResponseWriter, r *http.Request, params DecisionsListParams)
+
+	// (GET /api/v1/decisions/{id})
+	DecisionsGet(w http.ResponseWriter, r *http.Request, id Uuid)
+
+	// (GET /api/v1/evidence-packs)
+	EvidencePacksList(w http.ResponseWriter, r *http.Request, params EvidencePacksListParams)
+
+	// (GET /api/v1/evidence-packs/{id}/file)
+	EvidencePacksDownload(w http.ResponseWriter, r *http.Request, id Uuid)
 
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
@@ -351,6 +682,274 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ApprovalsList operation middleware
+func (siw *ServerInterfaceWrapper) ApprovalsList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ApprovalsListParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApprovalsList(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecisionsList operation middleware
+func (siw *ServerInterfaceWrapper) DecisionsList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DecisionsListParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "entryPoint" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "entryPoint", r.URL.Query(), &params.EntryPoint, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "entryPoint"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "entryPoint", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "result" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "result", r.URL.Query(), &params.Result, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "result"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "result", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecisionsList(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecisionsGet operation middleware
+func (siw *ServerInterfaceWrapper) DecisionsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecisionsGet(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EvidencePacksList operation middleware
+func (siw *ServerInterfaceWrapper) EvidencePacksList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EvidencePacksListParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: "int32"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EvidencePacksList(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EvidencePacksDownload operation middleware
+func (siw *ServerInterfaceWrapper) EvidencePacksDownload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EvidencePacksDownload(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetMe operation middleware
 func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request) {
@@ -486,9 +1085,221 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/approvals", wrapper.ApprovalsList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions", wrapper.DecisionsList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/decisions/{id}", wrapper.DecisionsGet)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/evidence-packs", wrapper.EvidencePacksList)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/evidence-packs/{id}/file", wrapper.EvidencePacksDownload)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetMe)
 
 	return m
+}
+
+type ApprovalsListRequestObject struct {
+	Params ApprovalsListParams
+}
+
+type ApprovalsListResponseObject interface {
+	VisitApprovalsListResponse(w http.ResponseWriter) error
+}
+
+type ApprovalsList200JSONResponse ApprovalSummaryPage
+
+func (response ApprovalsList200JSONResponse) VisitApprovalsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovalsListdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApprovalsListdefaultApplicationProblemPlusJSONResponse) VisitApprovalsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecisionsListRequestObject struct {
+	Params DecisionsListParams
+}
+
+type DecisionsListResponseObject interface {
+	VisitDecisionsListResponse(w http.ResponseWriter) error
+}
+
+type DecisionsList200JSONResponse DecisionSummaryPage
+
+func (response DecisionsList200JSONResponse) VisitDecisionsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecisionsListdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DecisionsListdefaultApplicationProblemPlusJSONResponse) VisitDecisionsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecisionsGetRequestObject struct {
+	Id Uuid `json:"id"`
+}
+
+type DecisionsGetResponseObject interface {
+	VisitDecisionsGetResponse(w http.ResponseWriter) error
+}
+
+type DecisionsGet200JSONResponse DecisionDetail
+
+func (response DecisionsGet200JSONResponse) VisitDecisionsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecisionsGetdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DecisionsGetdefaultApplicationProblemPlusJSONResponse) VisitDecisionsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EvidencePacksListRequestObject struct {
+	Params EvidencePacksListParams
+}
+
+type EvidencePacksListResponseObject interface {
+	VisitEvidencePacksListResponse(w http.ResponseWriter) error
+}
+
+type EvidencePacksList200JSONResponse EvidencePackPage
+
+func (response EvidencePacksList200JSONResponse) VisitEvidencePacksListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EvidencePacksListdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response EvidencePacksListdefaultApplicationProblemPlusJSONResponse) VisitEvidencePacksListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EvidencePacksDownloadRequestObject struct {
+	Id Uuid `json:"id"`
+}
+
+type EvidencePacksDownloadResponseObject interface {
+	VisitEvidencePacksDownloadResponse(w http.ResponseWriter) error
+}
+
+type EvidencePacksDownload200ResponseHeaders struct {
+	ContentDisposition string
+}
+
+type EvidencePacksDownload200ApplicationpdfResponse struct {
+	Body          io.Reader
+	Headers       EvidencePacksDownload200ResponseHeaders
+	ContentLength int64
+}
+
+func (response EvidencePacksDownload200ApplicationpdfResponse) VisitEvidencePacksDownloadResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/pdf")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.Header().Set("content-disposition", fmt.Sprint(response.Headers.ContentDisposition))
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type EvidencePacksDownloaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response EvidencePacksDownloaddefaultApplicationProblemPlusJSONResponse) VisitEvidencePacksDownloadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetMeRequestObject struct {
@@ -531,6 +1342,21 @@ func (response GetMedefaultApplicationProblemPlusJSONResponse) VisitGetMeRespons
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+
+	// (GET /api/v1/approvals)
+	ApprovalsList(ctx context.Context, request ApprovalsListRequestObject) (ApprovalsListResponseObject, error)
+
+	// (GET /api/v1/decisions)
+	DecisionsList(ctx context.Context, request DecisionsListRequestObject) (DecisionsListResponseObject, error)
+
+	// (GET /api/v1/decisions/{id})
+	DecisionsGet(ctx context.Context, request DecisionsGetRequestObject) (DecisionsGetResponseObject, error)
+
+	// (GET /api/v1/evidence-packs)
+	EvidencePacksList(ctx context.Context, request EvidencePacksListRequestObject) (EvidencePacksListResponseObject, error)
+
+	// (GET /api/v1/evidence-packs/{id}/file)
+	EvidencePacksDownload(ctx context.Context, request EvidencePacksDownloadRequestObject) (EvidencePacksDownloadResponseObject, error)
 
 	// (GET /api/v1/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
@@ -575,6 +1401,136 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// ApprovalsList operation middleware
+func (sh *strictHandler) ApprovalsList(w http.ResponseWriter, r *http.Request, params ApprovalsListParams) {
+	var request ApprovalsListRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApprovalsList(ctx, request.(ApprovalsListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApprovalsList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApprovalsListResponseObject); ok {
+		if err := validResponse.VisitApprovalsListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecisionsList operation middleware
+func (sh *strictHandler) DecisionsList(w http.ResponseWriter, r *http.Request, params DecisionsListParams) {
+	var request DecisionsListRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DecisionsList(ctx, request.(DecisionsListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecisionsList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecisionsListResponseObject); ok {
+		if err := validResponse.VisitDecisionsListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecisionsGet operation middleware
+func (sh *strictHandler) DecisionsGet(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request DecisionsGetRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DecisionsGet(ctx, request.(DecisionsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecisionsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecisionsGetResponseObject); ok {
+		if err := validResponse.VisitDecisionsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EvidencePacksList operation middleware
+func (sh *strictHandler) EvidencePacksList(w http.ResponseWriter, r *http.Request, params EvidencePacksListParams) {
+	var request EvidencePacksListRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EvidencePacksList(ctx, request.(EvidencePacksListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EvidencePacksList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EvidencePacksListResponseObject); ok {
+		if err := validResponse.VisitEvidencePacksListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EvidencePacksDownload operation middleware
+func (sh *strictHandler) EvidencePacksDownload(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request EvidencePacksDownloadRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EvidencePacksDownload(ctx, request.(EvidencePacksDownloadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EvidencePacksDownload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EvidencePacksDownloadResponseObject); ok {
+		if err := validResponse.VisitEvidencePacksDownloadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetMe operation middleware
 func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	var request GetMeRequestObject
@@ -604,28 +1560,54 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

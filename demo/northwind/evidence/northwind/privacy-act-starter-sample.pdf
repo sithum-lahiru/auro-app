@@ -1,0 +1,92 @@
+%PDF-1.4
+% Northwind Housing Agency. Sample, not generated.
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 10 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Length 735 >>
+stream
+BT
+/F2 20 Tf 1 0 0 1 72 760 Tm (Northwind Housing Agency) Tj
+/F1 14 Tf 1 0 0 1 72 731 Tm (Privacy Act starter: evidence pack) Tj
+/F2 12 Tf 1 0 0 1 72 688 Tm (SAMPLE, NOT GENERATED. Fictional data for the Auro demo.) Tj
+/F1 11 Tf 1 0 0 1 72 647 Tm (Period: the current month) Tj
+/F1 11 Tf 1 0 0 1 72 627 Tm (Policy: Privacy Act starter \(auro_default\)) Tj
+/F1 11 Tf 1 0 0 1 72 607 Tm (Prepared by: Auro, for the Northwind privacy officer) Tj
+/F1 11 Tf 1 0 0 1 72 567 Tm (This file stands in for the pack V-003 will generate. It shows the) Tj
+/F1 11 Tf 1 0 0 1 72 547 Tm (sections a real pack has, filled with made-up Northwind figures.) Tj
+/F1 9 Tf 1 0 0 1 72 40 Tm (Northwind Housing Agency. Sample, not generated. Page 1 of 3.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>
+endobj
+7 0 obj
+<< /Length 763 >>
+stream
+BT
+/F2 14 Tf 1 0 0 1 72 760 Tm (1. Decisions in the period) Tj
+/F1 11 Tf 1 0 0 1 72 717 Tm (Entry point        Allowed   Blocked   Sent for approval) Tj
+/F1 11 Tf 1 0 0 1 72 697 Tm (Auro gateway            42         3                   1) Tj
+/F1 11 Tf 1 0 0 1 72 677 Tm (Live hook               17         2                   0) Tj
+/F1 11 Tf 1 0 0 1 72 657 Tm (Activity check          58         4                   0) Tj
+/F1 11 Tf 1 0 0 1 72 617 Tm (Every decision names its rule and policy version. The log holds) Tj
+/F1 11 Tf 1 0 0 1 72 597 Tm (metadata only: no prompt, payload or personal information.) Tj
+/F2 12 Tf 1 0 0 1 72 557 Tm (SAMPLE, NOT GENERATED.) Tj
+/F1 9 Tf 1 0 0 1 72 40 Tm (Northwind Housing Agency. Sample, not generated. Page 2 of 3.) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 7 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>
+endobj
+9 0 obj
+<< /Length 630 >>
+stream
+BT
+/F2 14 Tf 1 0 0 1 72 760 Tm (2. Approvals and access) Tj
+/F1 11 Tf 1 0 0 1 72 717 Tm (Approvals requested: 1. Approved: 1. Denied: 0. Expired: 0.) Tj
+/F1 11 Tf 1 0 0 1 72 697 Tm (Access review: open, due at the end of the period.) Tj
+/F2 14 Tf 1 0 0 1 72 657 Tm (3. Integrity) Tj
+/F1 11 Tf 1 0 0 1 72 614 Tm (A real pack carries the hash chain's first and last values and the) Tj
+/F1 11 Tf 1 0 0 1 72 594 Tm (result of the tamper check \(V-001\). This sample has neither.) Tj
+/F2 12 Tf 1 0 0 1 72 554 Tm (SAMPLE, NOT GENERATED.) Tj
+/F1 9 Tf 1 0 0 1 72 40 Tm (Northwind Housing Agency. Sample, not generated. Page 3 of 3.) Tj
+ET
+endstream
+endobj
+10 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 9 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>
+endobj
+11 0 obj
+<< /Title (Northwind Privacy Act starter: sample evidence pack) /Producer (Auro demo, hand-made sample) >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000060 00000 n 
+0000000109 00000 n 
+0000000179 00000 n 
+0000000249 00000 n 
+0000000324 00000 n 
+0000001110 00000 n 
+0000001246 00000 n 
+0000002060 00000 n 
+0000002196 00000 n 
+0000002877 00000 n 
+0000003014 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R /Info 11 0 R >>
+startxref
+3137
+%%EOF

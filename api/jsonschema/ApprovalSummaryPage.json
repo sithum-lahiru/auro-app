@@ -1,0 +1,21 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ApprovalSummaryPage.json",
+    "type": "object",
+    "properties": {
+        "items": {
+            "type": "array",
+            "items": {
+                "$ref": "ApprovalSummary.json"
+            }
+        },
+        "nextCursor": {
+            "type": "string",
+            "description": "Opaque. Pass it back as cursor for the next page."
+        }
+    },
+    "required": [
+        "items"
+    ],
+    "description": "One page of a list. items is never null; nextCursor is absent on the last page."
+}

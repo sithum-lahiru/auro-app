@@ -1,19 +1,39 @@
 import { expect, test } from "@playwright/test";
 
 // The console renders only for a signed-in person, and the dev server has no
-// Go server behind it here, so /api/v1/me is answered in the browser.
+// Go server behind it here, so /api/v1/me is answered in the browser. / lands an
+// admin on /decisions, whose list is answered empty.
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/me", (route) =>
     route.fulfill({ json: { displayName: "Maya Chen", roles: ["admin"] } }),
   );
+  await page.route(
+    (url) => url.pathname === "/api/v1/decisions",
+    (route) => route.fulfill({ json: { items: [] } }),
+  );
 });
 
-test("the console loads at /", async ({ page }) => {
+test("the console loads at / and lands an admin on decisions", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "Nothing to show yet" })).toBeVisible();
+  await page.waitForURL("**/decisions");
+  await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
+  const screens = page.getByRole("navigation", { name: "Screens" });
+  await expect(screens.getByRole("link")).toHaveText(["Decisions", "Approvals", "Evidence"]);
   await expect(page.getByText("Maya Chen")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+});
+
+test("an approver with no other role lands on approvals", async ({ page }) => {
+  await page.route("**/api/v1/me", (route) =>
+    route.fulfill({ json: { displayName: "Jordan Blake", roles: ["approver"] } }),
+  );
+
+  await page.goto("/");
+
+  await page.waitForURL("**/approvals");
+  const screens = page.getByRole("navigation", { name: "Screens" });
+  await expect(screens.getByRole("link")).toHaveText(["Approvals"]);
 });
 
 test("without a session, the console sends the browser to sign in and back", async ({ page }) => {
@@ -44,7 +64,7 @@ for (const [scheme, ground, ink] of [
 
     test("the page takes the token ground and text", async ({ page }) => {
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: "Nothing to show yet" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
 
       const body = page.locator("body");
       await expect(body).toHaveCSS("background-color", ground);
@@ -66,7 +86,7 @@ test("the fonts load from the console's own origin, and nothing else does", asyn
   });
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Nothing to show yet" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
 
   await expect(page.locator("body")).toHaveCSS("font-family", /^"Funnel Sans"/);
   // fonts.check() is also true when no face for the family exists at all, so

@@ -3,8 +3,9 @@
 
 from __future__ import annotations
 from enum import StrEnum
-from pydantic import BaseModel, Field, RootModel, conint
+from pydantic import AwareDatetime, BaseModel, Field, RootModel, conint
 from uuid import UUID
+from datetime import date
 
 
 class Action(StrEnum):
@@ -15,12 +16,25 @@ class Action(StrEnum):
     export = "export"
 
 
+class ApprovalStatus(StrEnum):
+    pending = "pending"
+    approved = "approved"
+    denied = "denied"
+    expired = "expired"
+    cancelled = "cancelled"
+
+
 class DataClass(StrEnum):
     phi = "phi"
     pii = "pii"
     pci = "pci"
     internal = "internal"
     public = "public"
+
+
+class DecisionKind(StrEnum):
+    decision = "decision"
+    observation = "observation"
 
 
 class Effect(StrEnum):
@@ -35,6 +49,13 @@ class EntryPoint(StrEnum):
     gateway = "gateway"
     hook = "hook"
     connect = "connect"
+
+
+class EvidencePackStatus(StrEnum):
+    queued = "queued"
+    generating = "generating"
+    ready = "ready"
+    failed = "failed"
 
 
 class Status(StrEnum):
@@ -101,6 +122,127 @@ class Uuid(RootModel[UUID]):
     root: UUID = Field(..., description="An Auro id: a UUIDv7 made in Go (docs/data-model.md).")
 
 
+class EvidencePack(BaseModel):
+    id: Uuid
+    packKey: str
+    periodStart: date
+    periodEnd: date
+    status: EvidencePackStatus
+    createdAt: AwareDatetime
+    finishedAt: AwareDatetime | None = None
+    sha256: str | None = Field(None, description="Lower-case hex, present when status is ready.")
+
+
+class EvidencePackPage(BaseModel):
+    items: list[EvidencePack]
+    nextCursor: str | None = Field(
+        None, description="Opaque. Pass it back as cursor for the next page."
+    )
+
+
 class Me(BaseModel):
     displayName: str
     roles: list[Role]
+
+
+class PolicyRef(BaseModel):
+    id: Uuid
+    key: str
+    name: str | None = None
+    version: str | None = None
+
+
+class PrincipalRef(BaseModel):
+    id: Uuid
+    type: PrincipalType
+    displayName: str | None = None
+
+
+class ResourceRef(BaseModel):
+    id: Uuid
+    type: ResourceType
+    displayName: str | None = None
+
+
+class RuleRef(BaseModel):
+    id: Uuid
+    key: str
+    description: str | None = None
+
+
+class ApprovalSummary(BaseModel):
+    id: Uuid
+    status: ApprovalStatus
+    requestedAt: AwareDatetime
+    expiresAt: AwareDatetime
+    decidedAt: AwareDatetime | None = None
+    decidedBy: PrincipalRef | None = None
+    actor: PrincipalRef
+    onBehalfOf: PrincipalRef | None = None
+    action: Action
+    resource: ResourceRef | None = None
+    rule: RuleRef | None = None
+    policy: PolicyRef | None = None
+    pendingDecisionId: Uuid | None = None
+
+
+class ApprovalSummaryPage(BaseModel):
+    items: list[ApprovalSummary]
+    nextCursor: str | None = Field(
+        None, description="Opaque. Pass it back as cursor for the next page."
+    )
+
+
+class DecisionSummary(BaseModel):
+    id: Uuid
+    at: AwareDatetime
+    entryPoint: EntryPoint
+    kind: DecisionKind
+    actor: PrincipalRef
+    onBehalfOf: PrincipalRef | None = None
+    action: Action
+    resource: ResourceRef | None = None
+    dataClasses: list[DataClass]
+    result: Result
+    reason: str
+    rule: RuleRef | None = None
+    policy: PolicyRef | None = None
+    approvalId: Uuid | None = None
+
+
+class DecisionSummaryPage(BaseModel):
+    items: list[DecisionSummary]
+    nextCursor: str | None = Field(
+        None, description="Opaque. Pass it back as cursor for the next page."
+    )
+
+
+class DecisionDetail(BaseModel):
+    id: Uuid
+    at: AwareDatetime
+    entryPoint: EntryPoint
+    kind: DecisionKind
+    actor: PrincipalRef
+    onBehalfOf: PrincipalRef | None = None
+    action: Action
+    resource: ResourceRef | None = None
+    dataClasses: list[DataClass]
+    result: Result
+    reason: str
+    rule: RuleRef | None = None
+    policy: PolicyRef | None = None
+    approvalId: Uuid | None = None
+    identification: Identification
+    routedTo: ResourceRef | None = None
+    applyId: Uuid | None = None
+    latencyMs: int | None = None
+    failure: bool
+    hash: str | None = Field(
+        None, description="Lower-case hex. Absent until V-001 fills the chain."
+    )
+    prevHash: str | None = None
+    approval: ApprovalSummary | None = None
+    history: list[DecisionSummary] = Field(
+        ...,
+        description="Earlier rows of the same chain, oldest first: a superseded observation, or the pending row an approval closed.",
+    )

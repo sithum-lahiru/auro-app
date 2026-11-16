@@ -86,6 +86,20 @@ Do these in order, because later steps depend on earlier ones.
     SET ROLE auro_migrate;
     BEGIN;
     ```
+11. **The sample evidence pack.** Once, after the first deploy, copy the fictional sample pack into the `evidence-packs` volume, which `registry` mounts read-only. The image has no shell, so a throwaway container does the copy. The repo isn't on the host, so the file goes over by `scp` first. Coolify prefixes the volume's name with the resource's UUID, so look it up rather than assuming it.
+
+    ```sh
+    # On a laptop, from the repo root
+    scp demo/northwind/evidence/northwind/privacy-act-starter-sample.pdf <coolify-host>:/tmp/
+
+    # On the Coolify host
+    VOL=$(docker volume ls -q --filter name=evidence-packs)   # such as <resource-uuid>_evidence-packs; exactly one
+    docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter-sample.pdf:/in.pdf:ro alpine:3.20 \
+      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/ && sha256sum /evidence/northwind/*.pdf'
+    rm /tmp/privacy-act-starter-sample.pdf
+    ```
+
+    The printed SHA-256 is `2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436`, the seed's `evidence.pack` row. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again. The copy is mode 644, so the registry's `nonroot` user can read it. Until the file is there, a download answers 500 and the registry logs `evidence.file_failed`, and the rest of the console works.
 
 ## Adding Auro's database to the running DAE
 
@@ -97,6 +111,27 @@ DAE was set up before `migrate` existed. Do this once, before the first deploy t
 4. Load the seed, as in step 10.
 
 Delete this section once DAE has its database.
+
+## Adding evidence packs to the running DAE
+
+The console lists and downloads evidence packs from AURO-64 on. DAE was seeded before the pack's row existed, and a second run of the seed fails on its fixed ids. Do this once, after the first deploy that carries it, which creates the `evidence-packs` volume.
+
+1. Copy the sample pack in, as in step 11.
+2. In the Postgres terminal, open `psql -U postgres -d auro` and add the seed's pack row. Running it twice changes nothing.
+
+   ```sql
+   SET ROLE auro_migrate;
+   INSERT INTO evidence.pack (id, pack_key, period_start, period_end, status, storage_key, sha256, created_at, finished_at)
+   VALUES
+     ('5eed0f00-0000-4000-8000-000000000001', 'privacy-act-starter',
+      date_trunc('month', now() AT TIME ZONE 'UTC')::date,
+      (date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month' - interval '1 day')::date,
+      'ready', 'northwind/privacy-act-starter-sample.pdf',
+      decode('2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436', 'hex'), now(), now())
+   ON CONFLICT (id) DO NOTHING;
+   ```
+
+Delete this section once DAE has the row.
 
 ## Adding sign-in to the running DAE
 

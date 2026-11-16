@@ -12,8 +12,11 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 
 	"github.com/Type-B-Digital/auro/internal/api/generated"
+	"github.com/Type-B-Digital/auro/internal/approvals"
 	"github.com/Type-B-Digital/auro/internal/auth"
 	"github.com/Type-B-Digital/auro/internal/console"
+	"github.com/Type-B-Digital/auro/internal/decisionlog"
+	"github.com/Type-B-Digital/auro/internal/evidence"
 )
 
 // Config is what the handler needs besides the services.
@@ -28,8 +31,14 @@ type Config struct {
 	Logger *slog.Logger
 }
 
-// Server implements the generated strict interface, with one file per area.
-type Server struct{}
+// Server implements the generated strict interface, with one file per area. Each
+// field is an area's reader, and only that area's routes use it, so &Server{}
+// still serves sign-in and /api/v1/me.
+type Server struct {
+	Decisions *decisionlog.Reader
+	Approvals *approvals.Reader
+	Evidence  *evidence.Packs
+}
 
 var _ generated.StrictServerInterface = (*Server)(nil)
 
@@ -65,7 +74,7 @@ func (h *routes) apiHandler(srv generated.StrictServerInterface) http.Handler {
 	badRequest := func(w http.ResponseWriter, _ *http.Request, _ error) {
 		writeProblem(w, http.StatusBadRequest, typeInvalidRequest, "Auro couldn't read this request.")
 	}
-	strict := generated.NewStrictHandlerWithOptions(srv, nil, generated.StrictHTTPServerOptions{
+	strict := generated.NewStrictHandlerWithOptions(srv, []generated.StrictMiddlewareFunc{requireRole}, generated.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: badRequest,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			h.log.Error("api.failed", "request_id", requestIDFrom(r.Context()), "path", r.URL.Path, "err", err)

@@ -1,0 +1,65 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "DecisionSummary.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "at": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "entryPoint": {
+            "$ref": "EntryPoint.json"
+        },
+        "kind": {
+            "$ref": "DecisionKind.json"
+        },
+        "actor": {
+            "$ref": "PrincipalRef.json"
+        },
+        "onBehalfOf": {
+            "$ref": "PrincipalRef.json"
+        },
+        "action": {
+            "$ref": "Action.json"
+        },
+        "resource": {
+            "$ref": "ResourceRef.json"
+        },
+        "dataClasses": {
+            "type": "array",
+            "items": {
+                "$ref": "DataClass.json"
+            }
+        },
+        "result": {
+            "$ref": "Result.json"
+        },
+        "reason": {
+            "type": "string"
+        },
+        "rule": {
+            "$ref": "RuleRef.json"
+        },
+        "policy": {
+            "$ref": "PolicyRef.json"
+        },
+        "approvalId": {
+            "$ref": "uuid.json"
+        }
+    },
+    "required": [
+        "id",
+        "at",
+        "entryPoint",
+        "kind",
+        "actor",
+        "action",
+        "dataClasses",
+        "result",
+        "reason"
+    ],
+    "description": "One row of the decision log, as a list shows it. Metadata only (ADR-022)."
+}

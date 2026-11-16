@@ -4,6 +4,7 @@ import "@typespec/json-schema";
 import "./vocab.tsp";
 import "./common.tsp";
 import "./http.tsp";
+import "./console.tsp";
 import "./models.tsp";
 import "./policy-cases.tsp";
 

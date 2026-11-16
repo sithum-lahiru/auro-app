@@ -1,0 +1,57 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ApprovalSummary.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "status": {
+            "$ref": "ApprovalStatus.json"
+        },
+        "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "decidedBy": {
+            "$ref": "PrincipalRef.json"
+        },
+        "actor": {
+            "$ref": "PrincipalRef.json"
+        },
+        "onBehalfOf": {
+            "$ref": "PrincipalRef.json"
+        },
+        "action": {
+            "$ref": "Action.json"
+        },
+        "resource": {
+            "$ref": "ResourceRef.json"
+        },
+        "rule": {
+            "$ref": "RuleRef.json"
+        },
+        "policy": {
+            "$ref": "PolicyRef.json"
+        },
+        "pendingDecisionId": {
+            "$ref": "uuid.json"
+        }
+    },
+    "required": [
+        "id",
+        "status",
+        "requestedAt",
+        "expiresAt",
+        "actor",
+        "action"
+    ]
+}
