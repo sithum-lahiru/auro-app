@@ -154,10 +154,9 @@ services:
   # the image's own command loads it, so none is set here. No domain, no
   # published port and no proxy label keep the internet out. Anything on
   # Coolify's predefined network may reach it, but a call needs a token from
-  # DAE's Keycloak and the Authorizer's allow. Its six provider values stay as
-  # the example's placeholders until docs/DEPLOYMENT.md's "Giving the gateway
-  # real keys on DAE" has run. Only this service holds them. The image has no shell, so there's no
-  # healthcheck.
+  # DAE's Keycloak and the Authorizer's allow, so real provider keys sit only
+  # behind those checks. Only this service holds them. The image has no shell,
+  # so there's no healthcheck.
   agentgateway:
     image: registry.typeb-lab.online/auro-agentgateway:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
     pull_policy: always
