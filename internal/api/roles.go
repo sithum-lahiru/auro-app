@@ -9,13 +9,15 @@ import (
 )
 
 // access is who may call one operation, and the title anyone else is refused
-// with. It's one of three kinds: roles names the roles a session needs,
-// anySession lets every signed-in person through, and connectToken lets through
-// Connect's service token and no session.
+// with. It's one of four kinds: roles names the roles a session needs,
+// anySession lets every signed-in person through, connectToken lets through
+// Connect's service token and no session, and botToken the Teams bot's token
+// and no session.
 type access struct {
 	roles        []generated.Role
 	anySession   bool
 	connectToken bool
+	botToken     bool
 	title        string
 }
 
@@ -25,13 +27,29 @@ const connectOnlyTitle = "Only Auro Connect can use this operation."
 // forConnect is the entry of each of Connect's operations.
 var forConnect = access{connectToken: true, title: connectOnlyTitle}
 
+// botOnlyTitle is what anyone but the bot gets on one of its operations.
+const botOnlyTitle = "Only the Teams bot can use this operation."
+
+// forBot is the entry of each of the Teams bot's operations.
+var forBot = access{botToken: true, title: botOnlyTitle}
+
 var readers = []generated.Role{generated.Admin, generated.Auditor}
+
+// deciders may approve and deny in the console, if they're also in the
+// approval's pool, which approvals.Decide checks.
+var deciders = []generated.Role{generated.Admin, generated.Approver}
 
 // roleTable is keyed by the Go method name the strict handler passes, not the
 // OpenAPI operation id (AURO-64's design.md). Go checks the role, and the console
 // only hides what a role can't use (ADR-017). Auditors read approvals because
-// status=approved is an audit view; approve and deny will need admin or approver.
+// status=approved is an audit view; approve and deny need admin or approver.
 var roleTable = map[string]access{
+	"ApprovalsApprove": {roles: deciders, title: "Approving needs the admin or approver role."},
+	"ApprovalsDeny":    {roles: deciders, title: "Denying needs the admin or approver role."},
+	// The Teams bot's answers (AURO-28), which only the internal listener serves.
+	"ApprovalNotificationsApprove": forBot,
+	"ApprovalNotificationsDeny":    forBot,
+
 	// /api/v1/me skips requireAnyRole on purpose, so a session with no role can
 	// still learn that it has none.
 	"GetMe":                 {anySession: true},
@@ -67,6 +85,8 @@ func requireRole(next generated.StrictHandlerFunc, operation string) generated.S
 			title = "No role may use this part of Auro yet."
 		case isConnect(ctx) && !a.connectToken:
 			title = "Auro Connect can't use this operation."
+		case isBot(ctx) && !a.botToken:
+			title = "The Teams bot can't use this operation."
 		}
 		writeProblem(w, http.StatusForbidden, typeNoRole, title)
 		return nil, nil
@@ -75,12 +95,16 @@ func requireRole(next generated.StrictHandlerFunc, operation string) generated.S
 
 // allows checks Connect's marker first: a request that carries it passes a
 // connectToken entry and no other, anySession ones included, and a request
-// without it never passes a connectToken entry. After that it checks roles only.
+// without it never passes a connectToken entry. The bot's marker works the same
+// way with botToken entries. After that it checks roles only.
 // requireSession, earlier on every session route, is what refuses a request with
 // no session.
 func (a access) allows(ctx context.Context) bool {
 	if isConnect(ctx) || a.connectToken {
 		return isConnect(ctx) && a.connectToken
+	}
+	if isBot(ctx) || a.botToken {
+		return isBot(ctx) && a.botToken
 	}
 	if a.anySession {
 		return true

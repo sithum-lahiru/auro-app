@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 from enum import StrEnum
-from pydantic import AwareDatetime, BaseModel, Field, RootModel, conint, constr
+from pydantic import AnyUrl, AwareDatetime, BaseModel, Field, RootModel, conint, constr
 from uuid import UUID
 from datetime import date
 
@@ -16,12 +16,30 @@ class Action(StrEnum):
     export = "export"
 
 
+class ApprovalDecision(BaseModel):
+    note: constr(max_length=500) | None = Field(
+        None,
+        description="The approver's own words, kept on the approval. Never sent to the agent or logged.",
+    )
+
+
 class ApprovalStatus(StrEnum):
     pending = "pending"
     approved = "approved"
     denied = "denied"
     expired = "expired"
     cancelled = "cancelled"
+
+
+class CardDelivery(BaseModel):
+    delivered: bool = Field(
+        ...,
+        description="False when the channel can't reach the approver, as when they hold no identity it knows.",
+    )
+    refs: dict[str, str] = Field(
+        ...,
+        description="The channel's ids for the card, such as the conversation and the activity. Never content.",
+    )
 
 
 class ConnectInteractionStatus(StrEnum):
@@ -144,6 +162,11 @@ class Identification(StrEnum):
     observed = "observed"
 
 
+class IdentityRef(BaseModel):
+    issuer: constr(max_length=512)
+    subject: constr(max_length=256)
+
+
 class ObjectSource(StrEnum):
     declared = "declared"
     observed = "observed"
@@ -190,6 +213,18 @@ class Role(StrEnum):
 
 class Uuid(RootModel[UUID]):
     root: UUID = Field(..., description="An Auro id: a UUIDv7 made in Go (docs/data-model.md).")
+
+
+class CardResponse(BaseModel):
+    approver: IdentityRef
+    answerRef: constr(min_length=1, max_length=256) = Field(
+        ...,
+        description="The channel's id for the answer it verified, such as the Teams invoke activity's id.",
+    )
+    conversationRef: constr(min_length=1, max_length=256) = Field(
+        ..., description="The channel's id for the conversation the card was in."
+    )
+    note: constr(max_length=500) | None = None
 
 
 class ConnectActor(BaseModel):
@@ -301,6 +336,29 @@ class RuleRef(BaseModel):
     id: Uuid
     key: str
     description: str | None = None
+
+
+class ApprovalCard(BaseModel):
+    notificationId: Uuid
+    approvalId: Uuid
+    recipient: list[IdentityRef] = Field(
+        ...,
+        description="Every identity the approver holds. The bot uses the one its channel reaches.",
+    )
+    actor: PrincipalRef
+    onBehalfOf: PrincipalRef | None = None
+    action: Action
+    resource: ResourceRef | None = None
+    rule: RuleRef | None = None
+    reason: str = Field(
+        ..., description="The pending decision's reason: one plain sentence that names the rule."
+    )
+    requestedAt: AwareDatetime
+    expiresAt: AwareDatetime
+    inboxUrl: AnyUrl = Field(
+        ...,
+        description="The console's inbox, which is the fallback when the channel fails (ADR-024).",
+    )
 
 
 class ApprovalSummary(BaseModel):

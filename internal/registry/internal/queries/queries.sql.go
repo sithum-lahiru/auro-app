@@ -58,6 +58,23 @@ func (q *Queries) GetConnect(ctx context.Context) (GetConnectRow, error) {
 	return i, err
 }
 
+const getTeamsBot = `-- name: GetTeamsBot :one
+SELECT id, type, status FROM registry.principal WHERE key = 'teams-bot'
+`
+
+type GetTeamsBotRow struct {
+	ID     uuid.UUID
+	Type   VocabPrincipalType
+	Status string
+}
+
+func (q *Queries) GetTeamsBot(ctx context.Context) (GetTeamsBotRow, error) {
+	row := q.db.QueryRow(ctx, getTeamsBot)
+	var i GetTeamsBotRow
+	err := row.Scan(&i.ID, &i.Type, &i.Status)
+	return i, err
+}
+
 const insertConnect = `-- name: InsertConnect :exec
 INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
 VALUES ($1, 'app', 'connect', 'Auro Connect', 'seeded', 'active', now(), now())
@@ -168,6 +185,19 @@ type InsertObservedPrincipalParams struct {
 // name.
 func (q *Queries) InsertObservedPrincipal(ctx context.Context, arg InsertObservedPrincipalParams) error {
 	_, err := q.db.Exec(ctx, insertObservedPrincipal, arg.ID, arg.Type)
+	return err
+}
+
+const insertTeamsBot = `-- name: InsertTeamsBot :exec
+INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
+VALUES ($1, 'app', 'teams-bot', 'Auro Teams bot', 'seeded', 'active', now(), now())
+ON CONFLICT (key) DO NOTHING
+`
+
+// The Teams bot's app principal, made at start-up when its token is configured
+// (AURO-28). One that already exists is left as it is, whatever its state.
+func (q *Queries) InsertTeamsBot(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, insertTeamsBot, id)
 	return err
 }
 

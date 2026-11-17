@@ -1,0 +1,32 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "CardResponse.json",
+    "type": "object",
+    "properties": {
+        "approver": {
+            "$ref": "IdentityRef.json"
+        },
+        "answerRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The channel's id for the answer it verified, such as the Teams invoke activity's id."
+        },
+        "conversationRef": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "The channel's id for the conversation the card was in."
+        },
+        "note": {
+            "type": "string",
+            "maxLength": 500
+        }
+    },
+    "required": [
+        "approver",
+        "answerRef",
+        "conversationRef"
+    ],
+    "description": "The bot's answer to one card: who answered, as the bot verified them, and\nthe channel's own references to that answer, which its audit can resolve\n(ADR-025, as ADR-032 amends it)."
+}

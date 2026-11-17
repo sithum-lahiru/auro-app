@@ -50,7 +50,7 @@ The nine enum types in `vocab` SHALL hold exactly the values in `contract.sql`, 
 
 ### Requirement: Grants per role
 
-Each service role SHALL be able to do exactly what the grants in `contract.sql` allow and nothing more, and a table created later by `auro_migrate` SHALL inherit its schema's default privileges.
+Each service role SHALL be able to do exactly what the grants in `contract.sql` allow, plus AURO-28's `INSERT` for `auro_authorizer` on `approvals.approval` and `approvals.approver` (ADR-032), and nothing more. A table created later by `auro_migrate` SHALL inherit its schema's default privileges.
 
 #### Scenario: the registry role
 
@@ -94,7 +94,17 @@ Each service role SHALL be able to do exactly what the grants in `contract.sql` 
 
 #### Scenario: the Authorizer cannot touch other token columns
 
-- **WHEN** the session runs as `auro_authorizer` and updates `expires_at` on a row of `approvals.token`, or inserts a row into `approvals.approval`
+- **WHEN** the session runs as `auro_authorizer` and updates `expires_at` on a row of `approvals.token`, or inserts a row into `approvals.token`
+- **THEN** each statement fails with permission denied
+
+#### Scenario: the Authorizer opens an approval
+
+- **WHEN** the session runs as `auro_authorizer` and inserts a row into `approvals.approval` for the seed's intake agent, then a row into `approvals.approver` for that approval and Jordan Blake, selecting his id from `registry.principal`
+- **THEN** both inserts succeed
+
+#### Scenario: the Authorizer cannot change an approval it opened
+
+- **WHEN** the session runs as `auro_authorizer` and updates `status` on a row of `approvals.approval`, deletes from `approvals.approval` or `approvals.approver`, or inserts a row into `approvals.notification`
 - **THEN** each statement fails with permission denied
 
 #### Scenario: a later table inherits the grants

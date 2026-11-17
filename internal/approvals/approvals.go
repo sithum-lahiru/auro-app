@@ -1,4 +1,5 @@
-// Package approvals reads the approvals inbox. T-004 adds approve and deny.
+// Package approvals reads the approvals inbox, and opens an approval and its
+// pool for the Authorizer (ADR-032). AURO-28 adds approve and deny.
 package approvals
 
 import (

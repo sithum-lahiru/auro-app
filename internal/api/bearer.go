@@ -69,6 +69,50 @@ func (h *routes) isConnectToken(token string) bool {
 	return subtle.ConstantTimeCompare(sum[:], h.connect.SHA256[:]) == 1
 }
 
+// requireBot is the gate on the Teams bot's answers, on the internal listener
+// only. A request goes on to next only with a bearer token whose SHA-256 is the
+// bot's, compared in constant time. Its log line then carries the bot's
+// principal, and its context the bot's marker, which the role table reads. No
+// token, a console session alone, or any other token answers the same 401.
+func (h *routes) requireBot(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := bearerToken(r)
+		if !ok || !h.isBotToken(token) {
+			refuseToken(w)
+			return
+		}
+		if info := requestInfoFrom(r.Context()); info != nil {
+			info.principalID = h.bot.PrincipalID
+		}
+		next.ServeHTTP(w, r.WithContext(withBot(r.Context())))
+	})
+}
+
+// botKey is the context key of the bot's marker.
+type botKey struct{}
+
+// withBot marks a request as one that came with the bot's token. Only
+// requireBot sets it, after the token matches.
+func withBot(ctx context.Context) context.Context {
+	return context.WithValue(ctx, botKey{}, true)
+}
+
+// isBot is whether the request came with the bot's token.
+func isBot(ctx context.Context) bool {
+	marked, _ := ctx.Value(botKey{}).(bool)
+	return marked
+}
+
+// isBotToken is false for an empty token, and for every token when none is
+// configured.
+func (h *routes) isBotToken(token string) bool {
+	if h.bot == nil || token == "" {
+		return false
+	}
+	sum := sha256.Sum256([]byte(token))
+	return subtle.ConstantTimeCompare(sum[:], h.bot.SHA256[:]) == 1
+}
+
 // refuseBearer answers 401 for any bearer token, Connect's included, on a route
 // that takes only a session. It runs before the session is read, so a request
 // that also has a cookie is still refused.

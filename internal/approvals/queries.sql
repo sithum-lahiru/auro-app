@@ -41,3 +41,131 @@ LEFT JOIN registry.resource res ON res.id = a.resource_id
 LEFT JOIN registry.rule rule ON rule.id = a.rule_id
 LEFT JOIN registry.policy pol ON pol.id = a.policy_id
 WHERE a.id = @id;
+
+-- name: InsertApproval :exec
+-- Opens an approval as auro_authorizer, in the pending decision's transaction
+-- (ADR-032). The context holds only the decision's reason, for the card.
+INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, on_behalf_of_id, action, resource_id,
+                                rule_id, policy_id, apply_id, context, pending_decision_id, created_at, updated_at)
+VALUES (@id, 'pending', @requested_at, @expires_at, @actor_id, sqlc.narg('on_behalf_of_id'), CAST(@action::text AS vocab.action),
+        sqlc.narg('resource_id'), @rule_id, @policy_id, @apply_id, jsonb_build_object('reason', @reason::text),
+        @pending_decision_id, @requested_at, @requested_at);
+
+-- name: InsertPool :execrows
+-- The approval's pool, in the same transaction: every active person in the
+-- active group, once each, less the actor and the person acted for. A person
+-- can be a member through several sources. It returns no rows, because
+-- auro_authorizer can't read approvals.approver.
+INSERT INTO approvals.approver (approval_id, principal_id, added_at)
+SELECT DISTINCT @approval_id::uuid, p.id, @added_at::timestamptz
+FROM registry."group" g
+JOIN registry.group_member m ON m.group_id = g.id
+JOIN registry.principal p ON p.id = m.principal_id
+WHERE g.key = @group_key AND g.status = 'active'
+  AND p.type = 'person' AND p.status = 'active'
+  AND p.id <> @actor_id::uuid
+  AND p.id IS DISTINCT FROM sqlc.narg('on_behalf_of_id')::uuid;
+
+-- name: GetCard :one
+-- The approval a card belongs to, and the approver it went to.
+SELECT approval_id, approver_id FROM approvals.notification WHERE id = @id;
+
+-- name: PrincipalForIdentity :one
+SELECT principal_id FROM registry.principal_identity WHERE issuer = @issuer AND subject = @subject;
+
+-- name: ExpireDue :execrows
+-- Every pending approval whose expiry isn't after now.
+UPDATE approvals.approval SET status = 'expired', updated_at = @now
+WHERE status = 'pending' AND expires_at <= @now;
+
+-- name: LockApproval :one
+-- Deciding, as auro_registry. The row stays locked until the decision commits,
+-- so two people deciding at once take turns, and the second sees the first's.
+SELECT status, expires_at FROM approvals.approval WHERE id = @id FOR UPDATE;
+
+-- name: IsApprover :one
+-- Whether the principal is an active person in the approval's pool.
+SELECT EXISTS (
+  SELECT 1
+  FROM approvals.approver a
+  JOIN registry.principal p ON p.id = a.principal_id
+  WHERE a.approval_id = @approval_id AND a.principal_id = @principal_id
+    AND p.type = 'person' AND p.status = 'active'
+);
+
+-- name: IsCardFor :one
+-- Whether the notification is this approval's card to this approver.
+SELECT EXISTS (
+  SELECT 1 FROM approvals.notification WHERE id = @id AND approval_id = @approval_id AND approver_id = @approver_id
+);
+
+-- name: SetDecision :exec
+UPDATE approvals.approval
+SET status = @status, decided_at = @decided_at, decided_by_id = @decided_by_id, note = sqlc.narg('note'),
+    updated_at = @decided_at
+WHERE id = @id;
+
+-- name: InsertToken :exec
+-- The token a retry uses, which names its approval (ADR-032).
+INSERT INTO approvals.token (id, approval_id, token_hash, issued_at, expires_at)
+VALUES (@id, @approval_id, @token_hash, @issued_at, @expires_at);
+
+-- name: SetResponse :exec
+-- The answer a channel verified: the verb and the channel's own refs to it.
+UPDATE approvals.notification
+SET responded_at = @responded_at,
+    response = jsonb_build_object('verb', @verb::text, 'answer_ref', @answer_ref::text,
+                                  'conversation_ref', @conversation_ref::text)
+WHERE id = @id;
+
+-- name: MissingCards :many
+-- Every approver of a pending, unexpired approval who has no row on the
+-- channel yet. Only the notifier holding the lock reads and fills these, so two
+-- never race.
+SELECT ap.approval_id, ap.principal_id AS approver_id
+FROM approvals.approver ap
+JOIN approvals.approval a ON a.id = ap.approval_id
+WHERE a.status = 'pending' AND a.expires_at > @now::timestamptz
+  AND NOT EXISTS (
+    SELECT 1 FROM approvals.notification n
+    WHERE n.approval_id = ap.approval_id AND n.approver_id = ap.principal_id AND n.channel = @channel::text
+  )
+ORDER BY ap.approval_id, ap.principal_id;
+
+-- name: InsertCards :exec
+-- The missing rows, in one statement, with ids made in Go, as every Auro id is
+-- (docs/data-model.md). The three arrays are the same length, and unnest in a
+-- select list walks them in step.
+INSERT INTO approvals.notification (id, approval_id, approver_id, channel, created_at)
+SELECT unnest(@ids::uuid[]), unnest(@approval_ids::uuid[]), unnest(@approver_ids::uuid[]), @channel::text, @now::timestamptz;
+
+-- name: DueCards :many
+-- Every row on the channel not yet sent whose approval is still pending and
+-- unexpired, with what its card shows: ids, types, names, keys and the reason,
+-- never content (ADR-022).
+SELECT n.id AS notification_id, a.id AS approval_id, n.approver_id,
+       a.requested_at, a.expires_at, a.action::text AS action, coalesce(a.context ->> 'reason', '')::text AS reason,
+       actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
+       obo.id AS on_behalf_of_id, coalesce(obo.type::text, '')::text AS on_behalf_of_type, obo.display_name AS on_behalf_of_name,
+       res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name,
+       rule.id AS rule_id, coalesce(rule.key, '')::text AS rule_key, rule.description AS rule_description
+FROM approvals.notification n
+JOIN approvals.approval a ON a.id = n.approval_id
+JOIN registry.principal actor ON actor.id = a.actor_id
+LEFT JOIN registry.principal obo ON obo.id = a.on_behalf_of_id
+LEFT JOIN registry.resource res ON res.id = a.resource_id
+LEFT JOIN registry.rule rule ON rule.id = a.rule_id
+WHERE n.channel = @channel::text AND n.sent_at IS NULL AND a.status = 'pending' AND a.expires_at > @now::timestamptz
+ORDER BY a.requested_at, n.id;
+
+-- name: IdentitiesOf :many
+-- Every identity the approvers hold, for each card's recipient.
+SELECT principal_id, issuer, subject FROM registry.principal_identity
+WHERE principal_id = ANY(@principal_ids::uuid[])
+ORDER BY principal_id, issuer, subject;
+
+-- name: SetSent :execrows
+-- A card the channel accepted, delivered or not, with the channel's own refs.
+UPDATE approvals.notification
+SET sent_at = @now::timestamptz, delivered_at = CASE WHEN @delivered::boolean THEN @now::timestamptz END, refs = @refs::jsonb
+WHERE id = @id AND sent_at IS NULL;

@@ -26,11 +26,30 @@ import (
 	"github.com/Type-B-Digital/auro/internal/evidence"
 	"github.com/Type-B-Digital/auro/internal/identity"
 	"github.com/Type-B-Digital/auro/internal/registry"
+	"github.com/Type-B-Digital/auro/internal/teamsbot"
 )
 
 // connectTokenEnv holds the SHA-256 of Connect's token, in hex. It's optional:
 // without it, Connect's operations answer 401 to every bearer token.
 const connectTokenEnv = "AURO_CONNECT_TOKEN_SHA256"
+
+// botTokenEnv holds the SHA-256 of the Teams bot's token, in hex (AURO-28). It's
+// optional: without it, both of the bot's operations answer 401.
+const botTokenEnv = "AURO_TEAMS_BOT_TOKEN_SHA256"
+
+// internalAddrEnv is the internal listener's address, such as :8081, which serves
+// only the bot's answers and which nothing publishes (AURO-28). It's optional:
+// without it, the bot can't answer a card, and approvals wait in the console.
+const internalAddrEnv = "AURO_INTERNAL_ADDR"
+
+// botURLEnv is the Teams bot's base URL on the private network, such as
+// http://teams-bot:8080, where the notifier sends cards (AURO-28). It's
+// optional: without it, no card is sent and approvals wait in the console.
+const botURLEnv = "AURO_TEAMS_BOT_URL"
+
+// notifyTokenEnv is the token the registry sends the bot with each card. It's
+// required when botURLEnv is set.
+const notifyTokenEnv = "AURO_TEAMS_BOT_NOTIFY_TOKEN"
 
 // authorizerEnv is the Authorizer's host and port, for Connect's interactions.
 // It's optional: without it, every interactions batch answers 503.
@@ -44,6 +63,14 @@ type config struct {
 	databaseURL string
 	// connectToken is the decoded AURO_CONNECT_TOKEN_SHA256, or nil when it's unset.
 	connectToken *[32]byte
+	// botToken is the decoded AURO_TEAMS_BOT_TOKEN_SHA256, or nil when it's unset.
+	botToken *[32]byte
+	// internalAddr is AURO_INTERNAL_ADDR, or "" for no internal listener.
+	internalAddr string
+	// botURL and notifyToken are where cards go and what goes with them, or ""
+	// for no cards.
+	botURL      string
+	notifyToken string
 	// evidenceDir is optional. Without it the evidence list still works, and a
 	// download answers 500 and logs evidence.file_failed.
 	evidenceDir string
@@ -52,10 +79,13 @@ type config struct {
 // loadConfig reads the env, and names every missing value at once.
 func loadConfig(getenv func(string) string) (config, error) {
 	c := config{
-		publicURL:   getenv("AURO_PUBLIC_URL"),
-		issuersFile: getenv("AURO_ISSUERS_FILE"),
-		databaseURL: getenv("DATABASE_URL"),
-		evidenceDir: getenv("AURO_EVIDENCE_DIR"),
+		publicURL:    getenv("AURO_PUBLIC_URL"),
+		issuersFile:  getenv("AURO_ISSUERS_FILE"),
+		databaseURL:  getenv("DATABASE_URL"),
+		evidenceDir:  getenv("AURO_EVIDENCE_DIR"),
+		internalAddr: getenv(internalAddrEnv),
+		botURL:       getenv(botURLEnv),
+		notifyToken:  getenv(notifyTokenEnv),
 	}
 	var missing []string
 	for _, v := range []struct{ name, value string }{
@@ -76,11 +106,26 @@ func loadConfig(getenv func(string) string) (config, error) {
 	}
 	c.publicURL = origin
 	if v := getenv(connectTokenEnv); v != "" {
-		sum, err := tokenHash(v)
+		sum, err := tokenHash(connectTokenEnv, "Connect's token", v)
 		if err != nil {
 			return config{}, err
 		}
 		c.connectToken = &sum
+	}
+	if v := getenv(botTokenEnv); v != "" {
+		sum, err := tokenHash(botTokenEnv, "the Teams bot's token", v)
+		if err != nil {
+			return config{}, err
+		}
+		c.botToken = &sum
+	}
+	if c.botURL != "" {
+		if err := botURL(c.botURL); err != nil {
+			return config{}, fmt.Errorf("%s: %w", botURLEnv, err)
+		}
+		if c.notifyToken == "" {
+			return config{}, fmt.Errorf("%s is set, so %s is needed too", botURLEnv, notifyTokenEnv)
+		}
 	}
 	if c.evidenceDir != "" {
 		if info, err := os.Stat(c.evidenceDir); err != nil {
@@ -92,21 +137,35 @@ func loadConfig(getenv func(string) string) (config, error) {
 	return c, nil
 }
 
-// tokenHash decodes a SHA-256 written as 64 hex characters. Its error never holds
-// the value, because it may be the token itself, put there by mistake.
-func tokenHash(v string) ([32]byte, error) {
+// botURL checks the bot's base URL. Its error never holds the value, which
+// could carry a credential by mistake.
+func botURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return errors.New("is not an http:// or https:// URL such as http://teams-bot:8080")
+	}
+	if u.User != nil {
+		return errors.New("has credentials in it, which the bot's URL never needs: the registry sends AURO_TEAMS_BOT_NOTIFY_TOKEN")
+	}
+	return nil
+}
+
+// tokenHash decodes the SHA-256 of whose token, written in env as 64 hex
+// characters. Its error never holds the value, because it may be the token
+// itself, put there by mistake.
+func tokenHash(env, whose, v string) ([32]byte, error) {
 	var sum [32]byte
 	if len(v) != hex.EncodedLen(len(sum)) {
-		return sum, fmt.Errorf("%s is not 64 hex characters, the SHA-256 of Connect's token", connectTokenEnv)
+		return sum, fmt.Errorf("%s is not 64 hex characters, the SHA-256 of %s", env, whose)
 	}
 	if _, err := hex.Decode(sum[:], []byte(v)); err != nil {
 		// hex's own error quotes the byte, so it isn't wrapped.
-		return sum, fmt.Errorf("%s holds a character that isn't hex", connectTokenEnv)
+		return sum, fmt.Errorf("%s holds a character that isn't hex", env)
 	}
 	// Hashing a shell variable that isn't set gives this, and it would let an
 	// empty token in.
 	if sum == sha256.Sum256(nil) {
-		return sum, fmt.Errorf("%s is the SHA-256 of an empty string, so Connect's token would be empty", connectTokenEnv)
+		return sum, fmt.Errorf("%s is the SHA-256 of an empty string, so %s would be empty", env, whose)
 	}
 	return sum, nil
 }
@@ -145,32 +204,43 @@ func assertionSources(logger *slog.Logger) identity.Sources {
 	}
 }
 
+// served is what the registry listens with: the public handler, and the internal
+// one with its address, which is "" when AURO_INTERNAL_ADDR is unset.
+type served struct {
+	public       http.Handler
+	internal     http.Handler
+	internalAddr string
+	// notifier always runs: it expires approvals, and sends cards when the bot's
+	// URL is set (AURO-28).
+	notifier *approvals.Notifier
+}
+
 // newHandler builds everything the registry serves from the env, and fails on the
 // first thing missing or wrong, before anything listens. The pool connects
 // lazily, so a database that is down answers 503 rather than stopping the binary.
-func newHandler(getenv func(string) string, logger *slog.Logger) (http.Handler, *pgxpool.Pool, error) {
+func newHandler(getenv func(string) string, logger *slog.Logger) (served, *pgxpool.Pool, error) {
 	c, err := loadConfig(getenv)
 	if err != nil {
-		return nil, nil, err
+		return served{}, nil, err
 	}
 	issuers, err := identity.Load(c.issuersFile)
 	if err != nil {
-		return nil, nil, fmt.Errorf("AURO_ISSUERS_FILE: %w", err)
+		return served{}, nil, fmt.Errorf("AURO_ISSUERS_FILE: %w", err)
 	}
 	if err := issuers.Check(getenv, assertionSources(logger)); err != nil {
-		return nil, nil, fmt.Errorf("AURO_ISSUERS_FILE: %w", err)
+		return served{}, nil, fmt.Errorf("AURO_ISSUERS_FILE: %w", err)
 	}
 	issuer, err := issuers.LoginIssuer(c.publicURL + "/auth/callback")
 	if err != nil {
-		return nil, nil, err
+		return served{}, nil, err
 	}
 	pool, err := pgxpool.New(context.Background(), c.databaseURL)
 	if err != nil {
-		return nil, nil, fmt.Errorf("DATABASE_URL: %w", err)
+		return served{}, nil, fmt.Errorf("DATABASE_URL: %w", err)
 	}
 	packs, err := evidence.New(pool, c.evidenceDir)
 	if err != nil {
-		return nil, nil, fmt.Errorf("AURO_EVIDENCE_DIR: %w", err)
+		return served{}, nil, fmt.Errorf("AURO_EVIDENCE_DIR: %w", err)
 	}
 	svc := auth.New(auth.NewPostgres(pool), issuer, c.publicURL)
 	cfg := api.Config{PublicURL: c.publicURL, IssuerURL: issuer.URL(), Logger: logger}
@@ -178,20 +248,39 @@ func newHandler(getenv func(string) string, logger *slog.Logger) (http.Handler, 
 	if c.connectToken != nil {
 		if connectID, err = ensureConnect(pool); err != nil {
 			pool.Close()
-			return nil, nil, err
+			return served{}, nil, err
 		}
 		cfg.Connect = &api.ConnectToken{SHA256: *c.connectToken, PrincipalID: connectID}
+	}
+	if c.botToken != nil {
+		botID, err := ensureTeamsBot(pool)
+		if err != nil {
+			pool.Close()
+			return served{}, nil, err
+		}
+		cfg.TeamsBot = &api.BotToken{SHA256: *c.botToken, PrincipalID: botID}
 	}
 	d, err := decider(getenv)
 	if err != nil {
 		pool.Close()
-		return nil, nil, err
+		return served{}, nil, err
 	}
 	srv := &api.Server{
 		Connect: connect.New(pool, connectID), Decider: d,
 		Decisions: decisionlog.NewReader(pool), Approvals: approvals.NewReader(pool), Evidence: packs,
+		ApprovalService: approvals.NewService(pool, nil),
 	}
-	return api.NewHandler(cfg, svc, srv), pool, nil
+	notifier := &approvals.Notifier{
+		Service: srv.ApprovalService, Pool: pool, Every: 3 * time.Second, Logger: logger, PublicURL: c.publicURL,
+	}
+	if c.botURL != "" {
+		notifier.Sender = teamsbot.New(c.botURL, c.notifyToken)
+	}
+	out := served{public: api.NewHandler(cfg, svc, srv), internalAddr: c.internalAddr, notifier: notifier}
+	if c.internalAddr != "" {
+		out.internal = api.NewInternalHandler(cfg, srv)
+	}
+	return out, pool, nil
 }
 
 // decider is the Authorizer's client for Connect's interactions, and nil when
@@ -207,6 +296,18 @@ func decider(getenv func(string) string) (connect.Decider, error) {
 		return nil, fmt.Errorf("%s: %w", authorizerEnv, err)
 	}
 	return client, nil
+}
+
+// ensureTeamsBot makes the Teams bot's principal if it's missing, as
+// ensureConnect does for Connect's.
+func ensureTeamsBot(pool *pgxpool.Pool) (uuid.UUID, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	id, err := registry.EnsureTeamsBot(ctx, pool)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("%s is set, but %w", botTokenEnv, err)
+	}
+	return id, nil
 }
 
 // ensureConnect makes Connect's principal if it's missing, so a token that's

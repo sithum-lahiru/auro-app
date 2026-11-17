@@ -49,6 +49,14 @@ services:
       # 503 to its interactions.
       AURO_CONNECT_TOKEN_SHA256: ${AURO_CONNECT_TOKEN_SHA256:-}
       AURO_AUTHORIZER_ADDR: ${AURO_AUTHORIZER_ADDR:-}
+      # The approvals notifier and the Teams bot (AURO-28), all optional. With
+      # none set, approvals still expire and wait in the console inbox. The
+      # internal address serves only the bot's answers, on the private network:
+      # it's never published, and no domain routes it.
+      AURO_INTERNAL_ADDR: ${AURO_INTERNAL_ADDR:-}
+      AURO_TEAMS_BOT_URL: ${AURO_TEAMS_BOT_URL:-}
+      AURO_TEAMS_BOT_NOTIFY_TOKEN: ${AURO_TEAMS_BOT_NOTIFY_TOKEN:-}
+      AURO_TEAMS_BOT_TOKEN_SHA256: ${AURO_TEAMS_BOT_TOKEN_SHA256:-}
       # Evidence pack files (AURO-64), fixed here rather than a Coolify value. The
       # registry only reads them. docs/DEPLOYMENT.md copies the sample pack in.
       AURO_EVIDENCE_DIR: /var/lib/auro/evidence

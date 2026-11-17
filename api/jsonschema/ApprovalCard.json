@@ -1,0 +1,64 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ApprovalCard.json",
+    "type": "object",
+    "properties": {
+        "notificationId": {
+            "$ref": "uuid.json"
+        },
+        "approvalId": {
+            "$ref": "uuid.json"
+        },
+        "recipient": {
+            "type": "array",
+            "items": {
+                "$ref": "IdentityRef.json"
+            },
+            "description": "Every identity the approver holds. The bot uses the one its channel reaches."
+        },
+        "actor": {
+            "$ref": "PrincipalRef.json"
+        },
+        "onBehalfOf": {
+            "$ref": "PrincipalRef.json"
+        },
+        "action": {
+            "$ref": "Action.json"
+        },
+        "resource": {
+            "$ref": "ResourceRef.json"
+        },
+        "rule": {
+            "$ref": "RuleRef.json"
+        },
+        "reason": {
+            "type": "string",
+            "description": "The pending decision's reason: one plain sentence that names the rule."
+        },
+        "requestedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "inboxUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "The console's inbox, which is the fallback when the channel fails (ADR-024)."
+        }
+    },
+    "required": [
+        "notificationId",
+        "approvalId",
+        "recipient",
+        "actor",
+        "action",
+        "reason",
+        "requestedAt",
+        "expiresAt",
+        "inboxUrl"
+    ],
+    "description": "What the registry sends the bot, once for each approver. Metadata only\n(ADR-022): names, keys and the rule's line, never a tool's arguments."
+}

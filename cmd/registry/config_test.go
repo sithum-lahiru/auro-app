@@ -118,6 +118,73 @@ func TestTheConnectTokenHash(t *testing.T) {
 	}
 }
 
+func TestTheTeamsBotTokenHashAndInternalAddress(t *testing.T) {
+	const hash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+	got, err := loadConfig(env(complete()))
+	if err != nil || got.botToken != nil || got.internalAddr != "" {
+		t.Errorf("unset: got %v, %q, %v, want no token, no address and no error", got.botToken, got.internalAddr, err)
+	}
+
+	vars := complete()
+	vars[botTokenEnv], vars[internalAddrEnv] = hash, ":8081"
+	got, err = loadConfig(env(vars))
+	if err != nil || got.botToken == nil || got.botToken[0] != 0x9f || got.internalAddr != ":8081" {
+		t.Errorf("set: got %v, %q, %v", got.botToken, got.internalAddr, err)
+	}
+	if got.connectToken != nil {
+		t.Error("the bot's hash became Connect's too")
+	}
+
+	for _, c := range []struct{ name, value string }{
+		{"63 hex characters", hash[:63]},
+		{"a character that isn't hex", hash[:63] + "g"},
+		{"the hash of an empty string", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+	} {
+		vars := complete()
+		vars[botTokenEnv] = c.value
+		_, err := loadConfig(env(vars))
+		if err == nil || !strings.Contains(err.Error(), botTokenEnv) || strings.Contains(err.Error(), connectTokenEnv) {
+			t.Errorf("%s: got %v, want an error naming %s alone", c.name, err, botTokenEnv)
+		} else if strings.Contains(err.Error(), c.value) {
+			t.Errorf("%s: the error holds the value: %v", c.name, err)
+		}
+	}
+}
+
+// The bot's configuration is checked at start (unit test): a URL without its
+// token, or one that isn't http or https, stops the registry before it listens,
+// naming the value.
+func TestTheTeamsBotURLAndNotifyToken(t *testing.T) {
+	if got, err := loadConfig(env(complete())); err != nil || got.botURL != "" || got.notifyToken != "" {
+		t.Errorf("unset: got %q, %q, %v, want neither and no error", got.botURL, got.notifyToken, err)
+	}
+
+	vars := complete()
+	vars[botURLEnv] = "http://teams-bot:8080"
+	if _, err := loadConfig(env(vars)); err == nil || !strings.Contains(err.Error(), notifyTokenEnv) {
+		t.Errorf("a URL without its token: got %v, want an error naming %s", err, notifyTokenEnv)
+	}
+
+	vars[notifyTokenEnv] = "northwind-notify-token"
+	got, err := loadConfig(env(vars))
+	if err != nil || got.botURL != "http://teams-bot:8080" || got.notifyToken != "northwind-notify-token" {
+		t.Errorf("both set: got %q, %q, %v", got.botURL, got.notifyToken, err)
+	}
+
+	for _, bad := range []string{"teams-bot:8080", "ftp://teams-bot", "http://", "https://northwind:secret@teams-bot"} {
+		vars := complete()
+		vars[botURLEnv], vars[notifyTokenEnv] = bad, "northwind-notify-token"
+		_, err := loadConfig(env(vars))
+		if err == nil || !strings.Contains(err.Error(), botURLEnv) {
+			t.Errorf("%s: got %v, want an error naming %s", bad, err, botURLEnv)
+		} else if strings.Contains(err.Error(), "secret") || strings.Contains(err.Error(), "northwind-notify-token") {
+			t.Errorf("%s: the error holds the value: %v", bad, err)
+		} else if strings.Contains(bad, "@") != strings.Contains(err.Error(), "credentials") {
+			t.Errorf("%s: got %v, want it to name credentials only when the URL has them", bad, err)
+		}
+	}
+}
+
 func TestTheAuthorizerAddress(t *testing.T) {
 	if d, err := decider(env(nil)); d != nil || err != nil {
 		t.Errorf("unset gave %v, %v, want no client and no error", d, err)

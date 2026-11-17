@@ -41,6 +41,8 @@ linters:
             - "!**/internal/console/**"
             - "!**/internal/identity/**"
             - "!**/internal/azurevm/**"
+            # The registry's client of the Teams bot (AURO-28), as azurevm is of the VM's metadata.
+            - "!**/internal/teamsbot/**"
           deny:
             - pkg: net/http
               desc: A domain package takes and returns plain values; HTTP stays in internal/api (ADR-028).

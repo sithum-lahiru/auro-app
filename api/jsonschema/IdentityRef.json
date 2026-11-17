@@ -1,0 +1,20 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "IdentityRef.json",
+    "type": "object",
+    "properties": {
+        "issuer": {
+            "type": "string",
+            "maxLength": 512
+        },
+        "subject": {
+            "type": "string",
+            "maxLength": 256
+        }
+    },
+    "required": [
+        "issuer",
+        "subject"
+    ],
+    "description": "An identity as its issuer names it (ADR-012): the issuer URL, and the value of its subject claim."
+}

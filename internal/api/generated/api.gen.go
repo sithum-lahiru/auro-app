@@ -412,6 +412,46 @@ func (e Role) Valid() bool {
 // Action vocab.action
 type Action string
 
+// ApprovalCard What the registry sends the bot, once for each approver. Metadata only
+// (ADR-022): names, keys and the rule's line, never a tool's arguments.
+type ApprovalCard struct {
+	// Action vocab.action
+	Action Action `json:"action"`
+
+	// Actor A principal as the console names it. displayName is absent for an observed principal with no name.
+	Actor PrincipalRef `json:"actor"`
+
+	// ApprovalId An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	ApprovalId Uuid      `json:"approvalId"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+
+	// InboxUrl The console's inbox, which is the fallback when the channel fails (ADR-024).
+	InboxUrl string `json:"inboxUrl"`
+
+	// NotificationId An Auro id: a UUIDv7 made in Go (docs/data-model.md).
+	NotificationId Uuid `json:"notificationId"`
+
+	// OnBehalfOf A principal as the console names it. displayName is absent for an observed principal with no name.
+	OnBehalfOf *PrincipalRef `json:"onBehalfOf,omitempty"`
+
+	// Reason The pending decision's reason: one plain sentence that names the rule.
+	Reason string `json:"reason"`
+
+	// Recipient Every identity the approver holds. The bot uses the one its channel reaches.
+	Recipient   []IdentityRef `json:"recipient"`
+	RequestedAt time.Time     `json:"requestedAt"`
+	Resource    *ResourceRef  `json:"resource,omitempty"`
+
+	// Rule The winning rule. description is the plain-language line from the policy repo.
+	Rule *RuleRef `json:"rule,omitempty"`
+}
+
+// ApprovalDecision What an approver may add when deciding in the console.
+type ApprovalDecision struct {
+	// Note The approver's own words, kept on the approval. Never sent to the agent or logged.
+	Note *string `json:"note,omitempty"`
+}
+
 // ApprovalStatus approvals.approval.status
 type ApprovalStatus string
 
@@ -453,6 +493,30 @@ type ApprovalSummaryPage struct {
 
 	// NextCursor Opaque. Pass it back as cursor for the next page.
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// CardDelivery The bot's reply when it is sent a card.
+type CardDelivery struct {
+	// Delivered False when the channel can't reach the approver, as when they hold no identity it knows.
+	Delivered bool `json:"delivered"`
+
+	// Refs The channel's ids for the card, such as the conversation and the activity. Never content.
+	Refs map[string]string `json:"refs"`
+}
+
+// CardResponse The bot's answer to one card: who answered, as the bot verified them, and
+// the channel's own references to that answer, which its audit can resolve
+// (ADR-025, as ADR-032 amends it).
+type CardResponse struct {
+	// AnswerRef The channel's id for the answer it verified, such as the Teams invoke activity's id.
+	AnswerRef string `json:"answerRef"`
+
+	// Approver An identity as its issuer names it (ADR-012): the issuer URL, and the value of its subject claim.
+	Approver IdentityRef `json:"approver"`
+
+	// ConversationRef The channel's id for the conversation the card was in.
+	ConversationRef string  `json:"conversationRef"`
+	Note            *string `json:"note,omitempty"`
 }
 
 // ConnectActor A principal as the vendor names it: an issuer URI and the vendor's id (ADR-012).
@@ -754,6 +818,12 @@ type HealthStatus string
 // Identification vocab.identification
 type Identification string
 
+// IdentityRef An identity as its issuer names it (ADR-012): the issuer URL, and the value of its subject claim.
+type IdentityRef struct {
+	Issuer  string `json:"issuer"`
+	Subject string `json:"subject"`
+}
+
 // Me The signed-in person, for the console's header and role checks.
 type Me struct {
 	DisplayName string `json:"displayName"`
@@ -866,6 +936,18 @@ type EvidencePacksListParams struct {
 	Limit  *AuroHttpPageParamsLimit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ApprovalNotificationsApproveJSONRequestBody defines body for ApprovalNotificationsApprove for application/json ContentType.
+type ApprovalNotificationsApproveJSONRequestBody = CardResponse
+
+// ApprovalNotificationsDenyJSONRequestBody defines body for ApprovalNotificationsDeny for application/json ContentType.
+type ApprovalNotificationsDenyJSONRequestBody = CardResponse
+
+// ApprovalsApproveJSONRequestBody defines body for ApprovalsApprove for application/json ContentType.
+type ApprovalsApproveJSONRequestBody = ApprovalDecision
+
+// ApprovalsDenyJSONRequestBody defines body for ApprovalsDeny for application/json ContentType.
+type ApprovalsDenyJSONRequestBody = ApprovalDecision
+
 // ConnectRunsCreateJSONRequestBody defines body for ConnectRunsCreate for application/json ContentType.
 type ConnectRunsCreateJSONRequestBody = ConnectRunCreate
 
@@ -884,8 +966,20 @@ type ConnectRunsSucceedJSONRequestBody = ConnectRunSucceed
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 
+	// (POST /api/v1/approval-notifications/{id}/approve)
+	ApprovalNotificationsApprove(w http.ResponseWriter, r *http.Request, id Uuid)
+
+	// (POST /api/v1/approval-notifications/{id}/deny)
+	ApprovalNotificationsDeny(w http.ResponseWriter, r *http.Request, id Uuid)
+
 	// (GET /api/v1/approvals)
 	ApprovalsList(w http.ResponseWriter, r *http.Request, params ApprovalsListParams)
+
+	// (POST /api/v1/approvals/{id}/approve)
+	ApprovalsApprove(w http.ResponseWriter, r *http.Request, id Uuid)
+
+	// (POST /api/v1/approvals/{id}/deny)
+	ApprovalsDeny(w http.ResponseWriter, r *http.Request, id Uuid)
 
 	// (POST /api/v1/connect-runs)
 	ConnectRunsCreate(w http.ResponseWriter, r *http.Request)
@@ -926,6 +1020,58 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ApprovalNotificationsApprove operation middleware
+func (siw *ServerInterfaceWrapper) ApprovalNotificationsApprove(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApprovalNotificationsApprove(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApprovalNotificationsDeny operation middleware
+func (siw *ServerInterfaceWrapper) ApprovalNotificationsDeny(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApprovalNotificationsDeny(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ApprovalsList operation middleware
 func (siw *ServerInterfaceWrapper) ApprovalsList(w http.ResponseWriter, r *http.Request) {
@@ -977,6 +1123,58 @@ func (siw *ServerInterfaceWrapper) ApprovalsList(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ApprovalsList(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApprovalsApprove operation middleware
+func (siw *ServerInterfaceWrapper) ApprovalsApprove(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApprovalsApprove(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApprovalsDeny operation middleware
+func (siw *ServerInterfaceWrapper) ApprovalsDeny(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id Uuid
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApprovalsDeny(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1447,7 +1645,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/approval-notifications/{id}/approve", wrapper.ApprovalNotificationsApprove)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/approval-notifications/{id}/deny", wrapper.ApprovalNotificationsDeny)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/approvals", wrapper.ApprovalsList)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/approvals/{id}/approve", wrapper.ApprovalsApprove)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/approvals/{id}/deny", wrapper.ApprovalsDeny)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/connect-runs", wrapper.ConnectRunsCreate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/connect-runs/{id}/fail", wrapper.ConnectRunsFail)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/connect-runs/{id}/interactions", wrapper.ConnectRunsPutInteractions)
@@ -1460,6 +1662,86 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetMe)
 
 	return m
+}
+
+type ApprovalNotificationsApproveRequestObject struct {
+	Id   Uuid `json:"id"`
+	Body *ApprovalNotificationsApproveJSONRequestBody
+}
+
+type ApprovalNotificationsApproveResponseObject interface {
+	VisitApprovalNotificationsApproveResponse(w http.ResponseWriter) error
+}
+
+type ApprovalNotificationsApprove200JSONResponse ApprovalSummary
+
+func (response ApprovalNotificationsApprove200JSONResponse) VisitApprovalNotificationsApproveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovalNotificationsApprovedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApprovalNotificationsApprovedefaultApplicationProblemPlusJSONResponse) VisitApprovalNotificationsApproveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovalNotificationsDenyRequestObject struct {
+	Id   Uuid `json:"id"`
+	Body *ApprovalNotificationsDenyJSONRequestBody
+}
+
+type ApprovalNotificationsDenyResponseObject interface {
+	VisitApprovalNotificationsDenyResponse(w http.ResponseWriter) error
+}
+
+type ApprovalNotificationsDeny200JSONResponse ApprovalSummary
+
+func (response ApprovalNotificationsDeny200JSONResponse) VisitApprovalNotificationsDenyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovalNotificationsDenydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApprovalNotificationsDenydefaultApplicationProblemPlusJSONResponse) VisitApprovalNotificationsDenyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ApprovalsListRequestObject struct {
@@ -1490,6 +1772,86 @@ type ApprovalsListdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ApprovalsListdefaultApplicationProblemPlusJSONResponse) VisitApprovalsListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovalsApproveRequestObject struct {
+	Id   Uuid `json:"id"`
+	Body *ApprovalsApproveJSONRequestBody
+}
+
+type ApprovalsApproveResponseObject interface {
+	VisitApprovalsApproveResponse(w http.ResponseWriter) error
+}
+
+type ApprovalsApprove200JSONResponse ApprovalSummary
+
+func (response ApprovalsApprove200JSONResponse) VisitApprovalsApproveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovalsApprovedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApprovalsApprovedefaultApplicationProblemPlusJSONResponse) VisitApprovalsApproveResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovalsDenyRequestObject struct {
+	Id   Uuid `json:"id"`
+	Body *ApprovalsDenyJSONRequestBody
+}
+
+type ApprovalsDenyResponseObject interface {
+	VisitApprovalsDenyResponse(w http.ResponseWriter) error
+}
+
+type ApprovalsDeny200JSONResponse ApprovalSummary
+
+func (response ApprovalsDeny200JSONResponse) VisitApprovalsDenyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovalsDenydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ApprovalsDenydefaultApplicationProblemPlusJSONResponse) VisitApprovalsDenyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -1909,8 +2271,20 @@ func (response GetMedefaultApplicationProblemPlusJSONResponse) VisitGetMeRespons
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 
+	// (POST /api/v1/approval-notifications/{id}/approve)
+	ApprovalNotificationsApprove(ctx context.Context, request ApprovalNotificationsApproveRequestObject) (ApprovalNotificationsApproveResponseObject, error)
+
+	// (POST /api/v1/approval-notifications/{id}/deny)
+	ApprovalNotificationsDeny(ctx context.Context, request ApprovalNotificationsDenyRequestObject) (ApprovalNotificationsDenyResponseObject, error)
+
 	// (GET /api/v1/approvals)
 	ApprovalsList(ctx context.Context, request ApprovalsListRequestObject) (ApprovalsListResponseObject, error)
+
+	// (POST /api/v1/approvals/{id}/approve)
+	ApprovalsApprove(ctx context.Context, request ApprovalsApproveRequestObject) (ApprovalsApproveResponseObject, error)
+
+	// (POST /api/v1/approvals/{id}/deny)
+	ApprovalsDeny(ctx context.Context, request ApprovalsDenyRequestObject) (ApprovalsDenyResponseObject, error)
 
 	// (POST /api/v1/connect-runs)
 	ConnectRunsCreate(ctx context.Context, request ConnectRunsCreateRequestObject) (ConnectRunsCreateResponseObject, error)
@@ -1982,6 +2356,72 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
+// ApprovalNotificationsApprove operation middleware
+func (sh *strictHandler) ApprovalNotificationsApprove(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request ApprovalNotificationsApproveRequestObject
+
+	request.Id = id
+
+	var body ApprovalNotificationsApproveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApprovalNotificationsApprove(ctx, request.(ApprovalNotificationsApproveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApprovalNotificationsApprove")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApprovalNotificationsApproveResponseObject); ok {
+		if err := validResponse.VisitApprovalNotificationsApproveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApprovalNotificationsDeny operation middleware
+func (sh *strictHandler) ApprovalNotificationsDeny(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request ApprovalNotificationsDenyRequestObject
+
+	request.Id = id
+
+	var body ApprovalNotificationsDenyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApprovalNotificationsDeny(ctx, request.(ApprovalNotificationsDenyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApprovalNotificationsDeny")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApprovalNotificationsDenyResponseObject); ok {
+		if err := validResponse.VisitApprovalNotificationsDenyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ApprovalsList operation middleware
 func (sh *strictHandler) ApprovalsList(w http.ResponseWriter, r *http.Request, params ApprovalsListParams) {
 	var request ApprovalsListRequestObject
@@ -2001,6 +2441,72 @@ func (sh *strictHandler) ApprovalsList(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApprovalsListResponseObject); ok {
 		if err := validResponse.VisitApprovalsListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApprovalsApprove operation middleware
+func (sh *strictHandler) ApprovalsApprove(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request ApprovalsApproveRequestObject
+
+	request.Id = id
+
+	var body ApprovalsApproveJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApprovalsApprove(ctx, request.(ApprovalsApproveRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApprovalsApprove")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApprovalsApproveResponseObject); ok {
+		if err := validResponse.VisitApprovalsApproveResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApprovalsDeny operation middleware
+func (sh *strictHandler) ApprovalsDeny(w http.ResponseWriter, r *http.Request, id Uuid) {
+	var request ApprovalsDenyRequestObject
+
+	request.Id = id
+
+	var body ApprovalsDenyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ApprovalsDeny(ctx, request.(ApprovalsDenyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApprovalsDeny")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApprovalsDenyResponseObject); ok {
+		if err := validResponse.VisitApprovalsDenyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -2304,84 +2810,100 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 // const string: with thousands of chunks the chained `+` fold is several
 // times slower for the Go compiler than parsing a slice literal.
 var swaggerSpec = []string{
-	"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",
+	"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",
+	"AA==",
 }
 
 // decodeSpec returns the embedded OpenAPI spec as raw JSON bytes,

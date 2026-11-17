@@ -397,6 +397,12 @@ VALUES
 INSERT INTO approvals.approver (approval_id, principal_id, added_at)
 VALUES ('5eed0c00-0000-4000-8000-000000000001', '5eed0100-0000-4000-8000-000000000002', now());
 
+-- Already sent, so the notifier's first tick after a reset sends Jordan no card
+-- for seeded history (AURO-28, decision 8).
+INSERT INTO approvals.notification (id, approval_id, approver_id, channel, refs, sent_at, created_at)
+VALUES ('5eed0c10-0000-4000-8000-000000000001', '5eed0c00-0000-4000-8000-000000000001',
+        '5eed0100-0000-4000-8000-000000000002', 'teams', '{}', now(), now());
+
 -- Scene 1: Copilot read an applicant file for Maya, and the audit record confirmed it.
 INSERT INTO connect.interaction (id, vendor, account_ref, thread_ref, message_ref, agent_id, person_id, occurred_at,
                                  status, match_method, items, provisional_decision_id, confirmed_decision_id,

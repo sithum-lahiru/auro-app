@@ -32,8 +32,11 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ApprovalDecision,
+  ApprovalSummary,
   ApprovalSummaryPage,
   ApprovalsListParams,
+  CardResponse,
   ConnectInteractionBatch,
   ConnectInteractionBatchResult,
   ConnectLabelBatch,
@@ -77,6 +80,248 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   return result;
 };
 
+export type approvalNotificationsApproveResponse200 = {
+  data: ApprovalSummary
+  status: 200
+}
+
+export type approvalNotificationsApproveResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type approvalNotificationsApproveResponseSuccess = (approvalNotificationsApproveResponse200) & {
+  headers: Headers;
+};
+export type approvalNotificationsApproveResponseError = (approvalNotificationsApproveResponseDefault) & {
+  headers: Headers;
+};
+
+export const getApprovalNotificationsApproveUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/approval-notifications/${id}/approve`
+}
+
+/**
+ * Approves the approval this card was sent for, as the approver it was sent
+ * to. 403 not-an-approver when the identity isn't theirs. 409 already-decided
+ * or expired.
+ */
+export const approvalNotificationsApprove = async (id: Uuid,
+    cardResponse: CardResponse, options?: RequestInit): Promise<approvalNotificationsApproveResponseSuccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getApprovalNotificationsApproveUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(cardResponse)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: approvalNotificationsApproveResponseError['data'], status?: number} = new globalThis.Error();
+    const data : approvalNotificationsApproveResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: approvalNotificationsApproveResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as approvalNotificationsApproveResponseSuccess
+}
+
+
+
+
+
+export const getApprovalNotificationsApproveMutationKey = () => ['approvalNotificationsApprove'] as const;
+
+export const getApprovalNotificationsApproveMutationOptions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvalNotificationsApprove>>, TError,ApprovalNotificationsApproveMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof approvalNotificationsApprove>>, TError,ApprovalNotificationsApproveMutationVariables, TContext> => {
+
+const mutationKey = getApprovalNotificationsApproveMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvalNotificationsApprove>>, ApprovalNotificationsApproveMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approvalNotificationsApprove(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovalNotificationsApproveMutationResult = NonNullable<Awaited<ReturnType<typeof approvalNotificationsApprove>>>
+    export type ApprovalNotificationsApproveMutationBody = CardResponse
+    export type ApprovalNotificationsApproveMutationError = globalThis.Error & { info?: Problem; status?: number }
+    export type ApprovalNotificationsApproveMutationVariables = {id: Uuid;data: CardResponse}
+
+    /**
+ * Approves the approval this card was sent for, as the approver it was sent
+ * to. 403 not-an-approver when the identity isn't theirs. 409 already-decided
+ * or expired.
+ */
+export const useApprovalNotificationsApprove = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvalNotificationsApprove>>, TError,ApprovalNotificationsApproveMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approvalNotificationsApprove>>,
+        TError,
+        ApprovalNotificationsApproveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApprovalNotificationsApproveMutationOptions(options), queryClient);
+    }
+
+export type approvalNotificationsDenyResponse200 = {
+  data: ApprovalSummary
+  status: 200
+}
+
+export type approvalNotificationsDenyResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type approvalNotificationsDenyResponseSuccess = (approvalNotificationsDenyResponse200) & {
+  headers: Headers;
+};
+export type approvalNotificationsDenyResponseError = (approvalNotificationsDenyResponseDefault) & {
+  headers: Headers;
+};
+
+export const getApprovalNotificationsDenyUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/approval-notifications/${id}/deny`
+}
+
+/**
+ * Denies, with the same rules.
+ */
+export const approvalNotificationsDeny = async (id: Uuid,
+    cardResponse: CardResponse, options?: RequestInit): Promise<approvalNotificationsDenyResponseSuccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getApprovalNotificationsDenyUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(cardResponse)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: approvalNotificationsDenyResponseError['data'], status?: number} = new globalThis.Error();
+    const data : approvalNotificationsDenyResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: approvalNotificationsDenyResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as approvalNotificationsDenyResponseSuccess
+}
+
+
+
+
+
+export const getApprovalNotificationsDenyMutationKey = () => ['approvalNotificationsDeny'] as const;
+
+export const getApprovalNotificationsDenyMutationOptions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvalNotificationsDeny>>, TError,ApprovalNotificationsDenyMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof approvalNotificationsDeny>>, TError,ApprovalNotificationsDenyMutationVariables, TContext> => {
+
+const mutationKey = getApprovalNotificationsDenyMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvalNotificationsDeny>>, ApprovalNotificationsDenyMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approvalNotificationsDeny(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovalNotificationsDenyMutationResult = NonNullable<Awaited<ReturnType<typeof approvalNotificationsDeny>>>
+    export type ApprovalNotificationsDenyMutationBody = CardResponse
+    export type ApprovalNotificationsDenyMutationError = globalThis.Error & { info?: Problem; status?: number }
+    export type ApprovalNotificationsDenyMutationVariables = {id: Uuid;data: CardResponse}
+
+    /** Denies, with the same rules. */
+export const useApprovalNotificationsDeny = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvalNotificationsDeny>>, TError,ApprovalNotificationsDenyMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approvalNotificationsDeny>>,
+        TError,
+        ApprovalNotificationsDenyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApprovalNotificationsDenyMutationOptions(options), queryClient);
+    }
+
 export type approvalsListResponse200 = {
   data: ApprovalSummaryPage
   status: 200
@@ -110,7 +355,7 @@ export const getApprovalsListUrl = (params?: ApprovalsListParams,) => {
 }
 
 /**
- * Newest first, by requestedAt then id. Approve and deny belong to T-004.
+ * Newest first, by requestedAt then id.
  */
 export const approvalsList = async (params?: ApprovalsListParams, options?: RequestInit): Promise<approvalsListResponseSuccess> => {
 
@@ -176,7 +421,7 @@ export type ApprovalsListInfiniteQueryResult = NonNullable<Awaited<ReturnType<ty
 export type ApprovalsListInfiniteQueryError = globalThis.Error & { info?: Problem; status?: number }
 
 
-/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+/** Newest first, by requestedAt then id. */
 export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params: undefined |  ApprovalsListParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>> & Pick<
         DefinedInitialDataOptions<
@@ -187,7 +432,7 @@ export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+/** Newest first, by requestedAt then id. */
 export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>> & Pick<
         UndefinedInitialDataOptions<
@@ -198,12 +443,12 @@ export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+/** Newest first, by requestedAt then id. */
 export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>>, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+/** Newest first, by requestedAt then id. */
 export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>>, fetch?: RequestInit}
  , queryClient?: QueryClient
@@ -243,7 +488,7 @@ export type ApprovalsListQueryResult = NonNullable<Awaited<ReturnType<typeof app
 export type ApprovalsListQueryError = globalThis.Error & { info?: Problem; status?: number }
 
 
-/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+/** Newest first, by requestedAt then id. */
 export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params: undefined |  ApprovalsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -254,7 +499,7 @@ export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+/** Newest first, by requestedAt then id. */
 export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -265,12 +510,12 @@ export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+/** Newest first, by requestedAt then id. */
 export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>>, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+/** Newest first, by requestedAt then id. */
 export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>>, fetch?: RequestInit}
  , queryClient?: QueryClient
@@ -288,6 +533,248 @@ export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList
 
 
 
+
+export type approvalsApproveResponse200 = {
+  data: ApprovalSummary
+  status: 200
+}
+
+export type approvalsApproveResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type approvalsApproveResponseSuccess = (approvalsApproveResponse200) & {
+  headers: Headers;
+};
+export type approvalsApproveResponseError = (approvalsApproveResponseDefault) & {
+  headers: Headers;
+};
+
+export const getApprovalsApproveUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/approvals/${id}/approve`
+}
+
+/**
+ * Approves a pending approval, and issues the token its retry uses. Needs the
+ * admin or approver role, and the caller in the approval's pool: 403
+ * not-an-approver otherwise. 409 already-decided or expired.
+ */
+export const approvalsApprove = async (id: Uuid,
+    approvalDecision: ApprovalDecision, options?: RequestInit): Promise<approvalsApproveResponseSuccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getApprovalsApproveUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(approvalDecision)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: approvalsApproveResponseError['data'], status?: number} = new globalThis.Error();
+    const data : approvalsApproveResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: approvalsApproveResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as approvalsApproveResponseSuccess
+}
+
+
+
+
+
+export const getApprovalsApproveMutationKey = () => ['approvalsApprove'] as const;
+
+export const getApprovalsApproveMutationOptions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvalsApprove>>, TError,ApprovalsApproveMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof approvalsApprove>>, TError,ApprovalsApproveMutationVariables, TContext> => {
+
+const mutationKey = getApprovalsApproveMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvalsApprove>>, ApprovalsApproveMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approvalsApprove(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovalsApproveMutationResult = NonNullable<Awaited<ReturnType<typeof approvalsApprove>>>
+    export type ApprovalsApproveMutationBody = ApprovalDecision
+    export type ApprovalsApproveMutationError = globalThis.Error & { info?: Problem; status?: number }
+    export type ApprovalsApproveMutationVariables = {id: Uuid;data: ApprovalDecision}
+
+    /**
+ * Approves a pending approval, and issues the token its retry uses. Needs the
+ * admin or approver role, and the caller in the approval's pool: 403
+ * not-an-approver otherwise. 409 already-decided or expired.
+ */
+export const useApprovalsApprove = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvalsApprove>>, TError,ApprovalsApproveMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approvalsApprove>>,
+        TError,
+        ApprovalsApproveMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApprovalsApproveMutationOptions(options), queryClient);
+    }
+
+export type approvalsDenyResponse200 = {
+  data: ApprovalSummary
+  status: 200
+}
+
+export type approvalsDenyResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type approvalsDenyResponseSuccess = (approvalsDenyResponse200) & {
+  headers: Headers;
+};
+export type approvalsDenyResponseError = (approvalsDenyResponseDefault) & {
+  headers: Headers;
+};
+
+export const getApprovalsDenyUrl = (id: Uuid,) => {
+
+
+
+
+  return `/api/v1/approvals/${id}/deny`
+}
+
+/**
+ * Denies a pending approval. The same rules as approve, and no token.
+ */
+export const approvalsDeny = async (id: Uuid,
+    approvalDecision: ApprovalDecision, options?: RequestInit): Promise<approvalsDenyResponseSuccess> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+const res = await fetch(getApprovalsDenyUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(approvalDecision)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: approvalsDenyResponseError['data'], status?: number} = new globalThis.Error();
+    const data : approvalsDenyResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: approvalsDenyResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as approvalsDenyResponseSuccess
+}
+
+
+
+
+
+export const getApprovalsDenyMutationKey = () => ['approvalsDeny'] as const;
+
+export const getApprovalsDenyMutationOptions = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvalsDeny>>, TError,ApprovalsDenyMutationVariables, TContext>, fetch?: RequestInit}
+): UseMutationOptions<Awaited<ReturnType<typeof approvalsDeny>>, TError,ApprovalsDenyMutationVariables, TContext> => {
+
+const mutationKey = getApprovalsDenyMutationKey();
+const {mutation: mutationOptions, fetch: fetchOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, fetch: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvalsDeny>>, ApprovalsDenyMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approvalsDeny(id,data,fetchOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovalsDenyMutationResult = NonNullable<Awaited<ReturnType<typeof approvalsDeny>>>
+    export type ApprovalsDenyMutationBody = ApprovalDecision
+    export type ApprovalsDenyMutationError = globalThis.Error & { info?: Problem; status?: number }
+    export type ApprovalsDenyMutationVariables = {id: Uuid;data: ApprovalDecision}
+
+    /** Denies a pending approval. The same rules as approve, and no token. */
+export const useApprovalsDeny = <TError = globalThis.Error & { info?: Problem; status?: number },
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvalsDeny>>, TError,ApprovalsDenyMutationVariables, TContext>, fetch?: RequestInit}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof approvalsDeny>>,
+        TError,
+        ApprovalsDenyMutationVariables,
+        TContext
+      > => {
+      return useMutation(getApprovalsDenyMutationOptions(options), queryClient);
+    }
 
 export type connectRunsCreateResponse201 = {
   data: ConnectRun

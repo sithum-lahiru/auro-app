@@ -9,12 +9,17 @@
  */
 
 export * from './action.ts';
+export * from './approvalCard.ts';
+export * from './approvalDecision.ts';
 export * from './approvalsListParams.ts';
 export * from './approvalStatus.ts';
 export * from './approvalSummary.ts';
 export * from './approvalSummaryPage.ts';
 export * from './auroHttpPageParamsCursorParameter.ts';
 export * from './auroHttpPageParamsLimitParameter.ts';
+export * from './cardDelivery.ts';
+export * from './cardDeliveryRefs.ts';
+export * from './cardResponse.ts';
 export * from './connectActor.ts';
 export * from './connectInteraction.ts';
 export * from './connectInteractionBatch.ts';
@@ -46,6 +51,7 @@ export * from './evidencePackStatus.ts';
 export * from './health.ts';
 export * from './healthStatus.ts';
 export * from './identification.ts';
+export * from './identityRef.ts';
 export * from './me.ts';
 export * from './objectSource.ts';
 export * from './policyRef.ts';

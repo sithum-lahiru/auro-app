@@ -503,6 +503,49 @@ func TestEnsureConnect(t *testing.T) {
 	}
 }
 
+func TestEnsureTeamsBot(t *testing.T) {
+	t.Run("missing, then present", func(t *testing.T) {
+		d := dbtest.New(t)
+		d.Seed(t)
+		pool := d.PoolAs(t, "auro_registry")
+
+		first, err := registry.EnsureTeamsBot(t.Context(), pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var kind, source, status string
+		err = d.Pool.QueryRow(t.Context(), `
+			SELECT type::text, source::text, status FROM registry.principal WHERE id = $1 AND key = 'teams-bot'`, first).
+			Scan(&kind, &source, &status)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kind != "app" || source != "seeded" || status != "active" {
+			t.Errorf("the teams-bot principal is %s %s %s, want an active, seeded app", kind, source, status)
+		}
+		again, err := registry.EnsureTeamsBot(t.Context(), pool)
+		if err != nil || again != first {
+			t.Errorf("the second start gave %v, %v, want %v", again, err, first)
+		}
+		if n := count(t, d, `SELECT count(*) FROM registry.principal WHERE key = 'teams-bot'`); n != 1 {
+			t.Errorf("%d teams-bot principals, want 1", n)
+		}
+	})
+
+	t.Run("retired", func(t *testing.T) {
+		d := dbtest.New(t)
+		_, err := d.Pool.Exec(t.Context(), `
+			INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
+			VALUES ($1, 'app', 'teams-bot', 'Auro Teams bot', 'seeded', 'retired', now(), now())`, uuid.Must(uuid.NewV7()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := registry.EnsureTeamsBot(t.Context(), d.PoolAs(t, "auro_registry")); !errors.Is(err, registry.ErrTeamsBotUnusable) {
+			t.Errorf("got %v, want ErrTeamsBotUnusable", err)
+		}
+	})
+}
+
 func TestConnectActive(t *testing.T) {
 	d := dbtest.New(t)
 	d.Seed(t)

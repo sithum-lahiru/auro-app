@@ -24,13 +24,13 @@ func TestEveryOperationHasARole(t *testing.T) {
 			t.Errorf("roleTable has %s, which isn't an operation", name)
 		}
 		kinds := 0
-		for _, set := range []bool{a.roles != nil, a.anySession, a.connectToken} {
+		for _, set := range []bool{a.roles != nil, a.anySession, a.connectToken, a.botToken} {
 			if set {
 				kinds++
 			}
 		}
 		if kinds != 1 {
-			t.Errorf("%s has %d kinds of entry, want exactly one of roles, anySession and connectToken", name, kinds)
+			t.Errorf("%s has %d kinds of entry, want exactly one of roles, anySession, connectToken and botToken", name, kinds)
 		}
 	}
 }
@@ -59,6 +59,15 @@ func TestRequireRole(t *testing.T) {
 		{"Connect's token on an any-session entry", "GetMe", withConnect(t.Context()), false, connectRefused},
 		{"Connect's token with an admin session on a role entry", "DecisionsList", withConnect(session("admin")), false, connectRefused},
 		{"Connect's token on an operation the table doesn't name", "ApproveEverything", withConnect(t.Context()), false, ""},
+		{"approve for an approver", "ApprovalsApprove", session("approver"), true, ""},
+		{"deny for an admin", "ApprovalsDeny", session("admin"), true, ""},
+		{"approve for an auditor", "ApprovalsApprove", session("auditor"), false, "Approving needs the admin or approver role."},
+		{"the bot's token on its own operation", "ApprovalNotificationsApprove", withBot(t.Context()), true, ""},
+		{"a session on a bot entry", "ApprovalNotificationsDeny", session("admin", "approver"), false, botOnlyTitle},
+		{"Connect's token on a bot entry", "ApprovalNotificationsApprove", withConnect(t.Context()), false, connectRefused},
+		{"the bot's token on a role entry", "ApprovalsApprove", withBot(t.Context()), false, "The Teams bot can't use this operation."},
+		{"the bot's token on an any-session entry", "GetMe", withBot(t.Context()), false, "The Teams bot can't use this operation."},
+		{"the bot's token on a Connect entry", "ConnectRunsCreate", withBot(t.Context()), false, "The Teams bot can't use this operation."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()

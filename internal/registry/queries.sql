@@ -68,6 +68,16 @@ ON CONFLICT (key) DO NOTHING;
 -- name: GetConnect :one
 SELECT id, type, status FROM registry.principal WHERE key = 'connect';
 
+-- name: InsertTeamsBot :exec
+-- The Teams bot's app principal, made at start-up when its token is configured
+-- (AURO-28). One that already exists is left as it is, whatever its state.
+INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
+VALUES (@id, 'app', 'teams-bot', 'Auro Teams bot', 'seeded', 'active', now(), now())
+ON CONFLICT (key) DO NOTHING;
+
+-- name: GetTeamsBot :one
+SELECT id, type, status FROM registry.principal WHERE key = 'teams-bot';
+
 -- name: ConnectIsActive :one
 -- Whether id is still Connect's principal, an active app.
 SELECT EXISTS (

@@ -1,0 +1,13 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ApprovalDecision.json",
+    "type": "object",
+    "properties": {
+        "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "The approver's own words, kept on the approval. Never sent to the agent or logged."
+        }
+    },
+    "description": "What an approver may add when deciding in the console."
+}

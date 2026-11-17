@@ -137,11 +137,25 @@ interface Decisions {
 @route("approvals")
 @tag("Approvals")
 interface Approvals {
-  /** Newest first, by requestedAt then id. Approve and deny belong to T-004. */
+  /** Newest first, by requestedAt then id. */
   @get list(
     ...PageParams,
     @query status?: ApprovalStatus = ApprovalStatus.pending,
   ): ApprovalSummaryPage | ProblemResponse;
+
+  /**
+   * Approves a pending approval, and issues the token its retry uses. Needs the
+   * admin or approver role, and the caller in the approval's pool: 403
+   * not-an-approver otherwise. 409 already-decided or expired.
+   */
+  @route("{id}/approve")
+  @post
+  approve(@path id: uuid, @body body: ApprovalDecision): ApprovalSummary | ProblemResponse;
+
+  /** Denies a pending approval. The same rules as approve, and no token. */
+  @route("{id}/deny")
+  @post
+  deny(@path id: uuid, @body body: ApprovalDecision): ApprovalSummary | ProblemResponse;
 }
 
 @route("evidence-packs")

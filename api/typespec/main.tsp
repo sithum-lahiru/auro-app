@@ -5,6 +5,7 @@ import "./vocab.tsp";
 import "./common.tsp";
 import "./http.tsp";
 import "./console.tsp";
+import "./approvals.tsp";
 import "./models.tsp";
 import "./policy-cases.tsp";
 import "./connect.tsp";

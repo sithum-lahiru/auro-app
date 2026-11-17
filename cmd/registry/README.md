@@ -1,6 +1,6 @@
 # Registry
 
-The Auro API, sign-in, approvals and the console it serves (ADR-002, ADR-015). Today it signs people in to the console (AURO-71) and serves `/api/v1/me` and `/healthz`. Approvals arrive with their ticket.
+The Auro API, sign-in, approvals and the console it serves (ADR-002, ADR-015). It signs people in to the console (AURO-71), serves the API and `/healthz`, and runs [approvals](#approvals): deciding them in the console and from the Teams bot, and the notifier that expires them and sends cards (AURO-28).
 
 ## Run
 
@@ -35,8 +35,12 @@ The registry reads these only when serving, and stops at start-up, naming the va
 | `ENTRA_TENANT_ID`, `ENTRA_CONSOLE_CLIENT_ID`, `AURO_CONSOLE_IDENTITY_CLIENT_ID` | Named by `issuers.entra.yaml`: the tenant, the console app's client ID, and the client ID of the VM identity its federated credential trusts. None is secret, but each is a client's, so they live in the deployment, never in the repo |
 | `AURO_CONNECT_TOKEN_SHA256` | Optional. The SHA-256 of Connect's token, as 64 hex characters ([Connect](../../python/connect/README.md#read-the-demo-tenant-from-a-laptop) says how to make both). With it set, the registry needs its database at start-up, to make the `connect` principal. Unset, Connect's operations answer 401 |
 | `AURO_AUTHORIZER_ADDR` | Optional. The Authorizer's host and port, for deciding Connect's interactions. Unset, every interactions batch answers 503, while runs and labels still work |
+| `AURO_INTERNAL_ADDR` | Optional. The internal listener, such as `127.0.0.1:8082` on a laptop, where Keycloak has 8081, or `:8081` on DAE. It serves only the Teams bot's answers, and nothing publishes it. If it can't listen, say because the port is taken, the registry stops, public listener and all. Unset, there's no internal listener, so the bot can't answer a card |
+| `AURO_TEAMS_BOT_URL` | Optional. The bot's base URL on the private network, such as `http://teams-bot:8080`, with no credentials in it. The notifier sends each card to it plus `/api/notify`. Unset, no card is sent and no notification row is written: approvals still expire, and wait in the console |
+| `AURO_TEAMS_BOT_NOTIFY_TOKEN` | Needed with the bot's URL: the registry won't start with the URL and no token. Without the URL it's ignored. The token the registry sends with each card, as a bearer token |
+| `AURO_TEAMS_BOT_TOKEN_SHA256` | Optional. The SHA-256, as 64 hex characters, of the token the bot sends with its answers. With it set, the registry needs its database at start-up, to make the `teams-bot` principal. Unset, both of the bot's operations answer 401. To cut the bot off, unset it and restart every replica: retiring the `teams-bot` principal doesn't stop a running registry from taking the token |
 
-`make run-registry` doesn't pass the last two on from `.env`. They reach the registry from the shell, as in `AURO_CONNECT_TOKEN_SHA256=<hash> AURO_AUTHORIZER_ADDR=<host:port> make run-registry`.
+`make run-registry` doesn't pass the optional values on from `.env`. They reach the registry from the shell, as in `AURO_CONNECT_TOKEN_SHA256=<hash> AURO_AUTHORIZER_ADDR=<host:port> make run-registry`.
 
 To sign in through the console's dev server instead, run `make run-registry AURO_PUBLIC_URL=http://127.0.0.1:5173`, or set it in `.env`, and open the [console](../../console/README.md) on 5173.
 
@@ -49,6 +53,97 @@ UPDATE registry.principal SET status = 'retired', retired_at = now(), updated_at
 ```
 
 Connect's next call answers 401 `no-session` and writes nothing, with no restart. Then unset `AURO_CONNECT_TOKEN_SHA256` before the registry next restarts: with the hash set and the principal retired, it refuses to start. Auro never reactivates a retired principal.
+
+## Approvals
+
+The Authorizer opens an approval, with its pool, in the pending decision's own transaction (ADR-032, AURO-30). The registry decides it, expires it and tells the approvers.
+
+- **The console** approves and denies at `POST /api/v1/approvals/{id}/approve` and `/deny`, for `admin` and `approver`, and only for an active person in the approval's pool. Approving issues the token the retry uses, valid for 15 minutes.
+- **The Teams bot** answers a card at `POST /api/v1/approval-notifications/{id}/approve` and `/deny`, with its own token, only on the internal listener. It counts only for the person the card went to. On the public listener, these paths are 404.
+- **The notifier** always runs. Every 3 seconds, the one replica holding its database lock expires the pending approvals that are past due. With the bot's URL set, it then sends each approver of an open approval one card. A failed send waits 3 seconds, then twice as long each time, up to 5 minutes, until the approval closes. A card the bot can't deliver isn't retried, because the console inbox is the fallback.
+
+With none of the four values set, the registry serves the console's two operations, and approvals expire and wait in the inbox.
+
+### What it logs
+
+Each line holds ids, counts and kinds, never a note, an identity, a token or a card.
+
+| Line | When |
+|---|---|
+| `approvals.decided` | Every approve and deny, with `channel` `console` or `teams` |
+| `approvals.expired` | A tick that expired at least one approval |
+| `approvals.notified` | The bot answered 200, with whether it `delivered` the card |
+| `approvals.notify_failed` | A failed send, with the bot's `status` or an `error_kind`, and `retry_in` |
+| `approvals.tick_failed` | A tick that couldn't run, or recovered from a panic |
+| `approvals.notifier_lock` | This replica took the lock, `held` true, or lost it |
+| `approvals.notifier_stalled` | Once a minute while the last tick attempt is over 60 seconds old |
+
+**A failing notifier.** `approvals.tick_failed` with `error_kind` `lock` on every tick means the database can't be reached: each tick checks the lock's connection first, and stops there. With `expire` or `claim` on every tick, a step is waiting past its 10 seconds, as when a lock holds `approvals.approval` or `approvals.notification`. Either way, expiry and cards wait until it clears, and the next tick after that goes through. A tick writes both tables, so find a lock from the waiting side, while a tick waits:
+
+```sql
+SELECT pid, pg_blocking_pids(pid), wait_event_type, left(query, 60)
+FROM pg_stat_activity WHERE wait_event_type = 'Lock';
+```
+
+**A stalled notifier.** `approvals.notifier_stalled` means no tick has finished for over a minute, as when one tick's sends to a slow bot run that long, or the notifier has stopped. If the bot answers in time, restart the registry. Another replica takes the lock within one tick.
+
+`/healthz` stays 200 through both: DAE's health check would take the whole registry out of the proxy over cards that stopped.
+
+**Cutting the bot off.** For a leaked bot token, change `AURO_TEAMS_BOT_TOKEN_SHA256`, give the bot its new token, and restart: answers with the old token get 401. For a bot you no longer trust, also unset `AURO_TEAMS_BOT_URL` and `AURO_TEAMS_BOT_NOTIFY_TOKEN`, so no more cards, with their display names, go to it. Either way, approvers can still decide in the console.
+
+### Try it on a laptop
+
+With the stack up and the database reset, as in [Run](#run):
+
+1. Open an approval as the Authorizer would, with the SQL `Open` runs, in `docker compose -f deploy/compose/compose.yaml exec postgres psql -U postgres -d auro`:
+
+   ```sql
+   SET ROLE auro_authorizer;
+   SELECT gen_random_uuid() AS id \gset
+   INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, action, resource_id, rule_id,
+                                   policy_id, apply_id, context, pending_decision_id, created_at, updated_at)
+   SELECT :'id', 'pending', now(), now() + interval '24 hours', agent.id, 'write', res.id, rule.id, pol.id, ap.id,
+          jsonb_build_object('reason', 'Writes to the case system need a Finance lead''s approval.'),
+          gen_random_uuid(), now(), now()
+   FROM registry.principal agent, registry.resource res, registry.rule rule, registry.policy pol, registry.apply ap
+   WHERE agent.key = 'intake-agent' AND res.key = 'case-system' AND rule.key = 'case-writes-need-approval'
+     AND pol.key = 'privacy-act-starter' AND ap.status = 'applied'
+   ORDER BY ap.started_at DESC LIMIT 1;
+   INSERT INTO approvals.approver (approval_id, principal_id, added_at)
+   SELECT DISTINCT :'id'::uuid, p.id, now()
+   FROM registry."group" g JOIN registry.group_member m ON m.group_id = g.id JOIN registry.principal p ON p.id = m.principal_id
+   WHERE g.key = 'finance-leads' AND g.status = 'active' AND p.type = 'person' AND p.status = 'active';
+   RESET ROLE;
+   \echo :id
+   ```
+
+2. Sign in at `http://127.0.0.1:8080/` as `jordan.blake`, copy the `auro_session` cookie from the browser, and approve:
+
+   ```bash
+   curl -i -X POST -H 'Content-Type: application/json' -H 'Sec-Fetch-Site: same-origin' \
+     -b 'auro_session=<cookie>' -d '{}' http://127.0.0.1:8080/api/v1/approvals/<id>/approve
+   ```
+
+   It answers 200 with the approval, `approved`. A second call answers 409 `already-decided`, and `maya.chen` gets 403 `not-an-approver`.
+
+3. Check the token row, issued for 15 minutes: `SELECT issued_at, expires_at, used_at FROM approvals.token WHERE approval_id = :'id';`.
+4. Open another approval, start a stub bot, and run the registry with the bot's values:
+
+   ```bash
+   python3 -c 'import http.server as h
+   class B(h.BaseHTTPRequestHandler):
+       def do_POST(s):
+           print(s.rfile.read(int(s.headers["Content-Length"])).decode(), flush=True)
+           s.send_response(200); s.end_headers(); s.wfile.write(b"{\"delivered\": true, \"refs\": {}}")
+   h.HTTPServer(("127.0.0.1", 9099), B).serve_forever()'
+   ```
+
+   ```bash
+   AURO_TEAMS_BOT_URL=http://127.0.0.1:9099 AURO_TEAMS_BOT_NOTIFY_TOKEN=northwind-notify make run-registry
+   ```
+
+   The stub prints one card within 3 seconds, and the registry logs `approvals.notified`. Stop the stub, open another approval, and the registry logs `approvals.notify_failed`, retrying 3, 6 and 12 seconds apart.
+5. Hold the notifier up: in `psql`, run `BEGIN; LOCK TABLE approvals.approval IN ACCESS EXCLUSIVE MODE;` and leave it open. Within about 15 seconds the registry logs `approvals.tick_failed` with `error_kind` `expire`, and again on every tick, while `curl -i http://127.0.0.1:8080/healthz` still answers 200. The query under [What it logs](#what-it-logs), run from a second `psql` while a tick waits, names your session as the blocker. `ROLLBACK;` and the next tick goes through.
 
 ## Sign in with Entra
 

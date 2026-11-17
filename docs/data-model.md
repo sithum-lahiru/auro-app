@@ -309,7 +309,7 @@ decisions.decision                  -- partitioned by range (at), one partition 
 
 ### approvals
 
-Pending decisions waiting for a person. Approvals run inside the registry binary (ADR-024). The Authorizer mints the decision id, asks the registry binary to create the approval with that id as `pending_decision_id`, then writes the pending decision. This is the one place where generating ids in Go before the insert does real work. When the agent retries, the Authorizer checks and consumes the token itself, in the same transaction as the allow decision.
+Pending decisions waiting for a person. The Authorizer opens an approval and its pool in the pending decision's transaction, through `internal/approvals` (ADR-032). It mints the approval and decision ids, writes the approval with the decision's id as `pending_decision_id`, then writes the pending decision, so both commit or neither does. This is the one place where generating ids in Go before the insert does real work. Deciding, expiring, issuing the token and notifying stay in the registry binary. When the agent retries, the Authorizer checks and consumes the token itself, in the same transaction as the allow decision.
 
 ```
 approvals.approval
@@ -337,10 +337,10 @@ approvals.approver                  -- the pool: everyone allowed to decide this
   added_at        timestamptz not null
   primary key (approval_id, principal_id)
 
-approvals.token                     -- single use, expiring; the agent retries with it
+approvals.token                     -- single use, for 15 minutes; a retry names its approval (ADR-032)
   id              uuid pk
   approval_id     uuid -> approval not null
-  token_hash      bytea not null unique   -- the token itself is never stored
+  token_hash      bytea not null unique   -- sha256 of the approval id's lower-case text
   issued_at       timestamptz not null
   expires_at      timestamptz not null
   used_at         timestamptz
@@ -354,11 +354,11 @@ approvals.notification              -- one per approver per channel
   channel         text not null     -- teams, console, and later others
   refs            jsonb not null default '{}'   -- the channel's identifiers: conversation, activity, card
   sent_at, delivered_at, responded_at
-  response        jsonb             -- the channel's signed facts: verb, card data, a hash of the claims (ADR-025)
+  response        jsonb             -- the verb and the channel's own refs to the answer: for Teams, the invoke and its conversation (ADR-032)
   created_at
 ```
 
-The pool is resolved from the rule's `@approvers` group to concrete people when the approval is created, so the evidence shows who was asked, and `expires_at` comes from its `@expires` (ADR-031). The first to act decides, and the binding check is membership of the pool. Expiry runs as a job saved in the same transaction as the approval (ADR-027); the Authorizer also checks `expires_at` when a token is used.
+The pool is resolved from the rule's `@approvers` group to concrete people when the approval is created, so the evidence shows who was asked, and `expires_at` comes from its `@expires` (ADR-031). It's the group's active people, less the actor and the person acted for, and with nobody left the gate answers `unavailable` (ADR-032). The first to act decides, and the binding check is membership of the pool. Approving issues one token row, valid for 15 minutes. Expiry and notifications aren't jobs saved with the approval, because the Authorizer has no grant on `jobs` (ADR-032). A notifier in the registry binary, on one replica at a time, polls every few seconds: it expires pending approvals past `expires_at`, then sends each approver a card and records it in `notification`. The Authorizer also checks the token's `expires_at` when it's used.
 
 ### connect
 
@@ -489,7 +489,7 @@ Three database roles, all `NOLOGIN`, created by the bootstrap. `auro_migrate` ow
 | `vocab` | use | use |
 | `registry` | select, insert, update; delete on `group_mapping`, `group_member`, `label_mapping`, `policy_rule` and `policy_scope` | select; insert of observed rows on `principal` and `principal_identity`, limited by a row-level policy |
 | `decisions` | select; execute `ensure_partitions` | insert, select; usage on the sequence |
-| `approvals` | select, insert, update; delete on `token` | select on `approval` and `token`; update of `used_at` and `used_by_decision_id` on `token`, until a trigger freezes it once used |
+| `approvals` | select, insert, update; delete on `token` | select on `approval` and `token`; insert on `approval` and `approver`; update of `used_at` and `used_by_decision_id` on `token`, until a trigger freezes it once used |
 | `connect` | select, insert, update | none |
 | `jobs` | select, insert, update, delete | none |
 | `auth` | select, insert, update, delete | none |
@@ -498,6 +498,8 @@ Three database roles, all `NOLOGIN`, created by the bootstrap. `auro_migrate` ow
 The hooks binary has no database role: it calls the Authorizer over gRPC. Connect, Evidence, Redact and the Teams bot reach the database only through the Auro API.
 
 The Authorizer's insert on the two principal tables is the one place a second writer touches `registry`. It exists because a decision row needs its actor row first and the Authorizer must keep logging when the registry binary is down. The row-level policy keeps the rule that only apply writes declared rows enforced by the database, not by convention: the Authorizer can add an observed principal with no key, and an observed identity only on an observed principal. Row-level security denies every row to a role with no policy, so those two tables carry three: the registry role sees and writes every row, the Authorizer reads every row, and the Authorizer inserts observed rows only.
+
+Its insert on `approvals.approval` and `approvals.approver` lets it open an approval in the pending decision's transaction (ADR-032). It can't read the pool or the notifications, or change an approval once it's written.
 
 ## How the data moves
 
@@ -525,7 +527,7 @@ The Authorizer verifies the token, resolves the actor in memory, evaluates every
 
 ![Scene 4: a case decision waits for approval in Teams](images/flow-scene4-approval.svg)
 
-The Authorizer mints the decision id, asks the registry binary to open the approval and writes the pending row. The registry binary resolves the pool, saves the expiry and notify jobs in the same transaction, sends the cards, records who decided and issues the token. The retry consumes the token in the same transaction as the allow row.
+The Authorizer mints the ids, opens the approval and its pool, and writes the pending row, all in one transaction. The registry binary's notifier expires due approvals and sends each approver a card through the Teams bot. The registry binary records who decided, from the bot or the console, and issues the token. The retry names its approval, or matches the only approved one that fits, and consumes its token in the same transaction as the allow row.
 
 ### Scene 2: the hook
 
@@ -562,7 +564,6 @@ The list is a select on the log that shows the last row of each chain. A pack is
 - **Hook fixtures** captured in Sprint 0 settle what goes into `refs` and `findings` for hook rows.
 - **Behaviour when Auro is down** (planned ADR) settles when `failure` is true and what `reason` says.
 - **Group membership for observed events** relies on the last sign-in or a directory sync. Whether Connect should sync memberships is a Sprint 1 question.
-- **The token handoff.** ADR-024 says the agent retries with a token, not how it obtains it. The scene 4 walk assumes the actor fetches it from the approval; a callback fits the tables just as well.
 - **Scene 1's rule.** The flag on a labelled file needs the Privacy Act starter to hold a rule about a vendor agent reading `pii` data sources, and needs the SharePoint site declared as a `data_source`. Otherwise `resource_id` is null and the rule has nothing to bind to.
 
 ## Next steps

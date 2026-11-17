@@ -49,6 +49,33 @@ func EnsureConnect(ctx context.Context, pool *pgxpool.Pool) (uuid.UUID, error) {
 	return p.ID, nil
 }
 
+// ErrTeamsBotUnusable is what EnsureTeamsBot returns when the teams-bot
+// principal exists but isn't an active app.
+var ErrTeamsBotUnusable = errors.New("registry: the teams-bot principal isn't an active app")
+
+// EnsureTeamsBot returns the id of the Teams bot's principal, the app with key
+// teams-bot, and creates it as seeded and active if it's missing, as
+// EnsureConnect does for Connect (AURO-28). One that exists is never changed,
+// so a retired one, or one of another type, is ErrTeamsBotUnusable.
+func EnsureTeamsBot(ctx context.Context, pool *pgxpool.Pool) (uuid.UUID, error) {
+	q := queries.New(pool)
+	id, err := uuid.NewV7()
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := q.InsertTeamsBot(ctx, id); err != nil {
+		return uuid.Nil, fmt.Errorf("registry: add the teams-bot principal: %w", err)
+	}
+	p, err := q.GetTeamsBot(ctx)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("registry: read the teams-bot principal: %w", err)
+	}
+	if p.Type != queries.VocabPrincipalTypeApp || p.Status != "active" {
+		return uuid.Nil, fmt.Errorf("%w: its type is %s and its status %s, and Auro never changes either", ErrTeamsBotUnusable, p.Type, p.Status)
+	}
+	return p.ID, nil
+}
+
 // ConnectActive returns ErrConnectUnusable unless id is still Connect's principal,
 // an active app. It joins the caller's transaction, so a Connect operation reads
 // it first and writes nothing once someone has retired the principal. The nil

@@ -38,7 +38,10 @@ import {
   Role
 } from '../model';
 import type {
+  ApprovalDecision,
+  ApprovalSummary,
   ApprovalSummaryPage,
+  CardResponse,
   ConnectInteractionBatch,
   ConnectInteractionBatchResult,
   ConnectLabelBatch,
@@ -54,7 +57,15 @@ import type {
 } from '../model';
 
 
+export const getApprovalNotificationsApproveResponseMock = (overrideResponse: Partial<Extract<ApprovalSummary, object>> = {}): ApprovalSummary => ({id: faker.string.uuid(), status: faker.helpers.arrayElement(Object.values(ApprovalStatus)), requestedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', decidedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), decidedBy: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), actor: {id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, onBehalfOf: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), action: faker.helpers.arrayElement(Object.values(Action)), resource: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ResourceType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), rule: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), policy: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), pendingDecisionId: faker.helpers.arrayElement([faker.string.uuid(), undefined]), ...overrideResponse})
+
+export const getApprovalNotificationsDenyResponseMock = (overrideResponse: Partial<Extract<ApprovalSummary, object>> = {}): ApprovalSummary => ({id: faker.string.uuid(), status: faker.helpers.arrayElement(Object.values(ApprovalStatus)), requestedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', decidedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), decidedBy: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), actor: {id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, onBehalfOf: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), action: faker.helpers.arrayElement(Object.values(Action)), resource: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ResourceType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), rule: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), policy: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), pendingDecisionId: faker.helpers.arrayElement([faker.string.uuid(), undefined]), ...overrideResponse})
+
 export const getApprovalsListResponseMock = (overrideResponse: Partial<Extract<ApprovalSummaryPage, object>> = {}): ApprovalSummaryPage => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), status: faker.helpers.arrayElement(Object.values(ApprovalStatus)), requestedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', decidedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), decidedBy: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), actor: {id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, onBehalfOf: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), action: faker.helpers.arrayElement(Object.values(Action)), resource: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ResourceType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), rule: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), policy: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), pendingDecisionId: faker.helpers.arrayElement([faker.string.uuid(), undefined])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
+export const getApprovalsApproveResponseMock = (overrideResponse: Partial<Extract<ApprovalSummary, object>> = {}): ApprovalSummary => ({id: faker.string.uuid(), status: faker.helpers.arrayElement(Object.values(ApprovalStatus)), requestedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', decidedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), decidedBy: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), actor: {id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, onBehalfOf: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), action: faker.helpers.arrayElement(Object.values(Action)), resource: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ResourceType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), rule: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), policy: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), pendingDecisionId: faker.helpers.arrayElement([faker.string.uuid(), undefined]), ...overrideResponse})
+
+export const getApprovalsDenyResponseMock = (overrideResponse: Partial<Extract<ApprovalSummary, object>> = {}): ApprovalSummary => ({id: faker.string.uuid(), status: faker.helpers.arrayElement(Object.values(ApprovalStatus)), requestedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', decidedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), decidedBy: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), actor: {id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, onBehalfOf: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), action: faker.helpers.arrayElement(Object.values(Action)), resource: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ResourceType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), rule: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), policy: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), pendingDecisionId: faker.helpers.arrayElement([faker.string.uuid(), undefined]), ...overrideResponse})
 
 export const getConnectRunsCreateResponseMock = (overrideResponse: Partial<Extract<ConnectRun, object>> = {}): ConnectRun => ({id: faker.string.uuid(), sourceId: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(ConnectSourceKind)), status: faker.helpers.arrayElement(Object.values(ConnectRunStatus)), cursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), startedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), ...overrideResponse})
 
@@ -77,6 +88,30 @@ export const getEvidencePacksDownloadResponseMock = (): Blob => (new Blob([new U
 export const getGetMeResponseMock = (overrideResponse: Partial<Extract<Me, object>> = {}): Me => ({displayName: faker.string.alpha({length: {min: 10, max: 20}}), roles: faker.helpers.arrayElements(Object.values(Role)), ...overrideResponse})
 
 
+export const getApprovalNotificationsApproveMockHandler = (overrideResponse?: ApprovalSummary | ((info: Parameters<HttpResponseResolver<{ id: string }, CardResponse>>[0]) => Promise<ApprovalSummary> | ApprovalSummary), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, CardResponse>('*/api/v1/approval-notifications/:id/approve', async (info: Parameters<HttpResponseResolver<{ id: string }, CardResponse>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getApprovalNotificationsApproveResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getApprovalNotificationsDenyMockHandler = (overrideResponse?: ApprovalSummary | ((info: Parameters<HttpResponseResolver<{ id: string }, CardResponse>>[0]) => Promise<ApprovalSummary> | ApprovalSummary), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, CardResponse>('*/api/v1/approval-notifications/:id/deny', async (info: Parameters<HttpResponseResolver<{ id: string }, CardResponse>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getApprovalNotificationsDenyResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getApprovalsListMockHandler = (overrideResponse?: ApprovalSummaryPage | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ApprovalSummaryPage> | ApprovalSummaryPage), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/approvals', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -84,6 +119,30 @@ export const getApprovalsListMockHandler = (overrideResponse?: ApprovalSummaryPa
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getApprovalsListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getApprovalsApproveMockHandler = (overrideResponse?: ApprovalSummary | ((info: Parameters<HttpResponseResolver<{ id: string }, ApprovalDecision>>[0]) => Promise<ApprovalSummary> | ApprovalSummary), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, ApprovalDecision>('*/api/v1/approvals/:id/approve', async (info: Parameters<HttpResponseResolver<{ id: string }, ApprovalDecision>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getApprovalsApproveResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getApprovalsDenyMockHandler = (overrideResponse?: ApprovalSummary | ((info: Parameters<HttpResponseResolver<{ id: string }, ApprovalDecision>>[0]) => Promise<ApprovalSummary> | ApprovalSummary), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, ApprovalDecision>('*/api/v1/approvals/:id/deny', async (info: Parameters<HttpResponseResolver<{ id: string }, ApprovalDecision>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getApprovalsDenyResponseMock(),
       { status: 200
       })
   }, options)
@@ -210,7 +269,11 @@ export const getGetMeMockHandler = (overrideResponse?: Me | ((info: Parameters<H
   }, options)
 }
 export const getAuroAPIMock = () => [
+  getApprovalNotificationsApproveMockHandler(),
+  getApprovalNotificationsDenyMockHandler(),
   getApprovalsListMockHandler(),
+  getApprovalsApproveMockHandler(),
+  getApprovalsDenyMockHandler(),
   getConnectRunsCreateMockHandler(),
   getConnectRunsFailMockHandler(),
   getConnectRunsPutInteractionsMockHandler(),

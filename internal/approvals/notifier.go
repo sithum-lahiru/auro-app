@@ -1,0 +1,302 @@
+package approvals
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+// notifierLock is the session-level advisory lock that one notifier holds at a
+// time, across all replicas. Its value only has to be Auro's own.
+const notifierLock int64 = 0x4155524f_4e4f5449 // "AURONOTI"
+
+// How long a card waits after a failed send: from firstRetry, doubling to at
+// most lastRetry, until it's sent or its approval closes (design.md).
+const (
+	firstRetry = 3 * time.Second
+	lastRetry  = 5 * time.Minute
+	sendWithin = 10 * time.Second
+	stalledAt  = time.Minute
+	// stepWithin is how long each database step of a tick has: the lock's
+	// check, Expire, Claim and each Sent. A hung query then ends the tick,
+	// rather than holding the lock and stopping expiry on every replica.
+	stepWithin = 10 * time.Second
+)
+
+// Notifier expires approvals and sends cards, on one replica at a time.
+type Notifier struct {
+	Service *Service
+	Pool    *pgxpool.Pool // for the lock's own connection
+	Sender  Sender        // nil: expire only, no notification rows
+	Every   time.Duration // 3 s in the registry
+	Logger  *slog.Logger
+	// PublicURL is the console's origin, AURO_PUBLIC_URL, such as
+	// https://auro.example.org. Each card's inboxUrl is PublicURL + "/approvals".
+	// Empty is allowed, and cards then carry "/approvals". Neither Once nor
+	// Run checks it. The registry always sets it, because its config won't
+	// start without AURO_PUBLIC_URL.
+	PublicURL string
+
+	mu sync.Mutex // one tick at a time, and the fields below it
+	// conn holds the lock. It's taken out of Pool once the lock is held, so the
+	// pool never waits on it, and closing it releases the lock on the server.
+	conn  *pgx.Conn
+	retry map[uuid.UUID]backoff
+
+	// lastTick is when the last tick attempt finished, in Unix nanoseconds by
+	// the Service's clock. It's apart from mu, so Watch never waits on a tick.
+	lastTick atomic.Int64
+
+	// after is how Run and Watch wait. nil means time.After. Only this
+	// package's tests set it, to move time by hand.
+	after func(time.Duration) <-chan time.Time
+	// within replaces stepWithin when it isn't zero. Only this package's
+	// tests set it.
+	within time.Duration
+}
+
+// backoff is when a card that failed may be sent again, and how long it waited.
+type backoff struct {
+	next time.Time
+	wait time.Duration
+}
+
+// Run ticks every n.Every until ctx ends. A replica ticks only while it holds
+// the session-level advisory lock on a connection of its own. It takes the lock
+// on its first tick that can, keeps it for as long as it runs, checks the
+// connection before each tick, and gives it up when the connection fails.
+// A tick recovers from a panic and logs it.
+func (n *Notifier) Run(ctx context.Context) error {
+	every := n.Every
+	if every <= 0 {
+		every = 3 * time.Second
+	}
+	defer n.release()
+	for {
+		_, _ = n.Once(ctx) // each failure is logged where it happens
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-n.wait(every):
+		}
+	}
+}
+
+// Once takes the lock if it can, then runs one tick: Expire, then, with a
+// Sender, Claim and each card due a send, in turn. It reports whether this
+// Notifier held the lock. Tests drive the notifier through it.
+func (n *Notifier) Once(ctx context.Context) (held bool, err error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	defer func() { n.lastTick.Store(n.Service.now().UnixNano()) }()
+
+	lockCtx, cancel := n.step(ctx)
+	held, err = n.lock(lockCtx)
+	cancel()
+	if err != nil {
+		n.log().Error("approvals.tick_failed", "error_kind", "lock")
+		return false, err
+	}
+	if !held {
+		return false, nil
+	}
+	return true, n.tick(ctx)
+}
+
+// LastTick is when the last tick attempt finished, whether it held the lock,
+// failed or succeeded. It's the zero time before the first.
+func (n *Notifier) LastTick() time.Time {
+	ns := n.lastTick.Load()
+	if ns == 0 {
+		return time.Time{}
+	}
+	return time.Unix(0, ns).UTC()
+}
+
+// Watch runs until ctx ends, apart from Run, so it outlives a hung tick.
+// Each minute that LastTick is over 60 seconds old, it logs one
+// approvals.notifier_stalled line. Before the first tick, it counts from when
+// it started.
+func (n *Notifier) Watch(ctx context.Context) {
+	started := n.Service.now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-n.wait(stalledAt):
+		}
+		last := n.LastTick()
+		if last.IsZero() {
+			last = started
+		}
+		if n.Service.now().Sub(last) > stalledAt {
+			n.log().Warn("approvals.notifier_stalled", "since", last)
+		}
+	}
+}
+
+// tick is one round of work, under the lock. A panic is logged and returned.
+func (n *Notifier) tick(ctx context.Context) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			n.log().Error("approvals.tick_failed", "error_kind", "panic")
+			err = fmt.Errorf("approvals: a tick panicked: %v", r)
+		}
+	}()
+	stepCtx, cancel := n.step(ctx)
+	expired, err := n.Service.Expire(stepCtx)
+	cancel()
+	if err != nil {
+		n.log().Error("approvals.tick_failed", "error_kind", "expire")
+		return err
+	}
+	if expired > 0 {
+		n.log().Info("approvals.expired", "count", expired)
+	}
+	if n.Sender == nil {
+		return nil
+	}
+	stepCtx, cancel = n.step(ctx)
+	cards, err := n.Service.Claim(stepCtx, n.Sender.Channel())
+	cancel()
+	if err != nil {
+		n.log().Error("approvals.tick_failed", "error_kind", "claim")
+		return err
+	}
+	// Only the cards still due are remembered, so a closed approval's backoff
+	// doesn't stay in memory.
+	retry := make(map[uuid.UUID]backoff, len(cards))
+	for _, c := range cards {
+		if b, ok := n.retry[c.NotificationID]; ok {
+			retry[c.NotificationID] = b
+		}
+	}
+	n.retry = retry
+	for _, c := range cards {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		n.send(ctx, c)
+	}
+	return nil
+}
+
+// send sends one card if it's due, and records the answer. A failed send
+// waits longer each time, and never logs the body or the error's text.
+func (n *Notifier) send(ctx context.Context, c Card) {
+	now := n.Service.now()
+	if b, ok := n.retry[c.NotificationID]; ok && now.Before(b.next) {
+		return
+	}
+	c.InboxURL = n.PublicURL + "/approvals"
+	sendCtx, cancel := context.WithTimeout(ctx, sendWithin)
+	delivered, refs, err := n.Sender.Send(sendCtx, c)
+	cancel()
+	if err != nil {
+		wait := firstRetry
+		if b, ok := n.retry[c.NotificationID]; ok {
+			wait = min(b.wait*2, lastRetry)
+		}
+		n.retry[c.NotificationID] = backoff{next: now.Add(wait), wait: wait}
+		attrs := []any{"notification_id", c.NotificationID, "retry_in", wait.String()}
+		var status *StatusError
+		switch {
+		case errors.As(err, &status):
+			attrs = append(attrs, "status", status.Status)
+		case errors.Is(err, ErrBadAnswer):
+			attrs = append(attrs, "error_kind", "bad_answer")
+		case errors.Is(err, context.DeadlineExceeded):
+			attrs = append(attrs, "error_kind", "timeout")
+		default:
+			attrs = append(attrs, "error_kind", "unreachable")
+		}
+		n.log().Warn("approvals.notify_failed", attrs...)
+		return
+	}
+	delete(n.retry, c.NotificationID)
+	stepCtx, cancel := n.step(ctx)
+	err = n.Service.Sent(stepCtx, c.NotificationID, delivered, refs)
+	cancel()
+	if err != nil {
+		n.log().Error("approvals.tick_failed", "error_kind", "sent")
+		return
+	}
+	n.log().Info("approvals.notified", "notification_id", c.NotificationID, "delivered", delivered)
+}
+
+// lock is whether this Notifier holds the lock, taking it if no one does. A
+// held lock's connection is checked first, and given up if it fails, which
+// releases the lock on the server too.
+func (n *Notifier) lock(ctx context.Context) (bool, error) {
+	if n.conn != nil {
+		if err := n.conn.Ping(ctx); err == nil {
+			return true, nil
+		}
+		_ = n.conn.Close(context.Background())
+		n.conn = nil
+		n.log().Warn("approvals.notifier_lock", "held", false)
+	}
+	conn, err := n.Pool.Acquire(ctx)
+	if err != nil {
+		return false, fmt.Errorf("approvals: the lock's connection: %w", err)
+	}
+	var got bool
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, notifierLock).Scan(&got); err != nil {
+		conn.Release()
+		return false, fmt.Errorf("approvals: take the lock: %w", err)
+	}
+	if !got {
+		conn.Release()
+		return false, nil
+	}
+	n.conn = conn.Hijack()
+	n.log().Info("approvals.notifier_lock", "held", true)
+	return true, nil
+}
+
+// release gives the lock up, so another replica can take it at once.
+func (n *Notifier) release() {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.conn == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	// Closing the session releases its locks, so the unlock is only manners.
+	_, _ = n.conn.Exec(ctx, `SELECT pg_advisory_unlock($1)`, notifierLock)
+	_ = n.conn.Close(ctx)
+	n.conn = nil
+	n.log().Info("approvals.notifier_lock", "held", false)
+}
+
+// step is ctx bounded by stepWithin, for one database step of a tick.
+func (n *Notifier) step(ctx context.Context) (context.Context, context.CancelFunc) {
+	d := n.within
+	if d == 0 {
+		d = stepWithin
+	}
+	return context.WithTimeout(ctx, d)
+}
+
+func (n *Notifier) wait(d time.Duration) <-chan time.Time {
+	if n.after != nil {
+		return n.after(d)
+	}
+	return time.After(d)
+}
+
+func (n *Notifier) log() *slog.Logger {
+	if n.Logger == nil {
+		return slog.Default()
+	}
+	return n.Logger
+}

@@ -10,12 +10,78 @@ tags:
   - name: Decisions
   - name: Approvals
   - name: Evidence
+  - name: ApprovalNotifications
   - name: Connect
 paths:
+  /api/v1/approval-notifications/{id}/approve:
+    post:
+      operationId: ApprovalNotifications_approve
+      description: |-
+        Approves the approval this card was sent for, as the approver it was sent
+        to. 403 not-an-approver when the identity isn't theirs. 409 already-decided
+        or expired.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalSummary'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - ApprovalNotifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardResponse'
+  /api/v1/approval-notifications/{id}/deny:
+    post:
+      operationId: ApprovalNotifications_deny
+      description: Denies, with the same rules.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalSummary'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - ApprovalNotifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardResponse'
   /api/v1/approvals:
     get:
       operationId: Approvals_list
-      description: Newest first, by requestedAt then id. Approve and deny belong to T-004.
+      description: Newest first, by requestedAt then id.
       parameters:
         - $ref: '#/components/parameters/AuroHttp.PageParams.cursor'
         - $ref: '#/components/parameters/AuroHttp.PageParams.limit'
@@ -42,6 +108,71 @@ paths:
                 $ref: '#/components/schemas/Problem'
       tags:
         - Approvals
+  /api/v1/approvals/{id}/approve:
+    post:
+      operationId: Approvals_approve
+      description: |-
+        Approves a pending approval, and issues the token its retry uses. Needs the
+        admin or approver role, and the caller in the approval's pool: 403
+        not-an-approver otherwise. 409 already-decided or expired.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalSummary'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Approvals
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecision'
+  /api/v1/approvals/{id}/deny:
+    post:
+      operationId: Approvals_deny
+      description: Denies a pending approval. The same rules as approve, and no token.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/uuid'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApprovalSummary'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Approvals
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApprovalDecision'
   /api/v1/connect-runs:
     post:
       operationId: ConnectRuns_create
@@ -384,6 +515,62 @@ components:
         - call
         - export
       description: vocab.action
+    ApprovalCard:
+      type: object
+      required:
+        - notificationId
+        - approvalId
+        - recipient
+        - actor
+        - action
+        - reason
+        - requestedAt
+        - expiresAt
+        - inboxUrl
+      properties:
+        notificationId:
+          $ref: '#/components/schemas/uuid'
+        approvalId:
+          $ref: '#/components/schemas/uuid'
+        recipient:
+          type: array
+          items:
+            $ref: '#/components/schemas/IdentityRef'
+          description: Every identity the approver holds. The bot uses the one its channel reaches.
+        actor:
+          $ref: '#/components/schemas/PrincipalRef'
+        onBehalfOf:
+          $ref: '#/components/schemas/PrincipalRef'
+        action:
+          $ref: '#/components/schemas/Action'
+        resource:
+          $ref: '#/components/schemas/ResourceRef'
+        rule:
+          $ref: '#/components/schemas/RuleRef'
+        reason:
+          type: string
+          description: "The pending decision's reason: one plain sentence that names the rule."
+        requestedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        inboxUrl:
+          type: string
+          format: uri
+          description: The console's inbox, which is the fallback when the channel fails (ADR-024).
+      description: |-
+        What the registry sends the bot, once for each approver. Metadata only
+        (ADR-022): names, keys and the rule's line, never a tool's arguments.
+    ApprovalDecision:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+          description: The approver's own words, kept on the approval. Never sent to the agent or logged.
+      description: What an approver may add when deciding in the console.
     ApprovalStatus:
       type: string
       enum:
@@ -445,6 +632,47 @@ components:
           type: string
           description: Opaque. Pass it back as cursor for the next page.
       description: One page of a list. items is never null; nextCursor is absent on the last page.
+    CardDelivery:
+      type: object
+      required:
+        - delivered
+        - refs
+      properties:
+        delivered:
+          type: boolean
+          description: False when the channel can't reach the approver, as when they hold no identity it knows.
+        refs:
+          type: object
+          additionalProperties:
+            type: string
+          description: The channel's ids for the card, such as the conversation and the activity. Never content.
+      description: The bot's reply when it is sent a card.
+    CardResponse:
+      type: object
+      required:
+        - approver
+        - answerRef
+        - conversationRef
+      properties:
+        approver:
+          $ref: '#/components/schemas/IdentityRef'
+        answerRef:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The channel's id for the answer it verified, such as the Teams invoke activity's id.
+        conversationRef:
+          type: string
+          minLength: 1
+          maxLength: 256
+          description: The channel's id for the conversation the card was in.
+        note:
+          type: string
+          maxLength: 500
+      description: |-
+        The bot's answer to one card: who answered, as the bot verified them, and
+        the channel's own references to that answer, which its audit can resolve
+        (ADR-025, as ADR-032 amends it).
     ConnectActor:
       type: object
       required:
@@ -950,6 +1178,19 @@ components:
         - asserted
         - observed
       description: vocab.identification
+    IdentityRef:
+      type: object
+      required:
+        - issuer
+        - subject
+      properties:
+        issuer:
+          type: string
+          maxLength: 512
+        subject:
+          type: string
+          maxLength: 256
+      description: 'An identity as its issuer names it (ADR-012): the issuer URL, and the value of its subject claim.'
     Me:
       type: object
       required:

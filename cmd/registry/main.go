@@ -60,14 +60,21 @@ func main() {
 
 	// Serving needs a complete configuration. Anything missing or wrong stops the
 	// binary here, naming it, so a deployment never serves an open console.
-	handler, pool, err := newHandler(os.Getenv, logger)
+	handlers, pool, err := newHandler(os.Getenv, logger)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "registry:", err)
 		os.Exit(1)
 	}
 	defer pool.Close()
 
-	srv := &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: addr, Handler: handlers.public, ReadHeaderTimeout: 10 * time.Second}
+	// The internal listener serves only the Teams bot's answers, and nothing
+	// publishes it (AURO-28). It stops on the same signal as the public one, and
+	// either one failing stops the binary.
+	var internal *http.Server
+	if handlers.internalAddr != "" {
+		internal = &http.Server{Addr: handlers.internalAddr, Handler: handlers.internal, ReadHeaderTimeout: 10 * time.Second}
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -76,7 +83,27 @@ func main() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdownCtx)
+		if internal != nil {
+			_ = internal.Shutdown(shutdownCtx)
+		}
 	}()
+
+	// The notifier expires approvals and sends cards, on one replica at a time,
+	// and Watch logs it if it stops ticking. /healthz doesn't change for either
+	// (AURO-28's design.md).
+	go func() { _ = handlers.notifier.Run(ctx) }()
+	go handlers.notifier.Watch(ctx)
+
+	if internal != nil {
+		go func() {
+			logger.Info("listening", "service", service, "listener", "internal", "addr", internal.Addr)
+			if err := internal.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				logger.Error("server stopped", "listener", "internal", "err", err)
+				pool.Close()
+				os.Exit(1)
+			}
+		}()
+	}
 
 	logger.Info("listening", "service", service, "addr", addr, "version", buildinfo.Version, "commit", buildinfo.Commit)
 	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

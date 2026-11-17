@@ -38,6 +38,7 @@ The rules for these records are in [ADR-000](adr-000-record-architecture-decisio
 | [029](adr-029-use-cedar-for-policy-rules.md) | Use Cedar for Policy Rules | Pack ADRs 01, 09 | None |
 | [030](adr-030-http-api-conventions.md) | HTTP API Conventions | None | None |
 | [031](adr-031-authorizer-decision-conventions.md) | Authorizer Decision Conventions | None | None |
+| [032](adr-032-open-approvals-in-the-authorizer-and-retry-by-approval.md) | Open Approvals in the Authorizer, and Retry by Approval | None | None |
 
 ## Planned
 

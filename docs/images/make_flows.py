@@ -329,62 +329,58 @@ def flow_scene3():
 
 def flow_scene4():
     f = Flow("Scene 4: a case decision waits for approval in Teams",
-             "Enforce path with a person in the loop (ADR-024, ADR-025, ADR-027). The pool is resolved to people when the approval is created;\n"
-             "the first to act decides; the agent retries with a single-use token that the Authorizer consumes in the same transaction as the allow.",
+             "Enforce path with a person in the loop (ADR-024, ADR-025, ADR-032). The Authorizer opens the approval and its pool in the pending row's\n"
+             "transaction; the first in the pool to act decides; the retry names its approval, and its token is consumed in the same transaction as the allow.",
              [("agent", "Intake agent", "Northwind's own agent", "person"),
               ("gw", "agentgateway", "adopted", "vendor"),
               ("authz", "Authorizer", "auro_authorizer", "go"),
-              ("reg", "registry binary", "approvals, jobs, API", "go"),
+              ("reg", "registry binary", "notifier, approvals API", "go"),
               ("bot", "Teams bot", "Python, ADR-025", "py"),
               ("teams", "Teams", "the approver's client", "vendor"),
-              ("db", "Postgres", "approvals, jobs, decisions", "db")])
+              ("db", "Postgres", "approvals, decisions", "db")])
     f.section("Request")
-    f.msg("agent", "gw", "write a case decision {token}")
+    f.msg("agent", "gw", "write a case decision")
     f.msg("gw", "authz", "ext_authz")
-    f.selfstep("authz", "engine → require_approval\nrule: writes to the case system need a Finance lead\nmint the decision id now (UUIDv7 in Go)")
-    f.msg("authz", "reg", "gRPC CreateApproval {actor, on_behalf_of, action,\nresource, rule, policy, apply, context,\npending_decision_id}")
-    f.write("reg", [("approvals.approval", ["status = pending", "requested_at, expires_at from the rule",
-                                            "actor_id, on_behalf_of_id, action, resource_id", "rule_id, policy_id, apply_id",
-                                            "context = {reason, summary}; no content", "pending_decision_id"]),
-                    ("approvals.approver", ["one row per person in the pool:", "  rule → group → registry.group_member"]),
-                    ("jobs.job × 2", ["kind = approval.expire, run_at = expires_at", "kind = approval.notify, run_at = now()",
-                                      "idempotency_key = approval:<id>:<kind>"])],
-            header="one transaction (ADR-027)")
-    f.ret("reg", "authz", "approval_id")
-    f.write("authz", [("decisions.decision", ["result = pending, approval_id", "winning_rule_id: effect require_approval",
-                                              "reason, apply_id, identification = signed"])])
-    f.ret("authz", "gw", "pending {approval_id, reason_code}")
-    f.ret("gw", "agent", "202 pending")
-    f.section("Notify: the job worker inside the registry binary")
-    f.write("reg", [("jobs.job", ["claim with FOR UPDATE SKIP LOCKED", "status = running, locked_by, locked_until"])], op="update")
-    f.msg("reg", "bot", "notify {approval, approvers, context}")
-    f.msg("bot", "teams", "Adaptive Card to each approver\nAction.Execute, bound to that person")
-    f.write("reg", [("approvals.notification", ["one per approver per channel", "channel = teams, and console for the inbox",
-                                                "refs = {conversation, activity}", "sent_at"])])
+    f.selfstep("authz", "engine → require_approval\nrule: writes to the case system need a Finance lead\nmint the approval and decision ids (UUIDv7 in Go)")
+    f.write("authz", [("approvals.approval", ["status = pending", "requested_at; expires_at from @expires",
+                                              "actor_id, on_behalf_of_id, action, resource_id", "rule_id, policy_id, apply_id",
+                                              "context = {reason}; no content", "pending_decision_id"]),
+                      ("approvals.approver", ["one row per active person in @approvers,", "  less the actor and the person acted for"]),
+                      ("decisions.decision", ["result = pending, approval_id", "winning_rule_id: effect require_approval",
+                                              "reason, apply_id, identification = signed"])],
+            header="one transaction (ADR-032)")
+    f.ret("authz", "gw", "pending {approval_id, reason}")
+    f.ret("gw", "agent", "pending, with the approval id")
+    f.section("Notify: the registry's notifier, every 3 s, on one replica")
+    f.selfstep("reg", "advisory lock held; expire due approvals,\nthen claim each approver with no card yet")
+    f.write("reg", [("approvals.notification", ["one per approver per channel", "channel = teams"])])
+    f.msg("reg", "bot", "POST /api/notify: ApprovalCard\n{ids, recipient, actor, action, resource,\nrule, reason, requestedAt, expiresAt, inboxUrl}")
+    f.msg("bot", "teams", "Adaptive Card to the approver\nAction.Execute, bound to that person")
+    f.ret("bot", "reg", "CardDelivery {delivered, refs}")
+    f.write("reg", [("approvals.notification", ["sent_at, delivered_at", "refs = {conversation, activity}"])], op="update")
     f.section("Decide")
     f.msg("teams", "bot", "Approve: a signed invoke")
     f.selfstep("bot", "check issuer, audience, signing keys,\nserviceUrl (ADR-025)")
-    f.msg("bot", "reg", "POST /approvals/{id}/decision\n{verb, card data, claims hash, approver oid}")
-    f.selfstep("reg", "oid → principal_identity → principal\nis there an approver row? still pending? not expired?")
+    f.msg("bot", "reg", "POST /api/v1/approval-notifications/{id}/approve\ninternal listener, the bot's token\n{approver identity, answerRef, conversationRef}")
+    f.selfstep("reg", "identity → principal: the card's approver?\nin the pool? still pending? not expired?")
     f.write("reg", [("approvals.approval", ["status = approved", "decided_at, decided_by_id, note"]),
-                    ("approvals.token", ["token_hash = sha256(fresh random token)", "issued_at, expires_at", "the token itself is never stored"]),
-                    ("approvals.notification", ["responded_at", "response = {verb, data, claims hash}"])],
+                    ("approvals.token", ["token_hash = sha256(the approval id's text)", "issued_at; expires_at 15 minutes later"]),
+                    ("approvals.notification", ["responded_at", "response = {verb, answer_ref, conversation_ref}"])],
             header="one transaction; first to act decides", op="update")
-    f.section("Retry (ADR-024)")
-    f.msg("agent", "reg", "GET /approvals/{id}, as the actor")
-    f.ret("reg", "agent", "approved + the token")
-    f.msg("agent", "gw", "retry the write\nwith the approval token")
+    f.section("Retry (ADR-032)")
+    f.msg("agent", "gw", "retry the write\nx-auro-approval-token: the approval id, or no header")
     f.msg("gw", "authz", "ext_authz")
-    f.write("authz", [("approvals.token + approvals.approval", ["by token_hash", "used_at is null; token not expired",
-                                                                 "approval approved and not expired",
-                                                                 "actor, action, resource match the request"])], op="select")
+    f.write("authz", [("approvals.token + approvals.approval", ["by sha256(approval id); with no header, only",
+                                                                 "  when exactly one approved, unused one fits",
+                                                                 "used_at is null; token not expired",
+                                                                 "actor, person, action, resource match"])], op="select")
     f.write("authz", [("approvals.token", ["used_at = now()", "used_by_decision_id = the new decision id"]),
                       ("decisions.decision", ["result = allow", "approval_id, the same approval", "matched includes the rule"])],
             header="one transaction; column-level grant on token", op="update")
     f.ret("authz", "gw", "allow")
     f.ret("gw", "agent", "200, the write went through")
-    f.note("Expiry: the job finds the approval still pending and sets status = expired. A later retry without a token meets the rule again and opens a new approval.")
-    f.note("ADR-024 does not say how the agent obtains the token after approval. The diagram shows a fetch by the actor; a callback would also fit the tables.")
+    f.note("Expiry: a notifier tick sets a pending approval past expires_at to expired. A later retry meets the rule again and opens a new approval.")
+    f.note("An approver can also decide in the console's inbox. The approval covers who, what action and what resource, never the tool call's arguments (ADR-032).")
     f.note("The evidence chain is complete from the tables: the pending row, the approval, who was asked, who decided, the token consumption, the allow row, and the ruleset through apply_id. None of it holds content.")
     f.render(HERE / "flow-scene4-approval.svg")
 

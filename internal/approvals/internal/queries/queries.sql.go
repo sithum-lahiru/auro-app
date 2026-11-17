@@ -12,6 +12,107 @@ import (
 	"github.com/google/uuid"
 )
 
+const dueCards = `-- name: DueCards :many
+SELECT n.id AS notification_id, a.id AS approval_id, n.approver_id,
+       a.requested_at, a.expires_at, a.action::text AS action, coalesce(a.context ->> 'reason', '')::text AS reason,
+       actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
+       obo.id AS on_behalf_of_id, coalesce(obo.type::text, '')::text AS on_behalf_of_type, obo.display_name AS on_behalf_of_name,
+       res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name,
+       rule.id AS rule_id, coalesce(rule.key, '')::text AS rule_key, rule.description AS rule_description
+FROM approvals.notification n
+JOIN approvals.approval a ON a.id = n.approval_id
+JOIN registry.principal actor ON actor.id = a.actor_id
+LEFT JOIN registry.principal obo ON obo.id = a.on_behalf_of_id
+LEFT JOIN registry.resource res ON res.id = a.resource_id
+LEFT JOIN registry.rule rule ON rule.id = a.rule_id
+WHERE n.channel = $1::text AND n.sent_at IS NULL AND a.status = 'pending' AND a.expires_at > $2::timestamptz
+ORDER BY a.requested_at, n.id
+`
+
+type DueCardsParams struct {
+	Channel string
+	Now     time.Time
+}
+
+type DueCardsRow struct {
+	NotificationID  uuid.UUID
+	ApprovalID      uuid.UUID
+	ApproverID      uuid.UUID
+	RequestedAt     time.Time
+	ExpiresAt       time.Time
+	Action          string
+	Reason          string
+	ActorID         uuid.UUID
+	ActorType       string
+	ActorName       *string
+	OnBehalfOfID    *uuid.UUID
+	OnBehalfOfType  string
+	OnBehalfOfName  *string
+	ResourceID      *uuid.UUID
+	ResourceType    string
+	ResourceName    *string
+	RuleID          *uuid.UUID
+	RuleKey         string
+	RuleDescription *string
+}
+
+// Every row on the channel not yet sent whose approval is still pending and
+// unexpired, with what its card shows: ids, types, names, keys and the reason,
+// never content (ADR-022).
+func (q *Queries) DueCards(ctx context.Context, arg DueCardsParams) ([]DueCardsRow, error) {
+	rows, err := q.db.Query(ctx, dueCards, arg.Channel, arg.Now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DueCardsRow
+	for rows.Next() {
+		var i DueCardsRow
+		if err := rows.Scan(
+			&i.NotificationID,
+			&i.ApprovalID,
+			&i.ApproverID,
+			&i.RequestedAt,
+			&i.ExpiresAt,
+			&i.Action,
+			&i.Reason,
+			&i.ActorID,
+			&i.ActorType,
+			&i.ActorName,
+			&i.OnBehalfOfID,
+			&i.OnBehalfOfType,
+			&i.OnBehalfOfName,
+			&i.ResourceID,
+			&i.ResourceType,
+			&i.ResourceName,
+			&i.RuleID,
+			&i.RuleKey,
+			&i.RuleDescription,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const expireDue = `-- name: ExpireDue :execrows
+UPDATE approvals.approval SET status = 'expired', updated_at = $1
+WHERE status = 'pending' AND expires_at <= $1
+`
+
+// Every pending approval whose expiry isn't after now.
+func (q *Queries) ExpireDue(ctx context.Context, now time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, expireDue, now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getApproval = `-- name: GetApproval :one
 SELECT a.id, a.status, a.requested_at, a.expires_at, a.decided_at, a.action::text AS action, a.pending_decision_id,
        actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
@@ -91,6 +192,232 @@ func (q *Queries) GetApproval(ctx context.Context, id uuid.UUID) (GetApprovalRow
 		&i.PolicyVersion,
 	)
 	return i, err
+}
+
+const getCard = `-- name: GetCard :one
+SELECT approval_id, approver_id FROM approvals.notification WHERE id = $1
+`
+
+type GetCardRow struct {
+	ApprovalID uuid.UUID
+	ApproverID uuid.UUID
+}
+
+// The approval a card belongs to, and the approver it went to.
+func (q *Queries) GetCard(ctx context.Context, id uuid.UUID) (GetCardRow, error) {
+	row := q.db.QueryRow(ctx, getCard, id)
+	var i GetCardRow
+	err := row.Scan(&i.ApprovalID, &i.ApproverID)
+	return i, err
+}
+
+const identitiesOf = `-- name: IdentitiesOf :many
+SELECT principal_id, issuer, subject FROM registry.principal_identity
+WHERE principal_id = ANY($1::uuid[])
+ORDER BY principal_id, issuer, subject
+`
+
+type IdentitiesOfRow struct {
+	PrincipalID uuid.UUID
+	Issuer      string
+	Subject     string
+}
+
+// Every identity the approvers hold, for each card's recipient.
+func (q *Queries) IdentitiesOf(ctx context.Context, principalIds []uuid.UUID) ([]IdentitiesOfRow, error) {
+	rows, err := q.db.Query(ctx, identitiesOf, principalIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IdentitiesOfRow
+	for rows.Next() {
+		var i IdentitiesOfRow
+		if err := rows.Scan(&i.PrincipalID, &i.Issuer, &i.Subject); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const insertApproval = `-- name: InsertApproval :exec
+INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, on_behalf_of_id, action, resource_id,
+                                rule_id, policy_id, apply_id, context, pending_decision_id, created_at, updated_at)
+VALUES ($1, 'pending', $2, $3, $4, $5, CAST($6::text AS vocab.action),
+        $7, $8, $9, $10, jsonb_build_object('reason', $11::text),
+        $12, $2, $2)
+`
+
+type InsertApprovalParams struct {
+	ID                uuid.UUID
+	RequestedAt       time.Time
+	ExpiresAt         time.Time
+	ActorID           uuid.UUID
+	OnBehalfOfID      *uuid.UUID
+	Action            string
+	ResourceID        *uuid.UUID
+	RuleID            *uuid.UUID
+	PolicyID          *uuid.UUID
+	ApplyID           *uuid.UUID
+	Reason            string
+	PendingDecisionID *uuid.UUID
+}
+
+// Opens an approval as auro_authorizer, in the pending decision's transaction
+// (ADR-032). The context holds only the decision's reason, for the card.
+func (q *Queries) InsertApproval(ctx context.Context, arg InsertApprovalParams) error {
+	_, err := q.db.Exec(ctx, insertApproval,
+		arg.ID,
+		arg.RequestedAt,
+		arg.ExpiresAt,
+		arg.ActorID,
+		arg.OnBehalfOfID,
+		arg.Action,
+		arg.ResourceID,
+		arg.RuleID,
+		arg.PolicyID,
+		arg.ApplyID,
+		arg.Reason,
+		arg.PendingDecisionID,
+	)
+	return err
+}
+
+const insertCards = `-- name: InsertCards :exec
+INSERT INTO approvals.notification (id, approval_id, approver_id, channel, created_at)
+SELECT unnest($1::uuid[]), unnest($2::uuid[]), unnest($3::uuid[]), $4::text, $5::timestamptz
+`
+
+type InsertCardsParams struct {
+	Ids         []uuid.UUID
+	ApprovalIds []uuid.UUID
+	ApproverIds []uuid.UUID
+	Channel     string
+	Now         time.Time
+}
+
+// The missing rows, in one statement, with ids made in Go, as every Auro id is
+// (docs/data-model.md). The three arrays are the same length, and unnest in a
+// select list walks them in step.
+func (q *Queries) InsertCards(ctx context.Context, arg InsertCardsParams) error {
+	_, err := q.db.Exec(ctx, insertCards,
+		arg.Ids,
+		arg.ApprovalIds,
+		arg.ApproverIds,
+		arg.Channel,
+		arg.Now,
+	)
+	return err
+}
+
+const insertPool = `-- name: InsertPool :execrows
+INSERT INTO approvals.approver (approval_id, principal_id, added_at)
+SELECT DISTINCT $1::uuid, p.id, $2::timestamptz
+FROM registry."group" g
+JOIN registry.group_member m ON m.group_id = g.id
+JOIN registry.principal p ON p.id = m.principal_id
+WHERE g.key = $3 AND g.status = 'active'
+  AND p.type = 'person' AND p.status = 'active'
+  AND p.id <> $4::uuid
+  AND p.id IS DISTINCT FROM $5::uuid
+`
+
+type InsertPoolParams struct {
+	ApprovalID   uuid.UUID
+	AddedAt      time.Time
+	GroupKey     string
+	ActorID      uuid.UUID
+	OnBehalfOfID *uuid.UUID
+}
+
+// The approval's pool, in the same transaction: every active person in the
+// active group, once each, less the actor and the person acted for. A person
+// can be a member through several sources. It returns no rows, because
+// auro_authorizer can't read approvals.approver.
+func (q *Queries) InsertPool(ctx context.Context, arg InsertPoolParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertPool,
+		arg.ApprovalID,
+		arg.AddedAt,
+		arg.GroupKey,
+		arg.ActorID,
+		arg.OnBehalfOfID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertToken = `-- name: InsertToken :exec
+INSERT INTO approvals.token (id, approval_id, token_hash, issued_at, expires_at)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type InsertTokenParams struct {
+	ID         uuid.UUID
+	ApprovalID uuid.UUID
+	TokenHash  []byte
+	IssuedAt   time.Time
+	ExpiresAt  time.Time
+}
+
+// The token a retry uses, which names its approval (ADR-032).
+func (q *Queries) InsertToken(ctx context.Context, arg InsertTokenParams) error {
+	_, err := q.db.Exec(ctx, insertToken,
+		arg.ID,
+		arg.ApprovalID,
+		arg.TokenHash,
+		arg.IssuedAt,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
+const isApprover = `-- name: IsApprover :one
+SELECT EXISTS (
+  SELECT 1
+  FROM approvals.approver a
+  JOIN registry.principal p ON p.id = a.principal_id
+  WHERE a.approval_id = $1 AND a.principal_id = $2
+    AND p.type = 'person' AND p.status = 'active'
+)
+`
+
+type IsApproverParams struct {
+	ApprovalID  uuid.UUID
+	PrincipalID uuid.UUID
+}
+
+// Whether the principal is an active person in the approval's pool.
+func (q *Queries) IsApprover(ctx context.Context, arg IsApproverParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isApprover, arg.ApprovalID, arg.PrincipalID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const isCardFor = `-- name: IsCardFor :one
+SELECT EXISTS (
+  SELECT 1 FROM approvals.notification WHERE id = $1 AND approval_id = $2 AND approver_id = $3
+)
+`
+
+type IsCardForParams struct {
+	ID         uuid.UUID
+	ApprovalID uuid.UUID
+	ApproverID uuid.UUID
+}
+
+// Whether the notification is this approval's card to this approver.
+func (q *Queries) IsCardFor(ctx context.Context, arg IsCardForParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isCardFor, arg.ID, arg.ApprovalID, arg.ApproverID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const listApprovals = `-- name: ListApprovals :many
@@ -209,4 +536,164 @@ func (q *Queries) ListApprovals(ctx context.Context, arg ListApprovalsParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockApproval = `-- name: LockApproval :one
+SELECT status, expires_at FROM approvals.approval WHERE id = $1 FOR UPDATE
+`
+
+type LockApprovalRow struct {
+	Status    string
+	ExpiresAt time.Time
+}
+
+// Deciding, as auro_registry. The row stays locked until the decision commits,
+// so two people deciding at once take turns, and the second sees the first's.
+func (q *Queries) LockApproval(ctx context.Context, id uuid.UUID) (LockApprovalRow, error) {
+	row := q.db.QueryRow(ctx, lockApproval, id)
+	var i LockApprovalRow
+	err := row.Scan(&i.Status, &i.ExpiresAt)
+	return i, err
+}
+
+const missingCards = `-- name: MissingCards :many
+SELECT ap.approval_id, ap.principal_id AS approver_id
+FROM approvals.approver ap
+JOIN approvals.approval a ON a.id = ap.approval_id
+WHERE a.status = 'pending' AND a.expires_at > $1::timestamptz
+  AND NOT EXISTS (
+    SELECT 1 FROM approvals.notification n
+    WHERE n.approval_id = ap.approval_id AND n.approver_id = ap.principal_id AND n.channel = $2::text
+  )
+ORDER BY ap.approval_id, ap.principal_id
+`
+
+type MissingCardsParams struct {
+	Now     time.Time
+	Channel string
+}
+
+type MissingCardsRow struct {
+	ApprovalID uuid.UUID
+	ApproverID uuid.UUID
+}
+
+// Every approver of a pending, unexpired approval who has no row on the
+// channel yet. Only the notifier holding the lock reads and fills these, so two
+// never race.
+func (q *Queries) MissingCards(ctx context.Context, arg MissingCardsParams) ([]MissingCardsRow, error) {
+	rows, err := q.db.Query(ctx, missingCards, arg.Now, arg.Channel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MissingCardsRow
+	for rows.Next() {
+		var i MissingCardsRow
+		if err := rows.Scan(&i.ApprovalID, &i.ApproverID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const principalForIdentity = `-- name: PrincipalForIdentity :one
+SELECT principal_id FROM registry.principal_identity WHERE issuer = $1 AND subject = $2
+`
+
+type PrincipalForIdentityParams struct {
+	Issuer  string
+	Subject string
+}
+
+func (q *Queries) PrincipalForIdentity(ctx context.Context, arg PrincipalForIdentityParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, principalForIdentity, arg.Issuer, arg.Subject)
+	var principal_id uuid.UUID
+	err := row.Scan(&principal_id)
+	return principal_id, err
+}
+
+const setDecision = `-- name: SetDecision :exec
+UPDATE approvals.approval
+SET status = $1, decided_at = $2, decided_by_id = $3, note = $4,
+    updated_at = $2
+WHERE id = $5
+`
+
+type SetDecisionParams struct {
+	Status      string
+	DecidedAt   *time.Time
+	DecidedByID *uuid.UUID
+	Note        *string
+	ID          uuid.UUID
+}
+
+func (q *Queries) SetDecision(ctx context.Context, arg SetDecisionParams) error {
+	_, err := q.db.Exec(ctx, setDecision,
+		arg.Status,
+		arg.DecidedAt,
+		arg.DecidedByID,
+		arg.Note,
+		arg.ID,
+	)
+	return err
+}
+
+const setResponse = `-- name: SetResponse :exec
+UPDATE approvals.notification
+SET responded_at = $1,
+    response = jsonb_build_object('verb', $2::text, 'answer_ref', $3::text,
+                                  'conversation_ref', $4::text)
+WHERE id = $5
+`
+
+type SetResponseParams struct {
+	RespondedAt     *time.Time
+	Verb            string
+	AnswerRef       string
+	ConversationRef string
+	ID              uuid.UUID
+}
+
+// The answer a channel verified: the verb and the channel's own refs to it.
+func (q *Queries) SetResponse(ctx context.Context, arg SetResponseParams) error {
+	_, err := q.db.Exec(ctx, setResponse,
+		arg.RespondedAt,
+		arg.Verb,
+		arg.AnswerRef,
+		arg.ConversationRef,
+		arg.ID,
+	)
+	return err
+}
+
+const setSent = `-- name: SetSent :execrows
+UPDATE approvals.notification
+SET sent_at = $1::timestamptz, delivered_at = CASE WHEN $2::boolean THEN $1::timestamptz END, refs = $3::jsonb
+WHERE id = $4 AND sent_at IS NULL
+`
+
+type SetSentParams struct {
+	Now       time.Time
+	Delivered bool
+	Refs      []byte
+	ID        uuid.UUID
+}
+
+// A card the channel accepted, delivered or not, with the channel's own refs.
+func (q *Queries) SetSent(ctx context.Context, arg SetSentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSent,
+		arg.Now,
+		arg.Delivered,
+		arg.Refs,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

@@ -35,6 +35,9 @@ type Config struct {
 	// Connect is Connect's service token. nil means Connect's operations answer 401
 	// to every bearer token.
 	Connect *ConnectToken
+	// TeamsBot is the Teams bot's token, or nil when AURO_TEAMS_BOT_TOKEN_SHA256 is
+	// unset, which makes both of the bot's operations answer 401.
+	TeamsBot *BotToken
 }
 
 // ConnectToken is what a request needs to reach Connect's operations.
@@ -47,13 +50,26 @@ type ConnectToken struct {
 	PrincipalID uuid.UUID
 }
 
+// BotToken is what a request needs to reach the Teams bot's operations, as
+// ConnectToken is for Connect's.
+type BotToken struct {
+	// SHA256 is the token's hash, AURO_TEAMS_BOT_TOKEN_SHA256. The token itself is
+	// never held.
+	SHA256 [32]byte
+	// PrincipalID is the app principal with key teams-bot, whose id a matching
+	// request carries.
+	PrincipalID uuid.UUID
+}
+
 // Server implements the generated strict interface, with one file per area. Each
 // field is an area's own, and only that area's routes use it, so &Server{}
 // still serves sign-in and /api/v1/me.
 type Server struct {
 	Decisions *decisionlog.Reader
 	Approvals *approvals.Reader
-	Evidence  *evidence.Packs
+	// ApprovalService decides approvals. nil answers 500 to approve and deny.
+	ApprovalService *approvals.Service
+	Evidence        *evidence.Packs
 	// Connect records Connect's runs. nil answers 503 to each of its operations.
 	Connect *connect.Store
 	// Decider asks the Authorizer about Connect's interactions. nil, when
@@ -92,8 +108,32 @@ func NewHandler(cfg Config, svc *auth.Service, srv *Server) http.Handler {
 	mux.Handle(connectPath, connect)
 	mux.Handle(connectPath+"/", connect)
 	mux.Handle("/api/", h.apiRequest(refuseBearer(session(requireAnyRole(api)))))
+	// The bot's answers are served only on the internal listener (NewInternalHandler).
+	// Here they're not found, before any check, so a bot token from outside gets
+	// nowhere and learns nothing.
+	mux.Handle(botPath+"/", h.apiRequest(http.HandlerFunc(notHere)))
 	mux.Handle(console.Path, console.Handler(h.redirectWithoutSession))
 	return mux
+}
+
+// botPath is where the Teams bot's answers live, on the internal listener only.
+const botPath = "/api/v1/approval-notifications"
+
+// NewInternalHandler serves only the Teams bot's answers, behind the bot's token,
+// with the same validate and api.request line as the public API. It's for
+// AURO_INTERNAL_ADDR, which nothing publishes (AURO-28's design.md, decision 5).
+// Every other path is not found.
+func NewInternalHandler(cfg Config, srv *Server) http.Handler {
+	h := newRoutes(cfg, nil)
+	mux := http.NewServeMux()
+	mux.Handle(botPath+"/", h.apiRequest(h.requireBot(h.apiHandler(srv))))
+	mux.Handle("/", h.apiRequest(http.HandlerFunc(notHere)))
+	return mux
+}
+
+// notHere answers a path that isn't served on this listener.
+func notHere(w http.ResponseWriter, _ *http.Request) {
+	writeProblem(w, http.StatusNotFound, typeNotFound, "Auro has nothing at this address.")
 }
 
 // apiHandler is the generated handler on srv, behind validate on the embedded
@@ -144,10 +184,11 @@ type routes struct {
 	prefix    string // "__Host-" on HTTPS
 	issuerURL string
 	connect   *ConnectToken
+	bot       *BotToken
 }
 
 func newRoutes(cfg Config, svc *auth.Service) *routes {
-	h := &routes{svc: svc, log: cfg.Logger, issuerURL: cfg.IssuerURL, connect: cfg.Connect}
+	h := &routes{svc: svc, log: cfg.Logger, issuerURL: cfg.IssuerURL, connect: cfg.Connect, bot: cfg.TeamsBot}
 	if h.log == nil {
 		h.log = slog.Default()
 	}
