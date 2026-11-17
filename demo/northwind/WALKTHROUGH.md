@@ -94,11 +94,15 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 ```
 
 11. **An assigned person.** Sign in as the Northwind admin account. Pass: the browser goes to `login.microsoftonline.com` and back to the console, `/api/v1/me` in the same window answers `{"displayName":"Maya Chen","roles":["admin"]}`, and the query shows `maya.chen`, `seeded` and `{admin}`.
-12. **The seed's groups apply.** Sign in as the Northwind approver account. Pass: the query shows `jordan.blake` and `seeded`, and this one prints `finance-leads`:
+
+    Then, still as the admin, open `/decisions`, filter Result to "Sent for approval", and open the seeded row (AURO-64). Pass: the detail panel lists Approval as "Waiting for an approver", and Expires with a time a day after the last reset. The seeded approval expires a day after the seed, so run this within a day of a reset.
+12. **The seed's groups apply.** Sign in as the Northwind approver account. Pass: the query shows `jordan.blake`, `seeded` and `{approver}`, and this one prints `finance-leads`:
 
     ```sql
     SELECT DISTINCT g.key FROM registry.group_member m JOIN registry."group" g ON g.id = m.group_id JOIN registry.principal p ON p.id = m.principal_id WHERE p.key = 'jordan.blake';
     ```
+
+    Then open the console's address in the same window (AURO-64). Pass: `/` lands on `/approvals`, the frame's navigation shows only Approvals, and typing `/decisions` into the address bar shows "The decision list needs the admin or auditor role." with no rows.
 
 13. **No role, no sign-in.** First count the rows:
 
@@ -117,6 +121,8 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
     If Entra refuses the `post_logout_redirect_uri`, add `https://auro-northwind.typeb-lab.online/` to the console app's Web redirect URIs, record it in [deploy/entra/README.md](../../deploy/entra/README.md), and run this step again.
 
 15. **Priya reads without approving.** Sign in as Priya Nair's account, the auditor. Pass: `/api/v1/me` answers `{"displayName":"Priya Nair","roles":["auditor"]}`, `/decisions` lists the decisions, `/approvals` shows the inbox with no Approve or Deny button, and the sample evidence pack downloads from `/evidence`.
+
+    Then, still as Priya, make one pass through `/decisions`, `/approvals` and `/evidence` with the keyboard only (AURO-64). Pass: every filter and row, the detail panel and its Close button, and the Download link can each be reached with Tab and used with Enter or Space. Focus is visible at every step, opening a decision moves focus to the panel's "Decision" heading, and Escape closes the panel.
 
 ## The reset
 
