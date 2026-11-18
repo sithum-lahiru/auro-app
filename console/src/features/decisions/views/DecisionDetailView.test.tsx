@@ -50,6 +50,20 @@ describe("DecisionDetailView", () => {
     expect(screen.queryByText("Expires")).not.toBeInTheDocument();
   });
 
+  it("says a blocked action was only tried", () => {
+    const decision = getDecisionsGetResponseMock({
+      kind: "decision",
+      result: "deny",
+      action: "export",
+      resource: { id: "r1", type: "data_source", displayName: "Applicant files" },
+      approval: undefined,
+      history: [],
+    });
+    render(<DecisionDetailView decision={decision} />);
+
+    expect(screen.getByText("Tried to export Applicant files")).toBeInTheDocument();
+  });
+
   it("lists a corrected observation's earlier rows", () => {
     const [earlier] = getDecisionsGetResponseMock().history;
     if (!earlier) throw new Error("the mock has no history");

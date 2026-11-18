@@ -1,9 +1,9 @@
 import { Who } from "../../../shared/components/domain/Who";
 import { type DescriptionItem, DescriptionList } from "../../../shared/components/ui";
-import { actionLabels } from "../../../shared/constants/action-labels";
 import { formatTime, refName } from "../../../shared/utils/format";
 import { entryPointLabels } from "../constants/labels";
 import type { ApprovalSummary, DecisionDetail, DecisionSummary } from "../services/decision-types";
+import { didWhat } from "../utils/did-what";
 import { ResultChip } from "./ResultChip";
 
 export type DecisionDetailViewProps = { decision: DecisionDetail };
@@ -25,9 +25,7 @@ function items(decision: DecisionDetail): DescriptionItem[] {
     { label: "Who", value: <Who actor={decision.actor} onBehalfOf={decision.onBehalfOf} /> },
     {
       label: "Did what",
-      value: decision.resource
-        ? `${actionLabels[decision.action]} ${refName(decision.resource)}`
-        : actionLabels[decision.action],
+      value: didWhat(decision),
     },
   ];
   if (decision.rule) {

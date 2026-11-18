@@ -40,6 +40,26 @@ describe("DecisionTable", () => {
     expect(screen.getByText("Personal information to an unapproved model")).toBeInTheDocument();
   });
 
+  it("says a blocked action was only tried", () => {
+    const row = decision({
+      kind: "decision",
+      result: "deny",
+      action: "export",
+      resource: { id: "r1", type: "data_source", displayName: "Applicant files" },
+    });
+    render(
+      <DecisionTable
+        decisions={[row]}
+        onOpen={noop}
+        hasMore={false}
+        isLoadingMore={false}
+        onLoadMore={noop}
+      />,
+    );
+
+    expect(screen.getByText("Tried to export Applicant files")).toBeInTheDocument();
+  });
+
   it("names every source without a vendor", () => {
     const rows = (["gateway", "hook", "connect"] as const).map((entryPoint, i) =>
       decision({ id: `d${i}`, entryPoint }),

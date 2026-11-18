@@ -11,7 +11,7 @@ export const approvalStatusLabels: Record<ApprovalStatus, string> = {
 
 /**
  * What an actor asked to do, as an order, since it only happens if the approval
- * is granted and the actor retries. Decisions say what was done (actionLabels).
+ * is granted and the actor retries. Decisions word it by result (didWhat).
  */
 export const askedActionLabels: Record<Action, string> = {
   invoke: "Invoke",

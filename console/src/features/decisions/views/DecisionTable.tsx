@@ -4,10 +4,10 @@ import {
   type LoadMoreTableProps,
 } from "../../../shared/components/layout/LoadMoreTable";
 import type { TableColumn } from "../../../shared/components/ui";
-import { actionLabels } from "../../../shared/constants/action-labels";
-import { formatTime, refName } from "../../../shared/utils/format";
+import { formatTime } from "../../../shared/utils/format";
 import { entryPointLabels } from "../constants/labels";
 import type { DecisionSummary } from "../services/decision-types";
+import { didWhat } from "../utils/did-what";
 import { ResultChip } from "./ResultChip";
 
 const columns: TableColumn[] = [
@@ -39,9 +39,7 @@ function renderCell(decision: DecisionSummary, columnId: string) {
     case "who":
       return <Who actor={decision.actor} onBehalfOf={decision.onBehalfOf} />;
     case "did":
-      return decision.resource
-        ? `${actionLabels[decision.action]} ${refName(decision.resource)}`
-        : actionLabels[decision.action];
+      return didWhat(decision);
     case "rule":
       return (
         <div className="flex flex-col">
