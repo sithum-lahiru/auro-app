@@ -2,6 +2,10 @@
 # Waits until an environment reports the version just built and its identity
 # provider answers, because Coolify's redeploy call returns once the deploy is
 # queued. DEPLOY_VERIFY_TIMEOUT sets the wait in seconds.
+#
+# It never prints an issuer. On UAT the issuer URL holds the demo tenant's ID,
+# and deploy.yml copies this output into the run's job summary, so it says only
+# whether the issuer answered as ISSUER_URL.
 # Usage: scripts/ci/deploy-verify.sh <public-url> <issuer-url> <version>
 set -euo pipefail
 
@@ -22,7 +26,7 @@ while :; do
   seen_issuer=$(field "$issuer_url/.well-known/openid-configuration" .issuer)
 
   if [ "$seen_version" = "$version" ] && [ "$seen_issuer" = "$issuer_url" ]; then
-    echo "$public_url reports $version, and the issuer is $issuer_url."
+    echo "$public_url reports $version, and the issuer answers as ISSUER_URL."
     exit 0
   fi
 
@@ -32,5 +36,12 @@ while :; do
   sleep 5
 done
 
-echo "Gave up after ${timeout}s. Wanted version $version and saw $seen_version; wanted issuer $issuer_url and saw $seen_issuer." >&2
+if [ "$seen_issuer" = "$issuer_url" ]; then
+  issuer="answered as ISSUER_URL"
+elif [ "$seen_issuer" = nothing ]; then
+  issuer="didn't answer at ISSUER_URL"
+else
+  issuer="answered at ISSUER_URL as another issuer"
+fi
+echo "Gave up after ${timeout}s. Wanted version $version and saw $seen_version; the issuer $issuer." >&2
 exit 1
