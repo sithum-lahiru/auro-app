@@ -63,8 +63,23 @@ gateways:
       policies:
         http:
           requestTimeout: 500ms
+  # As config.yaml's: the MCP listener, with the same caller check.
+  mcp:
+    port: 4002
+    jwtAuth:
+      mode: strict
+      providers:
+        - issuer: ${AGENTGATEWAY_JWT_ISSUER}
+          audiences: ["${AGENTGATEWAY_JWT_AUDIENCE}"]
+          jwks:
+            url: ${AGENTGATEWAY_JWKS_URL}
+    authorization:
+      rules:
+        - require: '"${AGENTGATEWAY_AGENT_CLAIM}" in jwt && jwt["${AGENTGATEWAY_AGENT_CLAIM}"] != ""'
 
 llm:
+  # As config.yaml's: models on the model listener only.
+  gateways: [default]
   providers:
     - name: local
       provider: ollama
@@ -103,3 +118,33 @@ llm:
               model: target-model-x
             - when: extauthz.route == "model-y"
               model: target-model-y
+
+# As config.yaml's: the case system's tools, on the MCP listener only.
+mcp:
+  gateways: [mcp]
+  statefulMode: stateless
+  targets:
+    - name: case-system
+      mcp:
+        host: http://case-system:8090/mcp
+      policies:
+        requestHeaderModifier:
+          remove: [x-auro-approval-token]
+  policies:
+    mcpGuardrails:
+      processors:
+        - kind: remote
+          host: authorizer:9090
+          failureMode: failClosed
+          policies:
+            http:
+              requestTimeout: 500ms
+          methods:
+            tools/list: response
+            tools/call: request
+          metadata:
+            auro_issuer: jwt.iss
+            auro_subject: 'jwt["${AGENTGATEWAY_AGENT_CLAIM}"]'
+            auro_obo_issuer: '"${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app") ? jwt.iss : ""'
+            auro_obo_subject: '"${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app") ? jwt["${AGENTGATEWAY_PERSON_CLAIM}"] : ""'
+            auro_approval_token: request.headers["x-auro-approval-token"]

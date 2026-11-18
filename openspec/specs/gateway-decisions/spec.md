@@ -7,14 +7,14 @@ How the gateway asks the Authorizer about every model call, what it tells the Au
 
 ### Requirement: Every model call asks the Authorizer, and fails closed
 
-The gateway SHALL send every call that passes the caller check, with its body, to the Authorizer at `authorizer:9090` over gRPC. It SHALL block the call when the Authorizer is down, slow past 500 ms or erroring, and SHALL never cache an answer.
+The gateway's model listener, `gateways.default`, SHALL send every call that passes the caller check, with its body, to the Authorizer at `authorizer:9090` over gRPC. It SHALL block the call when the Authorizer is down, slow past 500 ms or erroring, and SHALL never cache an answer. The MCP listener asks the Authorizer through ExtMcp instead (`mcp-route`).
 
 design.md's test strategy defines "the end-to-end stack" and "a valid token". A person runs the scenarios marked "(walkthrough)", and the rest are locked.
 
 #### Scenario: the block
 
 - **WHEN** both config files are parsed
-- **THEN** the gateway's `extAuthz` has host `authorizer:9090`, gRPC, `failureMode` `deny`, `includeRequestBody.maxRequestBytes` 8388608, `policies.http.requestTimeout` `500ms` and no `cache`, and `frontendPolicies.http.maxBufferSize` is 16777216
+- **THEN** `gateways.default.extAuthz` has host `authorizer:9090`, gRPC, `failureMode` `deny`, `includeRequestBody.maxRequestBytes` 8388608, `policies.http.requestTimeout` `500ms` and no `cache`, and `frontendPolicies.http.maxBufferSize` is 16777216
 
 #### Scenario: the Authorizer is stopped
 
@@ -23,12 +23,12 @@ design.md's test strategy defines "the end-to-end stack" and "a valid token". A 
 
 ### Requirement: The Authorizer gets the agent from the token's client
 
-The gateway SHALL pass the Authorizer four values: `auro_issuer` from the token's `iss`, `auro_subject` from the claim `AGENTGATEWAY_AGENT_CLAIM` names, and the person's two, `auro_obo_issuer` and `auro_obo_subject`, as "The Authorizer gets the person from a user's token" gives them.
+The model listener SHALL pass the Authorizer four values through `extAuthz`: `auro_issuer` from the token's `iss`, `auro_subject` from the claim `AGENTGATEWAY_AGENT_CLAIM` names, and the person's two, `auro_obo_issuer` and `auro_obo_subject`, as "The Authorizer gets the person from a user's token" gives them. The MCP route passes the same four through its processor (`mcp-route`).
 
 #### Scenario: the config
 
 - **WHEN** both config files are parsed
-- **THEN** the gateway's `extAuthz` metadata names one namespace, `auro`, whose expression builds exactly four keys: `auro_issuer` from `jwt.iss`, `auro_subject` from `jwt["${AGENTGATEWAY_AGENT_CLAIM}"]`, `auro_obo_issuer` and `auro_obo_subject`
+- **THEN** `gateways.default.extAuthz` metadata names one namespace, `auro`, whose expression builds exactly four keys: `auro_issuer` from `jwt.iss`, `auro_subject` from `jwt["${AGENTGATEWAY_AGENT_CLAIM}"]`, `auro_obo_issuer` and `auro_obo_subject`
 
 #### Scenario: the decision names the agent
 
@@ -42,7 +42,7 @@ The gateway SHALL send the person an agent acts for only on a person's token: on
 #### Scenario: the config
 
 - **WHEN** both config files are parsed
-- **THEN** in the `auro` expression, `auro_obo_issuer` is `jwt.iss` and `auro_obo_subject` is `jwt["${AGENTGATEWAY_PERSON_CLAIM}"]` under one condition, `"${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app")`, and each is `""` otherwise, as design.md's decision 4 writes it
+- **THEN** in `gateways.default.extAuthz`'s `auro` expression, `auro_obo_issuer` is `jwt.iss` and `auro_obo_subject` is `jwt["${AGENTGATEWAY_PERSON_CLAIM}"]` under one condition, `"${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app")`, and each is `""` otherwise, as design.md's decision 4 writes it
 
 #### Scenario: the decision names the person
 
@@ -113,12 +113,12 @@ The gateway SHALL remove `x-auro-data-classes`, `x-auro-purpose` and `x-auro-app
 
 ### Requirement: The Authorizer runs in the local stack
 
-The local stack SHALL run the Authorizer built from the checkout as `authorizer`, on the compose network only, with a login that holds `auro_authorizer`. On a laptop the gateway SHALL still publish only its model port.
+The local stack SHALL run the Authorizer built from the checkout as `authorizer`, on the compose network only, with a login that holds `auro_authorizer`. On a laptop the gateway SHALL publish only its model and MCP ports.
 
 #### Scenario: the services
 
 - **WHEN** `docker compose --env-file deploy/.env.example -f deploy/compose/compose.yaml config --format json` runs
-- **THEN** `services.authorizer` builds `cmd/authorizer/Dockerfile` from the repo root with `pull_policy` `build`, has no `ports`, a healthcheck that runs `/authorizer -healthcheck`, a `DATABASE_URL` for user `auro_authorizer_login` at host `postgres`, and waits for `postgres` to be healthy, and `services.agentgateway.ports` is exactly `127.0.0.1:4000` to 4000
+- **THEN** `services.authorizer` builds `cmd/authorizer/Dockerfile` from the repo root with `pull_policy` `build`, has no `ports`, a healthcheck that runs `/authorizer -healthcheck`, a `DATABASE_URL` for user `auro_authorizer_login` at host `postgres`, and waits for `postgres` to be healthy, and `services.agentgateway.ports` is exactly `127.0.0.1:4000` to 4000 and `127.0.0.1:4002` to 4002
 
 ### Requirement: The demo's model path runs through the real Authorizer
 

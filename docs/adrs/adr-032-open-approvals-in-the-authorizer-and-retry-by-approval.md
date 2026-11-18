@@ -47,6 +47,7 @@ This amends:
 ## Consequences
 
 - An approved retry may carry different arguments from the call that was approved. Someone who can drive the agent as a person, or content that steers it, can use that once, within 15 minutes. Thahsan accepted this for Demo 1 on 14 Nov.
+- No way in records the fingerprint yet, so for Demo 1 evidence can't show whether an approved retry's arguments matched. AURO-149 adds it on the MCP route after the demo, and AURO-130 then enforces a match.
 - Leaving out the person acted for means nobody can approve their own request, even inside the group (TM-RG-9).
 - The actor's owner isn't left out, so an agent's owner can approve its writes. In Demo 1, Jordan owns the Applicant helper and is the only Finance lead, so leaving him out would empty the pool. Leaving the owner out whenever someone else remains is later work.
 - Whether Microsoft's own audit can resolve an invoke activity's id is unchecked.

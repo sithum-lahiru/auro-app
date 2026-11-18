@@ -299,6 +299,52 @@ agentgateway joins DAE from AURO-7 on, with no domain and placeholder provider k
    '
    ```
 
+## The MCP route on DAE
+
+AURO-114's MCP listener is in `config/agentgateway/config.yaml`, which `auro-agentgateway` bakes in. So the first deploy that carries it brings it, with nothing to set. It listens on 4002 on the Compose network only, because `coolify.yaml` publishes no port and `agentgateway` has no domain. Run these after that deploy.
+
+1. From a laptop, with the server's public address from Coolify's Servers page, this must fail to connect:
+
+   ```bash
+   curl -m 5 http://<public address>:4002/mcp
+   ```
+
+2. Check DAE's database has the case system's tools. They and their rules exist only in `demo/northwind/seed.sql`, since AURO-107, and DAE's seed can't run twice. In the Postgres terminal, open `psql -U postgres -d auro` and run `SELECT count(*) FROM registry.tool WHERE connector = 'case-system';`. It must print 3. If it prints 0, rebuild DAE's `auro` database and load the seed again. Do this only with Thahsan's go-ahead, because it drops every decision, approval and other row written since the seed:
+   1. Stop the `auro-dae` resource in Coolify, so no service holds a connection to the database.
+   2. In the Postgres terminal, run `DROP DATABASE auro WITH (FORCE);`, then create it again and run the bootstrap in it, as in step 4 of [First-time setup](#first-time-setup). The logins survive, because roles belong to the server, not the database.
+   3. Deploy, as in [Releasing](#releasing). `migrate` runs first.
+   4. Load the seed, as in step 10 of [First-time setup](#first-time-setup), then run the count again.
+3. From the `connect` container, get the intake agent's token and call the MCP listener: `initialize` without the token, then `initialize` and `tools/list` with it. The secret is `KEYCLOAK_INTAKE_AGENT_SECRET` from Vaultwarden, read without echo and passed on standard input. As in [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae), the first line must print exactly one name.
+
+   ```bash
+   cn=$(docker ps --filter label=com.docker.compose.service=connect --format '{{.Names}}'); echo "$cn"
+   read -rs KEYCLOAK_INTAKE_AGENT_SECRET
+   printf %s "$KEYCLOAK_INTAKE_AGENT_SECRET" | docker exec -i "$cn" python -c '
+   import json, sys, urllib.error, urllib.parse, urllib.request
+   form = urllib.parse.urlencode({"grant_type": "client_credentials", "client_id": "intake-agent", "client_secret": sys.stdin.read()}).encode()
+   token = json.load(urllib.request.urlopen("http://keycloak:8080/realms/auro/protocol/openid-connect/token", data=form, timeout=30))["access_token"]
+   init = {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "dae-check", "version": "0"}}
+   for method, params, auth in (("initialize", init, False), ("initialize", init, True), ("tools/list", {}, True)):
+       headers = {"content-type": "application/json", "accept": "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18"}
+       if auth:
+           headers["authorization"] = "Bearer " + token
+       body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
+       req = urllib.request.Request("http://agentgateway:4002/mcp", data=body, headers=headers)
+       try:
+           r = urllib.request.urlopen(req, timeout=30)
+           status, text = r.status, r.read().decode()
+       except urllib.error.HTTPError as e:
+           status, text = e.code, e.read().decode()
+       data = [line[5:].strip() for line in text.splitlines() if line.startswith("data:")]
+       print(method, "token" if auth else "no token", status, (data[-1] if data else text)[:200])
+   '
+   unset KEYCLOAK_INTAKE_AGENT_SECRET
+   ```
+
+   Without the token, `initialize` gets 401. With it, `initialize` returns the case system's `serverInfo`, and `tools/list` the three tools, `search_cases`, `update_case` and `send_case_file`. Before AURO-117's `case-system` is on DAE, both are 500 with error `-32603` "failed to send message", which still shows the request got past the check to the route. A 404 means the deploy didn't carry the listener. A 200 with an empty list means the database is missing the tools, so go back to step 2. The route isn't at fault.
+
+4. Add 4002 to the ports that [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae)'s step 7 tries, and write what each network reaches on AURO-114's ticket and TM-AZ-1.
+
 ## Connect on DAE
 
 Connect (AURO-76) is deployed but not configured. With `CONNECT_CONFIG` empty it serves `/healthz` and reads nothing, and it stays that way until its config file's mount is built (AURO-126). So all eight Connect values in `coolify.env.example` are empty, and a deploy works without them.

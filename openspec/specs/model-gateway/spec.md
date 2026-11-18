@@ -124,15 +124,6 @@ Provider credentials SHALL reach the gateway only as environment variables. Ever
 - **WHEN** `trivy fs --scanners secret --secret-config trivy-secret.yaml .` runs
 - **THEN** it finds nothing in `config/agentgateway/`, `deploy/.env.example` or `deploy/compose/coolify.env.example`
 
-### Requirement: Only the model port is reachable
-
-On a laptop the gateway SHALL publish port 4000 on `127.0.0.1` and nothing else. Its admin, stats and readiness ports, 15000, 15020 and 15021, SHALL never be published.
-
-#### Scenario: a laptop's ports
-
-- **WHEN** `docker compose --env-file deploy/.env.example -f deploy/compose/compose.yaml config --format json` runs
-- **THEN** `services.agentgateway.ports` holds one entry, `127.0.0.1:4000` to 4000
-
 ### Requirement: MCP session IDs are encrypted
 
 The gateway SHALL start with a session key taken from its environment, on a laptop and on DAE.

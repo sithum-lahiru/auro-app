@@ -172,8 +172,9 @@ services:
     # same digest, so move both together. It starts once the model is pulled and
     # Keycloak is healthy, so make up returns when a chat request can be
     # answered. The image has no shell or probe command, so there's no
-    # healthcheck. Only port 4000 is published: the stats and readiness ports
-    # listen on every interface inside it.
+    # healthcheck. Only the model port, 4000, and the MCP port, 4002, are
+    # published: the stats and readiness ports listen on every interface inside
+    # it.
     command: ["-f", "/config.yaml"]
     environment:
       OLLAMA_MODEL: ${OLLAMA_MODEL}
@@ -191,6 +192,10 @@ services:
       AGENTGATEWAY_DELEGATION_CLAIM: sid
     ports:
       - "127.0.0.1:4000:4000"
+      # The MCP listener (AURO-114): agents reach the case system's tools here,
+      # on its own port because the model listener's extAuthz refuses a request
+      # that names no model.
+      - "127.0.0.1:4002:4002"
     volumes:
       - ../../config/agentgateway/config.local.yaml:/config.yaml:ro
     depends_on:

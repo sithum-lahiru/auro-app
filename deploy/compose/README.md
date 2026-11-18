@@ -18,7 +18,7 @@ Compose reads every value in `.env`, whichever services start, so `make up` need
 | Postgres | `127.0.0.1:5432`, database `auro` | `POSTGRES_USER` and `POSTGRES_PASSWORD` from `.env` |
 | Keycloak | `http://127.0.0.1:8081` | See [config/keycloak/README.md](../../config/keycloak/README.md) |
 | Ollama | `http://127.0.0.1:11434` | No sign-in |
-| agentgateway | `http://127.0.0.1:4000/v1/chat/completions`, configured in [config/agentgateway/config.local.yaml](../../config/agentgateway/config.local.yaml). Ask for `model-x` or `model-y` | A token from the local realm's `intake-agent` client, below, and the Authorizer's allow |
+| agentgateway | `http://127.0.0.1:4000/v1/chat/completions`, configured in [config/agentgateway/config.local.yaml](../../config/agentgateway/config.local.yaml). Ask for `model-x` or `model-y`. The case system's tools are at `http://127.0.0.1:4002/mcp` | A token from the local realm's `intake-agent` client, below, and the Authorizer's allow |
 | Langfuse | `http://127.0.0.1:3000`, with `OBSERVE=1` | `LANGFUSE_USER_EMAIL` and `LANGFUSE_USER_PASSWORD` from `.env`. The API takes `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` |
 | OTel collector | The Compose network only, OTLP on 4317 and 4318, with `OBSERVE=1`. Configured in [config/otel/](../../config/otel/collector.yaml) | No sign-in |
 | Case system | The Compose network only, `http://case-system:8090/mcp`: the Northwind Housing Agency's fictional case system, an MCP server with `search_cases`, `update_case` and `send_case_file` (AURO-117). It holds fictional cases only, in memory, and `send_case_file` sends nothing | No sign-in, by design: only the stack reaches it |
@@ -85,6 +85,49 @@ docker compose --env-file .env -f deploy/compose/compose.yaml restart agentgatew
 ```
 
 With the Authorizer stopped, the call gets 403 with the plain text `authorization failed`, nothing reaches Ollama, and no decision row is written. `start` brings the Authorizer back, often on a new address. The gateway keeps the old address for about 10 minutes and fails closed until then, so restart it after the Authorizer. Compose does that itself when `make up` recreates the Authorizer or `restart authorizer` runs, because agentgateway's `depends_on` has `restart: true`. It doesn't for `stop` then `start`.
+
+### Call the case system through the gateway
+
+Agents reach the case system's tools on a second listener, `http://127.0.0.1:4002/mcp`, with the same token and the same caller check (AURO-114). The Authorizer filters each tool list and decides each tool call. It needs AURO-117's `case-system` service in `compose.yaml`, and AURO-107's seed, which holds the three tools and their rules. `TOKEN` is the one from [Check](#check). Run these once the Authorizer has the seed's rules, within 5 seconds of `make db-reset`. Until then the list is empty and each call is refused as `unavailable`.
+
+```bash
+mcp() {
+  curl -s http://127.0.0.1:4002/mcp \
+    -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+    -H 'accept: application/json, text/event-stream' -H 'mcp-protocol-version: 2025-06-18' "${@:3}" \
+    -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"$1\",\"params\":$2}" | sed -n 's/^data: //; /^{/p' | jq -c .
+}
+mcp initialize '{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}'
+mcp tools/list '{}' | jq -c '[.result.tools[].name]'
+mcp tools/call '{"name":"search_cases","arguments":{"query":"A-1042"}}'
+mcp tools/call '{"name":"send_case_file","arguments":{"case_id":"A-1042","to":"maya@example.com"}}'
+mcp tools/call '{"name":"update_case","arguments":{"case_id":"A-1042","note":"Rent supplement approved"}}'
+docker compose --env-file .env -f deploy/compose/compose.yaml exec -T postgres psql -U postgres -d auro -c \
+  "SELECT d.result, r.key FROM decisions.decision d JOIN registry.resource r ON r.id = d.resource_id
+   ORDER BY d.seq DESC LIMIT 3"
+```
+
+The gateway answers each request with one JSON-RPC message: an event stream's `data:` line when the call goes through, and plain JSON when Auro refuses it. `mcp` prints either. There's no session: the gateway sends the case system its own `initialize` before each request.
+
+- **`initialize`** returns the case system's `serverInfo`. Without the `case-system` service, it's an error, `-32603` "failed to send message".
+- **`tools/list`** prints `["search_cases","update_case","send_case_file"]`. A list writes no decision row.
+- **`search_cases`** is allowed, and returns the case system's result.
+- **`send_case_file`** is denied: a tool result with `isError: true` whose text names the rule `case-files-stay-in-the-agency`. The case system never receives it.
+- **`update_case`** needs approval: a tool result with `isError: true` that names `case-updates-need-approval` and ends `Approval ID: <id>`.
+
+So the newest rows read `pending | case-system.update-case`, `deny | case-system.send-case-file` and `allow | case-system.search-cases`. No row, and no log line, holds a call's arguments (ADR-022).
+
+To let the held call through, a Finance lead approves it in the console's inbox. Run the registry as [cmd/registry/README.md](../../cmd/registry/README.md) says, open `http://127.0.0.1:8080/approvals`, sign in as `jordan.blake` ([config/keycloak/README.md](../../config/keycloak/README.md)), and approve "Call Update a case". Then retry with the approval's ID, twice:
+
+```bash
+APPROVAL=<the ID after "Approval ID:" in update_case's answer>
+mcp tools/call '{"name":"update_case","arguments":{"case_id":"A-1042","note":"Rent supplement approved"}}' -H "x-auro-approval-token: $APPROVAL"
+mcp tools/call '{"name":"update_case","arguments":{"case_id":"A-1042","note":"Rent supplement approved"}}' -H "x-auro-approval-token: $APPROVAL"
+```
+
+The first retry returns the case system's result, and its row is `allow`. An approval lets one call through, so the second is refused, "The approval token isn't valid.", with a `deny` row. The case system never sees the header.
+
+With the Authorizer stopped, as in [Stop the Authorizer](#stop-the-authorizer), the list and the call are both errors, `-32603` "guardrail check failed", and no tool call reaches the case system. The same happens when the Authorizer takes more than 500 ms. A request with no token gets 401, as on the model port.
 
 ## See calls in Langfuse
 

@@ -67,8 +67,26 @@ gateways:
       policies:
         http:
           requestTimeout: 500ms
+  # The MCP listener (AURO-114): the same caller check as default's, field for
+  # field, and no extAuthz, because the Authorizer refuses a request there that
+  # names no model. Tool calls ask the Authorizer through the mcp block's
+  # processor instead.
+  mcp:
+    port: 4002
+    jwtAuth:
+      mode: strict
+      providers:
+        - issuer: ${AGENTGATEWAY_JWT_ISSUER}
+          audiences: ["${AGENTGATEWAY_JWT_AUDIENCE}"]
+          jwks:
+            url: ${AGENTGATEWAY_JWKS_URL}
+    authorization:
+      rules:
+        - require: '"${AGENTGATEWAY_AGENT_CLAIM}" in jwt && jwt["${AGENTGATEWAY_AGENT_CLAIM}"] != ""'
 
 llm:
+  # Model routes answer on the model listener only, so 4002 serves MCP alone.
+  gateways: [default]
   # Each provider is declared once, with its credential, and a model points at
   # one. Changing a model's backend changes its reference and its model.
   providers:
@@ -134,3 +152,43 @@ llm:
               model: target-model-x
             - when: extauthz.route == "model-y"
               model: target-model-y
+
+# Tools, on the MCP listener only (AURO-114). One target per route (ADR-018),
+# named as the registry's connector, because a different name hides every tool.
+# Stateless: each request stands alone, and the gateway sends the case system
+# its own initialize first.
+mcp:
+  gateways: [mcp]
+  statefulMode: stateless
+  targets:
+    - name: case-system
+      mcp:
+        host: http://case-system:8090/mcp
+      # The approval token never reaches the case system, on any method. A
+      # removal here runs after the processor has read it; one on the route
+      # would run first and hide it from the Authorizer.
+      policies:
+        requestHeaderModifier:
+          remove: [x-auro-approval-token]
+  # Every tool list asks the Authorizer on its way back, and every tool call
+  # before it goes (AURO-25). Down, erroring or past 500 ms: the list is hidden
+  # and the call refused. The metadata is extAuthz's four identity values, one
+  # key each, and the approval token a retry carries.
+  policies:
+    mcpGuardrails:
+      processors:
+        - kind: remote
+          host: authorizer:9090
+          failureMode: failClosed
+          policies:
+            http:
+              requestTimeout: 500ms
+          methods:
+            tools/list: response
+            tools/call: request
+          metadata:
+            auro_issuer: jwt.iss
+            auro_subject: 'jwt["${AGENTGATEWAY_AGENT_CLAIM}"]'
+            auro_obo_issuer: '"${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app") ? jwt.iss : ""'
+            auro_obo_subject: '"${AGENTGATEWAY_DELEGATION_CLAIM}" in jwt && "${AGENTGATEWAY_PERSON_CLAIM}" in jwt && jwt["${AGENTGATEWAY_PERSON_CLAIM}"] != "" && !(has(jwt.idtyp) && jwt.idtyp == "app") ? jwt["${AGENTGATEWAY_PERSON_CLAIM}"] : ""'
+            auro_approval_token: request.headers["x-auro-approval-token"]
