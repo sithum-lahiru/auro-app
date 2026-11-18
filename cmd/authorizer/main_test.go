@@ -47,7 +47,9 @@ func (o *output) String() string {
 // noLog takes every row, so the server needs no database here.
 type noLog struct{}
 
-func (noLog) Append(context.Context, decisionlog.Record, func(pgx.Tx) error) error { return nil }
+func (noLog) Append(context.Context, decisionlog.Record, func(pgx.Tx, decisionlog.Resolved) error) error {
+	return nil
+}
 
 // waiting is a hook queue whose oldest record was decided at oldest, or that
 // holds none. Its Run logs when it has drained, so a test can see the order.

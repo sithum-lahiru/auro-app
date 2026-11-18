@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/Type-B-Digital/auro/internal/approvals"
 	"github.com/Type-B-Digital/auro/internal/authorizer"
 	"github.com/Type-B-Digital/auro/internal/db/dbtest"
 	"github.com/Type-B-Digital/auro/internal/decisionlog"
@@ -83,7 +84,7 @@ type appends struct {
 	n  int
 }
 
-func (a *appends) Append(context.Context, decisionlog.Record, func(pgx.Tx) error) error {
+func (a *appends) Append(context.Context, decisionlog.Record, func(pgx.Tx, decisionlog.Resolved) error) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.n++
@@ -347,5 +348,84 @@ func TestRunQueuesAHookRecord(t *testing.T) {
 		if time.Now().After(deadline) {
 			t.Fatal("the hook's row wasn't written within 5 seconds of the lock's release")
 		}
+	}
+}
+
+// TestRunOpensAndUsesApprovals decides scene 4's write through the Service run
+// serves, with Northwind's rules: the gate opens a real approval, and once a
+// Finance lead approves it, a retry naming it is allowed once.
+func TestRunOpensAndUsesApprovals(t *testing.T) {
+	d := northwind(t)
+	pool := d.PoolAs(t, "auro_authorizer")
+	s, err := build(pool)(t.Context())
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	var h policy.Holder
+	h.Swap(s)
+	logger := slog.New(slog.DiscardHandler)
+	w := decisionlog.NewWriter(pool)
+	svc := authorizer.New(serviceConfig(pool, held{&h}, w, decisionlog.NewQueue(w, queueSize, logger), logger))
+
+	write := policy.Request{
+		EntryPoint: policy.EntryPointGateway, Kind: policy.KindDecision, Identification: policy.IdentificationSigned,
+		Actor: agent("agent-subject-0004"), Action: policy.ActionWrite,
+		Resource:    &policy.Resource{Type: policy.ResourceSystem, Key: "case-system"},
+		DataClasses: []policy.DataClass{"pii"},
+	}
+	// The seed's own pending approval binds exactly this request, the intake
+	// agent writing to the case system for nobody, so the gate reuses it rather
+	// than open another (design.md, decision 9).
+	seeded := uuid.MustParse("5eed0c00-0000-4000-8000-000000000001")
+	reused, err := svc.Decide(t.Context(), write)
+	if err != nil || reused.Result != policy.ResultPending || reused.ApprovalID != seeded {
+		t.Fatalf("the write, beside the seed's approval: got %+v and %v, want pending with %s", reused, err, seeded)
+	}
+	if _, err := d.Pool.Exec(t.Context(), `UPDATE approvals.approval SET status = 'cancelled' WHERE id = $1`, seeded); err != nil {
+		t.Fatal(err)
+	}
+
+	held, err := svc.Decide(t.Context(), write)
+	if err != nil || held.Result != policy.ResultPending || held.ApprovalID == uuid.Nil || held.ApprovalID == seeded {
+		t.Fatalf("the write: got %+v and %v, want pending with a new approval", held, err)
+	}
+	var status string
+	var pending uuid.UUID
+	var approvers []uuid.UUID
+	if err := d.Pool.QueryRow(t.Context(), `
+		SELECT a.status, a.pending_decision_id, array_agg(p.principal_id ORDER BY p.principal_id)
+		FROM approvals.approval a JOIN approvals.approver p ON p.approval_id = a.id
+		WHERE a.id = $1 GROUP BY a.id`, held.ApprovalID).Scan(&status, &pending, &approvers); err != nil {
+		t.Fatalf("read the approval: %v", err)
+	}
+	jordan := uuid.MustParse("5eed0100-0000-4000-8000-000000000002")
+	if status != "pending" || pending != held.ID || len(approvers) != 1 || approvers[0] != jordan {
+		t.Fatalf("the approval is %s for decision %s with pool %v, want pending for %s with Jordan", status, pending, approvers, held.ID)
+	}
+
+	// Jordan approves it, as the registry does.
+	if _, err := d.Pool.Exec(t.Context(), `UPDATE approvals.approval SET status = 'approved', decided_at = now(), decided_by_id = $2 WHERE id = $1`,
+		held.ApprovalID, jordan); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Pool.Exec(t.Context(), `
+		INSERT INTO approvals.token (id, approval_id, token_hash, issued_at, expires_at)
+		VALUES (gen_random_uuid(), $1, $2, now(), now() + interval '15 minutes')`, held.ApprovalID, approvals.TokenHash(held.ApprovalID)); err != nil {
+		t.Fatal(err)
+	}
+
+	retry := write
+	retry.ApprovalToken = policy.Token(held.ApprovalID.String())
+	allowed, err := svc.Decide(t.Context(), retry)
+	if err != nil || allowed.Result != policy.ResultAllow || allowed.ApprovalID != held.ApprovalID {
+		t.Fatalf("the retry: got %+v and %v, want an allow carrying the approval", allowed, err)
+	}
+	var usedBy uuid.UUID
+	if err := d.Pool.QueryRow(t.Context(), `SELECT used_by_decision_id FROM approvals.token WHERE approval_id = $1`, held.ApprovalID).Scan(&usedBy); err != nil || usedBy != allowed.ID {
+		t.Errorf("the token was used by %s (%v), want the allow %s", usedBy, err, allowed.ID)
+	}
+	again, err := svc.Decide(t.Context(), retry)
+	if err != nil || again.ReasonCode != policy.ReasonApprovalInvalid {
+		t.Errorf("the retry again: got %+v and %v, want approval_invalid", again, err)
 	}
 }

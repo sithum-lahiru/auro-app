@@ -55,11 +55,31 @@ JSON lines on stdout, with no subject, ref, finding or token in any of them (ADR
 | `authorizer.decided`, `authorizer.refused`, `authorizer.unavailable` | One for each request, by how it ended. The gateway's check logs `authorizer.refused` itself for a call missing an identity value, which `Decide` never sees |
 | `extmcp.refused` | ExtMcp's, for a list or call it can't read or that misses an identity value: the method and the keys, never a value (AURO-25) |
 | `authorizer.unknown_label` | Beside `authorizer.decided`, when a label has no mapping: each of the request's labels as vendor, account and id |
+| `authorizer.approval_ambiguous` | A gate held a gateway call with no token, and two or more approved approvals fitted it: the decision id and `fits` |
+| `authorizer.approval_reused` | A gate held a gateway call again before anyone answered, and it reused the approval still waiting: the decision id and the approval id |
+| `authorizer.approval_raced` | A retry lost the race for its token to another retry: the decision id, the approval id, and whether the retry `named` it |
 | `authorizer.rpc` | One for each gRPC call: its method, status and duration |
 | `authorizer.latency` | Each entry point's count, p50, p95 and maximum, every minute it decided anything and at shutdown |
 | `authorizer.rules_loaded` | Each good build: its apply id, how long it took and how many warnings it had |
 | `authorizer.rules_warning` | Beside `authorizer.rules_loaded`, one for each of the build's warnings |
 | `authorizer.rules_failed` | A build that failed, naming the rule or registry row. The last good rules keep deciding. A registry with nothing applied isn't a failure: it has no rules, even after some have loaded, so every `Decide` answers `UNAVAILABLE` and `-readycheck` fails until an apply is there |
+
+`authorizer.decided` also names `approved`, `named` or `matched`, when a retry was evaluated as approved, and `approval_id` when the decision carries one. A token's text is never logged as such. A valid token is its approval's id, which isn't secret (ADR-032) and is logged as `approval_id`. Any other value appears nowhere. `authorizer.unavailable`'s causes include `no_gate`, a pending answer from a rule that isn't a gate, and `no_approvers`, a gate whose group has nobody left to decide.
+
+## Approvals
+
+The Authorizer opens an approval, and uses its token up, through `approvals.Retries` (ADR-032). The registry decides, expires and notifies.
+
+- **A gate on the gateway** answers `pending` with an approval id. The approval and its pending row are written in one transaction. A call held again before anyone answers, for the same agent, person, action and resource, reuses the approval still waiting.
+- **On the hook and Connect,** a gate answers `pending` and opens nothing, because neither can retry.
+- **A retry** is let through once, within 15 minutes of the approval, and only for the agent, person, action and resource it was opened for. It either names the approval's id in `x-auro-approval-token`, in either case, or sends no header and is the only approved approval that fits. A header that names anything else is a deny with `approval_invalid`. With no header and no single fit, the call stays `pending`: it reuses the approval still waiting, or opens a new one.
+
+To check that retries work, this counts approvals whose 15 minutes ran out in the last hour with no retry. It should be zero:
+
+```sql
+SELECT count(*) FROM approvals.token
+WHERE used_at IS NULL AND expires_at < now() AND expires_at > now() - interval '1 hour';
+```
 
 ## Case files
 

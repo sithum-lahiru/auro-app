@@ -169,3 +169,43 @@ ORDER BY principal_id, issuer, subject;
 UPDATE approvals.notification
 SET sent_at = @now::timestamptz, delivered_at = CASE WHEN @delivered::boolean THEN @now::timestamptz END, refs = @refs::jsonb
 WHERE id = @id AND sent_at IS NULL;
+
+-- name: LiveApproval :one
+-- The Authorizer's side (AURO-30). The approved approval a retry names, while its
+-- token is live, bound to the request. One indexed read by token_hash.
+SELECT a.id FROM approvals.token t JOIN approvals.approval a ON a.id = t.approval_id
+WHERE t.token_hash = @token_hash AND t.used_at IS NULL AND t.expires_at > @at
+  AND a.status = 'approved' AND a.actor_id = @actor_id
+  AND a.on_behalf_of_id IS NOT DISTINCT FROM sqlc.narg('on_behalf_of_id')::uuid
+  AND a.action = CAST(@action::text AS vocab.action) AND a.resource_id = @resource_id;
+
+-- name: FittingApprovals :many
+-- The same, with no token named. Two rows are enough to know it's ambiguous.
+SELECT a.id FROM approvals.approval a JOIN approvals.token t ON t.approval_id = a.id
+WHERE t.used_at IS NULL AND t.expires_at > @at AND a.status = 'approved'
+  AND a.actor_id = @actor_id
+  AND a.on_behalf_of_id IS NOT DISTINCT FROM sqlc.narg('on_behalf_of_id')::uuid
+  AND a.action = CAST(@action::text AS vocab.action) AND a.resource_id = @resource_id
+ORDER BY a.id LIMIT 2;
+
+-- name: WaitingApproval :one
+-- The newest approval still waiting for an answer that binds the request, so a
+-- call held again before anyone answers reuses it rather than open another.
+SELECT a.id FROM approvals.approval a
+WHERE a.status = 'pending' AND a.expires_at > @at
+  AND a.actor_id = @actor_id
+  AND a.on_behalf_of_id IS NOT DISTINCT FROM sqlc.narg('on_behalf_of_id')::uuid
+  AND a.action = CAST(@action::text AS vocab.action) AND a.resource_id = @resource_id
+ORDER BY a.requested_at DESC, a.id DESC LIMIT 1;
+
+-- name: UseToken :execrows
+-- Single use: a second retry blocks on the row lock, then finds used_at set and
+-- matches nothing, so the trigger that freezes a used token never fires. It
+-- checks the binding again, against the ids the allow row records.
+UPDATE approvals.token t SET used_at = @at, used_by_decision_id = @decision_id
+FROM approvals.approval a
+WHERE a.id = t.approval_id AND t.approval_id = @approval_id
+  AND t.used_at IS NULL AND t.expires_at > @at AND a.status = 'approved'
+  AND a.actor_id = @actor_id
+  AND a.on_behalf_of_id IS NOT DISTINCT FROM sqlc.narg('on_behalf_of_id')::uuid
+  AND a.action = CAST(@action::text AS vocab.action) AND a.resource_id = @resource_id;

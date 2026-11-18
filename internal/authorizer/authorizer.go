@@ -68,7 +68,7 @@ type Evaluation struct {
 
 // Log writes decision rows. decisionlog.Writer fills it.
 type Log interface {
-	Append(ctx context.Context, rec decisionlog.Record, before func(pgx.Tx) error) error
+	Append(ctx context.Context, rec decisionlog.Record, before func(pgx.Tx, decisionlog.Resolved) error) error
 }
 
 // Deferred takes a row to write after the answer. decisionlog.Queue fills it.
@@ -76,28 +76,46 @@ type Deferred interface {
 	Enqueue(rec decisionlog.Record) bool
 }
 
-// Approvals is ADR-024 as Decide uses it. The approvals tickets fill it, and
-// may reshape it by their own plan, because nothing else calls it.
+// Approvals is ADR-024, as ADR-032 amends it, as Decide uses it.
+// approvals.Retries fills it. Every method takes T, the decision's one clock
+// reading, as at.
 type Approvals interface {
-	// Check returns the approval a retry's token belongs to. It consumes
-	// nothing. A token that is unknown, used, expired or for another request is
-	// ErrTokenInvalid.
-	Check(ctx context.Context, token policy.Token, r policy.Request) (approval uuid.UUID, err error)
-	// Consume marks the token used by decision, inside the allow row's
-	// transaction. It must fail for a token already used: two retries with
-	// one token can both pass Check, so Consume is what keeps it single use.
-	Consume(ctx context.Context, tx pgx.Tx, token policy.Token, decision uuid.UUID) error
-	// Open opens the approval a pending decision waits on, before its row is
-	// written.
-	Open(ctx context.Context, o Opening) (approval uuid.UUID, err error)
+	// Check returns the approval a retry's token names, when it is approved,
+	// its token is live at at, and it binds r's actor, person, action and
+	// resource. It consumes nothing. Anything else is ErrTokenInvalid.
+	Check(ctx context.Context, token policy.Token, r policy.Request, at time.Time) (approval uuid.UUID, err error)
+	// Find is what a gate-held request with no token can use: the approved
+	// approvals Check would accept, and one still waiting for an answer.
+	Find(ctx context.Context, r policy.Request, at time.Time) (Fit, error)
+	// Consume marks approval's live token used by decision, in tx, the allow
+	// row's transaction. It checks the binding again against ids. A token
+	// already used, expired, or bound to something else is ErrTokenInvalid,
+	// which is how two retries racing for one token learn which one lost.
+	Consume(ctx context.Context, tx pgx.Tx, ids decisionlog.Resolved, a policy.Action, approval, decision uuid.UUID, at time.Time) error
+	// Open opens o in tx, the pending row's transaction. A gate with nobody
+	// left to decide is ErrNoApprovers, and writes nothing.
+	Open(ctx context.Context, tx pgx.Tx, ids decisionlog.Resolved, o Opening) error
 }
 
-// Opening is what Open needs to open an approval.
+// Fit is what Find saw for a request.
+type Fit struct {
+	Approved int       // approved approvals with a live token that bind it, counted up to 2
+	Approval uuid.UUID // the one, when Approved is 1
+	Waiting  uuid.UUID // when Approved isn't 1: the newest pending, unexpired approval that binds it, or zero
+}
+
+// ErrNoApprovers is what Approvals.Open returns for a gate with nobody left to
+// decide.
+var ErrNoApprovers = errors.New("authorizer: nobody can decide this approval")
+
+// Opening is what Open needs, beyond the ids Append resolved.
 type Opening struct {
-	Request   policy.Request
-	Decision  policy.Decision // its ID is the approval's pending_decision_id
-	Approvers string
-	Expires   time.Duration
+	ID        uuid.UUID       // minted by Decide as a UUIDv7
+	At        time.Time       // T, the approval's requested_at
+	Action    policy.Action   // what the request asked to do
+	Decision  policy.Decision // pending: its ID is pending_decision_id, its Reason the card's
+	Approvers string          // the gate's @approvers
+	Expires   time.Duration   // the gate's @expires
 }
 
 // Service decides requests. Its methods are safe for concurrent use.
@@ -126,6 +144,8 @@ const (
 	causeQueueFull      = "queue_full"
 	causeNoApprovals    = "no_approvals"
 	causeApprovalFailed = "approval_failed"
+	causeNoGate         = "no_gate"
+	causeNoApprovers    = "no_approvers"
 	causeCancelled      = "cancelled"
 )
 
@@ -150,75 +170,133 @@ func (s *Service) Decide(ctx context.Context, r policy.Request) (policy.Decision
 		return s.unavailable(ctx, r, causeWriteFailed, nil)
 	}
 
-	// A token is checked before anything is evaluated, and consumed only in the
-	// transaction that writes the allow it earned.
-	var approved bool
+	// T: one clock reading that the row records and every approvals call is
+	// given, so a token can't pass Check and then fail Consume on time alone.
+	at := s.c.Now()
+
+	// A token is checked before anything is evaluated, and used up only in the
+	// transaction that writes the allow it earned (ADR-024, ADR-032).
 	var approval uuid.UUID
+	var how approvedBy
 	if r.ApprovalToken != "" {
 		if s.c.Approvals == nil {
 			return s.unavailable(ctx, r, causeNoApprovals, nil)
 		}
-		var err error
-		approval, err = s.c.Approvals.Check(ctx, r.ApprovalToken, r)
-		approved = err == nil
-		if err != nil && !errors.Is(err, ErrTokenInvalid) {
+		id, err := s.c.Approvals.Check(ctx, r.ApprovalToken, r, at)
+		switch {
+		case err == nil:
+			approval, how = id, approvedNamed
+		case !errors.Is(err, ErrTokenInvalid):
 			return s.unavailable(ctx, r, causeApprovalFailed, err)
 		}
 	}
 
-	rec := decisionlog.Record{At: s.c.Now(), Request: r}
-	if r.ApprovalToken != "" && !approved {
+	rec := decisionlog.Record{At: at, Request: r}
+	var before func(pgx.Tx, decisionlog.Resolved) error
+	var first Evaluation // the evaluation before any match, for a lost race
+	if r.ApprovalToken != "" && how == "" {
 		// Nothing was evaluated, so the row holds the classes the caller declared.
 		rec.DataClasses = r.DataClasses
-		rec.Decision = policy.Decision{
-			// NewV7 fails only when the system has no randomness left.
-			ID: uuid.Must(uuid.NewV7()), Result: policy.ResultDeny, ReasonCode: policy.ReasonApprovalInvalid,
-			Reason: "The approval token isn't valid.", ApplyID: rules.ApplyID(),
-		}
+		rec.Decision = invalidToken(rules.ApplyID())
 	} else {
-		ev := rules.Evaluate(r, approved)
-		rec.Decision, rec.DataClasses = ev.Decision, ev.DataClasses
-		if ev.Decision.Result == policy.ResultPending {
+		ev := rules.Evaluate(r, how != "")
+		first = ev
+		var open *Opening
+		var reused uuid.UUID
+		for ev.Decision.Result == policy.ResultPending {
+			if ev.Approvers == "" || ev.Expires <= 0 {
+				return s.unavailable(ctx, r, causeNoGate, nil)
+			}
+			if r.EntryPoint != policy.EntryPointGateway {
+				// The hook and Connect can't retry, so nothing opens: the row
+				// records the gate held, with no approval (ADR-024).
+				break
+			}
 			if s.c.Approvals == nil {
 				return s.unavailable(ctx, r, causeNoApprovals, nil)
 			}
 			if err := ctx.Err(); err != nil {
 				return s.unavailable(ctx, r, causeCancelled, err)
 			}
-			id, err := s.c.Approvals.Open(ctx, Opening{Request: r, Decision: ev.Decision, Approvers: ev.Approvers, Expires: ev.Expires})
-			if err != nil {
-				return s.unavailable(ctx, r, causeApprovalFailed, err)
+			if r.ApprovalToken == "" && how == "" {
+				fit, err := s.c.Approvals.Find(ctx, r, at)
+				if err != nil {
+					return s.unavailable(ctx, r, causeApprovalFailed, err)
+				}
+				if fit.Approved == 1 {
+					// Decided from here as a retry that named it would be.
+					approval, how = fit.Approval, approvedMatched
+					ev = rules.Evaluate(r, true)
+					continue
+				}
+				if fit.Approved > 1 {
+					s.c.Logger.LogAttrs(ctx, slog.LevelWarn, "authorizer.approval_ambiguous",
+						slog.String("decision_id", ev.Decision.ID.String()), slog.Int("fits", fit.Approved))
+				}
+				if fit.Waiting != uuid.Nil {
+					reused = fit.Waiting
+					break
+				}
 			}
-			rec.Decision.ApprovalID = id
+			open = opening(ev, r, at)
+			break
 		}
-	}
-	d := &rec.Decision
-
-	var before func(pgx.Tx) error
-	if approved && d.Result == policy.ResultAllow {
-		d.ApprovalID = approval
-		before = func(tx pgx.Tx) error { return s.c.Approvals.Consume(ctx, tx, r.ApprovalToken, d.ID) }
+		rec.Decision, rec.DataClasses = ev.Decision, ev.DataClasses
+		switch {
+		case reused != uuid.Nil:
+			rec.Decision.ApprovalID = reused
+			s.c.Logger.LogAttrs(ctx, slog.LevelInfo, "authorizer.approval_reused",
+				slog.String("decision_id", rec.Decision.ID.String()), slog.String("approval_id", reused.String()))
+		case open != nil:
+			rec.Decision.ApprovalID = open.ID
+			before = s.opens(ctx, *open)
+		case how != "" && ev.Decision.Result == policy.ResultAllow:
+			rec.Decision.ApprovalID = approval
+			before = s.consumes(ctx, r.Action, approval, rec.Decision.ID, at)
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return s.unavailable(ctx, r, causeCancelled, err)
 	}
 
-	// The hook answers once its row is queued (ADR-023). Every other way in
-	// waits for the row (ADR-021).
 	writing := s.c.Now()
 	rec.Latency = writing.Sub(received)
-	queued := r.EntryPoint == policy.EntryPointHook && s.c.Deferred != nil
-	if queued {
-		if !s.c.Deferred.Enqueue(rec) {
-			return s.unavailable(ctx, r, causeQueueFull, nil)
+	queued, err := s.write(ctx, r, rec, before)
+	if errors.Is(err, ErrTokenInvalid) && rec.Decision.Result == policy.ResultAllow && how != "" {
+		// The retry lost its race for the token: the other one used it first.
+		s.c.Logger.LogAttrs(ctx, slog.LevelWarn, "authorizer.approval_raced",
+			slog.String("decision_id", rec.Decision.ID.String()), slog.String("approval_id", approval.String()),
+			slog.Bool("named", how == approvedNamed))
+		if err := ctx.Err(); err != nil {
+			return s.unavailable(ctx, r, causeCancelled, err)
 		}
-	} else if err := s.c.Log.Append(ctx, rec, before); err != nil {
+		if how == approvedNamed {
+			rec.Decision, before = invalidToken(rules.ApplyID()), nil
+		} else {
+			// No approval is left to use, so it's pending under the gate that
+			// first held it, as if nothing had fitted. The row gets a new id, and
+			// the approval opens for that row: first's own id was never written.
+			first.Decision.ID = newID()
+			open := opening(first, r, at)
+			rec.Decision, rec.DataClasses = first.Decision, first.DataClasses
+			rec.Decision.ApprovalID, before = open.ID, s.opens(ctx, *open)
+		}
+		how = ""
+		queued, err = s.write(ctx, r, rec, before)
+	}
+	switch {
+	case errors.Is(err, errQueueFull):
+		return s.unavailable(ctx, r, causeQueueFull, nil)
+	case errors.Is(err, ErrNoApprovers):
+		return s.unavailable(ctx, r, causeNoApprovers, err)
+	case err != nil:
 		return s.unavailable(ctx, r, causeWriteFailed, err)
 	}
 
+	d := &rec.Decision
 	answered := s.c.Now()
 	s.observe(r.EntryPoint, answered.Sub(received))
-	s.c.Logger.LogAttrs(ctx, slog.LevelInfo, "authorizer.decided",
+	attrs := []slog.Attr{
 		slog.String("decision_id", d.ID.String()),
 		slog.String("entry_point", string(r.EntryPoint)),
 		slog.String("kind", string(r.Kind)),
@@ -228,7 +306,15 @@ func (s *Service) Decide(ctx context.Context, r policy.Request) (policy.Decision
 		slog.Int64("latency_ms", rec.Latency.Milliseconds()),
 		slog.Int64("write_ms", answered.Sub(writing).Milliseconds()),
 		slog.Bool("queued", queued),
-	)
+	}
+	if how != "" {
+		attrs = append(attrs, slog.String("approved", string(how)))
+	}
+	if d.ApprovalID != uuid.Nil {
+		// An approval's id isn't secret (ADR-032); the token as sent is.
+		attrs = append(attrs, slog.String("approval_id", d.ApprovalID.String()))
+	}
+	s.c.Logger.LogAttrs(ctx, slog.LevelInfo, "authorizer.decided", attrs...)
 	if d.ReasonCode == policy.ReasonUnknownLabel {
 		// A label is a vendor's id for a sensitivity label, never its name.
 		labels := make([]map[string]string, len(r.Labels))
@@ -240,6 +326,71 @@ func (s *Service) Decide(ctx context.Context, r policy.Request) (policy.Decision
 	}
 	return *d, nil
 }
+
+// approvedBy is how a request came to be evaluated with approved true: by the
+// approval its token named, or by the one approval that fitted it.
+type approvedBy string
+
+const (
+	approvedNamed   approvedBy = "named"
+	approvedMatched approvedBy = "matched"
+)
+
+// errQueueFull is write's answer when the hook's queue takes nothing.
+var errQueueFull = errors.New("authorizer: the queue is full")
+
+// errQueuedBefore is write's answer when a row bound for the hook's queue has
+// a step that must run in its transaction, such as using a token. A queued row
+// is written later, so the step would be dropped and the token left live.
+// Nothing sends one today, because tokens are gateway-only and the hook opens
+// no approval; this keeps it so, failing closed rather than silently.
+var errQueuedBefore = errors.New("authorizer: a queued row can't run a step in its transaction")
+
+// write records rec. The hook answers once its row is queued (ADR-023); every
+// other way in waits for the row (ADR-021).
+func (s *Service) write(ctx context.Context, r policy.Request, rec decisionlog.Record, before func(pgx.Tx, decisionlog.Resolved) error) (queued bool, err error) {
+	if r.EntryPoint == policy.EntryPointHook && s.c.Deferred != nil {
+		if before != nil {
+			return false, errQueuedBefore
+		}
+		if !s.c.Deferred.Enqueue(rec) {
+			return true, errQueueFull
+		}
+		return true, nil
+	}
+	return false, s.c.Log.Append(ctx, rec, before)
+}
+
+// opens is the before step that opens o with the ids Append resolved.
+func (s *Service) opens(ctx context.Context, o Opening) func(pgx.Tx, decisionlog.Resolved) error {
+	return func(tx pgx.Tx, ids decisionlog.Resolved) error { return s.c.Approvals.Open(ctx, tx, ids, o) }
+}
+
+// consumes is the before step that uses approval's token up for decision.
+func (s *Service) consumes(ctx context.Context, a policy.Action, approval, decision uuid.UUID, at time.Time) func(pgx.Tx, decisionlog.Resolved) error {
+	return func(tx pgx.Tx, ids decisionlog.Resolved) error {
+		return s.c.Approvals.Consume(ctx, tx, ids, a, approval, decision, at)
+	}
+}
+
+// opening is the approval a pending ev opens, with a newly minted id.
+func opening(ev Evaluation, r policy.Request, at time.Time) *Opening {
+	return &Opening{
+		ID: newID(), At: at, Action: r.Action, Decision: ev.Decision,
+		Approvers: ev.Approvers, Expires: ev.Expires,
+	}
+}
+
+// invalidToken is the recorded deny for a token that names no usable approval.
+func invalidToken(apply uuid.UUID) policy.Decision {
+	return policy.Decision{
+		ID: newID(), Result: policy.ResultDeny, ReasonCode: policy.ReasonApprovalInvalid,
+		Reason: "The approval token isn't valid.", ApplyID: apply,
+	}
+}
+
+// newID mints a UUIDv7, which fails only when the system has no randomness left.
+func newID() uuid.UUID { return uuid.Must(uuid.NewV7()) }
 
 // refused answers a request the contract or the log couldn't take. err names
 // a field and a rule, never a value, so its text is logged.

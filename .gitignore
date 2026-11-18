@@ -10,6 +10,11 @@
 
 # Go
 bin/
+# What `go build ./cmd/<binary>` leaves at the root
+/authorizer
+/registry
+/hooks
+/auro
 coverage.out
 
 # Python

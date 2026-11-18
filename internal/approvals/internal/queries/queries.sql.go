@@ -113,6 +113,50 @@ func (q *Queries) ExpireDue(ctx context.Context, now time.Time) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const fittingApprovals = `-- name: FittingApprovals :many
+SELECT a.id FROM approvals.approval a JOIN approvals.token t ON t.approval_id = a.id
+WHERE t.used_at IS NULL AND t.expires_at > $1 AND a.status = 'approved'
+  AND a.actor_id = $2
+  AND a.on_behalf_of_id IS NOT DISTINCT FROM $3::uuid
+  AND a.action = CAST($4::text AS vocab.action) AND a.resource_id = $5
+ORDER BY a.id LIMIT 2
+`
+
+type FittingApprovalsParams struct {
+	At           time.Time
+	ActorID      uuid.UUID
+	OnBehalfOfID *uuid.UUID
+	Action       string
+	ResourceID   *uuid.UUID
+}
+
+// The same, with no token named. Two rows are enough to know it's ambiguous.
+func (q *Queries) FittingApprovals(ctx context.Context, arg FittingApprovalsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, fittingApprovals,
+		arg.At,
+		arg.ActorID,
+		arg.OnBehalfOfID,
+		arg.Action,
+		arg.ResourceID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getApproval = `-- name: GetApproval :one
 SELECT a.id, a.status, a.requested_at, a.expires_at, a.decided_at, a.action::text AS action, a.pending_decision_id,
        actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
@@ -538,6 +582,39 @@ func (q *Queries) ListApprovals(ctx context.Context, arg ListApprovalsParams) ([
 	return items, nil
 }
 
+const liveApproval = `-- name: LiveApproval :one
+SELECT a.id FROM approvals.token t JOIN approvals.approval a ON a.id = t.approval_id
+WHERE t.token_hash = $1 AND t.used_at IS NULL AND t.expires_at > $2
+  AND a.status = 'approved' AND a.actor_id = $3
+  AND a.on_behalf_of_id IS NOT DISTINCT FROM $4::uuid
+  AND a.action = CAST($5::text AS vocab.action) AND a.resource_id = $6
+`
+
+type LiveApprovalParams struct {
+	TokenHash    []byte
+	At           time.Time
+	ActorID      uuid.UUID
+	OnBehalfOfID *uuid.UUID
+	Action       string
+	ResourceID   *uuid.UUID
+}
+
+// The Authorizer's side (AURO-30). The approved approval a retry names, while its
+// token is live, bound to the request. One indexed read by token_hash.
+func (q *Queries) LiveApproval(ctx context.Context, arg LiveApprovalParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, liveApproval,
+		arg.TokenHash,
+		arg.At,
+		arg.ActorID,
+		arg.OnBehalfOfID,
+		arg.Action,
+		arg.ResourceID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockApproval = `-- name: LockApproval :one
 SELECT status, expires_at FROM approvals.approval WHERE id = $1 FOR UPDATE
 `
@@ -696,4 +773,75 @@ func (q *Queries) SetSent(ctx context.Context, arg SetSentParams) (int64, error)
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const useToken = `-- name: UseToken :execrows
+UPDATE approvals.token t SET used_at = $1, used_by_decision_id = $2
+FROM approvals.approval a
+WHERE a.id = t.approval_id AND t.approval_id = $3
+  AND t.used_at IS NULL AND t.expires_at > $1 AND a.status = 'approved'
+  AND a.actor_id = $4
+  AND a.on_behalf_of_id IS NOT DISTINCT FROM $5::uuid
+  AND a.action = CAST($6::text AS vocab.action) AND a.resource_id = $7
+`
+
+type UseTokenParams struct {
+	At           *time.Time
+	DecisionID   *uuid.UUID
+	ApprovalID   uuid.UUID
+	ActorID      uuid.UUID
+	OnBehalfOfID *uuid.UUID
+	Action       string
+	ResourceID   *uuid.UUID
+}
+
+// Single use: a second retry blocks on the row lock, then finds used_at set and
+// matches nothing, so the trigger that freezes a used token never fires. It
+// checks the binding again, against the ids the allow row records.
+func (q *Queries) UseToken(ctx context.Context, arg UseTokenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useToken,
+		arg.At,
+		arg.DecisionID,
+		arg.ApprovalID,
+		arg.ActorID,
+		arg.OnBehalfOfID,
+		arg.Action,
+		arg.ResourceID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const waitingApproval = `-- name: WaitingApproval :one
+SELECT a.id FROM approvals.approval a
+WHERE a.status = 'pending' AND a.expires_at > $1
+  AND a.actor_id = $2
+  AND a.on_behalf_of_id IS NOT DISTINCT FROM $3::uuid
+  AND a.action = CAST($4::text AS vocab.action) AND a.resource_id = $5
+ORDER BY a.requested_at DESC, a.id DESC LIMIT 1
+`
+
+type WaitingApprovalParams struct {
+	At           time.Time
+	ActorID      uuid.UUID
+	OnBehalfOfID *uuid.UUID
+	Action       string
+	ResourceID   *uuid.UUID
+}
+
+// The newest approval still waiting for an answer that binds the request, so a
+// call held again before anyone answers reuses it rather than open another.
+func (q *Queries) WaitingApproval(ctx context.Context, arg WaitingApprovalParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, waitingApproval,
+		arg.At,
+		arg.ActorID,
+		arg.OnBehalfOfID,
+		arg.Action,
+		arg.ResourceID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }

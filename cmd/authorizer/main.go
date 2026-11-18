@@ -22,6 +22,7 @@ import (
 	"google.golang.org/grpc"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	"github.com/Type-B-Digital/auro/internal/approvals"
 	"github.com/Type-B-Digital/auro/internal/authorizer"
 	"github.com/Type-B-Digital/auro/internal/authorizerrpc"
 	"github.com/Type-B-Digital/auro/internal/buildinfo"
@@ -127,7 +128,7 @@ func run(ctx context.Context, addr, databaseURL string, logger *slog.Logger) err
 	rules := held{&h}
 	w := decisionlog.NewWriter(pool)
 	q := decisionlog.NewQueue(w, queueSize, logger)
-	svc := authorizer.New(authorizer.Config{Rules: rules, Log: w, Deferred: q, Logger: logger})
+	svc := authorizer.New(serviceConfig(pool, rules, w, q, logger))
 	return serve(ctx, lis, svc, &policy.Previewer{Holder: &h}, rules, q, time.Minute, logger)
 }
 
@@ -138,6 +139,14 @@ func run(ctx context.Context, addr, databaseURL string, logger *slog.Logger) err
 type tools struct {
 	*authorizer.Service
 	*policy.Previewer
+}
+
+// serviceConfig is the Service run serves: the rules in force, the log, the
+// hook's queue, and approvals.Retries over the same pool, which opens a gate's
+// approval in its pending row's transaction and lets a retry through once
+// (ADR-032).
+func serviceConfig(pool *pgxpool.Pool, rules authorizer.Rules, w *decisionlog.Writer, q *decisionlog.Queue, logger *slog.Logger) authorizer.Config {
+	return authorizer.Config{Rules: rules, Log: w, Deferred: q, Approvals: approvals.NewRetries(pool), Logger: logger}
 }
 
 // background runs fn in a goroutine, with a context that ends with ctx or when

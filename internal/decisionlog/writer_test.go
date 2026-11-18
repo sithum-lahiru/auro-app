@@ -348,7 +348,7 @@ func TestAppend(t *testing.T) {
 
 	t.Run("before fails", func(t *testing.T) {
 		rec, failed := hook(), errors.New("the token is used")
-		err := w.Append(t.Context(), rec, func(pgx.Tx) error { return failed })
+		err := w.Append(t.Context(), rec, func(pgx.Tx, decisionlog.Resolved) error { return failed })
 		if !errors.Is(err, failed) {
 			t.Errorf("got %v, want before's error", err)
 		}
@@ -357,27 +357,166 @@ func TestAppend(t *testing.T) {
 		}
 	})
 
-	t.Run("a key that doesn't resolve rolls before back", func(t *testing.T) {
+	t.Run("a key that doesn't resolve runs no before", func(t *testing.T) {
 		for want, edit := range map[string]func(*policy.Decision){
 			`no rule keyed "no-such-rule"`:     func(d *policy.Decision) { d.Matched = []policy.Match{{Rule: "no-such-rule", Policy: policy1}} },
 			`no policy keyed "no-such-policy"`: func(d *policy.Decision) { d.Winning.Policy = "no-such-policy" },
 			`no model keyed "model-z"`:         func(d *policy.Decision) { d.RoutedTo = "model-z" },
 			`no model keyed "applicant-files"`: func(d *policy.Decision) { d.RoutedTo = "applicant-files" },
 		} {
-			rec, observed := hook(), uuid.Must(uuid.NewV7())
+			rec := hook()
 			edit(&rec.Decision)
-			err := w.Append(t.Context(), rec, func(tx pgx.Tx) error {
-				_, err := tx.Exec(t.Context(), `
-					INSERT INTO registry.principal (id, type, source, status, first_seen_at, created_at, updated_at)
-					VALUES ($1, 'agent', 'observed', 'active', now(), now(), now())`, observed)
-				return err
+			ran := false
+			err := w.Append(t.Context(), rec, func(pgx.Tx, decisionlog.Resolved) error {
+				ran = true
+				return nil
 			})
-			var kept bool
-			if err := d.Pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT FROM registry.principal WHERE id = $1)`, observed).Scan(&kept); err != nil {
+			if _, _, ok := row(t, d, rec.Decision.ID); err == nil || !strings.Contains(err.Error(), want) || ok || ran {
+				t.Errorf("got %v, a row: %t, and before ran: %t, want %s and neither", err, ok, ran, want)
+			}
+		}
+	})
+}
+
+// call is a gateway tool call to the case system's update_case, decided under
+// the export rule only so that the row names a winning rule and policy.
+func call(actor policy.Principal, person *policy.Principal) decisionlog.Record {
+	export := policy.Match{Rule: "no-pii-export-by-vendor-agents", Policy: policy1, Effect: policy.EffectDeny}
+	return decisionlog.Record{
+		At: time.Date(2026, 11, 20, 9, 30, 0, 0, time.UTC),
+		Request: policy.Request{
+			EntryPoint: policy.EntryPointGateway, Kind: policy.KindDecision, Identification: policy.IdentificationSigned,
+			Actor: actor, OnBehalfOf: person, Action: policy.ActionCall,
+			Resource: &policy.Resource{Type: policy.ResourceTool, Tool: policy.Tool{Connector: "case-system", Name: "update_case"}},
+		},
+		Decision: policy.Decision{
+			ID: uuid.Must(uuid.NewV7()), Result: policy.ResultDeny, ReasonCode: policy.ReasonForbidden,
+			Reason: "Blocked.", Winning: export, Matched: []policy.Match{export}, ApplyID: uuid.MustParse(seeded("0b", 1)),
+		},
+	}
+}
+
+// uuidCol reads a uuid column from a row as row decodes it, or nil when null.
+func uuidCol(t *testing.T, cols map[string]any, col string) *uuid.UUID {
+	t.Helper()
+	v, ok := cols[col].(string)
+	if !ok {
+		return nil
+	}
+	id, err := uuid.Parse(v)
+	if err != nil {
+		t.Fatalf("%s is %q: %v", col, v, err)
+	}
+	return &id
+}
+
+func samePtr(a, b *uuid.UUID) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func TestAppendHandsBeforeTheRowsIDs(t *testing.T) {
+	d, w, tool := setup(t)
+	maya := &policy.Principal{Type: policy.PrincipalPerson, Issuer: people, Subject: "person-subject-0001"}
+
+	for name, rec := range map[string]decisionlog.Record{
+		// The gateway sends every actor as an agent, and the seed holds the
+		// Applicant helper as a vendor agent.
+		"principals already seen": call(policy.Principal{Type: policy.PrincipalAgent, Issuer: agents, Subject: "agent-subject-0005"}, maya),
+		"principals observed in the same call": call(
+			policy.Principal{Type: policy.PrincipalAgent, Issuer: agents, Subject: "agent-subject-new-1"},
+			&policy.Principal{Type: policy.PrincipalPerson, Issuer: people, Subject: "person-subject-new-1"}),
+	} {
+		t.Run(name, func(t *testing.T) {
+			var got decisionlog.Resolved
+			if err := w.Append(t.Context(), rec, func(_ pgx.Tx, ids decisionlog.Resolved) error {
+				got = ids
+				return nil
+			}); err != nil {
 				t.Fatal(err)
 			}
-			if _, _, ok := row(t, d, rec.Decision.ID); err == nil || !strings.Contains(err.Error(), want) || ok || kept {
-				t.Errorf("got %v, a row: %t, and before's principal: %t, want %s and neither", err, ok, kept, want)
+			_, cols, ok := row(t, d, rec.Decision.ID)
+			if !ok {
+				t.Fatal("no row")
+			}
+			if a := uuidCol(t, cols, "actor_id"); a == nil || *a != got.Actor {
+				t.Errorf("before's actor is %s, the row's %v", got.Actor, a)
+			}
+			for col, id := range map[string]*uuid.UUID{
+				"on_behalf_of_id": got.OnBehalfOf, "resource_id": got.Resource,
+				"winning_rule_id": got.WinningRule, "winning_policy_id": got.WinningPolicy,
+			} {
+				if want := uuidCol(t, cols, col); id == nil || !samePtr(id, want) {
+					t.Errorf("before's %s is %v, the row's %v", col, id, want)
+				}
+			}
+			if got.Resource == nil || *got.Resource != tool {
+				t.Errorf("before's resource is %v, want the tool %s", got.Resource, tool)
+			}
+		})
+	}
+	t.Run("an actor sent as an agent is the seeded vendor agent", func(t *testing.T) {
+		rec := call(policy.Principal{Type: policy.PrincipalAgent, Issuer: agents, Subject: "agent-subject-0005"}, nil)
+		var got decisionlog.Resolved
+		if err := w.Append(t.Context(), rec, func(_ pgx.Tx, ids decisionlog.Resolved) error { got = ids; return nil }); err != nil {
+			t.Fatal(err)
+		}
+		if want := uuid.MustParse(seeded("01", 5)); got.Actor != want || got.OnBehalfOf != nil {
+			t.Errorf("before got actor %s and person %v, want %s and none", got.Actor, got.OnBehalfOf, want)
+		}
+	})
+}
+
+func TestLookup(t *testing.T) {
+	d, _, tool := setup(t)
+	pool := d.PoolAs(t, "auro_authorizer")
+	principals := func() int {
+		var n int
+		if err := d.Pool.QueryRow(t.Context(), `SELECT count(*) FROM registry.principal`).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	maya := &policy.Principal{Type: policy.PrincipalPerson, Issuer: people, Subject: "person-subject-0001"}
+
+	t.Run("as Append would, without its type", func(t *testing.T) {
+		r := call(policy.Principal{Type: policy.PrincipalAgent, Issuer: agents, Subject: "agent-subject-0005"}, maya).Request
+		b, err := decisionlog.Lookup(t.Context(), pool, r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		helper, person := uuid.MustParse(seeded("01", 5)), uuid.MustParse(seeded("01", 1))
+		if !samePtr(b.Actor, &helper) || !samePtr(b.OnBehalfOf, &person) || !samePtr(b.Resource, &tool) {
+			t.Errorf("got %v, %v and %v, want %s, %s and the tool %s", b.Actor, b.OnBehalfOf, b.Resource, helper, person, tool)
+		}
+	})
+	t.Run("nobody the registry has seen, and nobody added", func(t *testing.T) {
+		before := principals()
+		r := call(policy.Principal{Type: policy.PrincipalAgent, Issuer: agents, Subject: "agent-subject-never"},
+			&policy.Principal{Type: policy.PrincipalPerson, Issuer: people, Subject: "person-subject-never"}).Request
+		b, err := decisionlog.Lookup(t.Context(), pool, r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b.Actor != nil || b.OnBehalfOf != nil || b.Resource == nil {
+			t.Errorf("got %v, %v and %v, want no actor, no person and the tool", b.Actor, b.OnBehalfOf, b.Resource)
+		}
+		if after := principals(); after != before {
+			t.Errorf("registry.principal went from %d to %d rows", before, after)
+		}
+	})
+	t.Run("no resource, and one the registry doesn't hold", func(t *testing.T) {
+		r := call(policy.Principal{Type: policy.PrincipalAgent, Issuer: agents, Subject: "agent-subject-0005"}, nil).Request
+		for _, res := range []*policy.Resource{nil, {Type: policy.ResourceTool, Tool: policy.Tool{Connector: "case-system", Name: "no_such_tool"}}} {
+			r.Resource = res
+			b, err := decisionlog.Lookup(t.Context(), pool, r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if b.Resource != nil {
+				t.Errorf("resource %v gave %s, want none", res, *b.Resource)
 			}
 		}
 	})

@@ -23,21 +23,28 @@ import (
 
 	"github.com/Type-B-Digital/auro/internal/authorizer"
 	"github.com/Type-B-Digital/auro/internal/db/dbtest"
+	"github.com/Type-B-Digital/auro/internal/decisionlog"
 	"github.com/Type-B-Digital/auro/internal/generated/extmcppb"
 	"github.com/Type-B-Digital/auro/internal/policy"
 )
 
-// opened is an Approvals whose Open returns an id, so Decide keeps a pending
-// answer pending instead of answering unavailable. The parity test sends no
-// token, so Check and Consume are never asked.
+// opened is an Approvals that finds no approval to use and opens every one it's
+// asked to, so Decide keeps a pending answer pending instead of answering
+// unavailable. The parity test sends no token, so Check and Consume are never
+// asked, and its log runs no before step, so Open writes nothing (AURO-30).
 type opened struct{}
 
-func (opened) Check(context.Context, policy.Token, policy.Request) (uuid.UUID, error) {
+func (opened) Check(context.Context, policy.Token, policy.Request, time.Time) (uuid.UUID, error) {
 	return uuid.Nil, authorizer.ErrTokenInvalid
 }
-func (opened) Consume(context.Context, pgx.Tx, policy.Token, uuid.UUID) error { return nil }
-func (opened) Open(context.Context, authorizer.Opening) (uuid.UUID, error) {
-	return uuid.New(), nil
+func (opened) Find(context.Context, policy.Request, time.Time) (authorizer.Fit, error) {
+	return authorizer.Fit{}, nil
+}
+func (opened) Consume(context.Context, pgx.Tx, decisionlog.Resolved, policy.Action, uuid.UUID, uuid.UUID, time.Time) error {
+	return nil
+}
+func (opened) Open(context.Context, pgx.Tx, decisionlog.Resolved, authorizer.Opening) error {
+	return nil
 }
 
 // gatewayCase is the part of a PolicyCase this test reads from

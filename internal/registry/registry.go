@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Type-B-Digital/auro/internal/identity"
@@ -143,6 +144,29 @@ func addPerson(ctx context.Context, q *queries.Queries, c identity.Claims) (prin
 	return principalID, identityID, nil
 }
 
+// DB is a pool or a transaction: the three methods sqlc's DBTX has.
+type DB interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// FindPrincipal is whoever holds issuer and subject, whatever their type or
+// status, read only. found is false when nobody does. It never takes the
+// principal's type into account: the gateway sends every actor as an agent,
+// while the registry may hold it as a vendor agent. ObservePrincipal reads
+// through it, so a lookup and a row always name the same principal.
+func FindPrincipal(ctx context.Context, db DB, issuer, subject string) (id uuid.UUID, found bool, err error) {
+	id, err = queries.New(db).PrincipalByIdentity(ctx, queries.PrincipalByIdentityParams{Issuer: issuer, Subject: subject})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return uuid.Nil, false, nil
+	case err != nil:
+		return uuid.Nil, false, fmt.Errorf("registry: find the identity: %w", err)
+	}
+	return id, true, nil
+}
+
 // ObservePrincipal returns the principal an issuer and subject belong to,
 // whatever its status. A retired principal's id comes back where
 // EnsurePrincipal returns ErrRetired, because its decisions are still
@@ -154,16 +178,7 @@ func addPerson(ctx context.Context, q *queries.Queries, c identity.Claims) (prin
 // lock sees an identity another transaction committed while this one waited.
 func ObservePrincipal(ctx context.Context, tx pgx.Tx, typ policy.PrincipalType, issuer, subject, kind string) (uuid.UUID, error) {
 	q := queries.New(tx)
-	find := func() (id uuid.UUID, found bool, err error) {
-		id, err = q.PrincipalByIdentity(ctx, queries.PrincipalByIdentityParams{Issuer: issuer, Subject: subject})
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-			return uuid.Nil, false, nil
-		case err != nil:
-			return uuid.Nil, false, fmt.Errorf("registry: find the identity: %w", err)
-		}
-		return id, true, nil
-	}
+	find := func() (uuid.UUID, bool, error) { return FindPrincipal(ctx, tx, issuer, subject) }
 
 	// A known identity takes no lock, so its decisions never wait for each other.
 	if id, found, err := find(); found || err != nil {

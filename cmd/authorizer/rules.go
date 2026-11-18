@@ -134,7 +134,11 @@ func (r snapshotRuleset) Evaluate(req policy.Request, approved bool) authorizer.
 	c.Approved = approved
 	e := authorizer.Evaluation{Decision: r.s.Evaluate(c), DataClasses: c.DataClasses}
 	if e.Decision.Result == policy.ResultPending {
-		e.Approvers, e.Expires, _ = r.s.Approval(e.Decision.Winning.Rule)
+		// A rule that isn't a gate leaves both zero, and Decide answers
+		// unavailable rather than open an approval nobody can decide (#271, F1).
+		if approvers, expires, ok := r.s.Approval(e.Decision.Winning.Rule); ok {
+			e.Approvers, e.Expires = approvers, expires
+		}
 	}
 	return e
 }
