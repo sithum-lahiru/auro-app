@@ -161,6 +161,27 @@ UAT is a second server in the same Coolify: an Azure VM in Canada Central, with 
 
     The printed SHA-256 must be the `sha256` of the seed's `evidence.pack` row for `privacy-act-starter`. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again.
 
+## Starting and stopping UAT
+
+The Auro UAT subscription is billed by the hour, so `auro-uat-vm` runs only while UAT is in use, and is deallocated between sessions. A deploy, a reset or a walkthrough step needs it running, so ask the tech lead first. It stays running from Thu 26 Nov through the acceptance run on Fri 27 Nov, and from the last rehearsal, the recorded one on Mon 30 Nov, through the demo on Tue 1 Dec, because a start that fails for capacity, as step 1 warns, can't be risked on the demo's morning.
+
+1. **Start it**, an hour ahead of a dated session, because a start fails if Azure has no capacity for its size that hour:
+
+   ```bash
+   az vm start -g auro-uat-rg -n auro-uat-vm
+   ```
+
+2. **Validate the server in Coolify.** Coolify's checks failed while the VM was off, so it shows the server as unreachable, and may have emailed about it. Validate it before a deploy.
+3. **Deallocate it** when the session ends:
+
+   ```bash
+   az vm deallocate -g auro-uat-rg -n auro-uat-vm
+   ```
+
+   Check: `az vm get-instance-view -g auro-uat-rg -n auro-uat-vm --query "instanceView.statuses[?starts_with(code,'PowerState')].displayStatus | [0]" -o tsv` prints `VM deallocated`. `az vm stop` isn't enough, because a stopped VM still bills for compute, and `tofu destroy` takes Postgres and Coolify's setup with the disk.
+
+The public IP is static, so Coolify's server, the DNS records and `ssh_sources` stay the same, and Postgres keeps its data on the disk. The disk and the IP still bill while the VM is deallocated. If SSH times out once it's running, your own IP may have changed, as [deploy/tofu/README.md](../deploy/tofu/README.md) says.
+
 ## Adding Auro's database to the running DAE
 
 DAE was set up before `migrate` existed. Do this once, before the first deploy that carries it. If it's skipped, that deploy fails instead of starting without migrations, because `coolify.yaml` refuses to start without `AURO_MIGRATE_DATABASE_URL`.
@@ -380,6 +401,8 @@ Rolling back an image doesn't roll back Keycloak's database or Auro's schema. Th
 ## Resetting UAT
 
 `scripts/uat-reset.sh` gives the demo its starting state. It rebuilds UAT's `auro` database from the migrations and the Northwind seed, with the demo tenant's settings. The acceptance run resets between its two runs of the demo.
+
+The reset needs `auro-uat-vm` running, so start it first, as in [Starting and stopping UAT](#starting-and-stopping-uat).
 
 | A reset keeps | A reset drops |
 |---|---|
