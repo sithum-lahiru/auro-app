@@ -78,12 +78,12 @@ Biome SHALL fail on a `style` prop, on `react-aria-components` imported outside 
 
 ### Requirement: The local stack starts with one command
 
-`make up` SHALL start Postgres 16, Keycloak, Ollama, agentgateway and the Authorizer from `deploy/compose/compose.yaml`. Every image but the Authorizer's SHALL be pinned by digest, and the Authorizer's SHALL be built from this checkout. It SHALL import the `auro` realm and pull the `OLLAMA_MODEL` model on first start, return only once every service is ready, even on a database with no rules, and fail fast on a missing required variable.
+`make up` SHALL start Postgres 16, Keycloak, Ollama, agentgateway, the Authorizer and the case system from `deploy/compose/compose.yaml`. Every image but the Authorizer's and the case system's SHALL be pinned by digest, and those two SHALL be built from this checkout. It SHALL import the `auro` realm and pull the `OLLAMA_MODEL` model on first start, return only once every service is ready, even on a database with no rules, and fail fast on a missing required variable.
 
 #### Scenario: up on a laptop
 
 - **WHEN** `.env` is copied from `deploy/.env.example` and `make up` runs on a laptop with Docker
-- **THEN** `docker compose ps` shows `postgres`, `keycloak`, `ollama`, `agentgateway` and `authorizer` running, each one with a healthcheck reports `healthy`, and `http://127.0.0.1:8081/realms/auro/.well-known/openid-configuration` returns an issuer ending in `/realms/auro`
+- **THEN** `docker compose ps` shows `postgres`, `keycloak`, `ollama`, `agentgateway`, `authorizer` and `case-system` running, each one with a healthcheck reports `healthy`, and `http://127.0.0.1:8081/realms/auro/.well-known/openid-configuration` returns an issuer ending in `/realms/auro`
 
 #### Scenario: a missing variable
 

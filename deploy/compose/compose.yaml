@@ -1,6 +1,7 @@
-# The local stack (ADR-006), each image pinned by digest, and the Authorizer
-# built from the checkout. make up starts Postgres 16, the Authorizer, Keycloak,
-# Ollama and agentgateway; make up OBSERVE=1 adds the
+# The local stack (ADR-006), each image pinned by digest, and the Authorizer and
+# the case system built from the checkout. make up starts Postgres 16, the
+# Authorizer, the case system, Keycloak, Ollama and agentgateway; make up
+# OBSERVE=1 adds the
 # OTel collector and Langfuse v4 under the observe profile. Values come from
 # .env at the repo root, copied from deploy/.env.example; a required value that
 # is missing fails the start and names the variable, whichever profile is on.
@@ -87,6 +88,23 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+
+  # The Northwind Housing Agency's fictional case system (AURO-117), the MCP
+  # server AURO-114's route reaches at http://case-system:8090/mcp. No ports:
+  # only the stack's network reaches it. Its notes live in memory, so a restart
+  # returns it to the demo's starting state.
+  case-system:
+    build:
+      context: ../..
+      dockerfile: deploy/case-system/Dockerfile
+    pull_policy: build
+    healthcheck:
+      # The image has no shell, so the binary checks its own port.
+      test: ["CMD", "/case-system", "-healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 2s
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.1@sha256:3f3c5f8e03c614774b4bd9173b88391fefa4153bfc010d8012d59ad825377332

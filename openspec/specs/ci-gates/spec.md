@@ -176,7 +176,7 @@ The `images` job SHALL build every image without pushing it, SHALL upload an SPD
 #### Scenario: an SBOM per image
 
 - **WHEN** a PR into `develop` runs
-- **THEN** the run's Artifacts hold `sbom-<sha12>` with `auro-<svc>.spdx.json` for the seven shipped images, `auro-keycloak` and `auro-agentgateway`, each with a non-empty `packages` list, kept for 30 days
+- **THEN** the run's Artifacts hold `sbom-<sha12>` with `auro-<svc>.spdx.json` for the seven shipped images, `auro-keycloak`, `auro-agentgateway` and `auro-case-system`, each with a non-empty `packages` list, kept for 30 days
 
 #### Scenario: a CRITICAL in an image
 
@@ -197,6 +197,11 @@ The `images` job SHALL build every image without pushing it, SHALL upload an SPD
 
 - **WHEN** a PR changes only `config/agentgateway/config.yaml`
 - **THEN** `images` runs, because that file is baked into `auro-agentgateway`
+
+#### Scenario: a change to the case system's code
+
+- **WHEN** a PR changes only a file under `demo/northwind/case-system/`
+- **THEN** `images` runs, because that code is built into `auro-case-system`
 
 ### Requirement: Dependencies are scanned before develop
 

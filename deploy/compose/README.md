@@ -21,6 +21,7 @@ Compose reads every value in `.env`, whichever services start, so `make up` need
 | agentgateway | `http://127.0.0.1:4000/v1/chat/completions`, configured in [config/agentgateway/config.local.yaml](../../config/agentgateway/config.local.yaml). Ask for `model-x` or `model-y` | A token from the local realm's `intake-agent` client, below, and the Authorizer's allow |
 | Langfuse | `http://127.0.0.1:3000`, with `OBSERVE=1` | `LANGFUSE_USER_EMAIL` and `LANGFUSE_USER_PASSWORD` from `.env`. The API takes `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` |
 | OTel collector | The Compose network only, OTLP on 4317 and 4318, with `OBSERVE=1`. Configured in [config/otel/](../../config/otel/collector.yaml) | No sign-in |
+| Case system | The Compose network only, `http://case-system:8090/mcp`: the Northwind Housing Agency's fictional case system, an MCP server with `search_cases`, `update_case` and `send_case_file` (AURO-117). It holds fictional cases only, in memory, and `send_case_file` sends nothing | No sign-in, by design: only the stack reaches it |
 
 The rest are on the Compose network only, with no address on your laptop. `ollama-pull` runs once at start-up and exits, and `langfuse-worker`, `langfuse-db`, ClickHouse, Redis and MinIO start with `OBSERVE=1`.
 
@@ -39,7 +40,7 @@ curl -s http://127.0.0.1:4000/v1/chat/completions \
   -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'
 ```
 
-Postgres, the Authorizer, Keycloak and Ollama should show `healthy`, and agentgateway `running`; its image has no shell for a healthcheck. Keycloak should answer with JSON for the `auro` realm.
+Postgres, the Authorizer, the case system, Keycloak and Ollama should show `healthy`, and agentgateway `running`; its image has no shell for a healthcheck. Keycloak should answer with JSON for the `auro` realm.
 
 `make db-reset` loads the Northwind seed: the rules the Authorizer decides with, and the intake agent's identity. Run it once after the first `make up`. Until then every call gets 403 `unavailable`. The Authorizer picks up the first rules within 5 seconds of the reset. A later reset shows within 5 minutes, or at once after `docker compose --env-file .env -f deploy/compose/compose.yaml restart authorizer`. Until it does, the Authorizer still decides with what it read before the reset, which can deny an agent the new seed holds as `unknown_principal`. So after every reset but the first, run that `restart`. Compose restarts the gateway with it, as "Stop the Authorizer" explains.
 

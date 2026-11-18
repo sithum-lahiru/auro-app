@@ -92,16 +92,16 @@ jobs:
 
       - name: Build the images
         run: |
-          make images image-keycloak image-agentgateway REGISTRY="$REGISTRY" IMAGE_TAG="$IMAGE_TAG" \
+          make images image-keycloak image-agentgateway image-case-system REGISTRY="$REGISTRY" IMAGE_TAG="$IMAGE_TAG" \
             GO_VERSION="$VERSION" GO_COMMIT="$GITHUB_SHA"
 
-      # Nine images, or a target that built nothing would pass unnoticed.
+      # Ten images, or a target that built nothing would pass unnoticed.
       - name: List this run's images
         run: |
           repos=$(docker images --filter "reference=$REGISTRY/auro-*:$IMAGE_TAG" --format '{{.Repository}}' | sort -u)
           count=$(wc -l <<<"$repos")
-          if [ "$count" -ne 9 ]; then
-            echo "Expected 9 images, found $count: $repos" >&2
+          if [ "$count" -ne 10 ]; then
+            echo "Expected 10 images, found $count: $repos" >&2
             exit 1
           fi
           echo "REPOS=$(tr '\n' ' ' <<<"$repos")" >>"$GITHUB_ENV"

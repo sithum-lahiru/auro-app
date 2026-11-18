@@ -7,7 +7,7 @@ Nothing deploys automatically (ADR-003). A person dispatches `deploy.yml`, which
 | Server | Type B's Coolify host | `auro-uat-vm` in Azure Canada Central, a second server in the same Coolify |
 | Console and API | `https://auro-dae.typeb-lab.online`, the `registry` service on port 8080 | `https://auro-northwind.typeb-lab.online`, the same |
 | Sign-in | Keycloak at `https://auro-dae-auth.typeb-lab.online`, the `keycloak` service on port 8080 | The demo tenant's Entra, with no secret |
-| Internal services | `connect`, `evidence` and `redact` on port 8000, with no domain | The same |
+| Internal services | `connect`, `evidence` and `redact` on port 8000, and `case-system` on 8090, with no domain | The same |
 | Model gateway | `agentgateway` on port 4000, with no domain, and placeholder provider keys until AURO-8 | None until AURO-114, which publishes only `/mcp` on `auro-northwind-gateway.typeb-lab.online`, to port 4002, once AURO-8's caller check is in |
 | Authorizer | `authorizer` on port 9090, plain gRPC, with no domain. It decides with the registry's rules, and shows unhealthy unless it holds rules built in the last 15 minutes | The same |
 | Teams bot | None, while `teams-bot` is a stub | `https://auro-northwind-bot.typeb-lab.online`, the `teams-bot` service on port 3978, for AURO-29 to confirm |
@@ -17,7 +17,7 @@ Nothing deploys automatically (ADR-003). A person dispatches `deploy.yml`, which
 | GitHub environment | `dae` | `uat`, for frozen branches only, with the tech lead's approval |
 | Image tag | `:dae`, moved by each deploy | `:uat`, moved by each UAT deploy |
 
-All nine images are pushed. Hooks and teams-bot aren't run yet, because they exit straight away until their tickets land. UAT pulls seven, because it runs no Keycloak and, until AURO-122, no gateway.
+All ten images are pushed. Hooks and teams-bot aren't run yet, because they exit straight away until their tickets land. UAT runs six of them, the case system among them: no Keycloak, no hooks or teams-bot yet, and no gateway until AURO-122.
 
 ## First-time setup
 
@@ -392,6 +392,8 @@ sudo docker ps -q --filter label=com.docker.compose.service=registry | xargs sud
 
 A tag from before AURO-7 has no `auro-agentgateway`, so a deploy pinned to one fails. To go back that far, revert AURO-7's commit on `develop` instead, deploy, and check the `agentgateway` container is gone, stopping it from Coolify's page if it's left running. If a gateway key may have been used by someone else, put the placeholders back, redeploy, and rotate that key at its provider.
 
+A tag from before AURO-117 has no `auro-case-system`, so a deploy pinned to one fails. To go back that far, revert AURO-117's commit on `develop` instead, deploy, and check the `case-system` container is gone, stopping it from Coolify's page if it's left running.
+
 A tag from before AURO-18 has an Authorizer that exits at once, and `unless-stopped` restarts it in a loop. Pin only to a tag built from AURO-18's merge on, whose Authorizer serves.
 
 A tag from before AURO-8 has a gateway that checks no token. Before pinning one, put the six provider values back to `coolify.env.example`'s placeholders, so that gateway never holds real keys.
@@ -406,7 +408,7 @@ The reset needs `auro-uat-vm` running, so start it first, as in [Starting and st
 
 | A reset keeps | A reset drops |
 |---|---|
-| The `evidence-packs` volume, so the sample pack still downloads | Every row in `auro`: sessions, decisions, approvals, Connect's cursors, and whatever the demo made |
+| The `evidence-packs` volume, so the sample pack still downloads | Every row in `auro`: sessions, decisions, approvals, Connect's cursors, and whatever the demo made. And the case system's notes, because its container restarts |
 | The three logins and their passwords, because roles belong to the server | |
 | The server's mark, `auro.environment`, on the `postgres` database | |
 

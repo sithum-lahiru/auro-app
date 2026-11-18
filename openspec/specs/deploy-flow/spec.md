@@ -51,12 +51,12 @@ How Auro reaches an environment (AURO-70, ADR-003, ADR-006): only by a person's 
 
 ### Requirement: Images are gated before they are pushed
 
-The workflow SHALL build nine images, produce an SBOM for each, and fail on a fixable CRITICAL finding before any image is pushed. It SHALL push each image as `:<sha12>`, `:<version>` and `:<environment>`, with the moving tag last.
+The workflow SHALL build ten images, produce an SBOM for each, and fail on a fixable CRITICAL finding before any image is pushed. It SHALL push each image as `:<sha12>`, `:<version>` and `:<environment>`, with the moving tag last.
 
 #### Scenario: a clean build
 
 - **WHEN** a person dispatches `deploy.yml` from `develop` with `environment: dae` and `deploy: false`
-- **THEN** the run succeeds, its artifacts hold `sbom-deploy-<sha12>` with nine SPDX files, and the registry holds all three tags for each of the nine images
+- **THEN** the run succeeds, its artifacts hold `sbom-deploy-<sha12>` with ten SPDX files, and the registry holds all three tags for each of the ten images
 
 #### Scenario: a CRITICAL finding
 
@@ -112,7 +112,7 @@ The registry binary SHALL accept `-healthcheck`, which calls its own `/healthz` 
 
 ### Requirement: Coolify's compose file fails loudly
 
-`deploy/compose/coolify.yaml` and `deploy/compose/coolify.uat.yaml` SHALL each pull on every deploy, SHALL refuse to start with a required value missing, and SHALL start the registry only after the migrate step has exited successfully. `coolify.yaml` SHALL run the migrate step, the registry, the Authorizer, Keycloak, connect, evidence, redact and agentgateway. `coolify.uat.yaml` SHALL run the same services without Keycloak, and without agentgateway until AURO-122 gives the gateway the demo tenant's values, because UAT's managed identity is live from the first start. The Authorizer SHALL publish no port, and SHALL report unhealthy when it holds no rules built in the last 15 minutes.
+`deploy/compose/coolify.yaml` and `deploy/compose/coolify.uat.yaml` SHALL each pull on every deploy, SHALL refuse to start with a required value missing, and SHALL start the registry only after the migrate step has exited successfully. `coolify.yaml` SHALL run the migrate step, the registry, the Authorizer, the case system, Keycloak, connect, evidence, redact and agentgateway. `coolify.uat.yaml` SHALL run the same services without Keycloak, and without agentgateway until AURO-122 gives the gateway the demo tenant's values, because UAT's managed identity is live from the first start. The Authorizer SHALL publish no port, and SHALL report unhealthy when it holds no rules built in the last 15 minutes.
 
 #### Scenario: a missing value
 
@@ -185,7 +185,7 @@ With `deploy: true`, the workflow SHALL ask Coolify to redeploy and SHALL pass o
 
 #### Scenario: rollback
 
-- **WHEN** `IMAGE_TAG` in Coolify is set to an earlier `:<sha12>` built after `auro-agentgateway` was added, and the resource is redeployed
+- **WHEN** `IMAGE_TAG` in Coolify is set to an earlier `:<sha12>` built after `auro-case-system` was added, and the resource is redeployed
 - **THEN** `/healthz` reports that earlier version
 
 ### Requirement: The gateway on DAE has no public address, and real credentials only behind the checks

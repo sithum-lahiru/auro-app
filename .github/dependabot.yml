@@ -43,6 +43,7 @@ updates:
       - /cmd/*
       - /python/*
       - /deploy/keycloak
+      - /deploy/case-system
     schedule:
       interval: weekly
     groups:

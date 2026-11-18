@@ -94,6 +94,26 @@ services:
       retries: 3
       start_period: 30s
 
+  # The Northwind Housing Agency's fictional case system (AURO-117), the MCP
+  # server AURO-114's route reaches at http://case-system:8090/mcp. No ports,
+  # labels or domain, so the internet can't reach it. Anything on Coolify's
+  # predefined network may, which is fine because it holds only fictional data
+  # (AURO-117's design.md, Security). Its notes live in memory, so a restart, a
+  # UAT reset among them, clears them.
+  case-system:
+    image: registry.typeb-lab.online/auro-case-system:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "8090"
+    healthcheck:
+      # The image has no shell, so the binary checks its own port.
+      test: ["CMD", "/case-system", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
   keycloak:
     image: registry.typeb-lab.online/auro-keycloak:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
     pull_policy: always

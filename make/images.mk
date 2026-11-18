@@ -10,8 +10,10 @@ IMAGES := $(GO_IMAGES) $(PY_IMAGES)
 # out, and CI and the deploy workflow name them. Keycloak, because clients bring
 # their own identity provider (ADR-012). agentgateway, the pinned upstream image
 # plus this repo's config (ADR-018), because how a client deployment gets its
-# gateway config isn't decided yet.
-DAE_IMAGES := keycloak agentgateway
+# gateway config isn't decided yet. case-system, the Northwind Housing Agency's
+# fictional case system that AURO-114's route reaches (AURO-117), because it's the
+# demo client's system, not Auro's.
+DAE_IMAGES := keycloak agentgateway case-system
 
 .PHONY: images $(addprefix image-,$(IMAGES) $(DAE_IMAGES))
 
