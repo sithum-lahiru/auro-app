@@ -136,8 +136,11 @@ VALUES
 -- Model X is approved for internal data only, and Model Y, hosted in Canada, for
 -- personal information too. The applicant files are the data source scene 1 reads,
 -- and the case system is what scene 4 writes to. The applicant files sit in the
--- case system, held only for assessing applications. Northwind names no
--- contractual requirements, so every coverage is empty, never null.
+-- case system, held only for assessing applications, and so do its three tools,
+-- with the system's data classes, so `resource in system::"case-system"` covers
+-- them. Northwind names no contractual requirements, so every coverage is empty,
+-- never null. 5eed0400-...0005 to 0008 are left for what Connect reads in
+-- Microsoft 365 (AURO-76).
 INSERT INTO registry.resource (id, type, key, display_name, source, status, system_id, data_classes, residency, coverage,
                                attributes, owner_id, created_at, updated_at)
 VALUES
@@ -149,7 +152,22 @@ VALUES
    '5eed0400-0000-4000-8000-000000000004', '{pii}', 'CA', '{}',
    '{"purposes": ["application_assessment"]}', '5eed0100-0000-4000-8000-000000000002', now(), now()),
   ('5eed0400-0000-4000-8000-000000000004', 'system', 'case-system', 'Case system', 'seeded', 'active', NULL, '{pii,internal}', 'CA', '{}',
-   '{}', '5eed0100-0000-4000-8000-000000000002', now(), now());
+   '{}', '5eed0100-0000-4000-8000-000000000002', now(), now()),
+  ('5eed0400-0000-4000-8000-000000000009', 'tool', 'case-system.search-cases', 'Search cases', 'seeded', 'active',
+   '5eed0400-0000-4000-8000-000000000004', '{pii,internal}', 'CA', '{}', '{}', '5eed0100-0000-4000-8000-000000000002', now(), now()),
+  ('5eed0400-0000-4000-8000-00000000000a', 'tool', 'case-system.update-case', 'Update a case', 'seeded', 'active',
+   '5eed0400-0000-4000-8000-000000000004', '{pii,internal}', 'CA', '{}', '{}', '5eed0100-0000-4000-8000-000000000002', now(), now()),
+  ('5eed0400-0000-4000-8000-00000000000b', 'tool', 'case-system.send-case-file', 'Send a case file', 'seeded', 'active',
+   '5eed0400-0000-4000-8000-000000000004', '{pii,internal}', 'CA', '{}', '{}', '5eed0100-0000-4000-8000-000000000002', now(), now());
+
+-- Scene 4 and the demo's beats call the case system's tools over MCP, through the
+-- gateway's route. The connector is the route's target name, and each tool_name is
+-- what the case system's tools/list offers (AURO-114, AURO-117).
+INSERT INTO registry.tool (resource_id, connector, tool_name)
+VALUES
+  ('5eed0400-0000-4000-8000-000000000009', 'case-system', 'search_cases'),
+  ('5eed0400-0000-4000-8000-00000000000a', 'case-system', 'update_case'),
+  ('5eed0400-0000-4000-8000-00000000000b', 'case-system', 'send_case_file');
 
 -- What Connect reads in Microsoft 365 (AURO-76): one system, and data sources in
 -- it, since D-002's loader refuses a data source that belongs to no system. The
@@ -278,6 +296,16 @@ forbid (principal, action == Action::"write", resource == system::"case-system")
 when { principal is agent || principal is vendor_agent }
 unless { context.approved };$cedar$,
    'An agent''s writes to the case system need a Finance lead''s approval.'),
+  ('5eed0700-0000-4000-8000-00000000000f', 'case-updates-need-approval', 'auro_default', 'call', 'require_approval',
+   $cedar$@id("case-updates-need-approval")
+@rule("Updating a case needs a Finance lead's approval.")
+@outcome("pending")
+@approvers("finance-leads")
+@expires("1d")
+forbid (principal, action == Action::"call", resource == tool::"case-system.update-case")
+when { principal is agent || principal is vendor_agent }
+unless { context.approved };$cedar$,
+   'Updating a case needs a Finance lead''s approval.'),
   ('5eed0700-0000-4000-8000-000000000002', 'pii-to-approved-model', 'auro_default', 'invoke', 'route',
    $cedar$@id("pii-to-approved-model")
 @rule("Personal information goes to a model approved for it.")
@@ -340,7 +368,28 @@ when {
   context.data_classes.contains(data_class::"pii") &&
   resource.residency != "CA"
 };$cedar$,
-   'Personal information goes only to models hosted in Canada.')
+   'Personal information goes only to models hosted in Canada.'),
+  ('5eed0700-0000-4000-8000-000000000010', 'intake-agent-uses-case-tools', 'custom', 'call', 'allow',
+   $cedar$@id("intake-agent-uses-case-tools")
+@rule("The intake agent may call the case system's tools.")
+permit (principal == agent::"intake-agent", action == Action::"call", resource in system::"case-system");$cedar$,
+   'The intake agent may call the case system''s tools.'),
+  ('5eed0700-0000-4000-8000-000000000011', 'applicant-helper-uses-case-tools', 'custom', 'call', 'allow',
+   $cedar$@id("applicant-helper-uses-case-tools")
+@rule("The Applicant helper may call the case system's tools for the person it acts for.")
+permit (principal == vendor_agent::"applicant-helper", action == Action::"call", resource in system::"case-system");$cedar$,
+   'The Applicant helper may call the case system''s tools for the person it acts for.'),
+  ('5eed0700-0000-4000-8000-000000000012', 'people-call-case-tools-through-an-agent', 'custom', 'call', 'allow',
+   $cedar$@id("people-call-case-tools-through-an-agent")
+@rule("A person may call the case system's tools through an agent acting for them.")
+permit (principal is person, action == Action::"call", resource in system::"case-system")
+when { context.delegated };$cedar$,
+   'A person may call the case system''s tools through an agent acting for them.'),
+  ('5eed0700-0000-4000-8000-000000000013', 'case-files-stay-in-the-agency', 'custom', 'call', 'deny',
+   $cedar$@id("case-files-stay-in-the-agency")
+@rule("A case file is never sent outside the agency.")
+forbid (principal, action == Action::"call", resource == tool::"case-system.send-case-file");$cedar$,
+   'A case file is never sent outside the agency.')
 ) AS rules (id, key, origin, action, effect, condition, description);
 
 INSERT INTO registry.policy (id, key, name, origin, base_version, version, maps_to, status, content_hash, created_at, updated_at)
@@ -360,6 +409,7 @@ VALUES
   ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000004', 3),
   ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000007', 4),
   ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000005', 5),
+  ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-00000000000f', 6),
   ('5eed0800-0000-4000-8000-000000000002', '5eed0700-0000-4000-8000-000000000002', 1),
   ('5eed0800-0000-4000-8000-000000000002', '5eed0700-0000-4000-8000-000000000001', 2),
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000008', 1),
@@ -368,7 +418,11 @@ VALUES
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000b', 4),
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000c', 5),
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000d', 6),
-  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000e', 7);
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000e', 7),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000010', 8),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000011', 9),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000012', 10),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000013', 11);
 
 -- The starter governs agents, Northwind's own and vendors', and each of its rules
 -- says so itself. The other two packs govern every principal.
@@ -383,7 +437,7 @@ VALUES
 INSERT INTO registry.apply (id, ref, commit_sha, repo, applied_by_id, started_at, finished_at, status, summary)
 VALUES
   ('5eed0b00-0000-4000-8000-000000000001', 'refs/heads/main', '5eed000000000000000000000000000000000000',
-   'northwind/policy', '5eed0100-0000-4000-8000-000000000001', now(), now(), 'applied', '{"rules": 14, "policies": 3}');
+   'northwind/policy', '5eed0100-0000-4000-8000-000000000001', now(), now(), 'applied', '{"rules": 19, "policies": 3}');
 
 -- Scene 4: the intake agent's write to the case system waits for a Finance lead.
 INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, action, resource_id, rule_id, policy_id,

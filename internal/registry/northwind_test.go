@@ -1,13 +1,16 @@
 package registry_test
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/cedar-policy/cedar-go"
 	xast "github.com/cedar-policy/cedar-go/x/exp/ast"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"go.yaml.in/yaml/v3"
 
@@ -95,6 +98,44 @@ type northwindCase struct {
 	Rule        string   `yaml:"rule"`
 	ReasonCode  string   `yaml:"reason_code"`
 	RoutedTo    string   `yaml:"routed_to"`
+	// Tags and KnownFailure are in the PolicyCase contract too. They're
+	// declared so a case file that uses them still decodes.
+	Tags         []string `yaml:"tags"`
+	KnownFailure string   `yaml:"known_failure"`
+}
+
+// northwindCases is demo/northwind/cases.yaml, decoded with unknown fields
+// refused.
+func northwindCases(t *testing.T) (schemaVersion int, cases []northwindCase) {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "demo", "northwind", "cases.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		SchemaVersion int             `yaml:"schema_version"`
+		Cases         []northwindCase `yaml:"cases"`
+	}
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&file); err != nil {
+		t.Fatalf("cases.yaml doesn't decode as a case file: %v", err)
+	}
+	return file.SchemaVersion, file.Cases
+}
+
+// queryStrings reads one text column from every row.
+func queryStrings(t *testing.T, d *dbtest.DB, sql string) []string {
+	t.Helper()
+	rows, err := d.Pool.Query(t.Context(), sql)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
 }
 
 // call builds a case's Call as -cases will: names as they are, no lookup.
@@ -160,15 +201,9 @@ func TestNorthwind(t *testing.T) {
 	})
 
 	t.Run("Northwind's cases", func(t *testing.T) {
-		data, err := os.ReadFile(filepath.Join("..", "..", "demo", "northwind", "cases.yaml"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var file struct {
-			Cases []northwindCase `yaml:"cases"`
-		}
-		if err := yaml.Unmarshal(data, &file); err != nil || len(file.Cases) == 0 {
-			t.Fatalf("cases.yaml: %v, %d cases", err, len(file.Cases))
+		_, cases := northwindCases(t)
+		if len(cases) == 0 {
+			t.Fatal("cases.yaml has no cases")
 		}
 		s, err := policy.Build(mustReadRuleset(t, d))
 		if err != nil {
@@ -180,7 +215,7 @@ func TestNorthwind(t *testing.T) {
 
 		// Every case names its reason code, so each compares whole.
 		type outcome struct{ Result, ReasonCode, Rule, RoutedTo string }
-		for _, c := range file.Cases {
+		for _, c := range cases {
 			if c.ReasonCode == "" {
 				t.Errorf("%q names no reason_code", c.Name)
 			}
@@ -191,6 +226,242 @@ func TestNorthwind(t *testing.T) {
 			}
 			if want := (outcome{c.Expect, c.ReasonCode, c.Rule, c.RoutedTo}); got != want {
 				t.Errorf("%q: Evaluate = %+v, want %+v\nreason: %s", c.Name, got, want, dec.Reason)
+			}
+		}
+	})
+
+	// The cedar-evaluator delta's "Northwind's gateway cases" (AURO-107). Each
+	// gateway case is previewed as AURO-25 asks, naming principals by issuer and
+	// subject and tools by their connector's names, so a wrong mapping shows.
+	t.Run("Preview answers as Evaluate", func(t *testing.T) {
+		s, err := policy.Build(mustReadRuleset(t, d))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var h policy.Holder
+		h.Swap(s)
+		p := policy.Previewer{Holder: &h}
+
+		// The seed's first identity for each principal, by type:key. AURO-8's
+		// and AURO-76's seeds give the three agents theirs. A principal with
+		// none, such as the shadow agent, gets one the seed doesn't hold.
+		identities := map[string]policy.Principal{}
+		rows, err := d.Pool.Query(t.Context(), `
+			SELECT p.type::text, p.key, i.issuer, i.subject
+			FROM registry.principal_identity i JOIN registry.principal p ON p.id = i.principal_id
+			WHERE i.source = 'seeded' ORDER BY i.id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var typ, key, issuer, subject string
+		if _, err := pgx.ForEachRow(rows, []any{&typ, &key, &issuer, &subject}, func() error {
+			if _, ok := identities[typ+":"+key]; !ok {
+				identities[typ+":"+key] = policy.Principal{Type: policy.PrincipalType(typ), Issuer: issuer, Subject: subject}
+			}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		for _, agent := range []string{"agent:intake-agent", "vendor_agent:applicant-helper", "vendor_agent:m365-copilot"} {
+			if _, ok := identities[agent]; !ok {
+				t.Fatalf("the seed has no identity for %s", agent)
+			}
+		}
+		principal := func(name string) policy.Principal {
+			if id, ok := identities[name]; ok {
+				return id
+			}
+			typ, key, _ := strings.Cut(name, ":")
+			return policy.Principal{Type: policy.PrincipalType(typ), Issuer: "https://unregistered.northwind.example", Subject: key}
+		}
+
+		tools := map[string]policy.Tool{}
+		rows, err = d.Pool.Query(t.Context(), `
+			SELECT r.key, t.connector, t.tool_name FROM registry.tool t JOIN registry.resource r ON r.id = t.resource_id`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var connector, name string
+		if _, err := pgx.ForEachRow(rows, []any{&key, &connector, &name}, func() error {
+			tools["tool:"+key] = policy.Tool{Connector: connector, Name: name}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+
+		type outcome struct{ Result, ReasonCode, Rule, RoutedTo string }
+		previewed := map[string]outcome{} // by principal, on_behalf_of and resource
+		mcpCalls := 0
+		_, cases := northwindCases(t)
+		for _, c := range cases {
+			if c.EntryPoint != "" && c.EntryPoint != "gateway" {
+				continue
+			}
+			r := policy.Request{
+				EntryPoint: policy.EntryPointGateway, Kind: policy.KindDecision, Identification: policy.IdentificationSigned,
+				Actor: principal(c.Principal), Action: policy.Action(c.Action), Purpose: c.Purpose,
+			}
+			if c.OnBehalfOf != "" {
+				person := principal(c.OnBehalfOf)
+				r.OnBehalfOf = &person
+			}
+			for _, dc := range c.DataClasses {
+				r.DataClasses = append(r.DataClasses, policy.DataClass(dc))
+			}
+			typ, key, _ := strings.Cut(c.Resource, ":")
+			r.Resource = &policy.Resource{Type: policy.ResourceType(typ), Key: key}
+			if typ == string(policy.ResourceTool) {
+				tool, ok := tools[c.Resource]
+				if !ok {
+					t.Fatalf("%q: the seed has no registry.tool row for %s", c.Name, c.Resource)
+				}
+				r.Resource = &policy.Resource{Type: policy.ResourceTool, Tool: tool}
+			}
+
+			got, err := p.Preview(t.Context(), r)
+			if err != nil {
+				t.Errorf("%q: Preview: %v", c.Name, err)
+				continue
+			}
+			call := c.call(t)
+			call.Approved = false
+			want := s.Evaluate(call)
+			g := outcome{string(got.Result), got.ReasonCode, got.Winning.Rule, got.RoutedTo}
+			if w := (outcome{string(want.Result), want.ReasonCode, want.Winning.Rule, want.RoutedTo}); g != w {
+				t.Errorf("%q: Preview = %+v, want Evaluate's %+v\nreason: %s", c.Name, g, w, got.Reason)
+			}
+			if got.ID != uuid.Nil || got.ApprovalID != uuid.Nil {
+				t.Errorf("%q: ID = %s, ApprovalID = %s, want both zero", c.Name, got.ID, got.ApprovalID)
+			}
+			if k := c.Principal + "|" + c.OnBehalfOf + "|" + c.Resource; !c.Approved {
+				previewed[k] = g
+			}
+			if typ == string(policy.ResourceTool) {
+				mcpCalls++
+			}
+		}
+		if mcpCalls != 12 {
+			t.Errorf("previewed %d gateway MCP calls, want the spec's twelve", mcpCalls)
+		}
+
+		// What AURO-25 lists: a tool Preview allows, marks pending or denies as
+		// forbidden. Copilot's no_permit is hidden, which holds the case tools'
+		// grant to the Applicant helper alone.
+		for k, want := range map[string]outcome{
+			"agent:intake-agent||tool:case-system.update-case":                               {"pending", "approval_required", "case-updates-need-approval", ""},
+			"agent:intake-agent||tool:case-system.search-cases":                              {"allow", "allowed", "", ""},
+			"vendor_agent:applicant-helper|person:maya.chen|tool:case-system.update-case":    {"pending", "approval_required", "case-updates-need-approval", ""},
+			"vendor_agent:applicant-helper|person:maya.chen|tool:case-system.search-cases":   {"allow", "allowed", "", ""},
+			"vendor_agent:applicant-helper|person:maya.chen|tool:case-system.send-case-file": {"deny", "forbidden", "case-files-stay-in-the-agency", ""},
+			"vendor_agent:m365-copilot|person:maya.chen|tool:case-system.search-cases":       {"deny", "no_permit", "", ""},
+		} {
+			got, ok := previewed[k]
+			if !ok {
+				t.Errorf("no gateway case is %s", k)
+				continue
+			}
+			if want.Rule == "" {
+				got.Rule = "" // an allow's winning rule is the permit's, which the case file pins
+			}
+			if got != want {
+				t.Errorf("%s: Preview = %+v, want %+v", k, got, want)
+			}
+		}
+	})
+
+	// The decision-contract delta's three scenarios (AURO-107). AURO-89's locked
+	// copy lists the seed's keys by hand, without the tools, so these read them
+	// from the database.
+	t.Run("the file decodes", func(t *testing.T) {
+		version, cases := northwindCases(t)
+		if version != 1 {
+			t.Errorf("schema_version is %d, want 1", version)
+		}
+		if len(cases) < 8 {
+			t.Errorf("%d cases, want at least 8", len(cases))
+		}
+		enum := func(name string) []string {
+			return queryStrings(t, d, `SELECT unnest(enum_range(NULL::vocab.`+name+`))::text`)
+		}
+		entryPoints, actions, dataClasses, results := enum("entry_point"), enum("action"), enum("data_class"), enum("result")
+		seen := map[string]bool{}
+		for _, c := range cases {
+			if c.Name == "" || seen[c.Name] {
+				t.Errorf("the name %q is empty or used twice, want names unique", c.Name)
+			}
+			seen[c.Name] = true
+			if c.EntryPoint != "" && !slices.Contains(entryPoints, c.EntryPoint) {
+				t.Errorf("%q has entry_point %q, want one of %q", c.Name, c.EntryPoint, entryPoints)
+			}
+			if !slices.Contains(actions, c.Action) {
+				t.Errorf("%q has action %q, want one of %q", c.Name, c.Action, actions)
+			}
+			for _, dc := range c.DataClasses {
+				if !slices.Contains(dataClasses, dc) {
+					t.Errorf("%q has data class %q, want one of %q", c.Name, dc, dataClasses)
+				}
+			}
+			if !slices.Contains(results, c.Expect) {
+				t.Errorf("%q expects %q, want one of %q", c.Name, c.Expect, results)
+			}
+		}
+	})
+
+	t.Run("every name is the seed's", func(t *testing.T) {
+		keys := queryStrings(t, d, `
+			SELECT type::text || ':' || key FROM registry.principal
+			WHERE status = 'active' AND source IN ('declared', 'seeded') AND key IS NOT NULL
+			UNION ALL
+			SELECT type::text || ':' || key FROM registry.resource
+			WHERE status = 'active' AND source IN ('declared', 'seeded') AND key IS NOT NULL`)
+		for _, tool := range []string{"tool:case-system.update-case", "tool:case-system.search-cases", "tool:case-system.send-case-file"} {
+			if !slices.Contains(keys, tool) {
+				t.Errorf("the seed's keys %q have no %s", keys, tool)
+			}
+		}
+		_, cases := northwindCases(t)
+		checked := 0
+		for _, c := range cases {
+			if c.ReasonCode == "unknown_principal" || c.ReasonCode == "unknown_resource" {
+				continue
+			}
+			checked++
+			for field, value := range map[string]string{
+				"principal": c.Principal, "on_behalf_of": c.OnBehalfOf, "resource": c.Resource, "routed_to": c.RoutedTo,
+			} {
+				if value == "" && (field == "on_behalf_of" || field == "routed_to") {
+					continue
+				}
+				if !slices.Contains(keys, value) {
+					t.Errorf("%q's %s is %q, want one of the seed's keys", c.Name, field, value)
+				}
+			}
+		}
+		if checked == 0 {
+			t.Fatal("every case is about an unknown name, so this checked nothing")
+		}
+	})
+
+	t.Run("every scene is covered", func(t *testing.T) {
+		_, cases := northwindCases(t)
+		gateway := func(c northwindCase) bool { return c.EntryPoint == "" || c.EntryPoint == "gateway" }
+		scenes := map[string]func(northwindCase) bool{
+			"a gateway allow with routed_to: model:model-y": func(c northwindCase) bool {
+				return gateway(c) && c.Expect == "allow" && c.RoutedTo == "model:model-y"
+			},
+			"a gateway pending": func(c northwindCase) bool { return gateway(c) && c.Expect == "pending" },
+			"a hook deny":       func(c northwindCase) bool { return c.EntryPoint == "hook" && c.Expect == "deny" },
+			"a connect deny":    func(c northwindCase) bool { return c.EntryPoint == "connect" && c.Expect == "deny" },
+			"a deny with reason_code: unknown_principal": func(c northwindCase) bool {
+				return c.Expect == "deny" && c.ReasonCode == "unknown_principal"
+			},
+			"a deny with reason_code: unknown_resource": func(c northwindCase) bool {
+				return c.Expect == "deny" && c.ReasonCode == "unknown_resource"
+			},
+		}
+		for want, found := range scenes {
+			if !slices.ContainsFunc(cases, found) {
+				t.Errorf("no case is %s", want)
 			}
 		}
 	})

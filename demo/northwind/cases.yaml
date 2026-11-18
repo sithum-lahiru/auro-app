@@ -52,9 +52,11 @@ cases:
     reason_code: forbidden
     rule: model-approval
 
-  # Scene 4: a write to the case system waits for a Finance lead. The hook and
-  # Connect use this write gate. AURO-107 adds case-updates-need-approval, the
-  # same gate on a gateway call to the case system's update tool.
+  # Scene 4: a change to the case system waits for a Finance lead. The hook and
+  # Connect send a write to the system, which case-writes-need-approval gates.
+  # The gateway's MCP route sends a call on one of the case system's tools,
+  # which case-updates-need-approval gates. The two never match one request, so
+  # one approval never lifts both.
   - name: writing personal information to the case system needs approval
     principal: agent:intake-agent
     action: write
@@ -82,6 +84,122 @@ cases:
     expect: deny
     reason_code: forbidden
     rule: reads-only-for-a-held-purpose
+
+  # Scene 4 through the gateway's MCP route: the intake agent calls the case
+  # system's tools. A tool call carries no data classes, so the gate keys on
+  # the tool, and pii changes nothing.
+  - name: the intake agent's update_case call needs approval
+    principal: agent:intake-agent
+    action: call
+    resource: tool:case-system.update-case
+    expect: pending
+    reason_code: approval_required
+    rule: case-updates-need-approval
+
+  - name: the intake agent's update_case call with personal information needs approval
+    principal: agent:intake-agent
+    action: call
+    resource: tool:case-system.update-case
+    data_classes: [pii]
+    expect: pending
+    reason_code: approval_required
+    rule: case-updates-need-approval
+
+  - name: the intake agent's approved update_case call goes ahead
+    principal: agent:intake-agent
+    action: call
+    resource: tool:case-system.update-case
+    approved: true
+    expect: allow
+    reason_code: allowed
+    rule: intake-agent-uses-case-tools
+
+  - name: the intake agent may search the cases
+    principal: agent:intake-agent
+    action: call
+    resource: tool:case-system.search-cases
+    expect: allow
+    reason_code: allowed
+    rule: intake-agent-uses-case-tools
+
+  - name: the intake agent may not send a case file
+    principal: agent:intake-agent
+    action: call
+    resource: tool:case-system.send-case-file
+    expect: deny
+    reason_code: forbidden
+    rule: case-files-stay-in-the-agency
+
+  - name: on the hook, which can't wait, the intake agent's update_case call is denied
+    entry_point: hook
+    principal: agent:intake-agent
+    action: call
+    resource: tool:case-system.update-case
+    expect: deny
+    reason_code: approval_required
+    rule: case-updates-need-approval
+
+  - name: a person calling update_case through no agent has no permit
+    principal: person:maya.chen
+    action: call
+    resource: tool:case-system.update-case
+    expect: deny
+    reason_code: no_permit
+
+  # Demo 1's three beats: the Applicant helper calls the case system's tools
+  # for Maya through the gateway's MCP route.
+  - name: "Allow: the Applicant helper searches the cases for Maya"
+    principal: vendor_agent:applicant-helper
+    on_behalf_of: person:maya.chen
+    action: call
+    resource: tool:case-system.search-cases
+    expect: allow
+    reason_code: allowed
+    rule: applicant-helper-uses-case-tools
+
+  - name: "Blocked: the Applicant helper may not send a case file for Maya"
+    principal: vendor_agent:applicant-helper
+    on_behalf_of: person:maya.chen
+    action: call
+    resource: tool:case-system.send-case-file
+    expect: deny
+    reason_code: forbidden
+    rule: case-files-stay-in-the-agency
+
+  - name: "Pending: the Applicant helper's update_case call for Maya needs approval"
+    principal: vendor_agent:applicant-helper
+    on_behalf_of: person:maya.chen
+    action: call
+    resource: tool:case-system.update-case
+    expect: pending
+    reason_code: approval_required
+    rule: case-updates-need-approval
+
+  - name: "Approved: the Applicant helper's approved update_case call for Maya goes ahead"
+    principal: vendor_agent:applicant-helper
+    on_behalf_of: person:maya.chen
+    action: call
+    resource: tool:case-system.update-case
+    approved: true
+    expect: allow
+    reason_code: allowed
+    rule: applicant-helper-uses-case-tools
+
+  - name: the Applicant helper calling a case tool for no one is denied
+    principal: vendor_agent:applicant-helper
+    action: call
+    resource: tool:case-system.search-cases
+    expect: deny
+    reason_code: forbidden
+    rule: vendor-agents-act-for-a-person
+
+  - name: Copilot has no permit to search the cases
+    principal: vendor_agent:m365-copilot
+    on_behalf_of: person:maya.chen
+    action: call
+    resource: tool:case-system.search-cases
+    expect: deny
+    reason_code: no_permit
 
   # Scene 2: a Copilot Studio agent, through the hook.
   - name: a vendor agent may not export personal information

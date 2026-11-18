@@ -260,7 +260,7 @@ Each `vocab.*` enum SHALL hold the same values in `api/typespec/vocab.tsp` and i
 
 ### Requirement: Northwind's demo cases match the demo registry
 
-`demo/northwind/cases.yaml` SHALL be a valid case file that covers every demo scene's way in, using only keys the seed declares.
+`demo/northwind/cases.yaml` SHALL be a valid case file that covers every demo scene's way in, using only keys the seed declares. Its scenarios are unit tests, not locked tests, so AURO-89's locked copy of "every name is the seed's", whose list of the seed's keys has no tools, is out of date.
 
 #### Scenario: the file decodes
 
@@ -269,7 +269,7 @@ Each `vocab.*` enum SHALL hold the same values in `api/typespec/vocab.tsp` and i
 
 #### Scenario: every name is the seed's
 
-- **WHEN** every `principal`, `on_behalf_of`, `resource` and `routed_to` value is compared with the seed's keys that design.md lists
+- **WHEN** every `principal`, `on_behalf_of`, `resource` and `routed_to` value is compared with the keys of the principals and resources the seed registers, declared or seeded and active, read from a seeded database, which include `tool:case-system.update-case`, `tool:case-system.search-cases` and `tool:case-system.send-case-file`
 - **THEN** each is one of them, except in cases whose `reason_code` is `unknown_principal` or `unknown_resource`
 
 #### Scenario: every scene is covered

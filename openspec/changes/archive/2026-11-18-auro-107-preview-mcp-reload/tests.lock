@@ -1,0 +1,6 @@
+6f8d195f04d936048a5fce7fe1bc6c2b3c082a98473e486ac05086944cd89c42  tests/acceptance/auro-107-preview-mcp-reload/delegation_test.go
+9c87a78d258b2e50b709e2f467bce1df2a38d19ba1c3f24413551a5343f0fbd0  tests/acceptance/auro-107-preview-mcp-reload/harness_test.go
+422cef950edaf1acb32ea4361f1f145b79560b41f0a843069a28e97b804bee04  tests/acceptance/auro-107-preview-mcp-reload/loader_test.go
+c2971e10a09e20cda928d84885b98359af9c2648fec228b56a2d1d28a6698479  tests/acceptance/auro-107-preview-mcp-reload/main_test.go
+ae6e4d73421fd0e3c110a1e8c0aea21396c906cd4e2b2f5996f3465537e39b14  tests/acceptance/auro-107-preview-mcp-reload/mcp_test.go
+07be83b06a8303602d0905dd2a0156cc4dded7855de23b32ae53578ee7caa6b1  tests/acceptance/auro-107-preview-mcp-reload/registry_test.go

@@ -27,7 +27,9 @@ import (
 	"github.com/Type-B-Digital/auro/internal/buildinfo"
 	"github.com/Type-B-Digital/auro/internal/decisionlog"
 	"github.com/Type-B-Digital/auro/internal/extauthz"
+	"github.com/Type-B-Digital/auro/internal/extmcp"
 	"github.com/Type-B-Digital/auro/internal/policy"
+	"github.com/Type-B-Digital/auro/internal/toolaccess"
 )
 
 const service = "authorizer"
@@ -126,7 +128,16 @@ func run(ctx context.Context, addr, databaseURL string, logger *slog.Logger) err
 	w := decisionlog.NewWriter(pool)
 	q := decisionlog.NewQueue(w, queueSize, logger)
 	svc := authorizer.New(authorizer.Config{Rules: rules, Log: w, Deferred: q, Logger: logger})
-	return serve(ctx, lis, svc, rules, q, time.Minute, logger)
+	return serve(ctx, lis, svc, &policy.Previewer{Holder: &h}, rules, q, time.Minute, logger)
+}
+
+// tools is the one Decider AURO-25's toolaccess asks (its design.md, and
+// AURO-107's "Wiring, if this lands last"): AURO-18's Decide, which records a
+// tools/call, and AURO-107's Preview, which filters a tools/list and records
+// nothing. Both read the same Holder.
+type tools struct {
+	*authorizer.Service
+	*policy.Previewer
 }
 
 // background runs fn in a goroutine, with a context that ends with ctx or when
@@ -149,11 +160,13 @@ func background(ctx context.Context, fn func(context.Context)) (stop func()) {
 // the hook's queue for up to 10 more, and logs the latency summary. A server
 // that stops on its own shuts down the same way, and serve returns its error.
 // While it serves, it logs the summary every interval, which run sets to a
-// minute. q may be nil, when nothing is queued.
-func serve(ctx context.Context, lis net.Listener, svc *authorizer.Service, rules authorizer.Rules, q queue, every time.Duration, logger *slog.Logger) error {
+// minute. q may be nil, when nothing is queued. preview reads the same rules
+// as svc, and a Previewer with no Holder answers unavailable.
+func serve(ctx context.Context, lis net.Listener, svc *authorizer.Service, preview *policy.Previewer, rules authorizer.Rules, q queue, every time.Duration, logger *slog.Logger) error {
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequest), grpc.UnaryInterceptor(authorizerrpc.Interceptor(logger)))
 	authorizerrpc.Register(srv, svc)
 	extauthz.Register(srv, svc)
+	extmcp.Register(srv, toolaccess.New(tools{svc, preview}), logger)
 	h := &health{rules: rules, now: time.Now}
 	if q != nil {
 		h.queue = q

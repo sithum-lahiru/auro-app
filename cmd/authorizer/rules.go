@@ -16,7 +16,7 @@ import (
 )
 
 // How often the rules are rebuilt: every 5 minutes, and every 5 seconds while
-// none are in force (decision 12). AURO-107's reload.Run replaces this.
+// none are in force (decision 12). AURO-144's reload loop replaces this.
 const (
 	rebuildEvery = 5 * time.Minute
 	retryEvery   = 5 * time.Second

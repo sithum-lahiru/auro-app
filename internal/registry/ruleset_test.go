@@ -17,6 +17,14 @@ import (
 // seedApply is the seed's one applied apply.
 var seedApply = uuid.MustParse("5eed0b00-0000-4000-8000-000000000001")
 
+// seedTools are the case system's three tools (AURO-107), in the order the
+// ruleset reads them: by connector, then tool name.
+var seedTools = []policy.ToolRow{
+	{Tool: policy.Tool{Connector: "case-system", Name: "search_cases"}, Key: "case-system.search-cases"},
+	{Tool: policy.Tool{Connector: "case-system", Name: "send_case_file"}, Key: "case-system.send-case-file"},
+	{Tool: policy.Tool{Connector: "case-system", Name: "update_case"}, Key: "case-system.update-case"},
+}
+
 // readRuleset runs setup as the owner, then Ruleset as auro_authorizer at iso and
 // access, set after setup's writes, in one transaction that rolls back to the seed.
 func readRuleset(t *testing.T, d *dbtest.DB, iso pgx.TxIsoLevel, access pgx.TxAccessMode, setup ...string) (policy.Source, error) {
@@ -134,8 +142,8 @@ func TestRuleset(t *testing.T) {
 			!slices.Equal(files.Purposes, []string{"application_assessment"}) || !files.HasCoverage {
 			t.Errorf("applicant-files = %+v, want [pii] in case-system, held for application_assessment, with coverage", files)
 		}
-		if len(src.Tools) != 0 {
-			t.Errorf("tools = %v, want none: the seed's arrive with AURO-107", src.Tools)
+		if !slices.Equal(src.Tools, seedTools) {
+			t.Errorf("tools = %v, want the case system's three %v", src.Tools, seedTools)
 		}
 		if len(src.Labels) != 3 {
 			t.Errorf("%d label mappings, want the seed's 3", len(src.Labels))
@@ -153,9 +161,11 @@ func TestRuleset(t *testing.T) {
 			"northwind-access staff-use-models", "northwind-access finance-reads",
 			"northwind-access vendor-agents-read-for-a-person", "northwind-access staff-read-public-and-internal",
 			"northwind-access pii-stays-in-canada",
+			"northwind-access intake-agent-uses-case-tools", "northwind-access applicant-helper-uses-case-tools",
+			"northwind-access people-call-case-tools-through-an-agent", "northwind-access case-files-stay-in-the-agency",
 			"privacy-act-starter vendor-agents-act-for-a-person", "privacy-act-starter no-pii-export-by-vendor-agents",
 			"privacy-act-starter no-pii-reads-by-vendor-agents", "privacy-act-starter reads-only-for-a-held-purpose",
-			"privacy-act-starter case-writes-need-approval",
+			"privacy-act-starter case-writes-need-approval", "privacy-act-starter case-updates-need-approval",
 		}
 		if !slices.Equal(rules, wantRules) {
 			t.Errorf("rules = %q, want %q, by policy key and position", rules, wantRules)
@@ -175,15 +185,15 @@ func TestRuleset(t *testing.T) {
 			`INSERT INTO registry."group" (id, key, source, status, created_at, updated_at)
 			 VALUES ('0b5e0000-0000-4000-8000-000000000005', 'observed-group', 'observed', 'active', now(), now())`,
 			`UPDATE registry.rule SET status = 'retired', retired_at = now() WHERE key = 'model-approval'`,
-			// A test fixture's tools, since the seed's arrive with AURO-107: one
-			// registered, one retired.
+			// Two more tools beside the seed's: one registered, one retired.
 			`INSERT INTO registry.resource (id, type, key, display_name, source, status, retired_at, created_at, updated_at) VALUES
 			   ('0b5e0000-0000-4000-8000-000000000003', 'tool', 'case-lookup', 'Case lookup', 'declared', 'active', NULL, now(), now()),
 			   ('0b5e0000-0000-4000-8000-000000000004', 'tool', 'old-lookup', 'Old lookup', 'declared', 'retired', now(), now(), now())`,
 			`INSERT INTO registry.tool (resource_id, connector, tool_name) VALUES
 			   ('0b5e0000-0000-4000-8000-000000000003', 'case-mcp', 'lookup'), ('0b5e0000-0000-4000-8000-000000000004', 'case-mcp', 'old')`,
 		)
-		if want := []policy.ToolRow{{Tool: policy.Tool{Connector: "case-mcp", Name: "lookup"}, Key: "case-lookup"}}; !slices.Equal(src.Tools, want) {
+		want := append([]policy.ToolRow{{Tool: policy.Tool{Connector: "case-mcp", Name: "lookup"}, Key: "case-lookup"}}, seedTools...)
+		if !slices.Equal(src.Tools, want) {
 			t.Errorf("tools = %v, want only the registered %v", src.Tools, want)
 		}
 		if slices.ContainsFunc(src.ClaimMaps, func(m policy.ClaimMapRow) bool { return m.Group == "auditors" }) {
@@ -257,8 +267,8 @@ func TestRuleset(t *testing.T) {
 	t.Run("a policy that isn't applied loads no rules", func(t *testing.T) {
 		src := mustReadRuleset(t, d,
 			`UPDATE registry.policy SET status = 'not_applied' WHERE key = 'privacy-act-starter'`)
-		if len(src.Rules) != 9 || slices.ContainsFunc(src.Rules, func(r policy.RuleRow) bool { return r.Policy == "privacy-act-starter" }) {
-			t.Errorf("rules = %v, want the other two policies' 9, none from a not_applied policy", src.Rules)
+		if len(src.Rules) != 13 || slices.ContainsFunc(src.Rules, func(r policy.RuleRow) bool { return r.Policy == "privacy-act-starter" }) {
+			t.Errorf("rules = %v, want the other two policies' 13, none from a not_applied policy", src.Rules)
 		}
 	})
 

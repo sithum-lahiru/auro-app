@@ -78,7 +78,7 @@ func start(t *testing.T) (addr string, conn *grpc.ClientConn, log *output, stop 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- serve(ctx, lis, authorizer.New(authorizer.Config{Log: noLog{}, Logger: logger}), nil, waiting{log: logger}, time.Minute, logger)
+		done <- serve(ctx, lis, authorizer.New(authorizer.Config{Log: noLog{}, Logger: logger}), &policy.Previewer{}, nil, waiting{log: logger}, time.Minute, logger)
 	}()
 	stop = sync.OnceValue(func() error {
 		cancel()
@@ -226,7 +226,7 @@ func TestAServerThatFailsDrainsTheQueue(t *testing.T) {
 	q := &probing{check: check, log: logger}
 	done := make(chan error, 1)
 	go func() {
-		done <- serve(context.Background(), lis, authorizer.New(authorizer.Config{Log: noLog{}, Logger: logger}), nil, q, time.Minute, logger)
+		done <- serve(context.Background(), lis, authorizer.New(authorizer.Config{Log: noLog{}, Logger: logger}), &policy.Previewer{}, nil, q, time.Minute, logger)
 	}()
 	for deadline := time.Now().Add(2 * time.Second); !strings.Contains(log.String(), `"msg":"listening"`); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
@@ -295,7 +295,7 @@ func TestTheSummaryWhileItServes(t *testing.T) {
 	svc := authorizer.New(authorizer.Config{Rules: allowAll{}, Log: noLog{}, Logger: logger})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, lis, svc, nil, nil, 10*time.Millisecond, logger) }()
+	go func() { done <- serve(ctx, lis, svc, &policy.Previewer{}, nil, nil, 10*time.Millisecond, logger) }()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {

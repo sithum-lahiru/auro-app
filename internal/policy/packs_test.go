@@ -88,10 +88,13 @@ func TestNorthwindPacks(t *testing.T) {
 		}
 		want := map[string][]string{
 			"privacy-act-starter": {"vendor-agents-act-for-a-person", "no-pii-export-by-vendor-agents",
-				"no-pii-reads-by-vendor-agents", "reads-only-for-a-held-purpose", "case-writes-need-approval"},
+				"no-pii-reads-by-vendor-agents", "reads-only-for-a-held-purpose", "case-writes-need-approval",
+				"case-updates-need-approval"},
 			"approved-models": {"pii-to-approved-model", "model-approval"},
 			"northwind-access": {"intake-agent-uses-models", "intake-agent-writes-cases", "staff-use-models", "finance-reads",
-				"vendor-agents-read-for-a-person", "staff-read-public-and-internal", "pii-stays-in-canada"},
+				"vendor-agents-read-for-a-person", "staff-read-public-and-internal", "pii-stays-in-canada",
+				"intake-agent-uses-case-tools", "applicant-helper-uses-case-tools",
+				"people-call-case-tools-through-an-agent", "case-files-stay-in-the-agency"},
 		}
 		if !maps.EqualFunc(got, want, slices.Equal) {
 			t.Errorf("rules = %q, want %q", got, want)
@@ -100,7 +103,7 @@ func TestNorthwindPacks(t *testing.T) {
 		// Build checks only that the group is registered and the duration
 		// positive, so the plan's values are pinned here.
 		for _, r := range src.Rules {
-			if r.Key != "case-writes-need-approval" {
+			if r.Key != "case-writes-need-approval" && r.Key != "case-updates-need-approval" {
 				continue
 			}
 			list, err := cedar.NewPolicyListFromBytes(r.Key, []byte(r.Source))

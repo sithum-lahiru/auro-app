@@ -60,11 +60,8 @@ func setup(t *testing.T) (d *dbtest.DB, w *decisionlog.Writer, tool uuid.UUID) {
 			SELECT gen_random_uuid(), p.id, $1::text, $2::text, 'vendor', 'seeded', now()
 			FROM registry.principal p WHERE p.key = $3::text`, id[0], id[1], id[2])
 	}
-	tool = uuid.Must(uuid.NewV7())
-	exec(t, d, `
-		INSERT INTO registry.resource (id, type, key, source, status, created_at, updated_at)
-		VALUES ($1, 'tool', 'update-case', 'seeded', 'active', now(), now())`, tool)
-	exec(t, d, `INSERT INTO registry.tool (resource_id, connector, tool_name) VALUES ($1, 'case-system', 'update_case')`, tool)
+	// The seed's case-system update_case tool (AURO-107).
+	tool = uuid.MustParse("5eed0400-0000-4000-8000-00000000000a")
 	return d, decisionlog.NewWriter(d.PoolAs(t, "auro_authorizer")), tool
 }
 

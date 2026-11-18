@@ -39,3 +39,26 @@ when {
   context.data_classes.contains(data_class::"pii") &&
   resource.residency != "CA"
 };
+
+// The case system's tools, through the gateway's MCP route (AURO-107).
+@id("intake-agent-uses-case-tools")
+@rule("The intake agent may call the case system's tools.")
+permit (principal == agent::"intake-agent", action == Action::"call", resource in system::"case-system");
+
+// Names the Applicant helper alone, so other vendor agents still only read.
+@id("applicant-helper-uses-case-tools")
+@rule("The Applicant helper may call the case system's tools for the person it acts for.")
+permit (principal == vendor_agent::"applicant-helper", action == Action::"call", resource in system::"case-system");
+
+// Delegation checks the person too. Only on the person's side of an agent's call,
+// so a person calling alone stays no_permit. Every person, until a case-worker
+// group exists: a Demo 1 simplification.
+@id("people-call-case-tools-through-an-agent")
+@rule("A person may call the case system's tools through an agent acting for them.")
+permit (principal is person, action == Action::"call", resource in system::"case-system")
+when { context.delegated };
+
+// MCP calls carry no data classes, so this keys on the tool, not on pii.
+@id("case-files-stay-in-the-agency")
+@rule("A case file is never sent outside the agency.")
+forbid (principal, action == Action::"call", resource == tool::"case-system.send-case-file");

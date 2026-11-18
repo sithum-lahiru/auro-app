@@ -4,9 +4,9 @@ Policy packs are Cedar (ADR-029). This folder holds the kernel's schema, [auro.c
 
 | Pack | Origin | Where | Rules |
 |---|---|---|---|
-| `privacy-act-starter` | `auro_default` | [privacy-act-starter/](privacy-act-starter/privacy-act-starter.cedar) | `vendor-agents-act-for-a-person`, `no-pii-export-by-vendor-agents`, `no-pii-reads-by-vendor-agents`, `reads-only-for-a-held-purpose` and the gate `case-writes-need-approval`. Each rule names agents or vendor agents itself, as the policy's scope does |
+| `privacy-act-starter` | `auro_default` | [privacy-act-starter/](privacy-act-starter/privacy-act-starter.cedar) | `vendor-agents-act-for-a-person`, `no-pii-export-by-vendor-agents`, `no-pii-reads-by-vendor-agents`, `reads-only-for-a-held-purpose` and the gates `case-writes-need-approval` and `case-updates-need-approval`. Each rule names agents or vendor agents itself, as the policy's scope does |
 | `approved-models` | `auro_default` | [approved-models/](approved-models/approved-models.cedar) | The route `pii-to-approved-model` and `model-approval`, AURO-73's status rule, for every principal |
-| `northwind-access` | `custom` | [demo/northwind/northwind-access.cedar](../demo/northwind/northwind-access.cedar) | The demo client's grants, and `pii-stays-in-canada` |
+| `northwind-access` | `custom` | [demo/northwind/northwind-access.cedar](../demo/northwind/northwind-access.cedar) | The demo client's grants, `pii-stays-in-canada` and `case-files-stay-in-the-agency` |
 
 A pack's key is its folder's name, or a client pack's file name. Each policy in a file is one `registry.rule`: its text, from its first annotation to the next policy, is the rule's `condition`. A comment between two policies stays in the file. `demo/northwind/seed.sql` holds a copy of every policy, and a unit test fails if a copy differs from its file.
 
