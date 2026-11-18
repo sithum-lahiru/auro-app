@@ -1,0 +1,75 @@
+import { expect, test } from "@playwright/test";
+import type { ApprovalSummary, Me } from "../src/shared/api/model";
+
+// Jordan approves scene 4's approval from the inbox (AURO-132). The dev server
+// has no Go server behind it, so the API is answered in the browser with a
+// fictional Northwind approval, which leaves the pending list once approved.
+
+const jordan = {
+  id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+  type: "person",
+  displayName: "Jordan Blake",
+} as const;
+
+const scene4: ApprovalSummary = {
+  id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+  status: "pending",
+  requestedAt: "2026-11-12T09:00:00Z",
+  expiresAt: "2026-11-13T09:00:00Z",
+  actor: {
+    id: "3c4d5e6f-7081-4293-a4b5-c6d7e8f90a12",
+    type: "agent",
+    displayName: "Applicant helper",
+  },
+  onBehalfOf: {
+    id: "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f901",
+    type: "person",
+    displayName: "Maya Chen",
+  },
+  action: "call",
+  resource: {
+    id: "4d5e6f70-8192-43a4-b5c6-d7e8f90a1b23",
+    type: "tool",
+    displayName: "update_case",
+  },
+};
+
+test("an approver approves from /approvals, and the row leaves the pending list", async ({
+  page,
+}) => {
+  let approved = false;
+  const bodies: unknown[] = [];
+  await page.route("**/api/v1/me", (route) =>
+    route.fulfill({ json: { displayName: "Jordan Blake", roles: ["approver"] } satisfies Me }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/v1/approvals",
+    (route) => route.fulfill({ json: { items: approved ? [] : [scene4] } }),
+  );
+  await page.route(`**/api/v1/approvals/${scene4.id}/approve`, (route) => {
+    bodies.push(route.request().postDataJSON());
+    approved = true;
+    return route.fulfill({
+      json: {
+        ...scene4,
+        status: "approved",
+        decidedAt: "2026-11-12T09:05:00Z",
+        decidedBy: jordan,
+      } satisfies ApprovalSummary,
+    });
+  });
+
+  await page.goto("/approvals");
+  const approvals = page.getByRole("grid", { name: "Approvals" });
+  await expect(approvals.getByText("Applicant helper")).toBeVisible();
+
+  await approvals.getByRole("button", { name: "Approve" }).click();
+  const dialog = page.getByRole("dialog", { name: "Approve this request?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Approve" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: "No pending approvals" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No pending approvals" })).toBeFocused();
+  expect(bodies).toEqual([{}]);
+});

@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import { getApprovalsListResponseMock } from "../../../shared/api/mocks/index.msw";
 import type { ApprovalSummary } from "../services/approval-types";
 import { ApprovalTable } from "./ApprovalTable";
@@ -59,5 +60,19 @@ describe("ApprovalTable", () => {
     );
 
     expect(screen.getByRole("columnheader", { name: "Expired" })).toBeInTheDocument();
+  });
+
+  it("has Approve and Deny only when given onDecide, and says which row", async () => {
+    const row = approval({ id: "ap-1", status: "pending" });
+    const { rerender } = render(<ApprovalTable approvals={[row]} status="pending" {...paging} />);
+    expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+
+    const onDecide = vi.fn();
+    rerender(<ApprovalTable approvals={[row]} status="pending" onDecide={onDecide} {...paging} />);
+    await userEvent.click(screen.getByRole("button", { name: "Deny" }));
+
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toBeInTheDocument();
+    expect(onDecide).toHaveBeenCalledWith(row, "deny");
   });
 });

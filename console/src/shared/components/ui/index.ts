@@ -9,8 +9,10 @@ export {
   type DescriptionListProps,
 } from "./DescriptionList";
 export { DetailPanel, type DetailPanelProps } from "./DetailPanel";
+export { Dialog, type DialogProps } from "./Dialog";
 export { Link, type LinkProps, type LinkVariant } from "./Link";
 export { RouterBridge, type RouterBridgeProps } from "./RouterBridge";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Spinner, type SpinnerProps } from "./Spinner";
 export { Table, type TableColumn, type TableProps } from "./Table";
+export { TextArea, type TextAreaProps } from "./TextArea";

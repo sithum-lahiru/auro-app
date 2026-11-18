@@ -63,6 +63,7 @@
   --color-info-text: #26689b;
   --color-info-soft: rgb(42 115 172 / 0.12);
 
+  --color-scrim: rgb(2 21 24 / 0.6); /* behind a modal: g-11 at 60% */
   --color-toast: var(--color-g-10);
   --color-toast-ink: #ffffff;
   --color-focus: rgb(22 90 96 / 0.75);
@@ -191,6 +192,7 @@
     --color-info-text: #6fb6e8;
     --color-info-soft: rgb(111 182 232 / 0.16);
     --color-focus: rgb(142 199 202 / 0.8);
+    --color-scrim: rgb(0 0 0 / 0.6); /* g-11 over a g-11 canvas wouldn't dim it */
 
     --color-chart-1: #58b3be;
     --color-chart-2: #6fb6e8;

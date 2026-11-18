@@ -1,0 +1,8 @@
+# Deviations: AURO-132 Approve and Deny
+
+- **Low.** `use-decide-approval-mutation.ts` is one `useMutation` over the generated `approvalsApprove` and `approvalsDeny` functions, not a wrapper around the two generated hooks, so the dialog has one pending state and one error.
+- **Low.** Group 2 is two sub PRs, not one, to stay under 600 changed lines. `AURO-132/kishon/Approve-And-Deny-Inbox` holds the hook, the View, the table column, the Section and their Vitest tests. `AURO-132/kishon/ApproveAndDeny-Checks` holds `e2e/approvals.spec.ts`, its `testMatch` entry, the `WALKTHROUGH.md` checks, and the Section tests from #341's review: the dialog held open while a decision is in flight, the 404 refresh, and the pending decision's refresh. Their fixes are in `-Inbox`.
+- **Low.** What an approval asked for, such as "Export Tenant arrears", moved from `ApprovalTable` into `utils/asked.ts`, because `DecideDialog` shows it too.
+- **Low.** The design says Cancel closes the dialog. While a decision is in flight, Cancel is disabled and Escape is ignored, so a decision can't go through after Cancel and a refusal always has the dialog to show in. Raised in review on #341.
+- **Low.** The decision mutation uses `networkMode: "always"`. TanStack Query's default pauses a mutation while the browser is offline, which would leave the dialog locked, since it can't close mid-flight. Now the call fails at once and the dialog shows the error. Raised in review on #341.
+- **Low.** The UAT half of the walkthrough in `design.md` runs after this merges, on the first frozen branch, because UAT deploys only from a `release-*` or `hotfix-*` branch. Its result goes on AURO-123's dry run, or on AURO-132 if the dry run hasn't started. Raised in review on #362.

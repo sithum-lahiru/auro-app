@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// Page-layer tests (ADR-017). `make e2e` runs the smoke project, the smoke test
-// and the direct loads, against the Vite dev server, with the API stubbed; the
+// Page-layer tests (ADR-017). `make e2e` runs the smoke project, the smoke test,
+// the direct loads and approving from the inbox, against the Vite dev server, with the API stubbed; the
 // self-hosted runner has no browser libraries, so they stay outside
 // `make check` until it does. `make e2e-sign-in`
 // runs the sign-in project on the local stack's real Keycloak, once per origin:
@@ -18,7 +18,7 @@ export default defineConfig({
   projects: [
     {
       name: "smoke",
-      testMatch: ["smoke.spec.ts", "direct-loads.spec.ts"],
+      testMatch: ["smoke.spec.ts", "direct-loads.spec.ts", "approvals.spec.ts"],
       use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5173" },
     },
     {

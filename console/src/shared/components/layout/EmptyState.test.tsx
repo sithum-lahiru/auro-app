@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { createRef } from "react";
 import { describe, expect, it } from "vitest";
 import { EmptyState } from "./EmptyState";
 
@@ -18,5 +19,18 @@ describe("EmptyState", () => {
 
     rerender(<EmptyState title="Empty" action={<button type="button">Refresh</button>} />);
     expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+  });
+
+  it("lets a Section focus the title only when it passes a ref", () => {
+    const { rerender } = render(<EmptyState title="No pending approvals" />);
+    expect(screen.getByRole("heading")).not.toHaveAttribute("tabindex");
+
+    const titleRef = createRef<HTMLHeadingElement>();
+    rerender(<EmptyState title="No pending approvals" titleRef={titleRef} />);
+    titleRef.current?.focus();
+
+    const heading = screen.getByRole("heading", { name: "No pending approvals" });
+    expect(heading).toHaveAttribute("tabindex", "-1");
+    expect(heading).toHaveFocus();
   });
 });

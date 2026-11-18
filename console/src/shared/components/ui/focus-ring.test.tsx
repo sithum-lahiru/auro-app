@@ -6,6 +6,7 @@ import { Button } from "./Button";
 import { Link } from "./Link";
 import { Select } from "./Select";
 import { Table } from "./Table";
+import { TextArea } from "./TextArea";
 
 type Decision = { id: string; agent: string; result: string };
 
@@ -56,6 +57,12 @@ const cases: [string, ReactElement, string, string][] = [
   ["a Table's row", table, "{Tab}", "row"],
   ["a Table's cell", table, "{Tab}{ArrowRight}", "rowheader"],
   ["a Table's column header", table, "{Tab}{ArrowRight}{ArrowUp}", "columnheader"],
+  [
+    "a TextArea",
+    <TextArea key="t" label="Note" value="" onChange={() => {}} />,
+    "{Tab}",
+    "textbox",
+  ],
 ];
 
 describe("the keyboard focus ring", () => {

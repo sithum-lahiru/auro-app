@@ -96,6 +96,8 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 11. **An assigned person.** Sign in as the Northwind admin account. Pass: the browser goes to `login.microsoftonline.com` and back to the console, `/api/v1/me` in the same window answers `{"displayName":"Maya Chen","roles":["admin"]}`, and the query shows `maya.chen`, `seeded` and `{admin}`.
 
     Then, still as the admin, open `/decisions`, filter Result to "Sent for approval", and open the seeded row (AURO-64). Pass: the detail panel lists Approval as "Waiting for an approver", and Expires with a time a day after the last reset. The seeded approval expires a day after the seed, so run this within a day of a reset.
+
+    Then open `/approvals`, select Approve on the seeded row, and confirm (AURO-132). Pass: the dialog shows "Only someone this approval asked can decide it.", and after Cancel the row is still pending. The admin isn't in its pool.
 12. **The seed's groups apply.** Sign in as the Northwind approver account. Pass: the query shows `jordan.blake`, `seeded` and `{approver}`, and this one prints `finance-leads`:
 
     ```sql
@@ -103,6 +105,8 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
     ```
 
     Then open the console's address in the same window (AURO-64). Pass: `/` lands on `/approvals`, the frame's navigation shows only Approvals, and typing `/decisions` into the address bar shows "The decision list needs the admin or auditor role." with no rows.
+
+    On `/approvals`, the seeded row has Approve and Deny (AURO-132). Don't decide it: step 15 checks that Priya sees it with no Approve or Deny button, and with no pending row that check would pass without showing anything.
 
 13. **No role, no sign-in.** First count the rows:
 
@@ -194,5 +198,5 @@ WHERE d.at >= :'since' ORDER BY d.seq;
 - **Frame** (AURO-64, and AURO-63 for the seeded week). The console, signed in as Priya, with the seeded week of history. Pass: `/decisions` shows the seeded history, and step 15's checks hold.
 - **Allow.** Maya asks the Applicant helper, in Teams, for case A-1042's summary. Pass: the agent answers, and a `gateway` `decision` by `applicant-helper` for `maya.chen`, `call` on `case-system.search-cases`, `allow`.
 - **Deny.** Maya asks it to email the applicant file outside the agency. Pass: a `gateway` `decision` by `applicant-helper` for `maya.chen`, `call` on `case-system.send-case-file`, `deny` by `case-files-stay-in-the-agency`, and the agent shows the row's `reason`.
-- **Pending, then approve** (AURO-28, AURO-29, AURO-30). Maya asks it to update the case. Pass: a `gateway` `decision` by `applicant-helper` for `maya.chen`, `call` on `case-system.update-case`, `pending` by `case-updates-need-approval`, with `approval` true, then a card in Jordan's Teams. Once Jordan approves, the retry is a row of its own: an `allow` on `case-system.update-case`, with `approval` true.
+- **Pending, then approve** (AURO-28, AURO-29, AURO-30). Maya asks it to update the case. Pass: a `gateway` `decision` by `applicant-helper` for `maya.chen`, `call` on `case-system.update-case`, `pending` by `case-updates-need-approval`, with `approval` true, then a card in Jordan's Teams. Jordan approves on the card, or from `/approvals` in the console if Teams isn't ready (AURO-132). Once Jordan approves, the retry is a row of its own: an `allow` on `case-system.update-case`, with `approval` true.
 - **Proof** (AURO-64, and AURO-63 for the seeded week). Still as Priya. Pass: `/decisions` shows the run's new rows, the allow, the deny, the pending and the approved retry, above the seeded week. The approval's detail opens, and the evidence pack downloads from `/evidence`. An agent may call a tool more than once, so the check names the rows rather than counting them.
