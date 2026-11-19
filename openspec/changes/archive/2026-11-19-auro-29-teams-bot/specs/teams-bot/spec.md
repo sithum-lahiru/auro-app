@@ -1,0 +1,170 @@
+# Teams bot
+
+## ADDED Requirements
+
+### Requirement: Only the registry's token sends a card
+
+`POST /api/notify` SHALL be served only on the private listener, and SHALL accept only a bearer token whose SHA-256 matches `AURO_TEAMS_BOT_NOTIFY_TOKEN_SHA256`.
+
+#### Scenario: no token, and a wrong token
+
+- **WHEN** Jordan's card is posted to `/api/notify` with no `Authorization` header, then with a token whose hash differs
+- **THEN** each answer is 401, and the fake Teams was asked to send nothing
+
+#### Scenario: on the public listener
+
+- **WHEN** Jordan's card is posted to `/api/notify` on the public listener with the right token
+- **THEN** the answer is 404, and the fake Teams was asked to send nothing
+
+#### Scenario: not a card
+
+- **WHEN** the right token posts `{"notificationId": "not-a-uuid"}`
+- **THEN** the answer is 400, and the fake Teams was asked to send nothing
+
+### Requirement: Each card reaches its approver once
+
+The bot SHALL send one Adaptive Card to the one-to-one chat of the recipient's identity in the bot's tenant, and answer 200 with a `CardDelivery`. It SHALL answer a repeated `notificationId` with its first answer and send nothing. It SHALL answer `delivered` false when it can't reach the approver, and 502 when Teams fails in a way worth retrying.
+
+#### Scenario: Jordan's card
+
+- **WHEN** the registry's token posts Jordan's card
+- **THEN** the fake Teams was asked once to send a card to `jordan-oid`, and the answer is 200 with `delivered` true and `refs` holding the fake's `conversation` and `activity` ids
+
+#### Scenario: sent twice
+
+- **WHEN** Jordan's card is posted, then posted again with the same `notificationId`
+- **THEN** both answers are 200 with the same body, and the fake Teams was asked to send once
+
+#### Scenario: no identity in this tenant
+
+- **WHEN** a card is posted whose `recipient` holds only an identity under `https://keycloak.northwind.test/realms/auro`
+- **THEN** the answer is 200 `{"delivered": false, "refs": {}}`, and the fake Teams was asked to send nothing
+
+#### Scenario: the app isn't installed for the approver
+
+- **WHEN** Jordan's card is posted while the fake Teams answers that `jordan-oid` can't be reached
+- **THEN** the answer is 200 `{"delivered": false, "refs": {}}`
+
+#### Scenario: Teams fails
+
+- **WHEN** Jordan's card is posted while the fake Teams raises a timeout, then is posted again while it works
+- **THEN** the first answer is 502 and the second is 200 with `delivered` true
+
+### Requirement: A card shows metadata only
+
+The Adaptive Card SHALL be version 1.5 and SHALL be built only from the `ApprovalCard`'s fields. Its two `Action.Execute` actions SHALL carry the verbs `approve` and `deny`, and data holding the `notificationId` and nothing else.
+
+#### Scenario: what Jordan sees
+
+- **WHEN** Jordan's card is posted
+- **THEN** the card the fake Teams was given has version `1.5`, and its text holds `Applicant helper`, `Maya Chen`, `write`, `Case system`, `case-writes-need-approval` and the reason
+- **AND** its actions are an `Action.Execute` with verb `approve`, an `Action.Execute` with verb `deny`, each with data `{"notificationId": "<the card's>"}`, and an `Action.OpenUrl` to `https://auro.northwind.test/approvals`
+
+#### Scenario: nothing beyond the contract
+
+- **WHEN** a card is posted with an extra field `arguments` of `canary-args-29`
+- **THEN** nothing the fake Teams was given holds `canary-args-29`
+
+#### Scenario: an agent acting for nobody (unit test)
+
+- **WHEN** a card with no `onBehalfOf` and no `resource` is built
+- **THEN** it has no `For` or `Resource` fact
+
+### Requirement: The bot reports who pressed, as Teams verified them
+
+For a signed invoke, the bot SHALL post a `CardResponse` to the registry's `/api/v1/approval-notifications/{notificationId}/approve` or `/deny`, by the action's verb, with its own token. The approver SHALL be the bot's tenant issuer and the invoke's `from.aadObjectId`, `answerRef` SHALL be the invoke activity's id, and `conversationRef` SHALL be its conversation's id. The approver SHALL never come from the card's data.
+
+#### Scenario: Jordan approves
+
+- **GIVEN** a registry stub that answers 200 with an `ApprovalSummary` of status `approved`, decided by Jordan Blake
+- **WHEN** a signed invoke arrives from `jordan-oid` with id `act-29`, conversation `conv-29`, verb `approve` and Jordan's card's `notificationId`
+- **THEN** the stub received one `POST /api/v1/approval-notifications/<that id>/approve` with the bot's token and the body `{"approver": {"issuer": "https://login.microsoftonline.com/northwind-tenant/v2.0", "subject": "jordan-oid"}, "answerRef": "act-29", "conversationRef": "conv-29"}`
+- **AND** the invoke's answer replaces the card with one that says `Approved` and `Jordan Blake`, and has no `Action.Execute`
+
+#### Scenario: Jordan denies
+
+- **WHEN** the same invoke arrives with verb `deny`, and the stub answers 200 with status `denied`
+- **THEN** the stub received the post on `/deny`, and the replacement card says `Denied`
+
+#### Scenario: an identity in the card's data is ignored
+
+- **WHEN** a signed invoke arrives from `priya-oid` whose data also holds `"approver": "jordan-oid"`
+- **THEN** the body the stub received has `subject` `priya-oid`
+
+### Requirement: An invoke the bot can't trust decides nothing
+
+The bot SHALL call the registry only for an invoke whose token has the Bot Framework's issuer, the bot's client id as its audience and a signature by a published key, whose `serviceUrl` matches the token's claim, whose channel is `msteams` and whose tenant is the bot's.
+
+#### Scenario: a forged invoke
+
+- **WHEN** an invoke arrives with no token, then with a token signed by a key the validator doesn't hold, then with a valid signature and another audience, then with another issuer, then with a signed token that Entra issued for `northwind-tenant` to the Agent 365 platform's app, with the bot's client id as its audience, then with a signed token whose `serviceurl` claim differs from the activity's `serviceUrl`
+- **THEN** each answer is 401, and the registry stub received nothing
+
+#### Scenario: the wrong channel or tenant
+
+- **WHEN** a signed invoke arrives from channel `webchat`, then one whose tenant is `fabrikam-tenant`
+- **THEN** neither reaches the registry stub, and each logs one `teams_bot.invoke_refused` line naming the check
+
+#### Scenario: not an action the bot sent
+
+- **WHEN** a signed invoke arrives with verb `delete`, then with a `notificationId` of `not-a-uuid`, then with no `from.aadObjectId`
+- **THEN** none of the three reaches the registry stub
+
+### Requirement: The person who pressed sees what happened
+
+The bot SHALL answer each invoke according to the registry's answer, and SHALL leave the card in place whenever the answer wasn't recorded.
+
+#### Scenario: a forwarded card
+
+- **WHEN** a signed invoke arrives from `priya-oid` for Jordan's card, and the stub answers 403 `not-an-approver`
+- **THEN** the invoke's answer is a message that the approval wasn't sent to this person, and it replaces no card
+
+#### Scenario: already decided, and expired
+
+- **WHEN** the stub answers 409 `already-decided`, then 409 `expired`
+- **THEN** each invoke's answer replaces the card with one that says so and has no `Action.Execute`
+
+#### Scenario: the registry is down
+
+- **WHEN** the stub answers 500, then doesn't answer within 5 seconds
+- **THEN** each invoke's answer is a message that the answer wasn't recorded, and it replaces no card
+
+### Requirement: The bot logs ids, never identities or content
+
+Every line the bot logs SHALL hold only event names, notification ids, the channel's refs, verbs, statuses and error kinds.
+
+#### Scenario: the canaries
+
+- **GIVEN** a log capture on the bot
+- **WHEN** Jordan's card is posted with the notify token `canary-notify-29`, and Jordan approves it while the bot's token is `canary-bot-29`
+- **THEN** no captured line holds `jordan-oid`, `Jordan Blake`, `Maya Chen`, the reason, `canary-notify-29` or `canary-bot-29`
+- **AND** one `teams_bot.notify` line holds the notification id, and one `teams_bot.answer` line holds it with `act-29` and `conv-29`
+
+### Requirement: The bot does nothing until it's configured
+
+With none of its five own values set, the bot SHALL serve `/healthz` on both listeners and nothing else, whether or not `ENTRA_TENANT_ID` is set. Its own values are `TEAMS_BOT_CLIENT_ID`, `TEAMS_BOT_CLIENT_SECRET`, `AURO_TEAMS_BOT_NOTIFY_TOKEN_SHA256`, `AURO_INTERNAL_API_URL` and `AURO_TEAMS_BOT_TOKEN`. With any of them set and another of the six missing or malformed, it SHALL stop at start-up, naming the setting and never a value.
+
+#### Scenario: nothing set
+
+- **WHEN** the bot starts with none of the six values, then with only `ENTRA_TENANT_ID` set
+- **THEN** each time `GET /healthz` answers 200 `{"status": "ok", "service": "teams-bot", "version": "<its version>"}` on both listeners, and `POST /api/notify` and `POST /api/messages` answer 404
+
+#### Scenario: half set (unit test)
+
+- **WHEN** the settings are read with `TEAMS_BOT_CLIENT_ID` set and `TEAMS_BOT_CLIENT_SECRET` missing, then with `AURO_TEAMS_BOT_NOTIFY_TOKEN_SHA256` of 10 characters
+- **THEN** each raises an error whose message names that setting and holds none of the values
+
+### Requirement: Approve in Teams resumes the call
+
+On a deployment with the registry and the bot configured, an approver's press on a card in Teams SHALL decide the approval, and only for the approver the card was sent to.
+
+#### Scenario: Jordan's card in Teams (walkthrough)
+
+- **GIVEN** DAE with the registry's and the bot's values set, and the Teams app installed for Jordan
+- **WHEN** an approval opens for Jordan, and he presses Approve on the card in Teams
+- **THEN** the card arrived within 10 seconds, it changes to `Approved`, the approval is `approved` with `decidedBy` Jordan Blake, and its notification's `response` holds the verb and two refs
+
+#### Scenario: a forwarded card in Teams (walkthrough)
+
+- **WHEN** Jordan forwards a card to Priya Nair, and she presses Approve
+- **THEN** she sees that it wasn't sent to her, and the approval stays `pending`

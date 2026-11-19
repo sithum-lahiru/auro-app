@@ -31,6 +31,9 @@ LABEL org.opencontainers.image.source="https://github.com/Type-B-Digital/auro" \
       org.opencontainers.image.revision="${COMMIT}"
 RUN groupadd --system auro && useradd --system --gid auro --no-create-home --shell /usr/sbin/nologin auro
 COPY --from=build --chown=auro:auro /app/.venv /app/.venv
-ENV PATH="/app/.venv/bin:$PATH"
+# All interfaces, so the proxy and the registry can reach the two listeners in
+# the container. The default outside one is 127.0.0.1.
+ENV PATH="/app/.venv/bin:$PATH" HOST=0.0.0.0
 USER auro
+EXPOSE 3978 8080
 ENTRYPOINT ["auro-teams-bot"]

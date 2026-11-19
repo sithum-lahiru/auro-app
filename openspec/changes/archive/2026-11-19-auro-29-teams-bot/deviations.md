@@ -1,0 +1,68 @@
+# Deviations: AURO-29 the Teams bot
+
+- **Low.** Task 2.1 isn't needed. AURO-28's final PR reached `develop` on 17 Nov, ahead of its Fri 20 Nov date, so `ApprovalCard`, `CardDelivery` and `CardResponse` came into this feature branch with the daily merge of `develop`, and not from `AURO-28/mthahzan/Approvals`.
+
+- **Low.** The Azure Bot sits outside OpenTofu. It is `auro-teams-bot` in its own resource group, `auro-bot-rg`, in Canada Central on the Auro UAT subscription, made by hand on 17 Nov, so a `tofu destroy` of UAT can't remove a bot that DAE also uses. `docs/DEPLOYMENT.md` records it in task 4.3 (Thahsan, 17 Nov).
+- **Low.** The manifest has a third placeholder, `${TEAMS_APP_SITE_URL}`, beside the two design.md names. Teams requires three developer links, and no company address is in the repo. The first package uses DAE's console address (Piyal, 17 Nov).
+- **Task 0.4's notes** (17 Nov). The client secret expires on 15 Feb 2027, past the demo. The portal turned Direct Line and Web Chat on for the new bot. Neither channel can be deleted, so each one's only site was deleted, which leaves no key to share (Thahsan, 17 Nov).
+
+- **Task 0.6's notes** (18 Nov). The first package was uploaded to the demo tenant's catalogue on 18 Nov, through the Teams client and not the Teams admin centre. The admin centre kept "Upload new app" disabled, because the new tenant's move to unified app management hadn't finished. The Teams client's "Upload an app to your org's app catalog" worked, and needs the Teams Administrator role and a Teams licence. For Jordan, the admin centre offered no "Edit installs", so a setup policy, "Auro approvers", installs the app, and was assigned to Jordan alone on 18 Nov (Thahsan, 18 Nov). A policy can take up to a day to apply. The check is the spike's send to Jordan, which answers 403 until the app is there. On 19 Nov it still answered 403, with the policy shown as Jordan's and the app in it, so Piyal added the app to Jordan's account by hand, and the send then opened the chat.
+
+- **Low.** The plan missed a runbook value. The registry opens its internal listener, where the bot posts an answer, only when `AURO_INTERNAL_ADDR` is set. Both Coolify files default it to empty, `docs/DEPLOYMENT.md` doesn't mention it, and design.md's "Configuration" lists three of the registry's four bot values. Without it the card still arrives, but pressing Approve shows that the answer wasn't recorded, and the approval stays pending. Task 4.3 adds `AURO_INTERNAL_ADDR=:8081` to "The Teams bot" for DAE and UAT, and the post-merge check on DAE looks for it before the walkthrough. AURO-123's task 4.2 sets it on UAT. No plan PR (Thahsan, 18 Nov).
+
+- **Low.** Group 1 is two sub PRs, not one. It came to 651 changed lines without the lockfile, over the 600 limit, so `-Service` holds the dependencies, `settings.py` and `chat.py`, and `-Listeners` holds `app.py`, the notify token's gate, the README and the Dockerfile.
+- **Low.** `/api/notify` is built in three steps. Group 1 registers it with the token and body checks, and answers 501 to a card that passes them. `-Notify` sends through a `Chat`, and with no `Chat` given every send answers 502, which the registry retries. `-Chat` brings the real one from `teams.py`.
+- **Low.** `httpx2==2.16.0` is a declared dependency of the bot, not only one the SDK brings. `teams.py` imports it to catch the SDK's errors, as Thahsan asked on 18 Nov, and a module shouldn't import a package its project doesn't name. It is the version the workspace already pins.
+- **Low.** Group 2 is two sub PRs, `-Notify` and `-Chat`, for the same 600-line limit.
+- **Low.** The card holds no `FactSet`, and its reason isn't in a `TextBlock`, as design.md's sample has them. Teams renders Markdown in both, and design.md's rule is that every value is plain text. So the reason and each fact are `RichTextBlock` runs, which render none. The expiry is a `TextBlock`, because Teams' `DATE` and `TIME` functions are only promised there, and it holds nothing but a timestamp the bot formats. Checked on the demo tenant on 18 Nov, in Teams on a desktop, with a card sent through `teams.py`: `**not bold**` and `[not a link](https://example.com)` in the reason showed as that text, each fact showed on its own line, and the expiry showed as a date and a time in the reader's time zone. Teams on a phone wasn't checked.
+
+- **Low.** The image has `EXPOSE 3978 8080`, which the plan doesn't list. It publishes nothing, and Connect's image names its port the same way.
+
+- **Low.** Group 3 is two sub PRs, `-Trust` and `-Answer`, for the same 600-line limit. `-Trust` holds `checks.py`, `registry.py` and the outcome cards, which nothing calls yet. `-Answer` puts the SDK on the public listener, with the issuer gate and the handler.
+- **Low.** The card that replaces an already-decided one has no link to the inbox, which design.md's outcome table gives it. The registry's 409 carries no inbox URL, and the bot keeps none, since it stores nothing. The card names the inbox in words.
+- **Low.** Four choices design.md leaves open, in "Taking an answer":
+  - The issuer gate logs `teams_bot.invoke_refused` with `check` `issuer`. The SDK's own 401s log nothing of the bot's.
+  - A press also fails its checks when the activity names no channel, when the conversation and the channel data name different tenants, or when its id or its conversation's is missing or longer than the contract's 256 characters.
+  - `teams_bot.answer`'s `type` is the outcome in one word: the approval's status for a 200, the Problem's type for a refusal the bot knows, and otherwise `refused`, `failed` or `bad-answer`.
+  - A 200 from the registry whose approval is neither `approved` nor `denied` leaves the card in place, as a failure does.
+- **Low.** The card that replaces a decided one also shows the approval's facts, from the registry's summary, so a chat with several cards still says which one was decided.
+- **Low.** `teams.py` decides more of Teams' refusals than design.md's "a timeout, throttling or a 5xx" names. `python/teams-bot/tests/test_teams.py` holds each one (Thahsan, #377, 19 Nov):
+  - A 403 when the card is sent, after the chat opened, is `NotReachable`, as a 403 on opening it is. That's a person who blocked the bot. A retry can't change it, so the registry gets a 200 with `delivered` false and the approval waits in the console inbox.
+  - A 404 at either step is "no such person", as the 400 `MemberNotFoundInConversation` is. Teams' code counts only on a 400, so a 429 or a 5xx whose body names it is still retried.
+  - Any other 4xx, such as a 401 or another 400, is `TeamsUnavailable` with `teams-refused`, a 502. The bot can't tell a fault in its own credential or request from a person it can't reach, and the first may pass, so it never tells the registry the card is undeliverable. The registry retries from 3 seconds up to 5 minutes until the approval closes, each retry logs `teams_bot.notify_failed`, and the inbox still works.
+- **Low.** Three choices from the sub PRs' reviews, which design.md leaves open (Thahsan, #363 and #365, 18 Nov):
+  - `/api/notify` takes one post at a time, under one lock for the route. The registry sends one card at a time, so nothing waits today. A second card would wait behind a send that hangs, for up to the 8-second budget.
+  - A send that fails in a way `Chat` doesn't name answers 502 with `error_kind` `teams`, as a timeout does, and its text isn't logged.
+  - A press also fails the `from` check when its object id is longer than the contract's 256 characters.
+
+- **Low.** The first Teams app package isn't replaced, as task 0.6 said task 4.1 would. `make teams-app` builds the same manifest and icons that were uploaded on 18 Nov, under the same app ID, and Teams refuses an update with the same version. A changed manifest raises its `version` first.
+- **Low.** `make teams-app` is in `make/python.mk` and writes `bin/teams-app.zip`, which git already ignores. Its script is `python/teams-bot/teams-app/package.py`, beside the manifest.
+- **Low.** The bot's health check in both Coolify files asks both listeners, so a bot whose private listener is down shows unhealthy.
+
+## Task 0.3: the spike's answers
+
+Read from the source of `microsoft-teams-apps` 2.2.1, with `microsoft-teams-api` and `microsoft-teams-common` at the same version. Nothing was installed in the repo. The chat answer was then tried live on 18 Nov.
+
+**What the SDK checks on an invoke** (`apps/auth/token_validator.py`, `apps/http/http_server.py`):
+
+- It checks the signature against Bot Framework's keys, the issuer `https://api.botframework.com`, the audience as the bot's app id, expiry and issued-at with 300 seconds of leeway, and that the token's `serviceurl` claim equals the body's `serviceUrl`. A failure answers 401.
+- It doesn't check the tenant, the channel or who pressed. A Bot Framework token carries no tenant, so the tenant is read from the activity. Those three stay in `checks.py` (task 3.1). The `serviceUrl` check is the SDK's alone.
+- It has a second path the plan didn't know of. A token whose issuer is Entra is checked against the keys of whichever tenant it names and must come from the Agent 365 platform's app, with no `serviceUrl` check. A handler's context doesn't carry the inbound token (checked on 18 Nov), so `checks.py` can't refuse that path. The public app refuses it before the SDK: any token whose issuer isn't the Bot Framework's answers 401 (design.md, "Taking an answer", step 1; Thahsan, #355, 18 Nov).
+- `DANGEROUSLY_ALLOW_UNAUTHENTICATED_REQUESTS` in the environment turns every check off, and the SDK also reads `CLOUD`, `SERVICE_URL` and `PORT`. The bot passes `dangerously_allow_unauthenticated_requests=False` itself, which wins over the environment, and a test holds that.
+
+- Importing the SDK reads a `.env` file into `os.environ` (`apps/app.py`, `load_dotenv(find_dotenv(usecwd=True))`), walking up from the working directory, without replacing a value that's set (Thahsan, #357, 18 Nov). So `main` reads `Settings` and `Listen` before `build`, which is what first imports the SDK, and `teams.py` passes the SDK the cloud, the service URL, the token service's URL and the unauthenticated switch itself. A file can supply none of them. The image's runtime stage sets no working directory, so only `/.env` would be found there. Importing the SDK also prints an `ExperimentalWarning` to stderr, a line at start-up that isn't JSON.
+
+**Whether a test can give the validator a key set:** yes, through a public option. `App(cloud=...)` takes a `CloudEnvironment`, whose `openid_metadata_url` and `token_issuer` the validator uses, with the keys read from that URL ending `/keys`. A test serves its own key set there. This fits design.md's decision 7, and no private field is touched.
+
+**Whether the bot can open a one-to-one chat from an Entra object id:** yes, tried on the demo tenant on 18 Nov with the bot's credential, from a laptop. `app.api.conversations.create` with one member, whose `id` is the object id, and the tenant id opened the chat for a person who has the app installed and had never written to the bot, and `app.send` put a message in it. So decision 5 holds, and the bot needs no conversation store. An object id that belongs to nobody answers 400 `MemberNotFoundInConversation`, which task 2.3 maps to "no such person". A person without the app, tried on 18 Nov before the app was installed for them (Thahsan, 18 Nov), is refused when the chat is opened: 403 with the code `BadArgument` and the message "Bot is not installed in user's personal scope". That isn't the code Microsoft's docs give, `ForbiddenOperationException`. So task 2.3 maps a 403 on opening the chat to `NotReachable`, and doesn't rely on the code alone. All three arrive as `httpx2` status errors.
+
+**Whether the SDK's routes mount on a FastAPI app the bot owns:** yes. `FastAPIAdapter(app=...)` takes the bot's own app, and `App.initialize()` registers `POST /api/messages` on it and starts no server. The bot never calls `App.start()`, so it runs both listeners itself, as design.md says. The handler is `app.on_card_action`.
+
+**Found on the way:**
+
+- **Low.** `httpx2` now ships in the bot's image, which the plan doesn't list. The SDK depends on it (`>=2.13.1,<3`). It isn't new to the repo: `python/uv.lock` has held it at 2.16.0 since AURO-68's scaffold, as the workspace's dev pin for FastAPI's `TestClient`, and the SDK's range resolves to the same version. The bot's own client to the registry stays on `httpx`, as planned. No plan PR is needed (Thahsan, 17 Nov).
+- **For task 2.3** (Thahsan, 17 Nov). The SDK's errors are `httpx2`'s classes, so `except httpx.HTTPStatusError` won't catch a 403 from Teams. `Chat.send_card` catches `httpx2`'s, and that error handling has a test of its own that raises `httpx2`'s errors, because the fake `Chat` skips it.
+- **For task 3.2** (Thahsan, #357, 18 Nov). In httpx 0.28.1, `httpx.InvalidURL` isn't an `httpx.HTTPError`: its parent is `Exception`. So `registry.py` catches more broadly than `httpx.HTTPError` around its post, and a press always gets "your answer wasn't recorded", never an unhandled error.
+- **For task 4.3** (Thahsan, 17 Nov). DAE's public name for the bot is `auro-dae-bot.typeb-lab.online`, with `/api/messages` as the messaging endpoint, and it goes in `docs/DEPLOYMENT.md`'s environments table. Its DNS record is in. It answers 503 from Coolify's proxy until the post-merge step on DAE assigns the name to `teams-bot` on port 3978.
+- The SDK's floors, `fastapi>=0.115.13` and `uvicorn>=0.34.3`, sit below Connect's pins, so task 1.1's versions hold.
+- 2.2.1 was published on 10 Nov 2026.

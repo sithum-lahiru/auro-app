@@ -7,7 +7,7 @@ ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They
 | Auro Connect | Made by hand in the portal and consented. A self-signed certificate was added by hand for AURO-76 |
 | Auro console | Made by hand in the portal. Laptop sign-in tested on 6 Nov 2026 (ADR-012). A federated credential for the AURO-62 dry run's `auro-uat-console`, Assignment required and an auditor, set up on 12 Nov 2026 |
 | Copilot Studio hook | Not made. It needs a public URL for `cmd/hooks` first |
-| Teams bot | Not made |
+| Teams bot | Not made here. AURO-29 made it in the demo tenant on 17 Nov 2026, below |
 | Auro gateway | Not made here. AURO-122 makes it in the demo tenant, below |
 | Northwind intake agent | Not made here. The demo client's own agent, not an Auro app. AURO-122 makes it in the demo tenant, below |
 | Applicant helper's connector app | Not made here. The demo client's app for Copilot Studio's MCP connection, not an Auro app. AURO-122 makes it in the demo tenant, below |
@@ -77,6 +77,35 @@ UAT's registry signs in with no secret: it presents the `auro-uat-console` manag
    Pass: two empty lists, then one credential, whose subject is the identity's principal ID and whose audience is `api://AzureADTokenExchange`.
 
 AURO-123 runs these steps in the demo tenant (AURO-78). The table at the top, and the Credential and Assignment required lines above, record the test tenant, where the AURO-62 dry run ran them on 12 Nov.
+
+## Teams bot
+
+The bot signs in as itself to the Bot Framework, to send cards and to answer a press. It signs no person in, so it has no redirect URI, no API permissions and no app roles.
+
+- **Name:** Auro Teams bot. Single tenant, with the property lock on.
+- **Credential:** a client secret with a short expiry, held as the secret variable `TEAMS_BOT_CLIENT_SECRET` and never in a file (AURO-29's `design.md`, decision 6). A managed identity on UAT is a follow-up.
+- **One bot per tenant.** The same app and Azure Bot serve DAE and UAT. Only the messaging endpoint moves.
+
+The Azure Bot is an Azure resource, not an Entra app, and the script will make it with the app. Until then, by hand, with the app in the Entra admin centre and the bot in the Azure portal:
+
+1. **The app.** Register `Auro Teams bot` as single tenant with no redirect URI. Under Authentication, Settings, check the app instance property lock is on for all properties, everywhere.
+2. **The secret.** Under Certificates & secrets, add a client secret with a short expiry. Copy the value once, straight into the deployment's secret variable.
+3. **The Azure Bot.** Create an Azure Bot with these values:
+
+   | Field | Value |
+   |---|---|
+   | Bot handle | `<bot-name>` |
+   | Resource group | `<bot-resource-group>`, its own, so destroying an environment leaves the bot alone |
+   | Location | The environment's region |
+   | Pricing tier | Free |
+   | Type of App | Single Tenant |
+   | Creation type | Use existing app registration, with the app's client ID and the tenant ID |
+
+4. **The endpoint.** On the bot, under Settings, Configuration, set the messaging endpoint to the bot's public name with `/api/messages` ([Deployment](../../docs/DEPLOYMENT.md)).
+5. **The Teams channel.** Under Settings, Channels, add Microsoft Teams, Commercial, and accept its terms. A person does this, because it accepts Microsoft's channel terms.
+6. **Check.** The bot's Overview shows the Free tier and the endpoint, and Channels lists Microsoft Teams as healthy.
+
+In the demo tenant, steps 1 to 5 ran on 17 Nov 2026. The portal turns Direct Line and Web Chat on for a new bot, and neither can be deleted. Delete each one's Default Site, which removes its keys. The demo tenant's were deleted on 17 Nov 2026.
 
 ## Auro gateway
 

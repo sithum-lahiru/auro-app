@@ -10,14 +10,14 @@ Nothing deploys automatically (ADR-003). A person dispatches `deploy.yml`, which
 | Internal services | `connect`, `evidence` and `redact` on port 8000, and `case-system` on 8090, with no domain | The same |
 | Model gateway | `agentgateway` on port 4000, with no domain, and placeholder provider keys until AURO-8 | None until AURO-114, which publishes only `/mcp` on `auro-northwind-gateway.typeb-lab.online`, to port 4002, once AURO-8's caller check is in |
 | Authorizer | `authorizer` on port 9090, plain gRPC, with no domain. It decides with the registry's rules, and shows unhealthy unless it holds rules built in the last 15 minutes | The same |
-| Teams bot | None, while `teams-bot` is a stub | `https://auro-northwind-bot.typeb-lab.online`, the `teams-bot` service on port 3978, for AURO-29 to confirm |
+| Teams bot | `https://auro-dae-bot.typeb-lab.online`, the `teams-bot` service on port 3978. Its port 8080 is for the registry, with no domain | `https://auro-northwind-bot.typeb-lab.online`, the same |
 | Migrations | `migrate`, from the registry image, runs on every deploy and exits. `registry` starts only once it has exited 0 | The same |
 | Coolify Compose resource | `auro-dae`, from `develop`, using `deploy/compose/coolify.yaml` | `auro-uat`, from the frozen branch being deployed, using `deploy/compose/coolify.uat.yaml` |
 | Coolify Postgres | `auro-dae-postgres`, Postgres 16, a native resource. It holds the `keycloak` and `auro` databases | `auro-uat-postgres`, the same with no backups. It holds only `auro` |
 | GitHub environment | `dae` | `uat`, for frozen branches only, with the tech lead's approval |
 | Image tag | `:dae`, moved by each deploy | `:uat`, moved by each UAT deploy |
 
-All ten images are pushed. Hooks and teams-bot aren't run yet, because they exit straight away until their tickets land. UAT runs six of them, the case system among them: no Keycloak, no hooks or teams-bot yet, and no gateway until AURO-122.
+All ten images are pushed. Hooks isn't run yet, because it exits straight away until its ticket lands. UAT runs seven of them, the case system and the Teams bot among them: no Keycloak, no hooks, and no gateway until AURO-122.
 
 ## First-time setup
 
@@ -511,6 +511,69 @@ The reset checks the server's mark and stops unless it's `uat`, asks for `uat`, 
 
 Check: `auth.session` is empty, each service on `auro-uat` is healthy in Coolify, and the sample evidence pack still downloads from the console.
 
+## Adding the approvers' Microsoft identities to the running DAE
+
+The Teams bot reaches an approver by their identity in the demo tenant, which the seed adds when `auro.seed_microsoft_tenant` and `auro.seed_microsoft_people` are set. DAE was seeded before the demo tenant existed, and a second run of the seed fails on its fixed ids. Do this once, before the first approval that should reach Teams. Without it, no card is sent, and a press answers that the approval wasn't sent to that person.
+
+In the Postgres terminal, open `psql -U postgres -d auro` and add an identity for Jordan Blake, the approver, and one for Priya Nair, who the walkthrough forwards a card to. Use the demo tenant's ID exactly as the bot's `ENTRA_TENANT_ID` has it, and each person's object ID from the tenant's Users page. Running it twice changes nothing. Neither ID goes in the repo.
+
+```sql
+SET ROLE auro_migrate;
+INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at)
+SELECT gen_random_uuid(), p.id, 'https://login.microsoftonline.com/<demo tenant ID>/v2.0', who.object_id, 'oidc', 'seeded', now()
+FROM (VALUES ('jordan.blake', '<object ID of Jordan Blake>'), ('priya.nair', '<object ID of Priya Nair>')) AS who (key, object_id)
+JOIN registry.principal p ON p.key = who.key AND p.type = 'person'
+ON CONFLICT (issuer, subject) DO NOTHING;
+```
+
+Check each person against their own object ID, because a count would pass with the two swapped, and then Priya's press would be recorded as Jordan's:
+
+```sql
+SELECT p.key, i.subject FROM registry.principal_identity i JOIN registry.principal p ON p.id = i.principal_id WHERE i.issuer LIKE 'https://login.microsoftonline.com/%' ORDER BY p.key;
+```
+
+It prints two rows, and `jordan.blake` and `priya.nair` each show their own object ID from the tenant's Users page. If a person shows another ID, or there's a third row, the two were swapped or an older row is still there. Fix that row before the first approval goes to Teams.
+
+## The Teams bot
+
+The bot (AURO-29) sends an approver a card in Teams and reports their press to the registry. Three things exist once per tenant, made by hand as [Entra apps](../deploy/entra/README.md#teams-bot) describes, and both environments share them:
+
+| Thing | In the demo tenant |
+|---|---|
+| The Entra app | `Auro Teams bot`, single tenant, with a client secret that expires on 15 Feb 2027 |
+| The Azure Bot | `auro-teams-bot`, in the resource group `auro-bot-rg`, on the Auro UAT subscription. OpenTofu doesn't manage either, so a `tofu destroy` of UAT leaves the bot alone |
+| The Teams app | `Auro Approvals`, in the tenant's catalogue since 18 Nov. Jordan Blake has it since 19 Nov, added to his account by hand. The setup policy `Auro approvers` was assigned to him on 18 Nov and hadn't installed it a day later, so don't rely on the policy for a new approver |
+
+One bot serves DAE and UAT, and an Azure Bot has one messaging endpoint. So cards work on whichever environment the endpoint names, never on both. Port 3978 and `/api/messages` are the bot's own.
+
+**The values.** Each environment has its own two tokens. Make one with its hash:
+
+```bash
+python3 -c 'import hashlib, secrets; t = secrets.token_urlsafe(32); print(t, hashlib.sha256(t.encode()).hexdigest())'
+```
+
+| On | Value | Set to |
+|---|---|---|
+| `registry` | `AURO_INTERNAL_ADDR` | `:8081`. Without it the registry opens no internal listener: the card still arrives, but a press can't be recorded |
+| `registry` | `AURO_TEAMS_BOT_URL` | `http://teams-bot:8080`. Empty, no card is sent, and approvals wait in the console inbox |
+| `registry` | `AURO_TEAMS_BOT_NOTIFY_TOKEN` | The first token, as a secret |
+| `registry` | `AURO_TEAMS_BOT_TOKEN_SHA256` | The second token's hash |
+| `teams-bot` | `AURO_INTERNAL_API_URL` | `http://registry:8081` |
+| `teams-bot` | `AURO_TEAMS_BOT_NOTIFY_TOKEN_SHA256` | The first token's hash |
+| `teams-bot` | `AURO_TEAMS_BOT_TOKEN` | The second token, as a secret |
+| `teams-bot` | `TEAMS_BOT_CLIENT_ID`, `TEAMS_BOT_CLIENT_SECRET` | The Entra app's client ID, and its secret as a locked secret variable |
+| `teams-bot` | `ENTRA_TENANT_ID` | The demo tenant's ID, exactly as the seed has it, in the same case. Issuers are compared as strings, so a difference shows only as a card that never arrives |
+
+With none of the bot's five own values set, it serves `/healthz` and nothing else. With any set, it needs all of them and `ENTRA_TENANT_ID`, and stops at start-up naming the first that's missing or has a stray space or newline.
+
+**On DAE.** After the first deploy from `develop` that carries the bot:
+
+1. **The values.** Set the ten above on `auro-dae`, and check `AURO_INTERNAL_ADDR` is among them.
+2. **The domain.** On `auro-dae`, in the resource's Domains, add one for `teams-bot`: protocol `https`, domain `auro-dae-bot.typeb-lab.online` with no `https://`, and port `3978`. Coolify also saves a `www.` twin, a name that doesn't resolve, so delete that row. Then redeploy. The record exists, proxied like `auro-dae`. Port 8080 gets no domain.
+3. **The endpoint.** On the Azure Bot, check Settings, Configuration, Messaging endpoint is `https://auro-dae-bot.typeb-lab.online/api/messages`.
+4. **The identities.** Run [Adding the approvers' Microsoft identities to the running DAE](#adding-the-approvers-microsoft-identities-to-the-running-dae).
+5. **Check.** `curl -s https://auro-dae-bot.typeb-lab.online/healthz` prints the bot's health. `curl -s -o /dev/null -w '%{http_code}' -X POST https://auro-dae-bot.typeb-lab.online/api/messages` prints `401`, and the same for `/api/notify` and `/docs` prints `404`. Then run the walkthrough in AURO-29's `design.md`, under "Test strategy".
+
 ## UAT's public addresses
 
 The tech lead makes every DNS change. The zone is `typeb-lab.online`, on Cloudflare, and every UAT record is DNS only, not proxied, so it resolves to the VM and Coolify's proxy gets its certificate. Send the tech lead the VM's IP, from `tofu output -raw public_ip`, for each record.
@@ -518,26 +581,26 @@ The tech lead makes every DNS change. The zone is `typeb-lab.online`, on Cloudfl
 | Address | Service | Set up |
 |---|---|---|
 | `auro-northwind.typeb-lab.online` | `registry`, the console | Before the first deploy, in step 10 of [UAT's first-time setup](#uats-first-time-setup) |
-| `auro-northwind-bot.typeb-lab.online` | `teams-bot` | Below, once AURO-29 puts it on UAT |
+| `auro-northwind-bot.typeb-lab.online` | `teams-bot` | Below, by Tue 24 Nov, in AURO-123's task 4.2 |
 | `auro-northwind-gateway.typeb-lab.online` | `agentgateway`'s MCP listener, port 4002, `/mcp` only, which Copilot Studio's tools reach over public HTTPS. The root, `/healthz` and port 4000 stay unpublished | By AURO-114, once AURO-8's caller check is in. If Coolify strips the path or can't route it to a second port, AURO-114 names the fallback, `auro-northwind-mcp.typeb-lab.online`, which goes to port 4002 whole. Assign the gateway no domain before then |
 
 The demo has no live hook, so nothing moves by DNS on Thu 26 Nov. If AURO-77 needs a name later, it's `auro-hook.typeb-lab.online`.
 
-**The Teams bot.** AURO-29 creates the Azure Bot, single-tenant in the demo tenant, and confirms the port, path and names below. Port 3978 and `/api/messages` are `microsoft-teams-apps`'s defaults.
+**The Teams bot on UAT.** By Tue 24 Nov, in AURO-123's task 4.2, once a frozen branch holds AURO-28 and AURO-29. [The Teams bot](#the-teams-bot) has what exists already and the values.
 
 1. **The record.** Ask the tech lead for `auro-northwind-bot.typeb-lab.online`'s record. Check: `dig +short auro-northwind-bot.typeb-lab.online` prints the VM's IP.
-2. **The domain.** On `auro-uat`, in the resource's Domains, add one for `teams-bot`: protocol `https`, domain `auro-northwind-bot.typeb-lab.online` with no `https://`, and port `3978`. Coolify also saves `www.auro-northwind-bot.typeb-lab.online`, a name that doesn't resolve, so delete that row. Deleting a row removes only its own name. Then redeploy.
-3. **The Azure Bot's endpoint.** On the Azure Bot resource, set Settings, Configuration, Messaging endpoint to `https://auro-northwind-bot.typeb-lab.online/api/messages`, or:
+2. **The values.** Set the ten on `auro-uat`, with UAT's own two tokens. `AURO_TEAMS_BOT_URL` stays empty until this step. The seed's values put Jordan's identity on his principal, so UAT needs no one-off step. Check, in a shell that holds both: the bot's `ENTRA_TENANT_ID` equals `AURO_SEED_MICROSOFT_TENANT` in `uat-seed.env`, the same GUID in the same case.
+3. **The domain.** On `auro-uat`, in the resource's Domains, add one for `teams-bot`: protocol `https`, domain `auro-northwind-bot.typeb-lab.online` with no `https://`, and port `3978`. Coolify also saves `www.auro-northwind-bot.typeb-lab.online`, a name that doesn't resolve, so delete that row. Deleting a row removes only its own name. Then redeploy.
+4. **The Azure Bot's endpoint.** Tell AURO-29's owner first, because DAE's cards stop. Then, on the Azure Bot resource, set Settings, Configuration, Messaging endpoint to `https://auro-northwind-bot.typeb-lab.online/api/messages`, or:
 
    ```bash
-   az bot update -g <bot-resource-group> -n <bot-name> --endpoint https://auro-northwind-bot.typeb-lab.online/api/messages
+   az bot update -g auro-bot-rg -n auro-teams-bot --endpoint https://auro-northwind-bot.typeb-lab.online/api/messages
    ```
 
-   If AURO-29 gives DAE a bot address for testing, the endpoint stays on DAE until Thu 26 Nov, and this step happens then.
-4. **The Teams app.** On Thu 26 Nov, upload AURO-29's Teams app to the demo tenant, as its README says. The script needs it at least a day before the rehearsal (ADR-025).
-5. **Check.** Run [The public addresses](../demo/northwind/WALKTHROUGH.md#the-public-addresses) in the walkthrough.
+5. **The Teams app.** It was uploaded on 18 Nov, so check it's there: in Teams, Apps, Built for your org lists `Auro Approvals`. AURO-29's owner confirms Jordan has it before this step, because without it Teams refuses the card and none arrives.
+6. **Check.** Run [The public addresses](../demo/northwind/WALKTHROUGH.md#the-public-addresses) in the walkthrough.
 
-**Moving back.** Only if AURO-29 gave DAE a bot address: set the messaging endpoint back to it, as in step 3. If UAT is destroyed after the demo, the tech lead deletes UAT's records.
+**Moving back.** Set the messaging endpoint back to `https://auro-dae-bot.typeb-lab.online/api/messages`, as in step 4. If UAT is destroyed after the demo, the tech lead deletes UAT's records.
 
 ## Keycloak's realm
 

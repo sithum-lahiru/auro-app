@@ -1,0 +1,34 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/teams/v1.19/MicrosoftTeams.schema.json",
+  "manifestVersion": "1.19",
+  "version": "1.0.0",
+  "id": "${TEAMS_APP_ID}",
+  "developer": {
+    "name": "Type B Digital",
+    "websiteUrl": "${TEAMS_APP_SITE_URL}",
+    "privacyUrl": "${TEAMS_APP_SITE_URL}",
+    "termsOfUseUrl": "${TEAMS_APP_SITE_URL}"
+  },
+  "name": {
+    "short": "Auro Approvals",
+    "full": "Auro Approvals"
+  },
+  "description": {
+    "short": "Approve or deny an AI agent's request from Teams.",
+    "full": "Auro sends you a card when an AI agent asks to do something that needs your approval. The card shows who asked, which agent and tool, and when the request expires. Choose Approve or Deny on the card. Auro Approvals only sends cards and doesn't answer messages."
+  },
+  "icons": {
+    "color": "color.png",
+    "outline": "outline.png"
+  },
+  "accentColor": "#165A60",
+  "bots": [
+    {
+      "botId": "${TEAMS_BOT_CLIENT_ID}",
+      "scopes": ["personal"],
+      "isNotificationOnly": true,
+      "supportsFiles": false
+    }
+  ],
+  "validDomains": []
+}

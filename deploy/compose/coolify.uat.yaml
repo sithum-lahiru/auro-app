@@ -7,7 +7,7 @@
 # differ in anything else. docs/DEPLOYMENT.md is the runbook, and every value
 # here is listed in coolify.uat.env.example.
 #
-# Hooks and teams-bot are pushed but not run, as on DAE. Postgres is a native
+# Hooks is pushed but not run, as on DAE. Postgres is a native
 # Coolify resource on the VM, with no backups (ADR-010). Set the resource's
 # Predefined network to "Connect to predefined network" (Advanced, Build &
 # deploy) so migrate, the registry and the Authorizer can reach it.
@@ -166,6 +166,40 @@ services:
       - "8000"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # The Teams bot (AURO-29), with two listeners. 3978 is for Teams and gets the
+  # bot's domain in Coolify. 8080 is for the registry, on the private network:
+  # it's never published, and no domain routes it. With none of its five own
+  # values set, the bot serves /healthz on both and nothing else. With any of them
+  # set, all five and ENTRA_TENANT_ID are needed, and one that's missing or
+  # malformed stops it at start-up. Only this service holds the bot's secret.
+  teams-bot:
+    image: registry.typeb-lab.online/auro-teams-bot:${IMAGE_TAG:?set to uat, or an immutable tag to roll back}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "3978"
+      - "8080"
+    environment:
+      # The same tenant id the seed used, in the same case, because issuers are
+      # compared as strings. A difference shows only as a card that never arrives.
+      ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:-}
+      TEAMS_BOT_CLIENT_ID: ${TEAMS_BOT_CLIENT_ID:-}
+      TEAMS_BOT_CLIENT_SECRET: ${TEAMS_BOT_CLIENT_SECRET:-}
+      # The hash of the registry's AURO_TEAMS_BOT_NOTIFY_TOKEN. The bot never holds
+      # the token.
+      AURO_TEAMS_BOT_NOTIFY_TOKEN_SHA256: ${AURO_TEAMS_BOT_NOTIFY_TOKEN_SHA256:-}
+      # The registry's internal listener, http://registry:8081, which the registry
+      # opens only when its AURO_INTERNAL_ADDR is set.
+      AURO_INTERNAL_API_URL: ${AURO_INTERNAL_API_URL:-}
+      # The token whose hash is the registry's AURO_TEAMS_BOT_TOKEN_SHA256.
+      AURO_TEAMS_BOT_TOKEN: ${AURO_TEAMS_BOT_TOKEN:-}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; [u.urlopen(f'http://127.0.0.1:{p}/healthz', timeout=3) for p in (3978, 8080)]"]
       interval: 10s
       timeout: 5s
       retries: 3

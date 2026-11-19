@@ -102,7 +102,8 @@ The `db-*` targets need the local stack up. Local values go in `.env`, copied fr
 | Registry | `http://127.0.0.1:8080` | [cmd/registry](cmd/registry/README.md) |
 | Console | `http://127.0.0.1:5173` | [console](console/README.md) |
 | Connect, Evidence, Redact | `http://127.0.0.1:8000`, set by `PORT` | [connect](python/connect/README.md), [evidence](python/evidence/README.md), [redact](python/redact/README.md) |
-| Authorizer, Hooks, Teams bot | No port yet: each logs one line and exits | [authorizer](cmd/authorizer/README.md), [hooks](cmd/hooks/README.md), [teams-bot](python/teams-bot/README.md) |
+| Teams bot | `http://127.0.0.1:3978` for Teams and `8080` for the registry, set by `PORT` and `INTERNAL_PORT`. Beside a local registry, which is also on `8080`, set `INTERNAL_PORT` to another port | [teams-bot](python/teams-bot/README.md) |
+| Authorizer, Hooks | No port yet: each logs one line and exits | [authorizer](cmd/authorizer/README.md), [hooks](cmd/hooks/README.md) |
 | `auro` CLI | Your shell | [cmd/auro](cmd/auro/README.md) |
 
 ## Environments and releases
