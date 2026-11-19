@@ -130,7 +130,7 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
 ## The reset
 
-16. **A reset.** Run [Resetting UAT](../../docs/DEPLOYMENT.md#resetting-uat). Pass: the row counts it prints are the ones AURO-123's first reset recorded on AURO-123, the newest-session query returns no row, each service on `auro-uat` is healthy in Coolify, and the sample evidence pack still downloads, signed in as Priya. Once `auro apply` exists, apply Northwind's pack after each reset, as its ticket says.
+16. **A reset.** Run [Resetting UAT](../../docs/DEPLOYMENT.md#resetting-uat). Pass: the row counts it prints are the ones AURO-123's first reset recorded on AURO-123, the newest-session query returns no row, each service on `auro-uat` is healthy in Coolify, the sample evidence pack still downloads, signed in as Priya, and the reset's output has no line naming `unknown_principal`. Once the gateway's domain is set, the `initialize` in [Releasing to UAT](../../docs/DEPLOYMENT.md#releasing-to-uat) still gets 401. Once `auro apply` exists, apply Northwind's pack after each reset, as its ticket says.
 
 ## The public addresses
 
@@ -141,7 +141,7 @@ dig +short <name>
 curl -sS -o /dev/null -w '%{http_code}\n' https://<name>/healthz
 ```
 
-Once AURO-114 has routed the gateway's MCP listener, check its name too. `<gateway-name>` is `auro-northwind-gateway.typeb-lab.online`, or `auro-northwind-mcp.typeb-lab.online` if AURO-114 used its fallback name. `/mcp` gets an MCP `initialize` with no token, and the root gets a plain request:
+Once AURO-122 has given the gateway its domain, check its name too. `<gateway-name>` is `auro-northwind-gateway.typeb-lab.online`: AURO-122's task 2.1 showed Coolify keeps `/mcp`, so AURO-114's fallback name isn't used. `/mcp` gets an MCP `initialize` with no token, and the root gets a plain request:
 
 ```bash
 dig +short <gateway-name>
@@ -154,7 +154,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://<gateway-name>/
 17. **Each address is UAT's.** Pass: each name resolves to `tofu output -raw public_ip`, and each `curl` prints a status rather than a certificate error.
     - The console's and the bot's requests show in that service's log on `auro-uat` in Coolify, and the console's `/healthz` reports the frozen branch's version.
     - The gateway's `/mcp` answers `401`, from `agentgateway` itself, and the request shows in its log.
-    - The root depends on the name. On `auro-northwind-gateway.typeb-lab.online`, only `/mcp` is routed, so the root answers `404` from Coolify's proxy, and nothing reaches the gateway's log. On the fallback name, the whole name goes to the gateway's port, so the root also answers `401` from `agentgateway`, and shows in its log.
+    - Only `/mcp` is routed, so the root answers `503` with Coolify's proxy's "Site not available" page, and nothing reaches the gateway's log.
 18. **The bot's messaging endpoint.** `az bot show -g auro-bot-rg -n auro-teams-bot --query properties.endpoint -o tsv`. Pass: `https://auro-northwind-bot.typeb-lab.online/api/messages`.
 
 ## The acceptance run

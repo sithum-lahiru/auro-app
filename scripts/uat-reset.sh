@@ -65,8 +65,9 @@ answer=''
 read -r answer || true
 [ "$answer" = uat ] || die "not confirmed. Nothing was changed"
 
-# 3. The values file. It holds the demo tenant's ID and its people's object IDs,
-# which never go in the repo, so it lives outside it and only its owner may use it.
+# 3. The values file. It holds the demo tenant's ID, its people's object IDs and
+# its agents' client IDs, which never go in the repo, so it lives outside it and
+# only its owner may use it.
 values=$HOME/.config/auro/uat-seed.env
 [ -f "$values" ] || die "there's no $values. Create it as docs/DEPLOYMENT.md's Resetting UAT says. Nothing was changed"
 # Characters 5 to 10 of ls's mode are the group's and others' permissions. ls
@@ -75,7 +76,7 @@ values=$HOME/.config/auro/uat-seed.env
 access=$(ls -ln -- "$values" | cut -c5-10)
 [ "$access" = ------ ] || die "others can use $values. Run chmod 600 on it. Nothing was changed"
 
-issuer='' tenant='' people='' labels=''
+issuer='' tenant='' people='' labels='' intake_agent='' applicant_helper=''
 n=0
 while IFS= read -r line || [ -n "$line" ]; do
   n=$((n + 1))
@@ -86,8 +87,10 @@ while IFS= read -r line || [ -n "$line" ]; do
     AURO_SEED_MICROSOFT_TENANT=*) tenant=${line#*=} ;;
     AURO_SEED_MICROSOFT_PEOPLE=*) people=${line#*=} ;;
     AURO_SEED_MICROSOFT_LABELS=*) labels=${line#*=} ;;
+    AURO_SEED_INTAKE_AGENT_CLIENT_ID=*) intake_agent=${line#*=} ;;
+    AURO_SEED_APPLICANT_HELPER_CLIENT_ID=*) applicant_helper=${line#*=} ;;
     # The line may hold a value, so only its number is shown.
-    *) die "line $n of $values isn't one of the reset's four settings. Nothing was changed" ;;
+    *) die "line $n of $values isn't one of the reset's settings. Nothing was changed" ;;
   esac
 done <"$values"
 missing=''
@@ -98,6 +101,30 @@ missing=''
 [ -z "$missing" ] || die "$values doesn't set$missing. Nothing was changed"
 # A quoted value would reach the seed with its quotes.
 [[ $issuer == https://* ]] || die "AURO_SEED_ISSUER in $values isn't an https URL. Write it with no quotes. Nothing was changed"
+
+# The two agents' Entra client IDs (AURO-122), both or neither. Without them the
+# seed names the agents by its own subjects, and their Entra tokens are refused.
+# With one alone, one agent would be seeded right and one wrong, which is harder
+# to see than neither, so that's refused. Each must be a lower-case GUID, as
+# Entra's azp is, because the seed's subject has to match it exactly. A value is
+# never shown, only the setting's name.
+guid='^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+if [ -n "$intake_agent" ] && [ -z "$applicant_helper" ]; then
+  die "$values sets AURO_SEED_INTAKE_AGENT_CLIENT_ID but not AURO_SEED_APPLICANT_HELPER_CLIENT_ID. Set both or neither. Nothing was changed"
+elif [ -z "$intake_agent" ] && [ -n "$applicant_helper" ]; then
+  die "$values sets AURO_SEED_APPLICANT_HELPER_CLIENT_ID but not AURO_SEED_INTAKE_AGENT_CLIENT_ID. Set both or neither. Nothing was changed"
+elif [ -n "$intake_agent" ]; then
+  [[ $intake_agent =~ $guid ]] ||
+    die "AURO_SEED_INTAKE_AGENT_CLIENT_ID in $values isn't a lower-case GUID. Write it as Entra shows it, with no quotes. Nothing was changed"
+  [[ $applicant_helper =~ $guid ]] ||
+    die "AURO_SEED_APPLICANT_HELPER_CLIENT_ID in $values isn't a lower-case GUID. Write it as Entra shows it, with no quotes. Nothing was changed"
+  # The seed gives both agents the same issuer, so one ID in both would break its
+  # unique key, after step 5 has dropped the database.
+  [ "$intake_agent" != "$applicant_helper" ] ||
+    die "AURO_SEED_INTAKE_AGENT_CLIENT_ID and AURO_SEED_APPLICANT_HELPER_CLIENT_ID in $values are the same. Each is its own app's client ID. Nothing was changed"
+else
+  echo "uat-reset: $values sets neither AURO_SEED_INTAKE_AGENT_CLIENT_ID nor AURO_SEED_APPLICANT_HELPER_CLIENT_ID, so the seed names the agents intake-agent and applicant-helper, and their Entra tokens will be refused as unknown_principal." >&2
+fi
 
 # Another resource's UUID would have step 4 stop its containers, and step 5 drop
 # the database, before step 6 finds no migrate. So a project with containers but
@@ -160,6 +187,10 @@ seed_sql() {
   printf 'SET auro.seed_microsoft_tenant = %s;\n' "$(quote "$tenant")"
   printf 'SET auro.seed_microsoft_people = %s;\n' "$(quote "$people")"
   printf 'SET auro.seed_microsoft_labels = %s;\n' "$(quote "$labels")"
+  if [ -n "$intake_agent" ]; then
+    printf 'SET auro.seed_intake_agent_client_id = %s;\n' "$(quote "$intake_agent")"
+    printf 'SET auro.seed_applicant_helper_client_id = %s;\n' "$(quote "$applicant_helper")"
+  fi
   printf 'SET ROLE auro_migrate;\nBEGIN;\n'
   cat demo/northwind/seed.sql
   printf 'COMMIT;\n'

@@ -16,10 +16,12 @@ idp_services='["keycloak"]'
 # On registry, the identity provider's variables: DAE signs in through Keycloak
 # with a secret, UAT through Entra with none.
 idp_vars='^(KEYCLOAK_|ENTRA_)|^(AURO_ISSUERS_FILE|AURO_CONSOLE_IDENTITY_CLIENT_ID)$'
-# Until AURO-122 gives the gateway the demo tenant's values, DAE runs it and UAT
-# must not, because UAT's managed identity is live from the first start.
-# AURO-122 drops it.
-dae_only_services='["agentgateway"]'
+# On agentgateway, the token check's values: DAE trusts Keycloak and waits for
+# it, UAT trusts Entra (AURO-122).
+gateway_idp_vars='^AGENTGATEWAY_(JWT_[A-Z_]+|JWKS_URL|[A-Z]+_CLAIM)$'
+# DAE's gateway reaches Azure with a service principal's secret. UAT's uses its
+# managed identity, so a secret there is refused, not allowed.
+dae_only_gateway_vars='["AZURE_CLIENT_SECRET"]'
 
 # IMAGE_TAG from the environment beats both env files, and it's a tag no file
 # would hard-code, so a tag pinned in one file differs, even one pinned to uat.
@@ -35,21 +37,29 @@ uat=$(config coolify.uat.yaml)
 # One line per difference. Environment values are never printed, only names.
 problems=$(jq -nr \
   --argjson dae "$dae" --argjson uat "$uat" \
-  --argjson idp "$idp_services" --argjson dae_only "$dae_only_services" \
-  --arg idp_vars "$idp_vars" '
+  --argjson idp "$idp_services" --argjson dae_only_gateway "$dae_only_gateway_vars" \
+  --arg idp_vars "$idp_vars" --arg gateway_idp_vars "$gateway_idp_vars" '
   def show: if . == null then "none" else tojson end;
   # A service as both files must agree on it.
   def shared($name):
     if $name == "registry" and .environment then
       .environment |= with_entries(select(.key | test($idp_vars) | not))
+    elif $name == "agentgateway" then
+      (if .environment then
+        .environment |= with_entries(select((.key | test($gateway_idp_vars)) or (.key | IN($dae_only_gateway[])) | not))
+      else . end) |
+      # DAE waits for Keycloak. Dropping only that entry would leave an empty
+      # depends_on against none, so the whole key goes when it is the only one.
+      (if (.depends_on // {} | keys) == ["keycloak"] then del(.depends_on) else . end)
     else . end;
   def differ($a; $b): ($a + $b) | keys[] | select($a[.] != $b[.]);
 
   ($dae.services | keys) as $d | ($uat.services | keys) as $u |
-  (($d - $u - $idp - $dae_only)[] | "coolify.uat.yaml lacks \(.), which coolify.yaml runs."),
-  (($u - $d - $idp - $dae_only)[] | "coolify.yaml lacks \(.), which coolify.uat.yaml runs."),
-  (($u - ($u - $dae_only))[] | "coolify.uat.yaml runs \(.), which stays off UAT until AURO-122 sets it up for the demo tenant."),
-  (($d - ($d - $u) - $idp - $dae_only)[] as $name |
+  (($d - $u - $idp)[] | "coolify.uat.yaml lacks \(.), which coolify.yaml runs."),
+  (($u - $d - $idp)[] | "coolify.yaml lacks \(.), which coolify.uat.yaml runs."),
+  (($uat.services.agentgateway.environment // {} | keys) as $k | ($k - ($k - $dae_only_gateway))[] |
+    "coolify.uat.yaml gives agentgateway \(.), which only coolify.yaml may hold: the gateway on UAT reaches Azure as its managed identity."),
+  (($d - ($d - $u) - $idp)[] as $name |
     ($dae.services[$name] | shared($name)) as $a |
     ($uat.services[$name] | shared($name)) as $b |
     differ($a; $b) as $key |
@@ -67,4 +77,4 @@ if [ -n "$problems" ]; then
   echo "Make the two files agree. Only the differences listed at the top of scripts/check-coolify-files.sh are allowed." >&2
   exit 1
 fi
-echo "coolify.yaml and coolify.uat.yaml differ only in the identity provider, and in agentgateway until AURO-122."
+echo "coolify.yaml and coolify.uat.yaml differ only in the identity provider."

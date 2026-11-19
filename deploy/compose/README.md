@@ -231,22 +231,31 @@ unset AGENTGATEWAY_AGENT_CLAIM AGENTGATEWAY_PERSON_CLAIM AGENTGATEWAY_DELEGATION
 
 ## Check a token from the demo tenant
 
-`compose.yaml` fixes the gateway's issuer and claim map to the local realm's. So a token from the demo tenant goes to a second gateway on the Compose network, running `config.local.yaml` with the tenant's three values and Entra's claim map, `azp`, `oid` and `scp`, on port 4001. It needs `make up`, and the apps in [deploy/entra/README.md](../entra/README.md#making-them-in-the-demo-tenant). The IDs go in your shell for the run. Secrets are read without echo, and reach `curl` on standard input. None of this section has run yet: AURO-122 runs it first, and fixes it with what it finds.
+`compose.yaml` fixes the gateway's issuer and claim map to the local realm's. So a token from the demo tenant goes to a second gateway on the Compose network, running `config.local.yaml` with the tenant's three values and Entra's claim map, `azp`, `oid` and `scp`, on port 4001. It needs `make up`, and the apps in [deploy/entra/README.md](../entra/README.md#making-them-in-the-demo-tenant). Each ID is pasted from Vaultwarden, and each day-long secret from the step that made it, at a prompt that doesn't echo, so none is typed into a command line or kept in your shell's history. The checks print whether a value matches, never the value, and the gateway's log is cut down to each call's status, reason and whether `auro.subject` is the app's ID (AURO-122, decision 9). AURO-122 ran it against the demo tenant on 19 Nov 2026, and every check below passed, except the last block's history count, which needs an interactive shell and wasn't run in one. Run it in a terminal app: in the Claude desktop app's Terminal panel, a paste at its hidden prompts never arrived that day.
 
 ```bash
-export TENANT_ID=<tenant ID> GATEWAY_APP_ID=<Auro gateway's client ID> AGENT_APP_ID=<intake agent's client ID>
-read -rs AGENT_SECRET
-entra_token() {
+for v in TENANT_ID GATEWAY_APP_ID AGENT_APP_ID AGENT_SECRET; do printf '%s: ' "$v"; read -rs "$v"; echo; done
+entra_token() { # the intake agent's token for a scope, or Entra's error code
   printf %s "$AGENT_SECRET" | curl -s "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token" \
     -d grant_type=client_credentials -d client_id="$AGENT_APP_ID" -d scope="$1" \
-    --data-urlencode client_secret@- | jq -r '.access_token // .error_description'
+    --data-urlencode client_secret@- | jq -r '.access_token // ("refused: AADSTS" + ((.error_codes // [0])[0] | tostring))'
 }
 payload() { jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson' <<<"$1"; }
-claims() { payload "$1" | jq '{iss, aud, azp, roles, scp, idtyp, has_oid: has("oid")}'; }
-entra_token "api://$GATEWAY_APP_ID/.default" | cut -c1-100
+claims() { # a token's claims as matches: $1 the token, $2 the client ID its azp should be
+  payload "$1" | jq --arg iss "https://login.microsoftonline.com/$TENANT_ID/v2.0" --arg aud "$GATEWAY_APP_ID" --arg azp "$2" \
+    '{iss_is_the_tenants_v2: (.iss == $iss), aud_is_auro_gateway: (.aud == $aud), azp_is_the_app: (.azp == $azp), roles, scp, idtyp, has_oid: has("oid")}'
+}
+calls() { # the gateway's last $1 calls: status, reason, and whether auro.subject is $2
+  docker logs agentgateway-entra 2>&1 | grep 'http\.status=' | tail -n "$1" | awk -v id="$2" '{
+    s = "?"; r = "none"
+    for (i = 1; i <= NF; i++) { if ($i ~ /^http\.status=/) s = substr($i, 13); if ($i ~ /^reason=/) r = substr($i, 8) }
+    m = (index($0, "auro.subject=" id) || index($0, "auro.subject=\"" id "\"")) ? "yes" : "no"
+    print "status " s ", reason " r ", auro.subject is the app: " m }'
+}
+entra_token "api://$GATEWAY_APP_ID/.default" | sed 's/^ey.*/a token/'
 ```
 
-Before the intake agent has `Gateway.Call`, the last command prints Entra's `AADSTS501051` refusal. Once it has the role, it prints the start of a token. Then start the gateway, with `OLLAMA_MODEL` set as in `.env`:
+Before the intake agent has `Gateway.Call`, the last command prints `refused: AADSTS501051`. Once it has the role, it prints `a token`. Then start the gateway, with `OLLAMA_MODEL` set as in `.env`:
 
 ```bash
 export AGENTGATEWAY_JWT_ISSUER=https://login.microsoftonline.com/$TENANT_ID/v2.0
@@ -258,7 +267,7 @@ docker run --rm -d --name agentgateway-entra -p 127.0.0.1:4001:4000 --network au
   -v "$PWD/config/agentgateway/config.local.yaml:/config.yaml:ro" \
   -e OLLAMA_MODEL -e SESSION_KEY -e AGENTGATEWAY_JWT_ISSUER -e AGENTGATEWAY_JWT_AUDIENCE -e AGENTGATEWAY_JWKS_URL \
   -e AGENTGATEWAY_AGENT_CLAIM -e AGENTGATEWAY_PERSON_CLAIM -e AGENTGATEWAY_DELEGATION_CLAIM \
-  cr.agentgateway.dev/agentgateway:v1.7.0@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b -f /config.yaml
+  cr.agentgateway.dev/agentgateway:v1.7.0@sha256:60216aafb03d37f94e952ff3d51d2f630a65b10ecaebdc0a864882f92610c45b -f /config.yaml >/dev/null
 ```
 
 Send it a token for Auro gateway, then one for Microsoft Graph:
@@ -266,55 +275,59 @@ Send it a token for Auro gateway, then one for Microsoft Graph:
 ```bash
 TOKEN=$(entra_token "api://$GATEWAY_APP_ID/.default")
 GRAPH_TOKEN=$(entra_token "https://graph.microsoft.com/.default")
-claims "$TOKEN"; claims "$GRAPH_TOKEN"
+claims "$TOKEN" "$AGENT_APP_ID"; claims "$GRAPH_TOKEN" "$AGENT_APP_ID"
 for t in "$TOKEN" "$GRAPH_TOKEN"; do
   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4001/v1/chat/completions \
     -H "authorization: Bearer $t" -H 'content-type: application/json' \
     -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'
 done
-docker logs agentgateway-entra 2>&1 | grep http.status | tail -2
+calls 2 "$AGENT_APP_ID"
 ```
 
-The first token's `iss` is the tenant's v2.0 issuer, its `aud` Auro gateway's client ID, its `azp` the intake agent's, its `roles` hold `Gateway.Call`, and its `idtyp` is `app`. The second is Graph's, with another issuer and audience. The first call gets past the check: whatever it answers, its log line names the intake agent's client ID as `auro.subject`, and has no `JwtAuth` or `Authorization` reason. The second answers 401, and its line's reason is `JwtAuth`.
+The first token's claims are `true` for the issuer, the audience and `azp`, its `roles` hold `Gateway.Call`, and its `idtyp` is `app`. The second is Graph's, so its issuer and audience are `false`. The first call gets past the check: whatever it answers, its line's reason is neither `JwtAuth` nor `Authorization`, and `auro.subject` is the app. `make up`'s Authorizer doesn't know the demo tenant's agents, so it answers 403, with the reason `DirectResponse`. The second answers 401, with the reason `JwtAuth`.
 
-Then a person's token, through the connector app, by the authorization code flow. Its day-long secret is read without echo, like the intake agent's:
+Then a person's token, through the connector app, by the authorization code flow, asking for `offline_access` too, as Copilot Studio's connection does. The browser opens Entra's sign-in, and the URL holds IDs, so it isn't printed:
 
 ```bash
-export CONNECTOR_APP_ID=<connector app's client ID>
-read -rs CONNECTOR_SECRET
+for v in CONNECTOR_APP_ID CONNECTOR_SECRET; do printf '%s: ' "$v"; read -rs "$v"; echo; done
 VERIFIER=$(openssl rand -hex 32)
 CHALLENGE=$(printf %s "$VERIFIER" | openssl dgst -sha256 -binary | openssl base64 -A | tr '+/' '-_' | tr -d '=')
-echo "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/authorize?client_id=$CONNECTOR_APP_ID&response_type=code&redirect_uri=http%3A%2F%2Flocalhost&scope=api%3A%2F%2F$GATEWAY_APP_ID%2FGateway.CallForUser&code_challenge=$CHALLENGE&code_challenge_method=S256&prompt=select_account"
+SIGN_IN="https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/authorize?client_id=$CONNECTOR_APP_ID&response_type=code&redirect_uri=http%3A%2F%2Flocalhost&scope=api%3A%2F%2F$GATEWAY_APP_ID%2FGateway.CallForUser%20offline_access&code_challenge=$CHALLENGE&code_challenge_method=S256&prompt=select_account"
+open "$SIGN_IN" 2>/dev/null || xdg-open "$SIGN_IN" 2>/dev/null || wslview "$SIGN_IN"
 ```
 
-Open the URL in a private browser window and sign in. Someone who isn't assigned to Auro gateway gets Entra's `AADSTS50105` refusal there. Signed in as Maya, the browser goes to `http://localhost/?code=...`, which nothing serves, so the page fails to load. Copy the `code` value from the address bar, paste it after `read`, then send her token:
+Use a private window, so Maya's Entra session and the `?code=` address stay out of your everyday browser: if `open` used a normal window, copy its address into a private one. Choose "Use another account" if it's signed in as someone else. Someone who isn't assigned to Auro gateway gets Entra's `AADSTS50105` refusal there. Signed in as Maya, the browser goes to `http://localhost/?code=...`, which nothing serves, so the page fails to load. Copy the `code` value from the address bar, paste it at the prompt, then send her token:
 
 ```bash
-read -r CODE
-MAYA_TOKEN=$(printf %s "$CONNECTOR_SECRET" | curl -s "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token" \
+printf 'code: '; read -rs CODE; echo
+RESPONSE=$(printf %s "$CONNECTOR_SECRET" | curl -s "https://login.microsoftonline.com/$TENANT_ID/oauth2/v2.0/token" \
   -d grant_type=authorization_code -d client_id="$CONNECTOR_APP_ID" --data-urlencode redirect_uri=http://localhost \
-  --data-urlencode scope="api://$GATEWAY_APP_ID/Gateway.CallForUser" --data-urlencode code="$CODE" \
-  -d code_verifier="$VERIFIER" --data-urlencode client_secret@- | jq -r '.access_token // .error_description')
-claims "$MAYA_TOKEN"
+  --data-urlencode scope="api://$GATEWAY_APP_ID/Gateway.CallForUser offline_access" --data-urlencode code="$CODE" \
+  -d code_verifier="$VERIFIER" --data-urlencode client_secret@-)
+MAYA_TOKEN=$(jq -r '.access_token // ("refused: AADSTS" + ((.error_codes // [0])[0] | tostring))' <<<"$RESPONSE")
+jq '{has_refresh_token: has("refresh_token")}' <<<"$RESPONSE"
+claims "$MAYA_TOKEN" "$CONNECTOR_APP_ID"
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4001/v1/chat/completions \
   -H "authorization: Bearer $MAYA_TOKEN" -H 'content-type: application/json' \
   -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'
-docker logs agentgateway-entra 2>&1 | grep http.status | tail -1
-MAYA_OID=$(payload "$MAYA_TOKEN" | jq -r '.oid // empty')
-[ -n "$MAYA_OID" ] && docker logs agentgateway-entra 2>&1 | grep -c "$MAYA_OID"
+calls 1 "$CONNECTOR_APP_ID"
+mkdir -p ~/.config/auro && (umask 077 && payload "$MAYA_TOKEN" | jq -r '.oid // empty' > ~/.config/auro/maya-oid)
+[ -s ~/.config/auro/maya-oid ] && docker logs agentgateway-entra 2>&1 | grep -cFf ~/.config/auro/maya-oid
+rm -f ~/.config/auro/maya-oid
 ```
 
-Maya's token's `azp` is the connector app's client ID, its `scp` holds `Gateway.CallForUser`, its `roles` hold `Gateway.Call`, it has an `oid`, and its `idtyp`, if it has one, isn't `app`. Her call gets past the check: its log line names the connector app's client ID as `auro.subject`, and has no `JwtAuth` or `Authorization` reason. The last command prints `0`, because no line holds her object ID.
+The response has a refresh token, because the connector app has `offline_access`. Maya's token's claims are `true` for the issuer, the audience and `azp`, its `scp` holds `Gateway.CallForUser`, its `roles` hold `Gateway.Call`, it has an `oid`, and its `idtyp`, if it has one, isn't `app`. Her call gets past the check, and answers 403 from the Authorizer as the intake agent's did: its line's reason is neither `JwtAuth` nor `Authorization`, and `auro.subject` is the connector app. The last count is `0`, because no line holds her object ID.
 
-When you're done, stop the gateway and clear the values. Then, in the portal, delete the intake agent's secret, and the connector app's day-long secret and `http://localhost` redirect URI:
+When you're done, stop the gateway, clear the values, and check that no ID reached your shell's history, which prints `0`. Then delete the walkthrough's credentials, as step 8 of [deploy/entra/README.md](../entra/README.md#making-them-in-the-demo-tenant) says:
 
 ```bash
-docker rm -f agentgateway-entra
+docker rm -f agentgateway-entra >/dev/null
 unset TENANT_ID GATEWAY_APP_ID AGENT_APP_ID AGENT_SECRET TOKEN GRAPH_TOKEN SESSION_KEY OLLAMA_MODEL
-unset CONNECTOR_APP_ID CONNECTOR_SECRET VERIFIER CHALLENGE CODE MAYA_TOKEN MAYA_OID
+unset CONNECTOR_APP_ID CONNECTOR_SECRET VERIFIER CHALLENGE SIGN_IN CODE RESPONSE MAYA_TOKEN
 unset AGENTGATEWAY_JWT_ISSUER AGENTGATEWAY_JWKS_URL AGENTGATEWAY_JWT_AUDIENCE
 unset AGENTGATEWAY_AGENT_CLAIM AGENTGATEWAY_PERSON_CLAIM AGENTGATEWAY_DELEGATION_CLAIM
-unset -f entra_token payload claims
+unset -f entra_token payload claims calls
+fc -ln 1 | grep -cE '[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}'
 ```
 
 ## Stop

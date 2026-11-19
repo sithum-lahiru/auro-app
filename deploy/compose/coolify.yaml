@@ -250,8 +250,10 @@ services:
     image: registry.typeb-lab.online/auro-agentgateway:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
     pull_policy: always
     restart: unless-stopped
+    # 4002 is the MCP listener (AURO-114), reached on the stack's network here.
     expose:
       - "4000"
+      - "4002"
     # It fetches the realm's key set at start, and won't start without it.
     depends_on:
       keycloak:

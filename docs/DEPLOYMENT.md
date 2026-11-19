@@ -8,7 +8,7 @@ Nothing deploys automatically (ADR-003). A person dispatches `deploy.yml`, which
 | Console and API | `https://auro-dae.typeb-lab.online`, the `registry` service on port 8080 | `https://auro-northwind.typeb-lab.online`, the same |
 | Sign-in | Keycloak at `https://auro-dae-auth.typeb-lab.online`, the `keycloak` service on port 8080 | The demo tenant's Entra, with no secret |
 | Internal services | `connect`, `evidence` and `redact` on port 8000, and `case-system` on 8090, with no domain | The same |
-| Model gateway | `agentgateway` on port 4000, with no domain, and placeholder provider keys until AURO-8 | None until AURO-114, which publishes only `/mcp` on `auro-northwind-gateway.typeb-lab.online`, to port 4002, once AURO-8's caller check is in |
+| Model gateway | `agentgateway` on port 4000, with no domain, and placeholder provider keys until AURO-8 | `agentgateway` on ports 4000 and 4002, checking the demo tenant's tokens, and reaching Azure OpenAI as the VM's `auro-uat-gateway` identity, with no secret (AURO-122). Only `/mcp` is published, on `auro-northwind-gateway.typeb-lab.online`, to port 4002 with the path kept |
 | Authorizer | `authorizer` on port 9090, plain gRPC, with no domain. It decides with the registry's rules, and shows unhealthy unless it holds rules built in the last 15 minutes | The same |
 | Teams bot | `https://auro-dae-bot.typeb-lab.online`, the `teams-bot` service on port 3978. Its port 8080 is for the registry, with no domain | `https://auro-northwind-bot.typeb-lab.online`, the same |
 | Migrations | `migrate`, from the registry image, runs on every deploy and exits. `registry` starts only once it has exited 0 | The same |
@@ -17,7 +17,7 @@ Nothing deploys automatically (ADR-003). A person dispatches `deploy.yml`, which
 | GitHub environment | `dae` | `uat`, for frozen branches only, with the tech lead's approval |
 | Image tag | `:dae`, moved by each deploy | `:uat`, moved by each UAT deploy |
 
-All ten images are pushed. Hooks isn't run yet, because it exits straight away until its ticket lands. UAT runs seven of them, the case system and the Teams bot among them: no Keycloak, no hooks, and no gateway until AURO-122.
+All ten images are pushed. Hooks isn't run yet, because it exits straight away until its ticket lands. UAT runs eight of them, the case system, the Teams bot and the gateway among them: no Keycloak, and no hooks.
 
 ## First-time setup
 
@@ -133,7 +133,7 @@ UAT is a second server in the same Coolify: an Azure VM in Canada Central, with 
 6. **The `uat` GitHub environment.** In the repo's Settings, Environments, create `uat`. Under Deployment branches and tags, allow only the branches `release-*` and `hotfix-*`, add the tech lead as a required reviewer, and add the secret `COOLIFY_API_TOKEN`, as on `dae`. Do this before any run names `uat`, because GitHub creates a missing environment on its first use, with no protection.
 7. **Make the images exist.** Run the workflow from the frozen branch with `environment` set to `uat` and `deploy` unticked, as in [Releasing to UAT](#releasing-to-uat), so the `:uat` tag exists before the resource does. It waits for the tech lead's approval.
 8. **The Compose resource.** On the UAT server, create a Docker Compose resource called `auro-uat`, from the GitHub App source, pointed at this repo, the frozen branch and `deploy/compose/coolify.uat.yaml`, with the Docker Compose build pack. Using the GitHub App source needs the tech lead's Coolify role. Leave Auto Deploy on Manual deployments only. `migrate` and the registry reach Postgres through Coolify's predefined network, which a new resource starts without. On the Advanced tab, under Build & deploy, then Docker compose, set Predefined network to "Connect to predefined network". Check: Show Deployable Compose lists the `coolify` network under every service. If Coolify read another Compose file before this one, it keeps an empty variable for each of that file's values, so delete those and keep only the ones `coolify.uat.yaml` reads.
-9. **Values.** Paste `deploy/compose/coolify.uat.env.example` into the resource's environment variables, mark `AURO_MIGRATE_DATABASE_URL`, `DATABASE_URL` and `AURO_AUTHORIZER_DATABASE_URL` as secret, and replace every placeholder. Keep a copy of each secret in Vaultwarden.
+9. **Values.** Paste `deploy/compose/coolify.uat.env.example` into the resource's environment variables, mark `AURO_MIGRATE_DATABASE_URL`, `DATABASE_URL`, `AURO_AUTHORIZER_DATABASE_URL` and `AGENTGATEWAY_SESSION_KEY` as secret, and replace every placeholder but `OPENAI_API_KEY`'s and `ANTHROPIC_API_KEY`'s, which keep theirs, because UAT calls no OpenAI or Anthropic model (ADR-020). Keep a copy of each secret in Vaultwarden.
 
    | Value | Set it to |
    |---|---|
@@ -143,6 +143,12 @@ UAT is a second server in the same Coolify: an Azure VM in Canada Central, with 
    | `ENTRA_CONSOLE_CLIENT_ID` | The Auro console app's client ID |
    | `AURO_CONSOLE_IDENTITY_CLIENT_ID` | `tofu output -raw console_identity_client_id` |
    | `AURO_MIGRATE_DATABASE_URL`, `DATABASE_URL`, `AURO_AUTHORIZER_DATABASE_URL` | The three logins' URLs, with the host from the internal URL Coolify shows on `auro-uat-postgres` |
+   | `ENTRA_GATEWAY_CLIENT_ID` | The Auro gateway app's client ID ([deploy/entra/README.md](../deploy/entra/README.md#auro-gateway)) |
+   | `AZURE_OPENAI_RESOURCE` | The OpenAI account's name, `<name_prefix>-openai` in `deploy/tofu/uat`, so `auro-uat-openai` |
+   | `AZURE_TENANT_ID` | The demo tenant's ID, as `ENTRA_TENANT_ID` |
+   | `AZURE_CLIENT_ID` | `tofu output -raw gateway_identity_client_id`. There's no `AZURE_CLIENT_SECRET`, so the gateway reaches Azure as this managed identity |
+   | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | The example's placeholders |
+   | `AGENTGATEWAY_SESSION_KEY` | `openssl rand -hex 32` |
 
 10. **Domain.** Send the tech lead the VM's IP (`tofu output -raw public_ip`) for `auro-northwind.typeb-lab.online`'s record, as in [UAT's public addresses](#uats-public-addresses). Check it resolves, then in the resource's Domains, add one for `registry`: protocol `https`, domain `auro-northwind.typeb-lab.online` with no `https://`, and port `8080`. Coolify also saves `www.auro-northwind.typeb-lab.online`, a name that doesn't resolve, so delete that row. Deleting a row removes only its own name. On the console app in Entra, add `https://auro-northwind.typeb-lab.online/auth/callback` as a Web redirect URI. The domain must be right before the first deploy, because it's the redirect URI.
 11. **The deploy values in GitHub.** Now that `auro-uat` and its domain exist, add these variables to the `uat` environment:
@@ -412,6 +418,25 @@ The run waits for the tech lead's approval on the `uat` environment, and `deploy
 
 Coolify reads `coolify.uat.yaml` from the resource's own branch, not the run's. So before the first UAT deploy from a new frozen branch, set the `auro-uat` resource's branch to it in Coolify, and check its compose file is still `deploy/compose/coolify.uat.yaml`. If that's skipped, the deploy still passes, because the images carry the version, but UAT runs the old branch's compose file.
 
+The first UAT release that carries `agentgateway` needs its seven values, from step 9 of [UAT's first-time setup](#uats-first-time-setup), on `auro-uat` before it deploys, or the deploy fails on the first one missing. Its domain comes once that release runs ([UAT's public addresses](#uats-public-addresses)).
+
+A UAT release recreates the Authorizer too, so the gateway keeps its old address as DAE's does. Once Coolify shows `authorizer` healthy on `auro-uat`, restart the gateway on the VM, as `auro`, where `<compose-project>` is the `auro-uat` resource's UUID, as in [Resetting UAT](#resetting-uat). The project's label keeps another resource's gateway on the same server out of it, and the name printed must be exactly one. Plain `docker` works once [Resetting UAT](#resetting-uat)'s once-per-VM step has run; until then, put `sudo` before each `docker`:
+
+```bash
+gw=$(docker ps --filter label=com.docker.compose.project=<compose-project> --filter label=com.docker.compose.service=agentgateway --format '{{.Names}}'); echo "$gw"
+docker restart "$gw"
+```
+
+Then, once the gateway's domain is set ([UAT's public addresses](#uats-public-addresses)), check the public route answers. An MCP `initialize` with no token must get 401:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' https://auro-northwind-gateway.typeb-lab.online/mcp \
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "check", "version": "1"}}}'
+```
+
+That proves Coolify's route, the listener and the token check, and nothing behind them. A 401 comes before the Authorizer is asked, so it passes even with the old address, which is why the restart comes first. The deploy's own check reads nothing of the gateway's.
+
 ## Verifying
 
 The workflow checks the version and the issuer itself. To check by hand:
@@ -452,6 +477,17 @@ A tag from before AURO-18 has an Authorizer that exits at once, and `unless-stop
 
 A tag from before AURO-8 has a gateway that checks no token. Before pinning one, put the six provider values back to `coolify.env.example`'s placeholders, so that gateway never holds real keys.
 
+On UAT, the gateway rolls back in this order (AURO-122):
+
+1. **Just the gateway.** On `auro-uat`'s Domains page, remove `agentgateway`'s domain entry, then redeploy, which takes `/mcp` off the internet. A container keeps the routing it was created with, so the entry goes only with the redeploy. The gateway still runs on the stack's network, and the rest of UAT keeps running, because no service depends on it. To take the gateway away too, remove its container on the VM, as `auro`, where `<compose-project>` is the `auro-uat` resource's UUID, as in [Resetting UAT](#resetting-uat). Stopping it isn't enough, because a reset starts every container in the project, stopped ones too. A redeploy brings it back, so remove it again after one:
+
+   ```bash
+   docker rm -f $(docker ps -aq --filter label=com.docker.compose.project=<compose-project> --filter label=com.docker.compose.service=agentgateway)
+   ```
+
+2. **The whole release.** Pin `IMAGE_TAG` on `auro-uat` to the previous frozen branch's last UAT build, its `:<sha12>`, because `uat` would still pull the newer branch's images. Re-point the resource's branch at the previous frozen branch, and redeploy. Then check the `agentgateway` and `teams-bot` containers are gone, and if one is left, remove it with step 1's command, naming that service, because a stopped one would start again at the next reset. If AURO-123's task 4.3 has moved the Azure Bot's endpoint to UAT, move it back to DAE, as "Moving back" in [UAT's public addresses](#uats-public-addresses) says, or Teams cards stop.
+3. **Before the next reset,** remove the two agents' lines from `uat-seed.env`, because a reset from before AURO-122 refuses any line but its four.
+
 Rolling back an image doesn't roll back Keycloak's database or Auro's schema. The older build's `migrate` finds nothing to run and exits 0, and the older build runs on the newer schema. While DAE is disposable, until Sprint 2, roll the schema back by dropping the `auro` database, creating it again, running the bootstrap in it, redeploying and seeding. The login survives, because roles belong to the server, not the database. After that, it's `goose down` of the offending migration. Never step down past the decisions migration on a database with real records: its Down drops the decision log.
 
 ## Resetting UAT
@@ -476,7 +512,7 @@ sudo usermod -aG docker auro
 
 Sign out and in again. Check: `docker ps` works without sudo.
 
-**The values file.** `~/.config/auro/uat-seed.env` on the laptop, mode 600, never in the repo, with a copy in Vaultwarden. The reset refuses it if anyone but its owner can read or write it, and refuses any line but these four, each `NAME=value` with no quotes:
+**The values file.** `~/.config/auro/uat-seed.env` on the laptop, mode 600, never in the repo, with a copy in Vaultwarden. The reset refuses it if anyone but its owner can read or write it, and refuses any line but these six, each `NAME=value` with no quotes:
 
 | Setting | Holds |
 |---|---|
@@ -484,8 +520,10 @@ Sign out and in again. Check: `docker ps` works without sudo.
 | `AURO_SEED_MICROSOFT_TENANT` | The demo tenant's ID |
 | `AURO_SEED_MICROSOFT_PEOPLE` | The object IDs of `maya.chen`, `jordan.blake` and `priya.nair` in the demo tenant, in the format AURO-76's seed reads |
 | `AURO_SEED_MICROSOFT_LABELS` | The demo tenant's label IDs for the seed's label mappings, in the format AURO-76's seed reads |
+| `AURO_SEED_INTAKE_AGENT_CLIENT_ID` | The Northwind intake agent app's client ID, from Vaultwarden, so the seed names the intake agent by the `azp` its Entra token carries (AURO-122) |
+| `AURO_SEED_APPLICANT_HELPER_CLIENT_ID` | The Applicant helper's connector app's client ID, from Vaultwarden, for the same reason |
 
-The seed reads the last three only once AURO-76's seed is on the frozen branch, but the reset wants all four. Make the file empty with its mode first, then fill it in an editor, never with `echo`, which leaves the values in the shell's history:
+The seed reads the middle three only once AURO-76's seed is on the frozen branch, but the reset wants the first four. The last two are a pair: with neither, the reset prints a line naming both and `unknown_principal` before it changes anything, because the seed then names the agents `intake-agent` and `applicant-helper`, and their Entra tokens are refused as that. With one alone, or one that isn't a lower-case GUID, it refuses and changes nothing. Make the file empty with its mode first, then fill it in an editor, never with `echo`, which leaves the values in the shell's history:
 
 ```bash
 mkdir -p ~/.config/auro && touch ~/.config/auro/uat-seed.env && chmod 600 ~/.config/auro/uat-seed.env
@@ -497,7 +535,7 @@ mkdir -p ~/.config/auro && touch ~/.config/auro/uat-seed.env && chmod 600 ~/.con
 scripts/uat-reset.sh auro@<vm-ip> <postgres-container> <compose-project>
 ```
 
-`<vm-ip>` is `tofu output -raw public_ip`. `<postgres-container>` is the `auro-uat-postgres` container, which Coolify names by the resource's UUID. `<compose-project>` is the `auro-uat` resource's UUID, which Coolify uses as the compose project's name. A project whose containers include no `migrate` is refused before anything changes, but one with no containers at all, such as a mistyped UUID, still drops the database before the reset stops at `migrate`, so check both on the VM first. The first must print a `postgres:16` image, and the second a container for each of `migrate`, `registry`, `authorizer`, `connect`, `evidence` and `redact`, and `agentgateway` once AURO-122 adds it:
+`<vm-ip>` is `tofu output -raw public_ip`. `<postgres-container>` is the `auro-uat-postgres` container, which Coolify names by the resource's UUID. `<compose-project>` is the `auro-uat` resource's UUID, which Coolify uses as the compose project's name. A project whose containers include no `migrate` is refused before anything changes, but one with no containers at all, such as a mistyped UUID, still drops the database before the reset stops at `migrate`, so check both on the VM first. The first must print a `postgres:16` image, and the second a container for each of `migrate`, `registry`, `authorizer`, `case-system`, `connect`, `evidence`, `redact`, `teams-bot` and `agentgateway`:
 
 ```bash
 docker inspect --format '{{.Config.Image}}' <postgres-container>
@@ -509,7 +547,7 @@ docker ps -a --filter label=com.docker.compose.project=<compose-project> --forma
 
 The reset checks the server's mark and stops unless it's `uat`, asks for `uat`, and reads the values file. Then it stops `auro-uat`'s containers, drops `auro` and creates it again with the bootstrap, runs `migrate`, and seeds with the values file's settings. Only then does it start the rest and wait until each is healthy, because the Authorizer is healthy only once it holds the seed's rules. Last, it prints the row count of each table the seed writes. Every SQL goes over SSH on standard input, so no value from the file is on a command line. If the reset stops partway, run it again: the mark is on a database it never drops, so the guard still passes, and it starts over.
 
-Check: `auth.session` is empty, each service on `auro-uat` is healthy in Coolify, and the sample evidence pack still downloads from the console.
+Check: `auth.session` is empty, each service on `auro-uat` is healthy in Coolify, the sample evidence pack still downloads from the console, and the reset's output has no line naming `unknown_principal`. Once the gateway's domain is set, the `initialize` in [Releasing to UAT](#releasing-to-uat) still gets 401.
 
 ## Adding the approvers' Microsoft identities to the running DAE
 
@@ -582,7 +620,7 @@ The tech lead makes every DNS change. The zone is `typeb-lab.online`, on Cloudfl
 |---|---|---|
 | `auro-northwind.typeb-lab.online` | `registry`, the console | Before the first deploy, in step 10 of [UAT's first-time setup](#uats-first-time-setup) |
 | `auro-northwind-bot.typeb-lab.online` | `teams-bot` | Below, by Tue 24 Nov, in AURO-123's task 4.2 |
-| `auro-northwind-gateway.typeb-lab.online` | `agentgateway`'s MCP listener, port 4002, `/mcp` only, which Copilot Studio's tools reach over public HTTPS. The root, `/healthz` and port 4000 stay unpublished | By AURO-114, once AURO-8's caller check is in. If Coolify strips the path or can't route it to a second port, AURO-114 names the fallback, `auro-northwind-mcp.typeb-lab.online`, which goes to port 4002 whole. Assign the gateway no domain before then |
+| `auro-northwind-gateway.typeb-lab.online` | `agentgateway`'s MCP listener, port 4002, `/mcp` only, which Copilot Studio's tools reach over public HTTPS. The root, `/healthz` and port 4000 stay unpublished, and the root gets the proxy's 503 | By AURO-122, once the release carrying it runs on UAT. On `auro-uat`'s Domains page, add the domain to `agentgateway` with protocol `https`, port `4002` and path `/mcp`, and remove the `www.` entry Coolify adds beside it, which has no record. Then, under Advanced, Proxy, set Path prefixes to "Keep paths as-is", and redeploy. Coolify's default strips `/mcp` before the gateway sees it (AURO-122, task 2.1). Check: the `initialize` in [Releasing to UAT](#releasing-to-uat) gets 401, and the console still signs in |
 
 The demo has no live hook, so nothing moves by DNS on Thu 26 Nov. If AURO-77 needs a name later, it's `auro-hook.typeb-lab.online`.
 
@@ -619,6 +657,6 @@ Don't change `KEYCLOAK_PUBLIC_URL` once people have signed in. It is the issuer,
 | `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL`, `ISSUER_URL` | GitHub `dae` and `uat` environment variables | No |
 | Everything in `deploy/compose/coolify.env.example` | The `auro-dae` Coolify resource | Those marked `SECRET` |
 | Everything in `deploy/compose/coolify.uat.env.example` | The `auro-uat` Coolify resource | Those marked `SECRET` |
-| `AURO_SEED_ISSUER` and the three `AURO_SEED_MICROSOFT_*` settings | `~/.config/auro/uat-seed.env` on the laptop of whoever resets UAT, and Vaultwarden | No, but never in the repo |
+| `AURO_SEED_ISSUER`, the three `AURO_SEED_MICROSOFT_*` settings and the two agents' `AURO_SEED_*_CLIENT_ID` settings | `~/.config/auro/uat-seed.env` on the laptop of whoever resets UAT, and Vaultwarden | No, but never in the repo |
 
-The runner never sees a runtime secret or a database credential. Only `migrate` holds `AURO_MIGRATE_DATABASE_URL`, only `registry` holds `DATABASE_URL`, only `authorizer` holds `AURO_AUTHORIZER_DATABASE_URL`, and only `agentgateway` holds the model providers' credentials.
+The runner never sees a runtime secret or a database credential. Only `migrate` holds `AURO_MIGRATE_DATABASE_URL`, only `registry` holds `DATABASE_URL`, only `authorizer` holds `AURO_AUTHORIZER_DATABASE_URL`, and only `agentgateway` holds the model providers' credentials. On UAT there's no such credential to hold: the gateway reaches Azure as the VM's managed identity, and any container on the VM can ask the metadata endpoint for that identity's token, as AURO-62 accepted for AURO-4 (AURO-122, task 0.3).

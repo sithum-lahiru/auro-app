@@ -1,6 +1,6 @@
 # Entra apps
 
-ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They will ship as a script with a documented admin-consent step. Until it exists, this file is the spec it follows. The table records the test tenant, where these apps were first made and tested. UAT and the 1 Dec demo run in a new tenant, the demo tenant (AURO-78), where AURO-122 makes AURO-8's apps, below. This file never holds a tenant ID, a client ID or a credential.
+ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They will ship as a script with a documented admin-consent step. Until it exists, this file is the spec it follows. The table records the test tenant, where these apps were first made and tested. UAT and the 1 Dec demo run in a new tenant, the demo tenant (AURO-78), where AURO-122 made AURO-8's apps on 19 Nov 2026, below. This file never holds a tenant ID, a client ID or a credential.
 
 | App | Test tenant |
 |---|---|
@@ -8,9 +8,9 @@ ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They
 | Auro console | Made by hand in the portal. Laptop sign-in tested on 6 Nov 2026 (ADR-012). A federated credential for the AURO-62 dry run's `auro-uat-console`, Assignment required and an auditor, set up on 12 Nov 2026 |
 | Copilot Studio hook | Not made. It needs a public URL for `cmd/hooks` first |
 | Teams bot | Not made here. AURO-29 made it in the demo tenant on 17 Nov 2026, below |
-| Auro gateway | Not made here. AURO-122 makes it in the demo tenant, below |
-| Northwind intake agent | Not made here. The demo client's own agent, not an Auro app. AURO-122 makes it in the demo tenant, below |
-| Applicant helper's connector app | Not made here. The demo client's app for Copilot Studio's MCP connection, not an Auro app. AURO-122 makes it in the demo tenant, below |
+| Auro gateway | Not made here. AURO-122 made it in the demo tenant on 19 Nov 2026, below |
+| Northwind intake agent | Not made here. The demo client's own agent, not an Auro app. AURO-122 made it in the demo tenant on 19 Nov 2026, below. Its walkthrough secret was deleted the same day, and its fallback certificate expires on 7 Dec 2026 |
+| Applicant helper's connector app | Not made here. The demo client's app for Copilot Studio's MCP connection, not an Auro app. AURO-122 made it in the demo tenant on 19 Nov 2026, below. Its walkthrough secret and `http://localhost` were deleted the same day |
 
 Every app is "this tenant only", with the app instance property lock on for all properties. New apps had the lock on by default, but the script sets it rather than relying on that.
 
@@ -130,17 +130,17 @@ The gateway's three values are the tenant's v2.0 issuer, its key set at `https:/
 The demo client's own agent, made here so the demo has a real one. The script won't make it, because it isn't Auro's.
 
 - **API permissions:** `Gateway.Call` on Auro gateway, as an application permission, with admin consent. Nothing else, so the portal's delegated `User.Read` comes off.
-- **Credential:** none, outside a test. For the laptop test it gets a client secret that expires within a day, and the secret is deleted after the test, as ADR-013 allowed for the console's.
+- **Credential:** in the demo tenant, a self-signed certificate that expires within a week after the 1 Dec demo, for the gate's fallback to the intake agent (AURO-122, decision 5). Its private key is in Vaultwarden, and under `~/.config/auro/`, mode 600, on the machine that would drive the fallback, and nowhere else. For the laptop test it also gets a client secret that expires within a day, deleted after the test, as ADR-013 allowed for the console's.
 - **Its token:** client credentials, with `scope=api://<Auro gateway's client ID>/.default`. The token's `azp` is this app's client ID, its `roles` hold `Gateway.Call`, and its `idtyp` is `app`. It carries no `scp`, so it names no person. UAT's seed names the intake agent by that client ID, through `auro.seed_intake_agent_client_id`.
 
 ## Applicant helper's connector app
 
 The client that Copilot Studio's MCP connection signs people in with, for the Applicant helper (OAuth 2.0, Manual). It's the demo client's, not Auro's, so the script won't make it.
 
-- **API permissions:** the delegated `Gateway.CallForUser` on Auro gateway, with admin consent.
+- **API permissions:** the delegated `Gateway.CallForUser` on Auro gateway, and Microsoft Graph's delegated `offline_access`, so Copilot Studio can refresh a person's token, both with admin consent. Without consent for `offline_access`, the tenant's consent policy decides whether a person's first sign-in stops at "Need admin approval" (AURO-122, decision 10).
 - **Redirect URIs (Web):** Copilot Studio's callback URL, which its MCP wizard shows when the connection is made (AURO-114). For a walkthrough, also `http://localhost`, removed afterwards. Entra ignores a localhost URI's port, and the portal accepts `http://localhost`, unlike `http://127.0.0.1`.
 - **Credential:** a client secret that only Copilot Studio's connection holds, expiring within a month after the demo. For a walkthrough, a second secret that expires within a day, deleted afterwards.
-- **Its token:** a person's, by the authorization code flow, with `scope=api://<Auro gateway's client ID>/Gateway.CallForUser`. Its `azp` is this app's client ID, its `scp` holds `Gateway.CallForUser`, and its `oid` is the person's object ID. UAT's seed names the Applicant helper by this app's client ID, through `auro.seed_applicant_helper_client_id`, and the person by their object ID (AURO-118).
+- **Its token:** a person's, by the authorization code flow, with `scope=api://<Auro gateway's client ID>/Gateway.CallForUser offline_access`, which also brings a refresh token. Its `azp` is this app's client ID, its `scp` holds `Gateway.CallForUser`, and its `oid` is the person's object ID. UAT's seed names the Applicant helper by this app's client ID, through `auro.seed_applicant_helper_client_id`, and the person by their object ID (AURO-118).
 - **The connection** keeps Copilot Studio's default, "End user credentials". With "Maker-provided credentials" every call carries the maker's token, and the maker becomes the person.
 
 ## Maya
@@ -149,15 +149,16 @@ Maya Chen is the person the Applicant helper acts for in Demo 1. She's assigned 
 
 ## Making them in the demo tenant
 
-AURO-122 runs these steps, and none has run yet. In the demo tenant (AURO-78), not the test tenant, and in this order, so each of Entra's refusals is seen before the grant that lifts it:
+AURO-122 ran these steps on 19 Nov 2026, with `az` signed in to the demo tenant as a Global Administrator, and saw both refusals. In the demo tenant (AURO-78), not the test tenant, and in this order, so each of Entra's refusals is seen before the grant that lifts it. With `az`, keep each ID and secret in a variable or a mode-600 file under `~/.config/auro/`, and never print one:
 
-1. Make Auro gateway: a single-tenant app registration, then its manifest, app role, Application ID URI, scope, `idtyp` claim and Assignment required. Add yourself as an owner of all three apps, or the portal won't list Auro gateway under API permissions.
+1. Make Auro gateway: a single-tenant app registration, then its manifest, app role, Application ID URI, scope, `idtyp` claim and Assignment required. Add yourself as an owner of all three apps, or the portal won't list Auro gateway under API permissions. `az ad app create` doesn't add you, unlike the portal, and makes no Enterprise application, where Assignment required and every grant below live: make one for each app with `az ad sp create --id <its client ID>`.
 2. Make Northwind intake agent, with a client secret that expires within a day.
 3. Ask for a token for Auro gateway as the intake agent, with the first command in [deploy/compose/README.md](../compose/README.md#check-a-token-from-the-demo-tenant). Entra refuses it with `AADSTS501051`, because the app has no role yet.
-4. Add `Gateway.Call` to the intake agent's API permissions, and grant admin consent.
-5. Make the connector app, with `Gateway.CallForUser` and admin consent, the `http://localhost` redirect URI, and a client secret that expires within a day.
+4. Add `Gateway.Call` to the intake agent's API permissions, and grant admin consent. With `az`, the consent is an app role assignment, made with Graph's `POST /servicePrincipals/<Auro gateway's Enterprise application object ID>/appRoleAssignedTo`, whose body's `principalId` is the intake agent's Enterprise application object ID. `az ad sp show --id <client ID> --query id -o tsv` gives each. The app registration's object ID, which `az ad app show` and the portal's App registrations call "Object ID", gets `Request_ResourceNotFound` there. `az ad app permission admin-consent` reports success and grants nothing.
+5. Make the connector app, with `Gateway.CallForUser` and Graph's `offline_access`, both with admin consent, the `http://localhost` redirect URI, and a client secret that expires within a day. With `az`, each consent is an `oauth2PermissionGrant` with `consentType` `AllPrincipals`, one for each API. Its `clientId` is the connector app's Enterprise application object ID, and its `resourceId` Auro gateway's or Microsoft Graph's, from the same `az ad sp show` as step 4.
 6. Run that section up to Maya's token. At its sign-in step, first sign in as a person who isn't assigned to Auro gateway and isn't a Global Administrator. Entra refuses with `AADSTS50105`.
-7. Assign Maya `Gateway.Call`, then sign in as her and run the rest of the section.
+7. Assign Maya `Gateway.Call`, then sign in as her and run the rest of the section. With `az`, it's the same `appRoleAssignedTo` call as step 4, with Maya's user object ID as the `principalId`.
 8. Delete the intake agent's secret, and the connector app's day-long secret and `http://localhost` redirect URI. Record the dates in the table above.
+9. Add the intake agent's fallback certificate: self-signed, expiring within a week after the demo, and only its public part. `az ad app credential reset --cert @<file> --append` sets the credential's end date to the certificate's. Check: the app lists that certificate and no secret.
 
 Copilot Studio's callback URL and the connection's own secret come later, with AURO-114's connection.

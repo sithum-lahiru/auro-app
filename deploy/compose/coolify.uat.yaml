@@ -1,10 +1,10 @@
 # UAT on Coolify (ADR-003, AURO-62). Point the auro-uat Docker Compose resource,
 # on the UAT server, at this file on the frozen branch being deployed. It's
 # coolify.yaml without Keycloak: the registry signs people in through the demo
-# tenant's Entra with no secret. It also leaves out agentgateway until AURO-122
-# gives it the demo tenant's values, because the VM's managed identity is live
-# from the first start. scripts/check-coolify-files.sh fails CI if the two files
-# differ in anything else. docs/DEPLOYMENT.md is the runbook, and every value
+# tenant's Entra with no secret, and agentgateway checks the same tenant's tokens
+# and reaches Azure OpenAI as the VM's managed identity, with no secret either
+# (AURO-122). scripts/check-coolify-files.sh fails CI if the two files differ in
+# anything else. docs/DEPLOYMENT.md is the runbook, and every value
 # here is listed in coolify.uat.env.example.
 #
 # Hooks is pushed but not run, as on DAE. Postgres is a native
@@ -170,6 +170,35 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
+
+  # The gateway (AURO-7, AURO-8, AURO-114). It checks the demo tenant's tokens,
+  # and reaches Azure OpenAI as the VM's auro-uat-gateway identity, with no secret.
+  # Port 4002, the MCP listener, is reached through Coolify's proxy at /mcp on
+  # the gateway's name. Port 4000 has no domain. The image has no shell, so
+  # there's no healthcheck, and Entra's key set is always up, so there's no wait.
+  agentgateway:
+    image: registry.typeb-lab.online/auro-agentgateway:${IMAGE_TAG:?set to uat, or an immutable tag to roll back}
+    pull_policy: always
+    restart: unless-stopped
+    expose:
+      - "4000"
+      - "4002"
+    environment:
+      AGENTGATEWAY_JWT_ISSUER: https://login.microsoftonline.com/${ENTRA_TENANT_ID:?set to the demo tenant ID}/v2.0
+      AGENTGATEWAY_JWT_AUDIENCE: ${ENTRA_GATEWAY_CLIENT_ID:?set to the Auro gateway app's client ID}
+      AGENTGATEWAY_JWKS_URL: https://login.microsoftonline.com/${ENTRA_TENANT_ID:?set to the demo tenant ID}/discovery/v2.0/keys
+      # Entra's claim map (AURO-8, decision 4).
+      AGENTGATEWAY_AGENT_CLAIM: azp
+      AGENTGATEWAY_PERSON_CLAIM: oid
+      AGENTGATEWAY_DELEGATION_CLAIM: scp
+      # UAT's models are Azure's only (ADR-020). The config reads both keys.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?set to the placeholder, because UAT calls no OpenAI model}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set to the placeholder, because UAT calls no Anthropic model}
+      AZURE_OPENAI_RESOURCE: ${AZURE_OPENAI_RESOURCE:?set to the OpenAI account's name}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID:?set to the demo tenant ID}
+      # No AZURE_CLIENT_SECRET, so the chain takes the managed identity this names.
+      AZURE_CLIENT_ID: ${AZURE_CLIENT_ID:?set to tofu's gateway_identity_client_id output}
+      SESSION_KEY: ${AGENTGATEWAY_SESSION_KEY:?generate with openssl rand -hex 32}
 
   # The Teams bot (AURO-29), with two listeners. 3978 is for Teams and gets the
   # bot's domain in Coolify. 8080 is for the registry, on the private network:
