@@ -5,9 +5,10 @@
 #
 # Hooks and teams-bot are pushed but not run: they exit straight away until their
 # tickets land, and a restart policy would loop them. Postgres is a
-# native Coolify resource, so it gets backups and survives a redeploy. Enable
-# Connect To Predefined Network so Keycloak, migrate, the registry and the
-# Authorizer can reach it.
+# native Coolify resource, so it gets backups and survives a redeploy. Set the
+# resource's Predefined network to "Connect to predefined network" (Advanced,
+# Build & deploy) so Keycloak, migrate, the registry and the Authorizer can
+# reach it.
 #
 # Required values use ${VAR:?message}, so a missing one fails the deploy instead
 # of starting a service with an empty string.

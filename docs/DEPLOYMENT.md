@@ -76,9 +76,9 @@ Do these in order, because later steps depend on earlier ones.
 
    Each other service's login comes with the ticket that gives it a database URL.
 
-5. **The Compose resource.** Create a Docker Compose resource called `auro-dae`, pointed at this repo, `develop` and `deploy/compose/coolify.yaml`. Enable Connect To Predefined Network so Keycloak, `migrate`, the registry and the Authorizer can reach Postgres. Pick the Docker Compose build pack at the start: it can't be changed later, and a Dockerfile build pack fails on this file.
+5. **The Compose resource.** Create a Docker Compose resource called `auro-dae`, pointed at this repo, `develop` and `deploy/compose/coolify.yaml`. On the Advanced tab, under Build & deploy, then Docker compose, set Predefined network to "Connect to predefined network", so Keycloak, `migrate`, the registry and the Authorizer can reach Postgres. A new resource starts without it. Pick the Docker Compose build pack at the start: it can't be changed later, and a Dockerfile build pack fails on this file.
 6. **Values.** Paste `deploy/compose/coolify.env.example` into the resource's environment variables, mark the secrets as secret, and replace every `change-me` value, except the gateway's six provider values: those keep their placeholders until AURO-8 (see [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae)). `AURO_MIGRATE_DATABASE_URL` and `DATABASE_URL` carry the two logins' passwords and the same host as `KEYCLOAK_DB_URL`. Keep a copy of each secret in Vaultwarden.
-7. **Domains.** Check DNS for both domains, then assign `https://auro-dae.typeb-lab.online:8080` to `registry` and `https://auro-dae-auth.typeb-lab.online:8080` to `keycloak`. Coolify generates the routes and the TLS certificates. The auth domain must be right before the first deploy, because it becomes the issuer.
+7. **Domains.** Check DNS for both domains, then in the resource's Domains, add one for `registry` and one for `keycloak`, each with protocol `https`, the domain with no `https://`, and port `8080`: `auro-dae.typeb-lab.online` for `registry` and `auro-dae-auth.typeb-lab.online` for `keycloak`. Coolify also saves a `www.` twin of each, a name that doesn't resolve, so delete those two rows. Deleting a row removes only its own name. Coolify generates the routes and the TLS certificates. The auth domain must be right before the first deploy, because it becomes the issuer.
 8. **The deploy values in GitHub.** On the `dae` environment, add the secret `COOLIFY_API_TOKEN` and the variables `COOLIFY_WEBHOOK_URL`, `AURO_PUBLIC_URL` and `ISSUER_URL`. The webhook URL is `https://<coolify-host>/api/v1/deploy?uuid=<resource-uuid>&force=true`, and `ISSUER_URL` is the whole issuer, `https://auro-dae-auth.typeb-lab.online/realms/auro`.
 9. **First deploy.** Run the workflow from `develop` with `deploy` ticked. `migrate` runs first and then shows as exited, which is expected.
 10. **The Northwind seed.** Once, after the first deploy, load the fictional demo data in the Postgres terminal. Open `psql -U postgres -d auro`, run these, paste `demo/northwind/seed.sql`, then `COMMIT;`. The issuer is `KEYCLOAK_PUBLIC_URL` plus `/realms/auro`, so seeded people match their sign-ins. A second run fails on the seed's fixed ids and changes nothing. The three `auro.seed_microsoft_*` values link Northwind's people and labels to the demo tenant, for Connect (AURO-76). Leave them out and the seed adds no Microsoft identity or label mapping. Type them in the terminal, never into a file in the repo.
@@ -100,11 +100,11 @@ Do these in order, because later steps depend on earlier ones.
     # On the Coolify host
     VOL=$(docker volume ls -q --filter name=evidence-packs)   # such as <resource-uuid>_evidence-packs; exactly one
     docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter-sample.pdf:/in.pdf:ro alpine:3.20 \
-      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/ && sha256sum /evidence/northwind/*.pdf'
+      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/privacy-act-starter-sample.pdf && sha256sum /evidence/northwind/*.pdf'
     rm /tmp/privacy-act-starter-sample.pdf
     ```
 
-    The printed SHA-256 is `2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436`, the seed's `evidence.pack` row. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again. The copy is mode 644, so the registry's `nonroot` user can read it. Until the file is there, a download answers 500 and the registry logs `evidence.file_failed`, and the rest of the console works.
+    The file must be `northwind/privacy-act-starter-sample.pdf`, the seed's `storage_key`. Before 19 Nov this step copied it as `northwind/in.pdf`, which a download doesn't find, so a volume holding only that file needs the copy again. The printed SHA-256 is `2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436`, the seed's `evidence.pack` row. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again. The copy is mode 644, so the registry's `nonroot` user can read it. Until the file is there, a download answers 500 and the registry logs `evidence.file_failed`, and the rest of the console works.
 
 ## UAT's first-time setup
 
@@ -113,7 +113,15 @@ UAT is a second server in the same Coolify: an Azure VM in Canada Central, with 
 1. **Azure.** Apply `deploy/tofu/uat` as [deploy/tofu/README.md](../deploy/tofu/README.md) says, with the Coolify host's real outbound IP in `ssh_sources`, from `curl -4 -s https://ifconfig.me` on that host and not from DNS, which can point at Cloudflare. Coolify's public key goes in `coolify_ssh_public_key`, and `ssh_public_keys` holds only the admins' keys, for `auro`. Then run the Azure checks in [WALKTHROUGH.md](../demo/northwind/WALKTHROUGH.md).
 2. **Entra.** Set up the console app for UAT, as [deploy/entra/README.md](../deploy/entra/README.md) says.
 3. **The server.** In Coolify, add a server with the VM's IP (`tofu output public_ip`), port 22, the user `coolify` and UAT's Coolify key, then validate it, which installs Docker. Coolify needs root or a user with sudo and no password. cloud-init gives `coolify` that, with only the key in `coolify_ssh_public_key`, and named admins sign in as `auro`.
-4. **Registry login on the VM.** Run `sudo docker login registry.typeb-lab.online` on the VM, with the registry credentials from Vaultwarden. Use `sudo`, because Coolify runs Docker through sudo as `coolify`, so it reads root's login. Check: `sudo docker pull registry.typeb-lab.online/auro-registry:dae` works.
+4. **Registry login on the VM.** Run `sudo docker login registry.typeb-lab.online` on the VM, with the registry credentials from Vaultwarden. Coolify needs the login in two places. Its own `docker` commands run through sudo as `coolify`, so they read root's login. But it pulls the images inside a helper container, which reads the login from the home of the user it connects as, `coolify`. So copy root's login to `coolify`, readable only by it:
+
+   ```bash
+   sudo install -d -o coolify -g coolify -m 700 /home/coolify/.docker
+   sudo install -o coolify -g coolify -m 600 /root/.docker/config.json /home/coolify/.docker/config.json
+   ```
+
+   Check: `sudo docker pull registry.typeb-lab.online/auro-registry:dae` works, and `sudo test -s /home/coolify/.docker/config.json && echo ok` prints `ok`. The pull uses root's login, so only the second proves the copy. Coolify mounts the file only when it exists, so without the copy a deploy fails with "pull access denied" on the first image it pulls. A later `docker login`, such as after the registry's password changes, needs the copy again.
+
 5. **Postgres.** Create a PostgreSQL 16 resource called `auro-uat-postgres` on the UAT server, with no backups, because UAT holds nothing worth keeping (ADR-010). In its terminal, create the `auro` database, run the bootstrap and create the three logins, for `migrate`, the registry and the Authorizer, as in step 4, with nothing for Keycloak. Then mark the server as UAT's. The reset checks this mark before it touches anything, and it's on the `postgres` database, which the reset never drops:
 
    ```bash
@@ -124,7 +132,7 @@ UAT is a second server in the same Coolify: an Azure VM in Canada Central, with 
 
 6. **The `uat` GitHub environment.** In the repo's Settings, Environments, create `uat`. Under Deployment branches and tags, allow only the branches `release-*` and `hotfix-*`, add the tech lead as a required reviewer, and add the secret `COOLIFY_API_TOKEN`, as on `dae`. Do this before any run names `uat`, because GitHub creates a missing environment on its first use, with no protection.
 7. **Make the images exist.** Run the workflow from the frozen branch with `environment` set to `uat` and `deploy` unticked, as in [Releasing to UAT](#releasing-to-uat), so the `:uat` tag exists before the resource does. It waits for the tech lead's approval.
-8. **The Compose resource.** On the UAT server, create a Docker Compose resource called `auro-uat`, pointed at this repo, the frozen branch and `deploy/compose/coolify.uat.yaml`, with the Docker Compose build pack. Enable Connect To Predefined Network so `migrate` and the registry can reach Postgres.
+8. **The Compose resource.** On the UAT server, create a Docker Compose resource called `auro-uat`, from the GitHub App source, pointed at this repo, the frozen branch and `deploy/compose/coolify.uat.yaml`, with the Docker Compose build pack. Using the GitHub App source needs the tech lead's Coolify role. Leave Auto Deploy on Manual deployments only. `migrate` and the registry reach Postgres through Coolify's predefined network, which a new resource starts without. On the Advanced tab, under Build & deploy, then Docker compose, set Predefined network to "Connect to predefined network". Check: Show Deployable Compose lists the `coolify` network under every service. If Coolify read another Compose file before this one, it keeps an empty variable for each of that file's values, so delete those and keep only the ones `coolify.uat.yaml` reads.
 9. **Values.** Paste `deploy/compose/coolify.uat.env.example` into the resource's environment variables, mark `AURO_MIGRATE_DATABASE_URL`, `DATABASE_URL` and `AURO_AUTHORIZER_DATABASE_URL` as secret, and replace every placeholder. Keep a copy of each secret in Vaultwarden.
 
    | Value | Set it to |
@@ -136,7 +144,7 @@ UAT is a second server in the same Coolify: an Azure VM in Canada Central, with 
    | `AURO_CONSOLE_IDENTITY_CLIENT_ID` | `tofu output -raw console_identity_client_id` |
    | `AURO_MIGRATE_DATABASE_URL`, `DATABASE_URL`, `AURO_AUTHORIZER_DATABASE_URL` | The three logins' URLs, with the host from the internal URL Coolify shows on `auro-uat-postgres` |
 
-10. **Domain.** Send the tech lead the VM's IP (`tofu output -raw public_ip`) for `auro-northwind.typeb-lab.online`'s record, as in [UAT's public addresses](#uats-public-addresses). Check it resolves, then assign `https://auro-northwind.typeb-lab.online:8080` to `registry`. On the console app in Entra, add `https://auro-northwind.typeb-lab.online/auth/callback` as a Web redirect URI. The domain must be right before the first deploy, because it's the redirect URI.
+10. **Domain.** Send the tech lead the VM's IP (`tofu output -raw public_ip`) for `auro-northwind.typeb-lab.online`'s record, as in [UAT's public addresses](#uats-public-addresses). Check it resolves, then in the resource's Domains, add one for `registry`: protocol `https`, domain `auro-northwind.typeb-lab.online` with no `https://`, and port `8080`. Coolify also saves `www.auro-northwind.typeb-lab.online`, a name that doesn't resolve, so delete that row. Deleting a row removes only its own name. On the console app in Entra, add `https://auro-northwind.typeb-lab.online/auth/callback` as a Web redirect URI. The domain must be right before the first deploy, because it's the redirect URI.
 11. **The deploy values in GitHub.** Now that `auro-uat` and its domain exist, add these variables to the `uat` environment:
 
     | Variable | Value |
@@ -155,7 +163,7 @@ UAT is a second server in the same Coolify: an Azure VM in Canada Central, with 
     # On the VM, as auro
     VOL=$(sudo docker volume ls -q --filter name=evidence-packs)   # such as <resource-uuid>_evidence-packs; exactly one
     sudo docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter-sample.pdf:/in.pdf:ro alpine:3.20 \
-      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/ && sha256sum /evidence/northwind/*.pdf'
+      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/privacy-act-starter-sample.pdf && sha256sum /evidence/northwind/*.pdf'
     rm /tmp/privacy-act-starter-sample.pdf
     ```
 
@@ -518,7 +526,7 @@ The demo has no live hook, so nothing moves by DNS on Thu 26 Nov. If AURO-77 nee
 **The Teams bot.** AURO-29 creates the Azure Bot, single-tenant in the demo tenant, and confirms the port, path and names below. Port 3978 and `/api/messages` are `microsoft-teams-apps`'s defaults.
 
 1. **The record.** Ask the tech lead for `auro-northwind-bot.typeb-lab.online`'s record. Check: `dig +short auro-northwind-bot.typeb-lab.online` prints the VM's IP.
-2. **The domain.** On `auro-uat`, assign `https://auro-northwind-bot.typeb-lab.online:3978` to `teams-bot`, then redeploy.
+2. **The domain.** On `auro-uat`, in the resource's Domains, add one for `teams-bot`: protocol `https`, domain `auro-northwind-bot.typeb-lab.online` with no `https://`, and port `3978`. Coolify also saves `www.auro-northwind-bot.typeb-lab.online`, a name that doesn't resolve, so delete that row. Deleting a row removes only its own name. Then redeploy.
 3. **The Azure Bot's endpoint.** On the Azure Bot resource, set Settings, Configuration, Messaging endpoint to `https://auro-northwind-bot.typeb-lab.online/api/messages`, or:
 
    ```bash
