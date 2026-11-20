@@ -43,6 +43,7 @@ type Issuer struct {
 	redirectURL string
 	scopes      []string
 	names       claimNames
+	idTokenHint bool
 	client      *http.Client
 	timeout     time.Duration
 
@@ -66,6 +67,7 @@ func newIssuer(c issuerConfig, redirectURL string) *Issuer {
 		redirectURL: redirectURL,
 		scopes:      c.Scopes,
 		names:       c.Claims,
+		idTokenHint: c.IDTokenHint,
 		client:      &http.Client{Timeout: issuerTimeout},
 		timeout:     issuerTimeout,
 	}
@@ -154,9 +156,27 @@ func (i *Issuer) Verify(ctx context.Context, rawIDToken, nonce string) (Claims, 
 	return c, nil
 }
 
+// LogoutHints are what sign-out tells the issuer about the session it ends. Either
+// may be "", and an empty one is not sent.
+type LogoutHints struct {
+	IDToken    string
+	LogoutHint string
+}
+
+// LogoutHints are the hints to keep for this sign-in: the raw ID token only when
+// the issuer file sets id_token_hint, and the claims' logout hint.
+func (i *Issuer) LogoutHints(rawIDToken string, c Claims) LogoutHints {
+	h := LogoutHints{LogoutHint: c.LogoutHint}
+	if i.idTokenHint {
+		h.IDToken = rawIDToken
+	}
+	return h
+}
+
 // EndSessionURL is the issuer's sign-out page, which sends the browser back to
-// postLogoutURI. It is "" when the issuer advertises no end-session endpoint.
-func (i *Issuer) EndSessionURL(ctx context.Context, postLogoutURI string) (string, error) {
+// postLogoutURI, with each hint that isn't "". It is "" when the issuer advertises
+// no end-session endpoint.
+func (i *Issuer) EndSessionURL(ctx context.Context, postLogoutURI string, h LogoutHints) (string, error) {
 	d, err := i.discover(ctx)
 	if err != nil {
 		return "", err
@@ -171,6 +191,12 @@ func (i *Issuer) EndSessionURL(ctx context.Context, postLogoutURI string) (strin
 	q := u.Query()
 	q.Set("client_id", i.clientID)
 	q.Set("post_logout_redirect_uri", postLogoutURI)
+	if h.IDToken != "" {
+		q.Set("id_token_hint", h.IDToken)
+	}
+	if h.LogoutHint != "" {
+		q.Set("logout_hint", h.LogoutHint)
+	}
 	u.RawQuery = q.Encode()
 	return u.String(), nil
 }

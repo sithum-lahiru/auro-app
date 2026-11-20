@@ -12,3 +12,5 @@ issuers:
     # The realm has no groups. The Northwind seed maps the role values to its
     # groups, so groups are read from the roles claim too.
     claims: { subject: sub, name: name, roles: roles, groups: roles }
+    # Keycloak asks before ending its session unless sign-out names it (AURO-134).
+    id_token_hint: true

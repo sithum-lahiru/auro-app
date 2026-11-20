@@ -7,9 +7,12 @@ DELETE FROM auth.session WHERE expires_at <= now();
 -- name: InsertSession :exec
 -- created_at and last_seen_at are the transaction's now(), and expires_at is
 -- that plus the lifetime, so the two differ by exactly the lifetime.
-INSERT INTO auth.session (id, principal_id, identity_id, roles, created_at, expires_at, last_seen_at)
+-- An empty hint is stored as null.
+INSERT INTO auth.session (id, principal_id, identity_id, roles, created_at, expires_at, last_seen_at,
+  id_token, logout_hint)
 VALUES (@id, @principal_id, @identity_id, @roles::text[], now(),
-  now() + make_interval(secs => @lifetime_seconds::float8), now());
+  now() + make_interval(secs => @lifetime_seconds::float8), now(),
+  nullif(@id_token::text, ''), nullif(@logout_hint::text, ''));
 
 -- name: GetSession :one
 -- A read across two areas, on primary keys, because it runs on every API
@@ -26,5 +29,6 @@ WHERE s.id = @id;
 -- name: TouchSession :exec
 UPDATE auth.session SET last_seen_at = now() WHERE id = @id;
 
--- name: DeleteSession :exec
-DELETE FROM auth.session WHERE id = @id;
+-- name: DeleteSession :one
+-- Returns the hints in the same statement, so they are read only as the row goes.
+DELETE FROM auth.session WHERE id = @id RETURNING id_token, logout_hint;

@@ -118,14 +118,36 @@ func TestPostgres(t *testing.T) {
 		if got, _ := store.Session(t.Context(), s.ID); got.Now.Sub(got.LastSeenAt) > time.Minute {
 			t.Errorf("last_seen_at is %s old after Touch", got.Now.Sub(got.LastSeenAt))
 		}
-		if err := store.Delete(t.Context(), s.ID); err != nil {
-			t.Fatal(err)
+		if h, err := store.Delete(t.Context(), s.ID); err != nil || h != (identity.LogoutHints{}) {
+			t.Fatalf("Delete = %+v, %v, want no hints", h, err)
 		}
-		if err := store.Delete(t.Context(), s.ID); err != nil {
-			t.Errorf("deleting a deleted session: %v", err)
+		if h, err := store.Delete(t.Context(), s.ID); err != nil || h != (identity.LogoutHints{}) {
+			t.Errorf("deleting a deleted session: %+v, %v", h, err)
 		}
 		if _, err := store.Session(t.Context(), s.ID); !errors.Is(err, auth.ErrNoSession) {
 			t.Errorf("got %v after Delete", err)
+		}
+	})
+
+	t.Run("the hints come back as the row goes", func(t *testing.T) {
+		for _, want := range []identity.LogoutHints{
+			{IDToken: "northwind-id-token", LogoutHint: "northwind-hint-0001"},
+			{IDToken: "northwind-id-token"},
+			{LogoutHint: "northwind-hint-0001"},
+			{},
+		} {
+			s := newSession()
+			s.Hints = want
+			if _, err := store.SignIn(t.Context(), pgPerson(), s); err != nil {
+				t.Fatal(err)
+			}
+			if n := count(t, `SELECT count(*) FROM auth.session WHERE id = $1 AND (id_token IS NULL) = $2 AND (logout_hint IS NULL) = $3`,
+				s.ID, want.IDToken == "", want.LogoutHint == ""); n != 1 {
+				t.Errorf("%+v: an empty hint isn't stored as null, or a hint is missing", want)
+			}
+			if h, err := store.Delete(t.Context(), s.ID); err != nil || h != want {
+				t.Errorf("Delete = %+v, %v, want %+v", h, err, want)
+			}
 		}
 	})
 

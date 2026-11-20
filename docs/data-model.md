@@ -435,7 +435,7 @@ jobs.job
 
 ### auth
 
-Console sessions. Login happens in Go (ADR-015), the browser holds only an opaque cookie, and no IdP token is stored. Issuer configuration is a file, not a table (ADR-012).
+Console sessions. Login happens in Go (ADR-015), the browser holds only an opaque cookie, and the only IdP values stored are sign-out's two hints, which only sign-out reads (AURO-134). Issuer configuration is a file, not a table (ADR-012).
 
 ```
 auth.session
@@ -447,6 +447,8 @@ auth.session
   expires_at      timestamptz not null
   last_seen_at    timestamptz
   data            jsonb not null default '{}'   -- CSRF token and the like; never an IdP token
+  id_token        text              -- the raw ID token, only when the issuer file sets id_token_hint; sent as id_token_hint
+  logout_hint     text              -- the issuer's logout hint claim, sent as logout_hint
 ```
 
 ### evidence

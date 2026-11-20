@@ -10,4 +10,6 @@ issuers:
     credential: { kind: assertion, source: azure_vm, env: AURO_CONSOLE_IDENTITY_CLIENT_ID }
     # The console app sends no groups claim, and its role values match the realm's.
     # The Northwind seed maps those values to its groups, as it does on Keycloak.
-    claims: { subject: oid, name: name, roles: roles, groups: roles }
+    # logout_hint needs the login_hint optional claim on the console app's ID
+    # tokens (deploy/entra/README.md). Without it, sign-out shows an account picker.
+    claims: { subject: oid, name: name, roles: roles, groups: roles, logout_hint: login_hint }

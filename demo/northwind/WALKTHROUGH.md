@@ -116,13 +116,15 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
     Then sign in as a demo tenant account that isn't in the console app's Users and groups. Pass: Entra shows AADSTS50105 and never sends the browser back, so the address bar never shows `/auth/callback`, and both counts are the same as before.
 
-14. **Sign-out.** In the admin's window, choose Sign out. Pass: the browser passes through Entra's sign-out and lands on the console's address, which sends it on to Entra's sign-in, and this prints `0`:
+14. **Sign-out.** In the admin's window, choose Sign out. Pass: the browser passes through Entra's sign-out with no account picker and lands on the console's address, which sends it on to Entra's sign-in, and this prints `0`:
 
     ```sql
     SELECT count(*) FROM auth.session s JOIN registry.principal p ON p.id = s.principal_id WHERE p.key = 'maya.chen';
     ```
 
     If Entra refuses the `post_logout_redirect_uri`, add `https://auro-northwind.typeb-lab.online/` to the console app's Web redirect URIs, record it in [deploy/entra/README.md](../../deploy/entra/README.md), and run this step again.
+
+    Then sign in as Jordan Blake's account. Pass: Entra asks for Jordan's credentials, and the header shows Jordan Blake, not Maya Chen. Rehearse this on the demo laptop itself: a device that holds a Primary Refresh Token for an account can show a picker whatever Auro sends.
 
 15. **Priya reads without approving.** Sign in as Priya Nair's account, the auditor. Pass: `/api/v1/me` answers `{"displayName":"Priya Nair","roles":["auditor"]}`, `/decisions` lists the decisions, `/approvals` shows the inbox with no Approve or Deny button, and the sample evidence pack downloads from `/evidence`.
 

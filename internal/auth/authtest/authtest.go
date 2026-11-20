@@ -23,6 +23,7 @@ type Store struct {
 	retired    map[string]bool
 	principals map[string]uuid.UUID
 	sessions   map[string]auth.StoredSession
+	hints      map[string]identity.LogoutHints
 	touches    int
 }
 
@@ -34,6 +35,7 @@ func NewStore() *Store {
 		retired:    map[string]bool{},
 		principals: map[string]uuid.UUID{},
 		sessions:   map[string]auth.StoredSession{},
+		hints:      map[string]identity.LogoutHints{},
 	}
 }
 
@@ -51,6 +53,13 @@ func (s *Store) Sessions() int { s.mu.Lock(); defer s.mu.Unlock(); return len(s.
 
 // Touches is how many times last_seen_at was written.
 func (s *Store) Touches() int { s.mu.Lock(); defer s.mu.Unlock(); return s.touches }
+
+// Hints are the sign-out hints stored with the session with this ID.
+func (s *Store) Hints(id []byte) identity.LogoutHints {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.hints[string(id)]
+}
 
 // Stored is the session with this ID, as it would be in auth.session.
 func (s *Store) Stored(id []byte) (auth.StoredSession, bool) {
@@ -79,6 +88,7 @@ func (s *Store) SignIn(_ context.Context, c identity.Claims, n auth.NewSession) 
 		PrincipalID: id, DisplayName: c.Name, Subject: c.Subject, Roles: n.Roles,
 		ExpiresAt: s.now.Add(n.Lifetime), LastSeenAt: s.now,
 	}
+	s.hints[string(n.ID)] = n.Hints
 	return id, nil
 }
 
@@ -110,14 +120,16 @@ func (s *Store) Touch(_ context.Context, id []byte) error {
 	return nil
 }
 
-func (s *Store) Delete(_ context.Context, id []byte) error {
+func (s *Store) Delete(_ context.Context, id []byte) (identity.LogoutHints, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.err != nil {
-		return s.err
+		return identity.LogoutHints{}, s.err
 	}
+	h := s.hints[string(id)]
 	delete(s.sessions, string(id))
-	return nil
+	delete(s.hints, string(id))
+	return h, nil
 }
 
 // Issuer is a fake auth.Issuer. Approve stands in for the person signing in, and
@@ -128,6 +140,9 @@ type Issuer struct {
 	Claims identity.Claims
 	// EndSession is the issuer's end-session endpoint, or "" for none.
 	EndSession string
+	// IDTokenHint makes LogoutHints keep the raw ID token, as the issuer file's
+	// id_token_hint does.
+	IDTokenHint bool
 
 	AuthCodeErr, ExchangeErr, VerifyErr, EndSessionErr error
 
@@ -176,11 +191,26 @@ func (i *Issuer) Verify(_ context.Context, rawIDToken, nonce string) (identity.C
 	return i.Claims, nil
 }
 
-func (i *Issuer) EndSessionURL(_ context.Context, postLogoutURI string) (string, error) {
+func (i *Issuer) LogoutHints(rawIDToken string, c identity.Claims) identity.LogoutHints {
+	h := identity.LogoutHints{LogoutHint: c.LogoutHint}
+	if i.IDTokenHint {
+		h.IDToken = rawIDToken
+	}
+	return h
+}
+
+func (i *Issuer) EndSessionURL(_ context.Context, postLogoutURI string, h identity.LogoutHints) (string, error) {
 	if i.EndSessionErr != nil || i.EndSession == "" {
 		return "", i.EndSessionErr
 	}
-	return i.EndSession + "?" + url.Values{"post_logout_redirect_uri": {postLogoutURI}}.Encode(), nil
+	q := url.Values{"post_logout_redirect_uri": {postLogoutURI}}
+	if h.IDToken != "" {
+		q.Set("id_token_hint", h.IDToken)
+	}
+	if h.LogoutHint != "" {
+		q.Set("logout_hint", h.LogoutHint)
+	}
+	return i.EndSession + "?" + q.Encode(), nil
 }
 
 func (i *Issuer) remember(key string, l auth.Login) {

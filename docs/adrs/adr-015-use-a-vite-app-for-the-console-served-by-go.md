@@ -22,6 +22,8 @@ The Go server handles login before the console loads, and the browser never hold
 4. The server sets an httpOnly session cookie and serves the app.
 5. The app calls `/api/...` with that cookie, and `/api/me` tells it the user's name and roles.
 
+One exception: for an issuer whose file sets `id_token_hint`, sign-out sends the stored ID token to the issuer in the redirect's query string, so it passes through the browser once (AURO-134).
+
 A pasted link survives sign-in: the server keeps the original URL through the login and returns the user there. It accepts relative paths only, so a crafted link can't redirect someone to another site.
 
 Sessions are stored in Postgres. The console needs this login for the demo, so it is built in Sprint 1, ahead of U-001.

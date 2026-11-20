@@ -37,6 +37,7 @@ Connect signs in as itself, so it has application permissions only, each granted
 - **Implicit grant:** off. Sign-in uses the authorization code flow.
 - **Credential:** a federated client assertion. A federated credential on the app trusts the deployment's user-assigned managed identity, and the registry sends that identity's token in place of a secret ([cmd/registry](../../cmd/registry/README.md#sign-in-from-an-azure-vm)). The only exception is the time-boxed secret for ADR-012's laptop test. The test tenant's was deleted after the 6 Nov test.
 - **Claims:** the registry reads `oid`, `name` and `roles`, as [issuers.example.yaml](../../config/identity/issuers.example.yaml) shows. The app's `groups` claim isn't configured, so with the example file's `groups: groups` a person's groups are empty. UAT's [issuers.entra.yaml](../../config/identity/issuers.entra.yaml) maps `groups: roles` instead, as the Keycloak realm does, so there a person's groups are their app roles, which the Northwind seed maps to its groups.
+- **Token configuration:** the `login_hint` optional claim on ID tokens. Sign-out sends its value as `logout_hint`, so Entra ends the right session without an account picker (AURO-134). Without it, sign-out still works, with the picker.
 - **Assignment required:** on in the test tenant, so a person with no role can't sign in. It's off by default in the portal, so the script should turn it on.
 
 App roles are for users and groups. Their values match the Keycloak realm, so one claim mapping works for both issuers.

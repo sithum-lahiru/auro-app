@@ -1,0 +1,8 @@
+b350188e8710968c8e7ce38bc9519514f5408dd3dc69641e5a8bfb66816ab709  tests/acceptance/auro-134-sign-out/db_test.go
+af77f57ad67604b10bb73e26c1f9ac1c0ca4d006a8cf7496efd21d76d9e13eac  tests/acceptance/auro-134-sign-out/harness_test.go
+4a4b04f4dff85e657d53c0f4b7ccbd4090b6d50f09c0bc0e2997dba59bbab5f8  tests/acceptance/auro-134-sign-out/issuer_file_test.go
+3e254e3ff4a5121bf0fb80b5be11686361485409c38989433e4f81e228429f46  tests/acceptance/auro-134-sign-out/issuer_test.go
+6acec0e4ddaaf44da097be99512f6c1268a4c255e55143dcae1c70521a1c105a  tests/acceptance/auro-134-sign-out/logout_test.go
+e6e5581fcdb84bc853493d1c5ed10b8c32fadbb5099bfbe2d8fcfdae12a02a52  tests/acceptance/auro-134-sign-out/logs_test.go
+dcf21c63bf9c535c2179ec0f01c7746bc64dd0e160c946a83c30719b7f467d9f  tests/acceptance/auro-134-sign-out/main_test.go
+dfe3f99b433434157feeac98580edaa5424c0a42fcbeafcd02512571d1f6bad4  tests/acceptance/auro-134-sign-out/session_test.go

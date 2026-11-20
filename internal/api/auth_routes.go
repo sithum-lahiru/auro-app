@@ -96,15 +96,15 @@ func (h *routes) logout(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
 	}
-	to, err := h.svc.End(r.Context(), c.Value)
+	ended, err := h.svc.End(r.Context(), c.Value)
 	if err != nil {
 		// The row is still there, so the cookie stays and the person can try again.
 		http.Error(w, "Auro couldn't sign you out. Try again in a minute.", http.StatusServiceUnavailable)
 		return
 	}
 	http.SetCookie(w, h.cookie(c.Name, "", -1))
-	h.log.Info("auth.signed_out")
-	http.Redirect(w, r, to, http.StatusSeeOther)
+	h.log.Info("auth.signed_out", "id_token_hint", ended.IDTokenHint, "logout_hint", ended.LogoutHint)
+	http.Redirect(w, r, ended.URL, http.StatusSeeOther)
 }
 
 // reason is a refusal's reason, from design.md's fixed list. Begin and Complete

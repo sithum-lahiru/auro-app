@@ -20,6 +20,9 @@ type Claims struct {
 	// HasGroups is false when the token has no groups claim. Entra leaves the claim
 	// out when someone is in too many groups, so its absence must not read as none.
 	HasGroups bool
+	// LogoutHint is the value of the issuer's logout hint claim, or "" when the
+	// issuer names none or the token's claim is missing or not a string.
+	LogoutHint string
 }
 
 // roles are the contract's Role values.
@@ -47,6 +50,9 @@ func (n claimNames) claims(issuer string, raw map[string]any) (Claims, error) {
 	}
 	if n.Groups != "" {
 		c.Groups, c.HasGroups = stringValues(raw[n.Groups])
+	}
+	if n.LogoutHint != "" {
+		c.LogoutHint, _ = raw[n.LogoutHint].(string)
 	}
 	return c, nil
 }

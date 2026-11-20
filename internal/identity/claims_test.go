@@ -10,6 +10,7 @@ func TestClaims(t *testing.T) {
 	keycloak := claimNames{Subject: "sub", Name: "name", Roles: "roles", Groups: "roles"}
 	authentik := claimNames{Subject: "sub", Name: "name", Roles: "groups", Groups: "groups"}
 	entra := claimNames{Subject: "oid", Name: "name", Roles: "roles", Groups: "groups"}
+	hinted := claimNames{Subject: "oid", LogoutHint: "login_hint"}
 	const issuer = "https://auth.northwind.test/realms/auro"
 
 	for _, c := range []struct {
@@ -77,6 +78,30 @@ func TestClaims(t *testing.T) {
 			names: keycloak,
 			raw:   map[string]any{"sub": "northwind-sub-1", "name": ""},
 			want:  Claims{Issuer: issuer, Subject: "northwind-sub-1"},
+		},
+		{
+			name:  "a logout hint",
+			names: hinted,
+			raw:   map[string]any{"oid": "northwind-oid-1", "login_hint": "northwind-hint-0001"},
+			want:  Claims{Issuer: issuer, Subject: "northwind-oid-1", LogoutHint: "northwind-hint-0001"},
+		},
+		{
+			name:  "a logout hint that isn't a string",
+			names: hinted,
+			raw:   map[string]any{"oid": "northwind-oid-1", "login_hint": []any{"northwind-hint-0001"}},
+			want:  Claims{Issuer: issuer, Subject: "northwind-oid-1"},
+		},
+		{
+			name:  "no logout hint claim",
+			names: hinted,
+			raw:   map[string]any{"oid": "northwind-oid-1"},
+			want:  Claims{Issuer: issuer, Subject: "northwind-oid-1"},
+		},
+		{
+			name:  "a logout hint the issuer doesn't name",
+			names: entra,
+			raw:   map[string]any{"oid": "northwind-oid-1", "login_hint": "northwind-hint-0001"},
+			want:  Claims{Issuer: issuer, Subject: "northwind-oid-1"},
 		},
 	} {
 		t.Run(c.name, func(t *testing.T) {

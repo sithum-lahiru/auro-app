@@ -12,6 +12,13 @@
 #              source, sent in place of a secret. The one source is azure_vm,
 #              the VM's user-assigned identity, whose client ID is in env.
 # claims       The issuer's names for Auro's claims. Only subject is required.
+#              claims.logout_hint names the claim whose value sign-out sends as
+#              logout_hint. With none, no logout hint is sent.
+# id_token_hint
+#              true stores the ID token at sign-in and sends it as id_token_hint
+#              at sign-out, which puts it in the browser's address bar. Set it
+#              only for an issuer that asks for confirmation without it, and
+#              whose tokens are short-lived. Off by default.
 login: keycloak
 issuers:
   # The laptop realm, config/keycloak/auro-realm.json.
@@ -21,6 +28,7 @@ issuers:
     scopes: [openid, profile]
     credential: { kind: secret, env: KEYCLOAK_AURO_CLIENT_SECRET }
     claims: { subject: sub, name: name, roles: roles, groups: roles }
+    id_token_hint: true
 
   # Authentik puts group names in groups, and has no roles claim of its own.
   authentik:
@@ -32,9 +40,10 @@ issuers:
 
   # Entra: oid is the person, because sub differs per app. Roles are the app's
   # roles, and groups are object IDs, missing when someone is in too many.
+  # logout_hint needs the login_hint optional claim on the app's ID tokens.
   entra:
     url: https://login.microsoftonline.com/${ENTRA_TENANT_ID}/v2.0
     client_id: ${ENTRA_CONSOLE_CLIENT_ID}
     scopes: [openid, profile]
     credential: { kind: assertion, source: azure_vm, env: AURO_CONSOLE_IDENTITY_CLIENT_ID }
-    claims: { subject: oid, name: name, roles: roles, groups: groups }
+    claims: { subject: oid, name: name, roles: roles, groups: groups, logout_hint: login_hint }

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -265,18 +266,50 @@ func TestEnd(t *testing.T) {
 	ctx := context.Background()
 	const endSession = "https://issuer.northwind.test/logout"
 
-	f := newFixture()
-	f.issuer.EndSession = endSession
-	cookie := f.signIn(t, "/").Cookie
-	got, err := f.svc.End(ctx, cookie)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.HasPrefix(got, endSession+"?") || !strings.Contains(got, "post_logout_redirect_uri=http%3A%2F%2F127.0.0.1%3A8080%2F") {
-		t.Errorf("End = %s, want the end-session endpoint back to %s/", got, publicURL)
-	}
-	if _, err := f.svc.Resolve(ctx, cookie); !errors.Is(err, auth.ErrNoSession) {
-		t.Errorf("the session survives sign-out: %v", err)
+	for _, c := range []struct {
+		name        string
+		idTokenHint bool
+		logoutHint  string
+	}{
+		{"no hints", false, ""},
+		{"an ID token", true, ""},
+		{"a logout hint", false, "northwind-hint-0001"},
+		{"both", true, "northwind-hint-0001"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFixture()
+			f.issuer.EndSession = endSession
+			f.issuer.IDTokenHint = c.idTokenHint
+			f.issuer.Claims.LogoutHint = c.logoutHint
+			cookie := f.signIn(t, "/").Cookie
+			got, err := f.svc.End(ctx, cookie)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.HasPrefix(got.URL, endSession+"?") {
+				t.Fatalf("End = %s, want the end-session endpoint", got.URL)
+			}
+			u, err := url.Parse(got.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			q := u.Query()
+			if q.Get("post_logout_redirect_uri") != publicURL+"/" {
+				t.Errorf("End = %s, want it back to %s/", got.URL, publicURL)
+			}
+			if sent := q.Has("id_token_hint"); sent != c.idTokenHint || got.IDTokenHint != sent {
+				t.Errorf("id_token_hint sent %v, reported %v, want %v", sent, got.IDTokenHint, c.idTokenHint)
+			}
+			if c.idTokenHint && !strings.HasPrefix(q.Get("id_token_hint"), "token-for-") {
+				t.Errorf("id_token_hint is %q, want the ID token from sign-in", q.Get("id_token_hint"))
+			}
+			if q.Get("logout_hint") != c.logoutHint || got.LogoutHint != (c.logoutHint != "") {
+				t.Errorf("logout_hint is %q, reported %v, want %q", q.Get("logout_hint"), got.LogoutHint, c.logoutHint)
+			}
+			if _, err := f.svc.Resolve(ctx, cookie); !errors.Is(err, auth.ErrNoSession) {
+				t.Errorf("the session survives sign-out: %v", err)
+			}
+		})
 	}
 
 	for _, c := range []struct {
@@ -291,13 +324,15 @@ func TestEnd(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			f := newFixture()
 			f.issuer.EndSession = endSession
+			f.issuer.IDTokenHint = true
+			f.issuer.Claims.LogoutHint = "northwind-hint-0001"
 			cookie := f.signIn(t, "/").Cookie
 			c.arrange(f)
 			if c.cookie != nil {
 				cookie = c.cookie(cookie)
 			}
-			if got, err := f.svc.End(ctx, cookie); got != "/" || err != nil {
-				t.Errorf("End = %q, %v, want /", got, err)
+			if got, err := f.svc.End(ctx, cookie); got != (auth.Ended{URL: "/"}) || err != nil {
+				t.Errorf("End = %+v, %v, want / with no hints", got, err)
 			}
 			if c.cookie == nil && f.store.Sessions() != 0 {
 				t.Error("the session survives sign-out")

@@ -40,8 +40,9 @@ type Store interface {
 	Session(ctx context.Context, id []byte) (StoredSession, error)
 	// Touch sets the session's last_seen_at to the database's now.
 	Touch(ctx context.Context, id []byte) error
-	// Delete removes the session. A session that doesn't exist is no error.
-	Delete(ctx context.Context, id []byte) error
+	// Delete removes the session and returns the hints it held. A session that
+	// doesn't exist is no error, and returns no hints.
+	Delete(ctx context.Context, id []byte) (identity.LogoutHints, error)
 }
 
 // NewSession is what Store.SignIn inserts. ID is the sha256 of the cookie value,
@@ -50,6 +51,8 @@ type NewSession struct {
 	ID       []byte
 	Roles    []string
 	Lifetime time.Duration
+	// Hints are stored for sign-out only. Nothing else reads them.
+	Hints identity.LogoutHints
 }
 
 // StoredSession is a session as Store.Session reads it. DisplayName is "" when the
@@ -71,7 +74,8 @@ type Issuer interface {
 	AuthCodeURL(ctx context.Context, state, nonce, verifier string) (string, error)
 	Exchange(ctx context.Context, code, verifier string) (rawIDToken string, err error)
 	Verify(ctx context.Context, rawIDToken, nonce string) (identity.Claims, error)
-	EndSessionURL(ctx context.Context, postLogoutURI string) (string, error)
+	LogoutHints(rawIDToken string, c identity.Claims) identity.LogoutHints
+	EndSessionURL(ctx context.Context, postLogoutURI string, h identity.LogoutHints) (string, error)
 }
 
 var _ Issuer = (*identity.Issuer)(nil)
@@ -90,6 +94,13 @@ type SignedIn struct {
 	Cookie      string
 	ReturnTo    string
 	PrincipalID uuid.UUID
+}
+
+// Ended is where sign-out sends the browser, and which hints went with it.
+type Ended struct {
+	URL         string
+	IDTokenHint bool
+	LogoutHint  bool
 }
 
 // The reasons a sign-in is refused, as design.md's Observability names them.
@@ -169,7 +180,10 @@ func (s *Service) Complete(ctx context.Context, login, gotState, code string) (S
 		return SignedIn{}, refuse(issuerReason(err, ReasonInvalidToken), err)
 	}
 	cookie := newToken()
-	principalID, err := s.store.SignIn(ctx, claims, NewSession{ID: sessionID(cookie), Roles: claims.Roles, Lifetime: sessionLifetime})
+	principalID, err := s.store.SignIn(ctx, claims, NewSession{
+		ID: sessionID(cookie), Roles: claims.Roles, Lifetime: sessionLifetime,
+		Hints: s.issuer.LogoutHints(raw, claims),
+	})
 	switch {
 	case errors.Is(err, ErrRetired):
 		return SignedIn{}, refuse(ReasonRetired, err)
@@ -220,19 +234,22 @@ func (s *Service) Resolve(ctx context.Context, cookie string) (Session, error) {
 }
 
 // End signs a session out, and returns where to send the browser: the issuer's
-// end-session page, or "/" when there was no session cookie, or the issuer has no
-// such page or doesn't answer. Only the delete failing is an error, because the
-// Auro session must be gone before the browser leaves.
-func (s *Service) End(ctx context.Context, cookie string) (string, error) {
+// end-session page, with the hints the session held, or "/" when there was no
+// session cookie, or the issuer has no such page or doesn't answer. Only the
+// delete failing is an error, because the Auro session must be gone before the
+// browser leaves.
+func (s *Service) End(ctx context.Context, cookie string) (Ended, error) {
+	home := Ended{URL: "/"}
 	if !validToken(cookie) {
-		return "/", nil
+		return home, nil
 	}
-	if err := s.store.Delete(ctx, sessionID(cookie)); err != nil {
-		return "", fmt.Errorf("auth: delete the session: %w", err)
+	h, err := s.store.Delete(ctx, sessionID(cookie))
+	if err != nil {
+		return Ended{}, fmt.Errorf("auth: delete the session: %w", err)
 	}
-	u, err := s.issuer.EndSessionURL(ctx, s.publicURL+"/")
+	u, err := s.issuer.EndSessionURL(ctx, s.publicURL+"/", h)
 	if err != nil || u == "" {
-		return "/", nil
+		return home, nil
 	}
-	return u, nil
+	return Ended{URL: u, IDTokenHint: h.IDToken != "", LogoutHint: h.LogoutHint != ""}, nil
 }

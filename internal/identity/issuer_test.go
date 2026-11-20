@@ -396,29 +396,59 @@ func TestVerify(t *testing.T) {
 }
 
 func TestEndSessionURL(t *testing.T) {
-	t.Run("an issuer with an end-session endpoint", func(t *testing.T) {
-		f := newFakeIssuer(t)
-		raw, err := f.issuer().EndSessionURL(t.Context(), "http://127.0.0.1:8080/")
-		if err != nil {
-			t.Fatal(err)
-		}
-		u, err := url.Parse(raw)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := u.Scheme + "://" + u.Host + u.Path; got != f.endpoint("logout") {
-			t.Errorf("it goes to %s, want %s", got, f.endpoint("logout"))
-		}
-		if u.Query().Get("client_id") != testClientID || u.Query().Get("post_logout_redirect_uri") != "http://127.0.0.1:8080/" {
-			t.Errorf("the query is %s", u.RawQuery)
-		}
-	})
+	const back = "http://127.0.0.1:8080/"
+	for _, c := range []struct {
+		name  string
+		hints LogoutHints
+		want  url.Values
+	}{
+		{"no hints", LogoutHints{}, url.Values{}},
+		{"an ID token", LogoutHints{IDToken: "northwind-id-token"}, url.Values{"id_token_hint": {"northwind-id-token"}}},
+		{"a logout hint", LogoutHints{LogoutHint: "northwind-hint-0001"}, url.Values{"logout_hint": {"northwind-hint-0001"}}},
+		{"both", LogoutHints{IDToken: "northwind-id-token", LogoutHint: "northwind-hint-0001"},
+			url.Values{"id_token_hint": {"northwind-id-token"}, "logout_hint": {"northwind-hint-0001"}}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFakeIssuer(t)
+			raw, err := f.issuer().EndSessionURL(t.Context(), back, c.hints)
+			if err != nil {
+				t.Fatal(err)
+			}
+			u, err := url.Parse(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := u.Scheme + "://" + u.Host + u.Path; got != f.endpoint("logout") {
+				t.Errorf("it goes to %s, want %s", got, f.endpoint("logout"))
+			}
+			c.want.Set("client_id", testClientID)
+			c.want.Set("post_logout_redirect_uri", back)
+			if got := u.Query(); !reflect.DeepEqual(got, c.want) {
+				t.Errorf("the query is %v, want %v", got, c.want)
+			}
+		})
+	}
 
 	t.Run("an issuer with none", func(t *testing.T) {
 		f := newFakeIssuer(t)
 		f.endSession = false
-		if got, err := f.issuer().EndSessionURL(t.Context(), "http://127.0.0.1:8080/"); got != "" || err != nil {
+		hints := LogoutHints{IDToken: "northwind-id-token", LogoutHint: "northwind-hint-0001"}
+		if got, err := f.issuer().EndSessionURL(t.Context(), back, hints); got != "" || err != nil {
 			t.Errorf("got %q, %v, want no URL and no error", got, err)
 		}
 	})
+}
+
+func TestLogoutHints(t *testing.T) {
+	c := Claims{Subject: "northwind-oid-1", LogoutHint: "northwind-hint-0001"}
+	for _, idTokenHint := range []bool{false, true} {
+		i := newIssuer(issuerConfig{IDTokenHint: idTokenHint}, testRedirect)
+		want := LogoutHints{LogoutHint: "northwind-hint-0001"}
+		if idTokenHint {
+			want.IDToken = "northwind-id-token"
+		}
+		if got := i.LogoutHints("northwind-id-token", c); got != want {
+			t.Errorf("with id_token_hint %v, got %+v, want %+v", idTokenHint, got, want)
+		}
+	}
 }

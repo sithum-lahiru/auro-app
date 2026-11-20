@@ -24,13 +24,21 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context) error {
 	return err
 }
 
-const deleteSession = `-- name: DeleteSession :exec
-DELETE FROM auth.session WHERE id = $1
+const deleteSession = `-- name: DeleteSession :one
+DELETE FROM auth.session WHERE id = $1 RETURNING id_token, logout_hint
 `
 
-func (q *Queries) DeleteSession(ctx context.Context, id []byte) error {
-	_, err := q.db.Exec(ctx, deleteSession, id)
-	return err
+type DeleteSessionRow struct {
+	IDToken    *string
+	LogoutHint *string
+}
+
+// Returns the hints in the same statement, so they are read only as the row goes.
+func (q *Queries) DeleteSession(ctx context.Context, id []byte) (DeleteSessionRow, error) {
+	row := q.db.QueryRow(ctx, deleteSession, id)
+	var i DeleteSessionRow
+	err := row.Scan(&i.IDToken, &i.LogoutHint)
+	return i, err
 }
 
 const getSession = `-- name: GetSession :one
@@ -74,9 +82,11 @@ func (q *Queries) GetSession(ctx context.Context, id []byte) (GetSessionRow, err
 }
 
 const insertSession = `-- name: InsertSession :exec
-INSERT INTO auth.session (id, principal_id, identity_id, roles, created_at, expires_at, last_seen_at)
+INSERT INTO auth.session (id, principal_id, identity_id, roles, created_at, expires_at, last_seen_at,
+  id_token, logout_hint)
 VALUES ($1, $2, $3, $4::text[], now(),
-  now() + make_interval(secs => $5::float8), now())
+  now() + make_interval(secs => $5::float8), now(),
+  nullif($6::text, ''), nullif($7::text, ''))
 `
 
 type InsertSessionParams struct {
@@ -85,10 +95,13 @@ type InsertSessionParams struct {
 	IdentityID      uuid.UUID
 	Roles           []string
 	LifetimeSeconds float64
+	IDToken         string
+	LogoutHint      string
 }
 
 // created_at and last_seen_at are the transaction's now(), and expires_at is
 // that plus the lifetime, so the two differ by exactly the lifetime.
+// An empty hint is stored as null.
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) error {
 	_, err := q.db.Exec(ctx, insertSession,
 		arg.ID,
@@ -96,6 +109,8 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 		arg.IdentityID,
 		arg.Roles,
 		arg.LifetimeSeconds,
+		arg.IDToken,
+		arg.LogoutHint,
 	)
 	return err
 }

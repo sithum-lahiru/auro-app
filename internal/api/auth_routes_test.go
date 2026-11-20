@@ -187,8 +187,30 @@ func TestLogout(t *testing.T) {
 		if f.store.Sessions() != 0 || len(b.cookies) != 0 {
 			t.Errorf("%d sessions, cookies %v", f.store.Sessions(), b.cookies)
 		}
-		if got := f.events(t, "auth.signed_out"); len(got) != 1 {
+		if got := f.events(t, "auth.signed_out"); len(got) != 1 || got[0]["id_token_hint"] != false || got[0]["logout_hint"] != false {
 			t.Errorf("auth.signed_out lines: %v", got)
+		}
+	})
+	t.Run("signed in, with hints", func(t *testing.T) {
+		f := newFixture(t, publicURL)
+		f.issuer.IDTokenHint = true
+		f.issuer.Claims.LogoutHint = "northwind-hint-0001"
+		b := f.browser()
+		b.signIn(t)
+		resp := b.post("/auth/logout")
+		to, err := url.Parse(resp.Header.Get("Location"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if q := to.Query(); !strings.HasPrefix(q.Get("id_token_hint"), "token-for-") || q.Get("logout_hint") != "northwind-hint-0001" {
+			t.Errorf("answered %d to %q", resp.StatusCode, resp.Header.Get("Location"))
+		}
+		got := f.events(t, "auth.signed_out")
+		if len(got) != 1 || got[0]["id_token_hint"] != true || got[0]["logout_hint"] != true {
+			t.Errorf("auth.signed_out lines: %v", got)
+		}
+		if logs := f.logs.String(); strings.Contains(logs, "token-for-") || strings.Contains(logs, "northwind-hint-0001") {
+			t.Error("a hint's value is in the log")
 		}
 	})
 	t.Run("no session", func(t *testing.T) {

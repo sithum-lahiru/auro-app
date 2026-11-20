@@ -66,6 +66,13 @@ func TestTheFilesInConfig(t *testing.T) {
 		if got := c.issuers["entra"].Credential; got.Kind != kindAssertion || got.Source != "azure_vm" {
 			t.Errorf("the Entra block's credential is %+v, want an azure_vm assertion", got)
 		}
+		if got := c.issuers["entra"]; got.Claims.LogoutHint != "login_hint" || got.IDTokenHint {
+			t.Errorf("the Entra block names logout hint %q and id_token_hint %v, want login_hint and false",
+				got.Claims.LogoutHint, got.IDTokenHint)
+		}
+		if !c.issuers["keycloak"].IDTokenHint {
+			t.Error("the Keycloak block doesn't set id_token_hint")
+		}
 	})
 
 	t.Run("the Entra file in the image stays valid", func(t *testing.T) {

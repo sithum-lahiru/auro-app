@@ -57,6 +57,7 @@ func (p *Postgres) SignIn(ctx context.Context, c identity.Claims, s NewSession) 
 		err = q.InsertSession(ctx, queries.InsertSessionParams{
 			ID: s.ID, PrincipalID: pid, IdentityID: identityID, Roles: roles,
 			LifetimeSeconds: s.Lifetime.Seconds(),
+			IDToken:         s.Hints.IDToken, LogoutHint: s.Hints.LogoutHint,
 		})
 		if err != nil {
 			return fmt.Errorf("auth: insert the session: %w", err)
@@ -94,6 +95,20 @@ func (p *Postgres) Touch(ctx context.Context, id []byte) error {
 	return queries.New(p.pool).TouchSession(ctx, id)
 }
 
-func (p *Postgres) Delete(ctx context.Context, id []byte) error {
-	return queries.New(p.pool).DeleteSession(ctx, id)
+func (p *Postgres) Delete(ctx context.Context, id []byte) (identity.LogoutHints, error) {
+	row, err := queries.New(p.pool).DeleteSession(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return identity.LogoutHints{}, nil
+	}
+	if err != nil {
+		return identity.LogoutHints{}, err
+	}
+	var h identity.LogoutHints
+	if row.IDToken != nil {
+		h.IDToken = *row.IDToken
+	}
+	if row.LogoutHint != nil {
+		h.LogoutHint = *row.LogoutHint
+	}
+	return h, nil
 }

@@ -45,6 +45,9 @@ type issuerConfig struct {
 	Scopes     []string   `yaml:"scopes"`
 	Credential credential `yaml:"credential"`
 	Claims     claimNames `yaml:"claims"`
+	// IDTokenHint asks for the ID token to be stored and sent as id_token_hint at
+	// sign-out. Leave it off for an issuer that skips its prompt without one.
+	IDTokenHint bool `yaml:"id_token_hint"`
 
 	// Set by Check.
 	url       string
@@ -59,13 +62,14 @@ type credential struct {
 	Env    string `yaml:"env"`
 }
 
-// claimNames are an issuer's names for Auro's four claims. Only subject is
-// required; a claim with no name is never read.
+// claimNames are an issuer's names for Auro's claims. Only subject is required; a
+// claim with no name is never read.
 type claimNames struct {
-	Subject string `yaml:"subject"`
-	Name    string `yaml:"name"`
-	Roles   string `yaml:"roles"`
-	Groups  string `yaml:"groups"`
+	Subject    string `yaml:"subject"`
+	Name       string `yaml:"name"`
+	Roles      string `yaml:"roles"`
+	Groups     string `yaml:"groups"`
+	LogoutHint string `yaml:"logout_hint"`
 }
 
 // Load parses the issuer file strictly, so an unknown field is an error that names

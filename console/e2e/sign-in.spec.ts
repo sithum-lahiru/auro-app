@@ -91,9 +91,6 @@ test("signing out", async ({ page }) => {
   await signIn(page, "maya.chen");
   await page.getByRole("button", { name: "Sign out" }).click();
 
-  // We keep no ID token to send back, so Keycloak asks before ending its session.
-  await page.locator("#kc-logout").click();
-
   await expect(page.locator("#username")).toBeVisible();
 });
 
