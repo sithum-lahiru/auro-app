@@ -553,7 +553,7 @@ Check: `auth.session` is empty, each service on `auro-uat` is healthy in Coolify
 
 The Teams bot reaches an approver by their identity in the demo tenant, which the seed adds when `auro.seed_microsoft_tenant` and `auro.seed_microsoft_people` are set. DAE was seeded before the demo tenant existed, and a second run of the seed fails on its fixed ids. Do this once, before the first approval that should reach Teams. Without it, no card is sent, and a press answers that the approval wasn't sent to that person.
 
-In the Postgres terminal, open `psql -U postgres -d auro` and add an identity for Jordan Blake, the approver, and one for Priya Nair, who the walkthrough forwards a card to. Use the demo tenant's ID exactly as the bot's `ENTRA_TENANT_ID` has it, and each person's object ID from the tenant's Users page. Running it twice changes nothing. Neither ID goes in the repo.
+In the Postgres terminal, open `psql -U postgres -d auro` and add an identity for Jordan Blake, the approver, and one for Priya Nair, who the walkthrough forwards a card to. On 19 Nov Teams offered no Forward on the card, so that step wasn't run on DAE. Use the demo tenant's ID exactly as the bot's `ENTRA_TENANT_ID` has it, and each person's object ID from the tenant's Users page. Running it twice changes nothing. Neither ID goes in the repo.
 
 ```sql
 SET ROLE auro_migrate;
@@ -592,7 +592,7 @@ python3 -c 'import hashlib, secrets; t = secrets.token_urlsafe(32); print(t, has
 
 | On | Value | Set to |
 |---|---|---|
-| `registry` | `AURO_INTERNAL_ADDR` | `:8081`. Without it the registry opens no internal listener: the card still arrives, but a press can't be recorded |
+| `registry` | `AURO_INTERNAL_ADDR` | `:8081`, with its colon. Without it the registry opens no internal listener: the card still arrives, but a press can't be recorded. As `8081` the registry stops at start-up, console included |
 | `registry` | `AURO_TEAMS_BOT_URL` | `http://teams-bot:8080`. Empty, no card is sent, and approvals wait in the console inbox |
 | `registry` | `AURO_TEAMS_BOT_NOTIFY_TOKEN` | The first token, as a secret |
 | `registry` | `AURO_TEAMS_BOT_TOKEN_SHA256` | The second token's hash |
@@ -606,11 +606,11 @@ With none of the bot's five own values set, it serves `/healthz` and nothing els
 
 **On DAE.** After the first deploy from `develop` that carries the bot:
 
-1. **The values.** Set the ten above on `auro-dae`, and check `AURO_INTERNAL_ADDR` is among them.
+1. **The values.** Set the ten above on `auro-dae`, and check `AURO_INTERNAL_ADDR` is among them. Coolify lists every variable twice, under Production and under Preview deployments. DAE reads only Production. `ENTRA_TENANT_ID` is already there, empty, as one of Connect's values: fill that one, and don't add a second.
 2. **The domain.** On `auro-dae`, in the resource's Domains, add one for `teams-bot`: protocol `https`, domain `auro-dae-bot.typeb-lab.online` with no `https://`, and port `3978`. Coolify also saves a `www.` twin, a name that doesn't resolve, so delete that row. Then redeploy. The record exists, proxied like `auro-dae`. Port 8080 gets no domain.
 3. **The endpoint.** On the Azure Bot, check Settings, Configuration, Messaging endpoint is `https://auro-dae-bot.typeb-lab.online/api/messages`.
 4. **The identities.** Run [Adding the approvers' Microsoft identities to the running DAE](#adding-the-approvers-microsoft-identities-to-the-running-dae).
-5. **Check.** `curl -s https://auro-dae-bot.typeb-lab.online/healthz` prints the bot's health. `curl -s -o /dev/null -w '%{http_code}' -X POST https://auro-dae-bot.typeb-lab.online/api/messages` prints `401`, and the same for `/api/notify` and `/docs` prints `404`. Then run the walkthrough in AURO-29's `design.md`, under "Test strategy".
+5. **Check.** `curl -s https://auro-dae-bot.typeb-lab.online/healthz` prints the bot's health. `curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' https://auro-dae-bot.typeb-lab.online/api/messages` prints `401`, and the same for `/api/notify` and `/docs` prints `404`. Without a JSON body `/api/messages` answers `500`, because the Teams SDK reads the body before it checks the token. Then run the walkthrough in AURO-29's `design.md`, under "Test strategy".
 
 ## UAT's public addresses
 
@@ -627,7 +627,7 @@ The demo has no live hook, so nothing moves by DNS on Thu 26 Nov. If AURO-77 nee
 **The Teams bot on UAT.** By Tue 24 Nov, in AURO-123's task 4.2, once a frozen branch holds AURO-28 and AURO-29. [The Teams bot](#the-teams-bot) has what exists already and the values.
 
 1. **The record.** Ask the tech lead for `auro-northwind-bot.typeb-lab.online`'s record. Check: `dig +short auro-northwind-bot.typeb-lab.online` prints the VM's IP.
-2. **The values.** Set the ten on `auro-uat`, with UAT's own two tokens. `AURO_TEAMS_BOT_URL` stays empty until this step. The seed's values put Jordan's identity on his principal, so UAT needs no one-off step. Check, in a shell that holds both: the bot's `ENTRA_TENANT_ID` equals `AURO_SEED_MICROSOFT_TENANT` in `uat-seed.env`, the same GUID in the same case.
+2. **The values.** Set the other nine on `auro-uat`, under Production as on DAE, with UAT's own two tokens. `ENTRA_TENANT_ID` is already set, for the console's sign-in, and the bot reads the same one. `AURO_TEAMS_BOT_URL` stays empty until this step. The seed's values put Jordan's identity on his principal, so UAT needs no one-off step. Check, in a shell that holds both: the bot's `ENTRA_TENANT_ID` equals `AURO_SEED_MICROSOFT_TENANT` in `uat-seed.env`, the same GUID in the same case.
 3. **The domain.** On `auro-uat`, in the resource's Domains, add one for `teams-bot`: protocol `https`, domain `auro-northwind-bot.typeb-lab.online` with no `https://`, and port `3978`. Coolify also saves `www.auro-northwind-bot.typeb-lab.online`, a name that doesn't resolve, so delete that row. Deleting a row removes only its own name. Then redeploy.
 4. **The Azure Bot's endpoint.** Tell AURO-29's owner first, because DAE's cards stop. Then, on the Azure Bot resource, set Settings, Configuration, Messaging endpoint to `https://auro-northwind-bot.typeb-lab.online/api/messages`, or:
 
