@@ -1,7 +1,8 @@
 """`POST /api/notify`, on the private listener (AURO-29 design.md, "Sending a card").
 
 The order is the design's: the registry's token, the body, a repeat, the
-recipient, then the chat and the card inside one budget. The bot stores
+recipient, then the chat and the card inside one budget. AURO-153 tries each
+identity the recipient holds in the bot's tenant, where the design took one. The bot stores
 nothing. What it remembers of a notification lives in the process until the
 card expires (decision 4), so a restart inside that time can send a card twice,
 and the registry still decides once.
@@ -26,7 +27,7 @@ from auro_teams_bot.settings import Settings
 
 log = logging.getLogger(__name__)
 
-# The chat and the card share this, inside the registry's 10 seconds.
+# Every try shares this, chat and card, inside the registry's 10 seconds.
 BUDGET_SECONDS = 8.0
 
 _BEARER = "Bearer "
@@ -99,34 +100,38 @@ def add_routes(app: FastAPI, settings: Settings, chat: Chat) -> None:
     async def _send(card: ApprovalCard, notification: UUID) -> JSONResponse:
         if (first := remembered.get(notification)) is not None:
             return _delivered(notification, first, repeat=True)
-        object_id = _object_id(card, issuer)
         delivery = CardDelivery(delivered=False, refs={})
-        if object_id is not None:
-            try:
-                async with asyncio.timeout(BUDGET_SECONDS):
+        try:
+            # One budget for every try, so the answer still fits the registry's 10 seconds.
+            async with asyncio.timeout(BUDGET_SECONDS):
+                for object_id in _object_ids(card, issuer):
                     sent = await chat.send_card(object_id, cards.approval(card))
-            except TimeoutError:
-                return _failed(notification, "timeout")
-            except TeamsUnavailable as error:
-                return _failed(notification, str(error))
-            except Exception:
-                # No `Chat` should raise anything else. Its text isn't logged: a 502, not a 500.
-                return _failed(notification, "teams")
-            if not isinstance(sent, NotReachable):
-                refs = {"conversation": sent.conversation_id, "activity": sent.activity_id}
-                delivery = CardDelivery(delivered=True, refs=refs)
+                    if isinstance(sent, NotReachable):
+                        continue  # the approver's next identity, if they hold one (AURO-153)
+                    refs = {"conversation": sent.conversation_id, "activity": sent.activity_id}
+                    delivery = CardDelivery(delivered=True, refs=refs)
+                    break
+        except TimeoutError:
+            return _failed(notification, "timeout")
+        except TeamsUnavailable as error:
+            return _failed(notification, str(error))
+        except Exception:
+            # No `Chat` should raise anything else. Its text isn't logged: a 502, not a 500.
+            return _failed(notification, "teams")
         remembered.keep(card, delivery)
         return _delivered(notification, delivery, repeat=False)
 
 
-def _object_id(card: ApprovalCard, issuer: str) -> str | None:
-    """The approver's object id: the subject of their identity under the bot's
-    tenant. The issuer is compared as a string, as the registry's ApproverFor does."""
+def _object_ids(card: ApprovalCard, issuer: str) -> list[str]:
+    """The approver's object ids: the subject of each identity they hold under the
+    bot's tenant, in the registry's order. A seed can leave a test id beside the real
+    one (AURO-153). The issuer is compared as a string, as the registry's ApproverFor does."""
+    subjects: list[str] = []
     for identity in card.recipient:
         fields = identity.model_dump()
         if fields["issuer"] == issuer:
-            return str(fields["subject"])
-    return None
+            subjects.append(str(fields["subject"]))
+    return subjects
 
 
 def _delivered(notification: UUID, delivery: CardDelivery, *, repeat: bool) -> JSONResponse:

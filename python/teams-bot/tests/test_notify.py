@@ -160,6 +160,65 @@ def test_a_person_teams_cant_reach_is_undelivered_and_remembered(reason: Any) ->
     assert len(chat.sent_to) == 1
 
 
+# AURO-153: UAT's seed puts a Keycloak test id under the Entra issuer, beside the real one.
+TEST_ID = "a0000000-0000-4000-8000-000000000002"
+TWO = [{"issuer": ENTRA, "subject": TEST_ID}, {"issuer": ENTRA, "subject": "jordan-oid"}]
+SECOND = Sent(conversation_id="conv-2", activity_id="activity-2")
+
+
+# Both reasons move on, so narrowing the rule to "no such person" fails one case.
+@pytest.mark.parametrize("reason", ["not-installed", "no-such-person"])
+def test_the_next_identity_is_tried_when_teams_cant_reach_one(reason: Any) -> None:
+    chat = FakeChat(NotReachable(reason=reason), SECOND)
+    with bot(chat) as client:
+        response = post(client, card(recipient=TWO))
+
+    assert chat.sent_to == [TEST_ID, "jordan-oid"]
+    refs = {"conversation": "conv-2", "activity": "activity-2"}
+    assert (response.status_code, response.json()) == (200, {"delivered": True, "refs": refs})
+
+
+def test_the_first_identity_teams_takes_is_the_only_one_sent_to() -> None:
+    chat = FakeChat()
+    with bot(chat) as client:
+        response = post(client, card(recipient=TWO))
+
+    assert chat.sent_to == [TEST_ID]
+    assert (response.status_code, response.json()) == (200, DELIVERED)
+
+
+def test_no_identity_teams_can_reach_is_undelivered_and_remembered() -> None:
+    chat = FakeChat(NotReachable(reason="no-such-person"), NotReachable(reason="not-installed"))
+    with bot(chat) as client:
+        first, second = post(client, card(recipient=TWO)), post(client, card(recipient=TWO))
+
+    assert first.json() == second.json() == UNDELIVERED
+    assert chat.sent_to == [TEST_ID, "jordan-oid"]
+
+
+def test_teams_failing_on_a_later_identity_is_502_and_the_retry_tries_both() -> None:
+    unknown = NotReachable(reason="no-such-person")
+    # The third answer is for the retry: the fake sends once its answers run out.
+    chat = FakeChat(unknown, TeamsUnavailable("timeout"), unknown)
+    with bot(chat) as client:
+        first, second = post(client, card(recipient=TWO)), post(client, card(recipient=TWO))
+
+    assert first.status_code == 502
+    assert (second.status_code, second.json()) == (200, DELIVERED)
+    assert chat.sent_to == [TEST_ID, "jordan-oid"] * 2
+
+
+def test_every_try_shares_one_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Each send fits the budget alone, and the two together don't.
+    monkeypatch.setattr(notify, "BUDGET_SECONDS", 0.5)
+    chat = FakeChat(NotReachable(reason="no-such-person"), delay=0.3)
+    with bot(chat) as client:
+        response = post(client, card(recipient=TWO))
+
+    assert response.status_code == 502
+    assert chat.sent_to == [TEST_ID, "jordan-oid"]
+
+
 def test_teams_failing_is_502_and_the_retry_sends(caplog: pytest.LogCaptureFixture) -> None:
     chat = FakeChat(TeamsUnavailable("throttled"))
     with caplog.at_level(logging.INFO, "auro_teams_bot"), bot(chat) as client:
