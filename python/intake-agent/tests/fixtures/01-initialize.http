@@ -1,0 +1,9 @@
+HTTP/1.1 200 OK
+content-type: text/event-stream
+cache-control: no-cache
+transfer-encoding: chunked
+date: Thu, 19 Nov 2026 02:17:52 GMT
+
+event: message
+data: {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"northwind-case-system","version":"1.0.0"}}}
+

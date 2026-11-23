@@ -1,0 +1,17 @@
+[project]
+name = "auro-intake-agent"
+version = "0.0.0"
+description = "The Northwind intake agent's demo client: Demo 1's three beats through the gateway's MCP route"
+requires-python = "==3.13.*"
+# The same exact pins as connect's, so uv.lock gains no package (AURO-150).
+dependencies = [
+  "azure-identity==1.27.0",
+  "httpx==0.28.1",
+]
+
+[project.scripts]
+auro-intake-agent = "auro_intake_agent.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14"]
+build-backend = "uv_build"

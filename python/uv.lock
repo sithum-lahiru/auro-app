@@ -6,6 +6,7 @@ requires-python = "==3.13.*"
 members = [
     "auro-connect",
     "auro-evidence",
+    "auro-intake-agent",
     "auro-models",
     "auro-python",
     "auro-redact",
@@ -161,6 +162,21 @@ dependencies = [
 requires-dist = [
     { name = "fastapi", specifier = "==0.162.5" },
     { name = "uvicorn", specifier = "==0.54.0" },
+]
+
+[[package]]
+name = "auro-intake-agent"
+version = "0.0.0"
+source = { editable = "intake-agent" }
+dependencies = [
+    { name = "azure-identity" },
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "azure-identity", specifier = "==1.27.0" },
+    { name = "httpx", specifier = "==0.28.1" },
 ]
 
 [[package]]

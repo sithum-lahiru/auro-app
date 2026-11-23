@@ -1,0 +1,9 @@
+commit: e9a83ef642431a3e7c02b43e377f0dfdf800e123
+stack: make up + make db-reset on a Windows laptop, 19 Nov 2026, one session as the intake agent (Keycloak client credentials), no person.
+initialize: 200, text/event-stream, no Mcp-Session-Id (stateless).
+notifications/initialized: 202, empty body, no decision row.
+search_cases: 200 text/event-stream, isError false -> allow row.
+send_case_file: 200 application/json, isError true, "Blocked by case-files-stay-in-the-agency ..." -> deny row.
+update_case: 200 application/json, isError true, "Waiting for approval under case-updates-need-approval ... Approval ID: <id>" -> pending row. Real ID swapped for 00000000-0000-0000-0000-000000000150.
+Authorizer with no rules (empty database, earlier run): each call 200 application/json, isError true, "Auro blocked this call." (extmcp deniedReason), no rule named.
+06-no-rules-search: same session, after setting the seeded apply to 'failed' and restarting the Authorizer (no rules in force): 200 application/json, isError true, text exactly "Auro blocked this call." (internal/extmcp/extmcp.go:45 deniedReason), and no decision row. Restored with make db-reset afterwards.

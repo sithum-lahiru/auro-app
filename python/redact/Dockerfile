@@ -17,6 +17,7 @@ COPY python/evidence/pyproject.toml evidence/
 COPY python/redact/pyproject.toml redact/
 COPY python/teams-bot/pyproject.toml teams-bot/
 COPY python/models/pyproject.toml models/
+COPY python/intake-agent/pyproject.toml intake-agent/
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --locked --no-dev --no-install-workspace --package auro-redact
 COPY python/ ./

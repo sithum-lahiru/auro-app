@@ -1,6 +1,7 @@
 # uv workspace root for the Python services (ADR-005). The members are the
-# services under python/<svc>/; each declares only its own dependencies, and
-# the shared tool config lives here. Pins are exact (ADR-006) and Dependabot's
+# services under python/<svc>/, models, and intake-agent, the intake agent's
+# demo client (AURO-150); each declares only its own dependencies, and the
+# shared tool config lives here. Pins are exact (ADR-006) and Dependabot's
 # uv ecosystem bumps them. The interpreter is the one mise installs, never a
 # uv download, so every machine runs the same Python.
 [project]
@@ -28,7 +29,7 @@ package = false
 python-preference = "only-system"
 
 [tool.uv.workspace]
-members = ["connect", "evidence", "redact", "teams-bot", "models"]
+members = ["connect", "evidence", "redact", "teams-bot", "models", "intake-agent"]
 
 [tool.ruff]
 target-version = "py313"
@@ -39,7 +40,7 @@ extend-exclude = ["**/generated"]
 select = ["E", "F", "I", "B", "UP", "N", "S", "RUF"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["auro_connect", "auro_evidence", "auro_redact", "auro_teams_bot", "auro_models"]
+known-first-party = ["auro_connect", "auro_evidence", "auro_redact", "auro_teams_bot", "auro_models", "auro_intake_agent"]
 
 [tool.ruff.lint.per-file-ignores]
 "*/tests/*" = ["S101"]
@@ -47,13 +48,15 @@ known-first-party = ["auro_connect", "auro_evidence", "auro_redact", "auro_teams
 [tool.pyright]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
-include = ["connect", "evidence", "redact", "teams-bot", "models"]
+include = ["connect", "evidence", "redact", "teams-bot", "models", "intake-agent"]
 exclude = ["**/generated"]
 venvPath = "."
 venv = ".venv"
 
 [tool.pytest.ini_options]
-testpaths = ["connect/tests", "evidence/tests", "redact/tests", "teams-bot/tests"]
-# Four services each have tests/test_health.py; importlib mode keeps the
+testpaths = [
+  "connect/tests", "evidence/tests", "redact/tests", "teams-bot/tests", "intake-agent/tests",
+]
+# The four services each have tests/test_health.py; importlib mode keeps the
 # module names from colliding.
 addopts = "--import-mode=importlib"

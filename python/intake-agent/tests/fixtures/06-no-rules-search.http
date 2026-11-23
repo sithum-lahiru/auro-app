@@ -1,0 +1,6 @@
+HTTP/1.1 200 OK
+content-type: application/json
+content-length: 111
+date: Thu, 19 Nov 2026 02:21:46 GMT
+
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"Auro blocked this call."}],"isError":true}}
