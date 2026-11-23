@@ -93,23 +93,24 @@ func TestReader(t *testing.T) {
 	})
 
 	t.Run("a list pages by status, newest first", func(t *testing.T) {
-		// Two denied approvals share an instant, so the id breaks the tie.
+		// Two cancelled approvals share an instant, so the id breaks the tie. The
+		// seed's week holds approved and denied ones, and none cancelled.
 		at := time.Date(2026, 11, 9, 9, 0, 0, 0, time.UTC)
 		ids := []uuid.UUID{
-			insert(t, d, "denied", at.Add(time.Hour), &approver),
-			insert(t, d, "denied", at, &approver),
-			insert(t, d, "denied", at, &approver),
+			insert(t, d, "cancelled", at.Add(time.Hour), &approver),
+			insert(t, d, "cancelled", at, &approver),
+			insert(t, d, "cancelled", at, &approver),
 		}
 		if ids[1].String() < ids[2].String() {
 			ids[1], ids[2] = ids[2], ids[1]
 		}
 		insert(t, d, "expired", at.Add(2*time.Hour), nil)
 
-		first, next, err := r.List(t.Context(), "denied", nil, 2)
+		first, next, err := r.List(t.Context(), "cancelled", nil, 2)
 		if err != nil || len(first) != 2 || first[0].ID != ids[0] || first[1].ID != ids[1] || next == nil {
 			t.Fatalf("the first page is %v, next %v, %v", first, next, err)
 		}
-		second, last, err := r.List(t.Context(), "denied", next, 2)
+		second, last, err := r.List(t.Context(), "cancelled", next, 2)
 		if err != nil || len(second) != 1 || second[0].ID != ids[2] || last != nil {
 			t.Fatalf("the second page is %v, next %v, %v", second, last, err)
 		}

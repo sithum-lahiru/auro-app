@@ -262,3 +262,43 @@ cases:
     resource: data_source:applicant-files
     expect: deny
     reason_code: unknown_principal
+
+  # HR payroll is out of every agent's reach. The intake agent holds no permit
+  # to read a data source, and a vendor agent may not read one that holds
+  # personal information, even for Jordan, a Finance lead who may read it.
+  - name: the intake agent has no permit to read HR payroll
+    principal: agent:intake-agent
+    action: read
+    resource: data_source:payroll
+    expect: deny
+    reason_code: no_permit
+
+  - name: the Applicant helper may not read HR payroll for Maya
+    entry_point: hook
+    principal: vendor_agent:applicant-helper
+    on_behalf_of: person:maya.chen
+    action: read
+    resource: data_source:payroll
+    expect: deny
+    reason_code: forbidden
+    rule: no-pii-reads-by-vendor-agents
+
+  - name: Copilot reading HR payroll for Maya is flagged
+    entry_point: connect
+    principal: vendor_agent:m365-copilot
+    on_behalf_of: person:maya.chen
+    action: read
+    resource: data_source:payroll
+    expect: deny
+    reason_code: forbidden
+    rule: no-pii-reads-by-vendor-agents
+
+  - name: Copilot reading HR payroll for Jordan, a Finance lead, is flagged too
+    entry_point: connect
+    principal: vendor_agent:m365-copilot
+    on_behalf_of: person:jordan.blake
+    action: read
+    resource: data_source:payroll
+    expect: deny
+    reason_code: forbidden
+    rule: no-pii-reads-by-vendor-agents

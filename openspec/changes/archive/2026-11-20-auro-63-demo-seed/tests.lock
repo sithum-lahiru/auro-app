@@ -1,0 +1,3 @@
+7ad6a3f0a8a4e84bcc2670cc0779fad1fe07b5123fd223c1b53d12a1af5af5c4  tests/acceptance/auro-63-demo-seed/harness_test.go
+8b7833693402255fbe21eca349d0f1840dc448850ad663e590a9580579997f9c  tests/acceptance/auro-63-demo-seed/model_test.go
+ef150a1ccb111f48a0946e57df85368b0641c07b1576add8c46dbe1b4565d123  tests/acceptance/auro-63-demo-seed/week_test.go
