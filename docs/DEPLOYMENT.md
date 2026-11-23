@@ -463,7 +463,7 @@ Set `IMAGE_TAG` on the Coolify resource to an earlier immutable tag, such as a 1
 
 UAT rolls back the same way, on `auro-uat`, to an earlier UAT build's `:<sha12>`, which the run's summary lists. Never `:X.Y.Z`: it moves with every build from the frozen branch, so within one release it redeploys the latest build, and `/healthz` reports the same version either way. A fix goes to the frozen branch by PR, with a twin PR to `develop` (ADR-003).
 
-Unlike DAE, a release from the same frozen branch passes its version check while `auro-uat` is pinned, because every build from that branch reports `X.Y.Z`. Coolify redeploys the pin, so a green run isn't proof the fix is on UAT. Once the fix's run passes, set `IMAGE_TAG` back to `uat`, redeploy, and check on the VM that the registry runs the fix's commit, which starts with that run's `<sha12>`:
+Coolify holds an environment change until the next deploy. So set `IMAGE_TAG` back to `uat` on `auro-uat` just before the fix's release, and don't redeploy. UAT keeps running the pin until the release's deploy, which applies the tag and the fix together. A redeploy in between would pull `uat`, which still points at the build being rolled back. Unlike DAE, a release from the same frozen branch passes its version check even if the pin is left in, because every build from that branch reports `X.Y.Z`, so a green run isn't proof the fix is on UAT. Once the run passes, check on the VM that the registry runs the fix's commit, which starts with that run's `<sha12>`:
 
 ```bash
 sudo docker ps -q --filter label=com.docker.compose.service=registry | xargs sudo docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
