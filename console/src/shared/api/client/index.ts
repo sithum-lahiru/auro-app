@@ -48,10 +48,16 @@ import type {
   DecisionDetail,
   DecisionSummaryPage,
   DecisionsListParams,
+  Deployment,
   EvidencePackPage,
   EvidencePacksListParams,
+  GetSummaryParams,
   Me,
+  PoliciesListParams,
+  PolicyDetail,
+  PolicySummaryPage,
   Problem,
+  Summary,
   Uuid
 } from '../model';
 
@@ -343,6 +349,14 @@ export const getApprovalsListUrl = (params?: ApprovalsListParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["statuses"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
 
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : String(value))
@@ -355,7 +369,10 @@ export const getApprovalsListUrl = (params?: ApprovalsListParams,) => {
 }
 
 /**
- * Newest first, by requestedAt then id.
+ * Newest first, by requestedAt then id. One status, or several through
+ * statuses: the Decided tab sends every status but pending, and All sends all
+ * five. With neither, pending. status and statuses together are refused with
+ * 400 invalid-request.
  */
 export const approvalsList = async (params?: ApprovalsListParams, options?: RequestInit): Promise<approvalsListResponseSuccess> => {
 
@@ -421,7 +438,12 @@ export type ApprovalsListInfiniteQueryResult = NonNullable<Awaited<ReturnType<ty
 export type ApprovalsListInfiniteQueryError = globalThis.Error & { info?: Problem; status?: number }
 
 
-/** Newest first, by requestedAt then id. */
+/**
+ * Newest first, by requestedAt then id. One status, or several through
+ * statuses: the Decided tab sends every status but pending, and All sends all
+ * five. With neither, pending. status and statuses together are refused with
+ * 400 invalid-request.
+ */
 export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params: undefined |  ApprovalsListParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>> & Pick<
         DefinedInitialDataOptions<
@@ -432,7 +454,12 @@ export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. */
+/**
+ * Newest first, by requestedAt then id. One status, or several through
+ * statuses: the Decided tab sends every status but pending, and All sends all
+ * five. With neither, pending. status and statuses together are refused with
+ * 400 invalid-request.
+ */
 export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>> & Pick<
         UndefinedInitialDataOptions<
@@ -443,12 +470,22 @@ export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. */
+/**
+ * Newest first, by requestedAt then id. One status, or several through
+ * statuses: the Decided tab sends every status but pending, and All sends all
+ * five. With neither, pending. status and statuses together are refused with
+ * 400 invalid-request.
+ */
 export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>>, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. */
+/**
+ * Newest first, by requestedAt then id. One status, or several through
+ * statuses: the Decided tab sends every status but pending, and All sends all
+ * five. With neither, pending. status and statuses together are refused with
+ * 400 invalid-request.
+ */
 export function useApprovalsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof approvalsList>>, ApprovalsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData, QueryKey, ApprovalsListParams['cursor']>>, fetch?: RequestInit}
  , queryClient?: QueryClient
@@ -488,7 +525,12 @@ export type ApprovalsListQueryResult = NonNullable<Awaited<ReturnType<typeof app
 export type ApprovalsListQueryError = globalThis.Error & { info?: Problem; status?: number }
 
 
-/** Newest first, by requestedAt then id. */
+/**
+ * Newest first, by requestedAt then id. One status, or several through
+ * statuses: the Decided tab sends every status but pending, and All sends all
+ * five. With neither, pending. status and statuses together are refused with
+ * 400 invalid-request.
+ */
 export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params: undefined |  ApprovalsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
@@ -499,7 +541,12 @@ export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. */
+/**
+ * Newest first, by requestedAt then id. One status, or several through
+ * statuses: the Decided tab sends every status but pending, and All sends all
+ * five. With neither, pending. status and statuses together are refused with
+ * 400 invalid-request.
+ */
 export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
@@ -510,12 +557,22 @@ export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList
       >, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. */
+/**
+ * Newest first, by requestedAt then id. One status, or several through
+ * statuses: the Decided tab sends every status but pending, and All sends all
+ * five. With neither, pending. status and statuses together are refused with
+ * 400 invalid-request.
+ */
 export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>>, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
-/** Newest first, by requestedAt then id. */
+/**
+ * Newest first, by requestedAt then id. One status, or several through
+ * statuses: the Decided tab sends every status but pending, and All sends all
+ * five. With neither, pending. status and statuses together are refused with
+ * 400 invalid-request.
+ */
 export function useApprovalsList<TData = Awaited<ReturnType<typeof approvalsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
  params?: ApprovalsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof approvalsList>>, TError, TData>>, fetch?: RequestInit}
  , queryClient?: QueryClient
@@ -1727,6 +1784,138 @@ export function useDecisionsGet<TData = Awaited<ReturnType<typeof decisionsGet>>
 
 
 
+export type getDeploymentResponse200 = {
+  data: Deployment
+  status: 200
+}
+
+export type getDeploymentResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type getDeploymentResponseSuccess = (getDeploymentResponse200) & {
+  headers: Headers;
+};
+export type getDeploymentResponseError = (getDeploymentResponseDefault) & {
+  headers: Headers;
+};
+
+export const getGetDeploymentUrl = () => {
+
+
+
+
+  return `/api/v1/deployment`
+}
+
+/**
+ * The deployment's display values, for anyone with a role.
+ */
+export const getDeployment = async ( options?: RequestInit): Promise<getDeploymentResponseSuccess> => {
+
+  const res = await fetch(getGetDeploymentUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: getDeploymentResponseError['data'], status?: number} = new globalThis.Error();
+    const data : getDeploymentResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: getDeploymentResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getDeploymentResponseSuccess
+}
+
+
+
+
+
+export const getGetDeploymentQueryKey = () => {
+    return [
+    `/api/v1/deployment`
+    ] as const;
+    }
+
+
+export const getGetDeploymentQueryOptions = <TData = Awaited<ReturnType<typeof getDeployment>>, TError = globalThis.Error & { info?: Problem; status?: number }>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDeploymentQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDeployment>>> = ({ signal }) => getDeployment({ signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetDeploymentQueryResult = NonNullable<Awaited<ReturnType<typeof getDeployment>>>
+export type GetDeploymentQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** The deployment's display values, for anyone with a role. */
+export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDeployment>>,
+          TError,
+          Awaited<ReturnType<typeof getDeployment>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** The deployment's display values, for anyone with a role. */
+export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getDeployment>>,
+          TError,
+          Awaited<ReturnType<typeof getDeployment>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** The deployment's display values, for anyone with a role. */
+export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** The deployment's display values, for anyone with a role. */
+export function useGetDeployment<TData = Awaited<ReturnType<typeof getDeployment>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDeployment>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetDeploymentQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type evidencePacksListResponse200 = {
   data: EvidencePackPage
   status: 200
@@ -2191,6 +2380,515 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = glo
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetMeQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type policiesListResponse200 = {
+  data: PolicySummaryPage
+  status: 200
+}
+
+export type policiesListResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type policiesListResponseSuccess = (policiesListResponse200) & {
+  headers: Headers;
+};
+export type policiesListResponseError = (policiesListResponseDefault) & {
+  headers: Headers;
+};
+
+export const getPoliciesListUrl = (params?: PoliciesListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["status"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/policies?${stringifiedParams}` : `/api/v1/policies`
+}
+
+/**
+ * Ordered by key. Every status, unless status names some.
+ */
+export const policiesList = async (params?: PoliciesListParams, options?: RequestInit): Promise<policiesListResponseSuccess> => {
+
+  const res = await fetch(getPoliciesListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: policiesListResponseError['data'], status?: number} = new globalThis.Error();
+    const data : policiesListResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: policiesListResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as policiesListResponseSuccess
+}
+
+
+
+
+
+export const getPoliciesListInfiniteQueryKey = (params?: PoliciesListParams,) => {
+    return [
+    'infinite', `/api/v1/policies`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getPoliciesListQueryKey = (params?: PoliciesListParams,) => {
+    return [
+    `/api/v1/policies`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getPoliciesListInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof policiesList>>, PoliciesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: PoliciesListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData, QueryKey, PoliciesListParams['cursor']>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPoliciesListInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof policiesList>>, QueryKey, PoliciesListParams['cursor']> = ({ signal, pageParam }) => policiesList({...params, 'cursor': pageParam ?? params?.['cursor']}, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData, QueryKey, PoliciesListParams['cursor']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PoliciesListInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof policiesList>>>
+export type PoliciesListInfiniteQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** Ordered by key. Every status, unless status names some. */
+export function usePoliciesListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof policiesList>>, PoliciesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  PoliciesListParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData, QueryKey, PoliciesListParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof policiesList>>,
+          TError,
+          Awaited<ReturnType<typeof policiesList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Ordered by key. Every status, unless status names some. */
+export function usePoliciesListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof policiesList>>, PoliciesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: PoliciesListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData, QueryKey, PoliciesListParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof policiesList>>,
+          TError,
+          Awaited<ReturnType<typeof policiesList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Ordered by key. Every status, unless status names some. */
+export function usePoliciesListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof policiesList>>, PoliciesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: PoliciesListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData, QueryKey, PoliciesListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Ordered by key. Every status, unless status names some. */
+export function usePoliciesListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof policiesList>>, PoliciesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: PoliciesListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData, QueryKey, PoliciesListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPoliciesListInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getPoliciesListQueryOptions = <TData = Awaited<ReturnType<typeof policiesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: PoliciesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPoliciesListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof policiesList>>> = ({ signal }) => policiesList(params, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PoliciesListQueryResult = NonNullable<Awaited<ReturnType<typeof policiesList>>>
+export type PoliciesListQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** Ordered by key. Every status, unless status names some. */
+export function usePoliciesList<TData = Awaited<ReturnType<typeof policiesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  PoliciesListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof policiesList>>,
+          TError,
+          Awaited<ReturnType<typeof policiesList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Ordered by key. Every status, unless status names some. */
+export function usePoliciesList<TData = Awaited<ReturnType<typeof policiesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: PoliciesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof policiesList>>,
+          TError,
+          Awaited<ReturnType<typeof policiesList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Ordered by key. Every status, unless status names some. */
+export function usePoliciesList<TData = Awaited<ReturnType<typeof policiesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: PoliciesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** Ordered by key. Every status, unless status names some. */
+export function usePoliciesList<TData = Awaited<ReturnType<typeof policiesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: PoliciesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPoliciesListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type policiesGetResponse200 = {
+  data: PolicyDetail
+  status: 200
+}
+
+export type policiesGetResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type policiesGetResponseSuccess = (policiesGetResponse200) & {
+  headers: Headers;
+};
+export type policiesGetResponseError = (policiesGetResponseDefault) & {
+  headers: Headers;
+};
+
+export const getPoliciesGetUrl = (key: string,) => {
+
+
+
+
+  return `/api/v1/policies/${key}`
+}
+
+/**
+ * 404 not-found when no policy has the key, whatever its status.
+ */
+export const policiesGet = async (key: string, options?: RequestInit): Promise<policiesGetResponseSuccess> => {
+
+  const res = await fetch(getPoliciesGetUrl(key),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: policiesGetResponseError['data'], status?: number} = new globalThis.Error();
+    const data : policiesGetResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: policiesGetResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as policiesGetResponseSuccess
+}
+
+
+
+
+
+export const getPoliciesGetQueryKey = (key: string,) => {
+    return [
+    `/api/v1/policies/${key}`
+    ] as const;
+    }
+
+
+export const getPoliciesGetQueryOptions = <TData = Awaited<ReturnType<typeof policiesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesGet>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getPoliciesGetQueryKey(key);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof policiesGet>>> = ({ signal }) => policiesGet(key, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: key !== null && key !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof policiesGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type PoliciesGetQueryResult = NonNullable<Awaited<ReturnType<typeof policiesGet>>>
+export type PoliciesGetQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** 404 not-found when no policy has the key, whatever its status. */
+export function usePoliciesGet<TData = Awaited<ReturnType<typeof policiesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ key: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof policiesGet>>,
+          TError,
+          Awaited<ReturnType<typeof policiesGet>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** 404 not-found when no policy has the key, whatever its status. */
+export function usePoliciesGet<TData = Awaited<ReturnType<typeof policiesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof policiesGet>>,
+          TError,
+          Awaited<ReturnType<typeof policiesGet>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** 404 not-found when no policy has the key, whatever its status. */
+export function usePoliciesGet<TData = Awaited<ReturnType<typeof policiesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesGet>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** 404 not-found when no policy has the key, whatever its status. */
+export function usePoliciesGet<TData = Awaited<ReturnType<typeof policiesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof policiesGet>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getPoliciesGetQueryOptions(key,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type getSummaryResponse200 = {
+  data: Summary
+  status: 200
+}
+
+export type getSummaryResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type getSummaryResponseSuccess = (getSummaryResponse200) & {
+  headers: Headers;
+};
+export type getSummaryResponseError = (getSummaryResponseDefault) & {
+  headers: Headers;
+};
+
+export const getGetSummaryUrl = (params?: GetSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/summary?${stringifiedParams}` : `/api/v1/summary`
+}
+
+/**
+ * Counts for the Overview and the Policies screen. to defaults to now, and from
+ * to 24 hours before to. A from that isn't before to, or a range longer than 31
+ * days, is refused with 400 invalid-request.
+ */
+export const getSummary = async (params?: GetSummaryParams, options?: RequestInit): Promise<getSummaryResponseSuccess> => {
+
+  const res = await fetch(getGetSummaryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: getSummaryResponseError['data'], status?: number} = new globalThis.Error();
+    const data : getSummaryResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: getSummaryResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as getSummaryResponseSuccess
+}
+
+
+
+
+
+export const getGetSummaryQueryKey = (params?: GetSummaryParams,) => {
+    return [
+    `/api/v1/summary`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSummaryQueryOptions = <TData = Awaited<ReturnType<typeof getSummary>>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSummaryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSummary>>> = ({ signal }) => getSummary(params, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSummaryQueryResult = NonNullable<Awaited<ReturnType<typeof getSummary>>>
+export type GetSummaryQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/**
+ * Counts for the Overview and the Policies screen. to defaults to now, and from
+ * to 24 hours before to. A from that isn't before to, or a range longer than 31
+ * days, is refused with 400 invalid-request.
+ */
+export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  GetSummaryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getSummary>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Counts for the Overview and the Policies screen. to defaults to now, and from
+ * to 24 hours before to. A from that isn't before to, or a range longer than 31
+ * days, is refused with 400 invalid-request.
+ */
+export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSummary>>,
+          TError,
+          Awaited<ReturnType<typeof getSummary>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Counts for the Overview and the Policies screen. to defaults to now, and from
+ * to 24 hours before to. A from that isn't before to, or a range longer than 31
+ * days, is refused with 400 invalid-request.
+ */
+export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Counts for the Overview and the Policies screen. to defaults to now, and from
+ * to 24 hours before to. A from that isn't before to, or a range longer than 31
+ * days, is refused with 400 invalid-request.
+ */
+export function useGetSummary<TData = Awaited<ReturnType<typeof getSummary>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: GetSummaryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSummary>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSummaryQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

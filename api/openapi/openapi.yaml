@@ -10,6 +10,7 @@ tags:
   - name: Decisions
   - name: Approvals
   - name: Evidence
+  - name: Policies
   - name: ApprovalNotifications
   - name: Connect
 paths:
@@ -81,7 +82,11 @@ paths:
   /api/v1/approvals:
     get:
       operationId: Approvals_list
-      description: Newest first, by requestedAt then id.
+      description: |-
+        Newest first, by requestedAt then id. One status, or several through
+        statuses: the Decided tab sends every status but pending, and All sends all
+        five. With neither, pending. status and statuses together are refused with
+        400 invalid-request.
       parameters:
         - $ref: '#/components/parameters/AuroHttp.PageParams.cursor'
         - $ref: '#/components/parameters/AuroHttp.PageParams.limit'
@@ -89,10 +94,15 @@ paths:
           in: query
           required: false
           schema:
-            allOf:
-              - $ref: '#/components/schemas/ApprovalStatus'
-            default: pending
+            $ref: '#/components/schemas/ApprovalStatus'
           explode: false
+        - name: statuses
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/ApprovalStatus'
       responses:
         '200':
           description: The request has succeeded.
@@ -413,6 +423,24 @@ paths:
                 $ref: '#/components/schemas/Problem'
       tags:
         - Decisions
+  /api/v1/deployment:
+    get:
+      operationId: getDeployment
+      description: The deployment's display values, for anyone with a role.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deployment'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/evidence-packs:
     get:
       operationId: EvidencePacks_list
@@ -484,6 +512,96 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/policies:
+    get:
+      operationId: Policies_list
+      description: Ordered by key. Every status, unless status names some.
+      parameters:
+        - $ref: '#/components/parameters/AuroHttp.PageParams.cursor'
+        - $ref: '#/components/parameters/AuroHttp.PageParams.limit'
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/PolicyStatus'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicySummaryPage'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Policies
+  /api/v1/policies/{key}:
+    get:
+      operationId: Policies_get
+      description: 404 not-found when no policy has the key, whatever its status.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 128
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyDetail'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Policies
+  /api/v1/summary:
+    get:
+      operationId: getSummary
+      description: |-
+        Counts for the Overview and the Policies screen. to defaults to now, and from
+        to 24 hours before to. A from that isn't before to, or a range longer than 31
+        days, is refused with 400 invalid-request.
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          explode: false
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+          explode: false
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Summary'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
 components:
   parameters:
     AuroHttp.PageParams.cursor:
@@ -515,6 +633,47 @@ components:
         - call
         - export
       description: vocab.action
+    AiInUse:
+      type: object
+      required:
+        - apps
+        - agents
+        - vendorAgents
+      properties:
+        apps:
+          type: integer
+          format: int32
+        agents:
+          type: integer
+          format: int32
+        vendorAgents:
+          type: integer
+          format: int32
+      description: |-
+        Active principals, by type. Observed ones count. Auro's own principals don't:
+        the connect and teams-bot apps the registry makes for itself.
+    ApplyRef:
+      type: object
+      required:
+        - id
+        - commitSha
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        repo:
+          type: string
+          description: The policy repository, as config names it, such as northwind/policy.
+        ref:
+          type: string
+          description: 'What the apply asked for: a branch, tag or commit.'
+        commitSha:
+          type: string
+          description: The commit applied, as lower-case hex.
+        finishedAt:
+          type: string
+          format: date-time
+          description: Absent while the apply runs.
+      description: 'The apply that last wrote a row: which commit of which policy repository, and when (registry.apply).'
     ApprovalCard:
       type: object
       required:
@@ -950,6 +1109,38 @@ components:
         - internal
         - public
       description: vocab.data_class
+    DecisionCounts:
+      type: object
+      required:
+        - all
+        - blocked
+        - rerouted
+        - flagged
+        - pending
+      properties:
+        all:
+          type: integer
+          format: int32
+          description: Every row, decisions and observations.
+        blocked:
+          type: integer
+          format: int32
+          description: Decisions whose result is deny.
+        rerouted:
+          type: integer
+          format: int32
+          description: 'Decisions whose routedTo is set: a route rule sent the call to another resource.'
+        flagged:
+          type: integer
+          format: int32
+          description: Observations whose result is deny.
+        pending:
+          type: integer
+          format: int32
+          description: 'Decisions whose result is pending: sent for approval.'
+      description: |-
+        Decision counts over a range. Each counts the latest row of each correction
+        chain, as the decision list does, so a superseded observation isn't counted.
     DecisionDetail:
       type: object
       required:
@@ -1084,6 +1275,13 @@ components:
           type: string
           description: Opaque. Pass it back as cursor for the next page.
       description: One page of a list. items is never null; nextCursor is absent on the last page.
+    Deployment:
+      type: object
+      properties:
+        organisationName:
+          type: string
+          description: The client organisation's display name, such as Northwind Housing Agency. Absent when the deployment sets none.
+      description: What this deployment calls itself. Set per deployment.
     Effect:
       type: string
       enum:
@@ -1211,6 +1409,85 @@ components:
         - observed
         - seeded
       description: vocab.object_source
+    PolicyCounts:
+      type: object
+      required:
+        - activeAuroDefault
+        - activeCustom
+        - notApplied
+        - rulesInUse
+        - rulesShared
+      properties:
+        activeAuroDefault:
+          type: integer
+          format: int32
+        activeCustom:
+          type: integer
+          format: int32
+        notApplied:
+          type: integer
+          format: int32
+          description: Auro defaults the client hasn't adopted.
+        rulesInUse:
+          type: integer
+          format: int32
+          description: Distinct rules held by at least one active policy.
+        rulesShared:
+          type: integer
+          format: int32
+          description: Distinct rules held by two or more active policies.
+      description: Policies and their rules, as of now.
+    PolicyDetail:
+      type: object
+      required:
+        - id
+        - key
+        - origin
+        - mapsTo
+        - status
+        - ruleCount
+        - rules
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        name:
+          type: string
+        origin:
+          $ref: '#/components/schemas/PolicyOrigin'
+        version:
+          type: string
+          description: The number in the policy's YAML, shown as a label.
+        baseVersion:
+          type: string
+          description: The Auro library version a copy came from. Absent for a policy the client wrote.
+        mapsTo:
+          type: array
+          items:
+            type: string
+          description: The regulations the policy maps to, such as Privacy Act. Empty when it names none.
+        status:
+          $ref: '#/components/schemas/PolicyStatus'
+        ruleCount:
+          type: integer
+          format: int32
+          description: How many rules the policy holds.
+        lastApply:
+          allOf:
+            - $ref: '#/components/schemas/ApplyRef'
+          description: Absent when no apply has written the policy.
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicyRule'
+          description: "In the policy's order: by position, then key, with a rule that has no position last."
+    PolicyOrigin:
+      type: string
+      enum:
+        - auro_default
+        - custom
+      description: "registry.policy.origin: Auro's library, or the client's own. Not an object_source."
     PolicyRef:
       type: object
       required:
@@ -1225,6 +1502,96 @@ components:
           type: string
         version:
           type: string
+    PolicyRule:
+      type: object
+      required:
+        - id
+        - key
+        - activePolicyCount
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        position:
+          type: integer
+          format: int32
+          description: Its place in the policy's file, from 1. Absent when the apply recorded none, as registry.policy_rule.position allows.
+        description:
+          type: string
+          description: The rule's plain sentence, its `@rule` annotation, which reasons and evidence use.
+        effect:
+          $ref: '#/components/schemas/Effect'
+        action:
+          $ref: '#/components/schemas/Action'
+        cedar:
+          type: string
+          description: The rule's Cedar source, annotations included (ADR-031).
+        activePolicyCount:
+          type: integer
+          format: int32
+          description: How many active policies hold this rule, this one included when it's active.
+      description: One rule, as a policy holds it (registry.rule, through registry.policy_rule).
+    PolicyStatus:
+      type: string
+      enum:
+        - active
+        - not_applied
+        - retired
+      description: registry.policy.status. not_applied is an Auro default the client hasn't adopted.
+    PolicySummary:
+      type: object
+      required:
+        - id
+        - key
+        - origin
+        - mapsTo
+        - status
+        - ruleCount
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        name:
+          type: string
+        origin:
+          $ref: '#/components/schemas/PolicyOrigin'
+        version:
+          type: string
+          description: The number in the policy's YAML, shown as a label.
+        baseVersion:
+          type: string
+          description: The Auro library version a copy came from. Absent for a policy the client wrote.
+        mapsTo:
+          type: array
+          items:
+            type: string
+          description: The regulations the policy maps to, such as Privacy Act. Empty when it names none.
+        status:
+          $ref: '#/components/schemas/PolicyStatus'
+        ruleCount:
+          type: integer
+          format: int32
+          description: How many rules the policy holds.
+        lastApply:
+          allOf:
+            - $ref: '#/components/schemas/ApplyRef'
+          description: Absent when no apply has written the policy.
+      description: One policy, as a list shows it (registry.policy).
+    PolicySummaryPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PolicySummary'
+        nextCursor:
+          type: string
+          description: Opaque. Pass it back as cursor for the next page.
+      description: One page of a list. items is never null; nextCursor is absent on the last page.
     PrincipalRef:
       type: object
       required:
@@ -1317,6 +1684,25 @@ components:
         description:
           type: string
       description: The winning rule. description is the plain-language line from the policy repo.
+    Summary:
+      type: object
+      required:
+        - decisions
+        - approvalsWaiting
+        - aiInUse
+        - policies
+      properties:
+        decisions:
+          $ref: '#/components/schemas/DecisionCounts'
+        approvalsWaiting:
+          type: integer
+          format: int32
+          description: Approvals pending now, whatever the range.
+        aiInUse:
+          $ref: '#/components/schemas/AiInUse'
+        policies:
+          $ref: '#/components/schemas/PolicyCounts'
+      description: The Overview's numbers. The decision counts cover the request's [from, to), or its defaults. The rest are as of now.
     uuid:
       type: string
       format: uuid

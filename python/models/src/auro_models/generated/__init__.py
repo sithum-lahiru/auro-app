@@ -16,6 +16,12 @@ class Action(StrEnum):
     export = "export"
 
 
+class AiInUse(BaseModel):
+    apps: int
+    agents: int
+    vendorAgents: int
+
+
 class ApprovalDecision(BaseModel):
     note: constr(max_length=500) | None = Field(
         None,
@@ -120,9 +126,27 @@ class DataClass(StrEnum):
     public = "public"
 
 
+class DecisionCounts(BaseModel):
+    all: int = Field(..., description="Every row, decisions and observations.")
+    blocked: int = Field(..., description="Decisions whose result is deny.")
+    rerouted: int = Field(
+        ...,
+        description="Decisions whose routedTo is set: a route rule sent the call to another resource.",
+    )
+    flagged: int = Field(..., description="Observations whose result is deny.")
+    pending: int = Field(..., description="Decisions whose result is pending: sent for approval.")
+
+
 class DecisionKind(StrEnum):
     decision = "decision"
     observation = "observation"
+
+
+class Deployment(BaseModel):
+    organisationName: str | None = Field(
+        None,
+        description="The client organisation's display name, such as Northwind Housing Agency. Absent when the deployment sets none.",
+    )
 
 
 class Effect(StrEnum):
@@ -173,6 +197,25 @@ class ObjectSource(StrEnum):
     seeded = "seeded"
 
 
+class PolicyCounts(BaseModel):
+    activeAuroDefault: int
+    activeCustom: int
+    notApplied: int = Field(..., description="Auro defaults the client hasn't adopted.")
+    rulesInUse: int = Field(..., description="Distinct rules held by at least one active policy.")
+    rulesShared: int = Field(..., description="Distinct rules held by two or more active policies.")
+
+
+class PolicyOrigin(StrEnum):
+    auro_default = "auro_default"
+    custom = "custom"
+
+
+class PolicyStatus(StrEnum):
+    active = "active"
+    not_applied = "not_applied"
+    retired = "retired"
+
+
 class PrincipalType(StrEnum):
     person = "person"
     app = "app"
@@ -211,8 +254,25 @@ class Role(StrEnum):
     auditor = "auditor"
 
 
+class Summary(BaseModel):
+    decisions: DecisionCounts
+    approvalsWaiting: int = Field(..., description="Approvals pending now, whatever the range.")
+    aiInUse: AiInUse
+    policies: PolicyCounts
+
+
 class Uuid(RootModel[UUID]):
     root: UUID = Field(..., description="An Auro id: a UUIDv7 made in Go (docs/data-model.md).")
+
+
+class ApplyRef(BaseModel):
+    id: Uuid
+    repo: str | None = Field(
+        None, description="The policy repository, as config names it, such as northwind/policy."
+    )
+    ref: str | None = Field(None, description="What the apply asked for: a branch, tag or commit.")
+    commitSha: str = Field(..., description="The commit applied, as lower-case hex.")
+    finishedAt: AwareDatetime | None = Field(None, description="Absent while the apply runs.")
 
 
 class CardResponse(BaseModel):
@@ -320,6 +380,58 @@ class PolicyRef(BaseModel):
     version: str | None = None
 
 
+class PolicyRule(BaseModel):
+    id: Uuid
+    key: str
+    position: int | None = Field(
+        None,
+        description="Its place in the policy's file, from 1. Absent when the apply recorded none, as registry.policy_rule.position allows.",
+    )
+    description: str | None = Field(
+        None,
+        description="The rule's plain sentence, its `@rule` annotation, which reasons and evidence use.",
+    )
+    effect: Effect | None = None
+    action: Action | None = None
+    cedar: str | None = Field(
+        None, description="The rule's Cedar source, annotations included (ADR-031)."
+    )
+    activePolicyCount: int = Field(
+        ...,
+        description="How many active policies hold this rule, this one included when it's active.",
+    )
+
+
+class PolicySummary(BaseModel):
+    id: Uuid
+    key: str
+    name: str | None = None
+    origin: PolicyOrigin
+    version: str | None = Field(
+        None, description="The number in the policy's YAML, shown as a label."
+    )
+    baseVersion: str | None = Field(
+        None,
+        description="The Auro library version a copy came from. Absent for a policy the client wrote.",
+    )
+    mapsTo: list[str] = Field(
+        ...,
+        description="The regulations the policy maps to, such as Privacy Act. Empty when it names none.",
+    )
+    status: PolicyStatus
+    ruleCount: int = Field(..., description="How many rules the policy holds.")
+    lastApply: ApplyRef | None = Field(
+        None, description="Absent when no apply has written the policy."
+    )
+
+
+class PolicySummaryPage(BaseModel):
+    items: list[PolicySummary]
+    nextCursor: str | None = Field(
+        None, description="Opaque. Pass it back as cursor for the next page."
+    )
+
+
 class PrincipalRef(BaseModel):
     id: Uuid
     type: PrincipalType
@@ -409,6 +521,33 @@ class DecisionSummaryPage(BaseModel):
     items: list[DecisionSummary]
     nextCursor: str | None = Field(
         None, description="Opaque. Pass it back as cursor for the next page."
+    )
+
+
+class PolicyDetail(BaseModel):
+    id: Uuid
+    key: str
+    name: str | None = None
+    origin: PolicyOrigin
+    version: str | None = Field(
+        None, description="The number in the policy's YAML, shown as a label."
+    )
+    baseVersion: str | None = Field(
+        None,
+        description="The Auro library version a copy came from. Absent for a policy the client wrote.",
+    )
+    mapsTo: list[str] = Field(
+        ...,
+        description="The regulations the policy maps to, such as Privacy Act. Empty when it names none.",
+    )
+    status: PolicyStatus
+    ruleCount: int = Field(..., description="How many rules the policy holds.")
+    lastApply: ApplyRef | None = Field(
+        None, description="Absent when no apply has written the policy."
+    )
+    rules: list[PolicyRule] = Field(
+        ...,
+        description="In the policy's order: by position, then key, with a rule that has no position last.",
     )
 
 

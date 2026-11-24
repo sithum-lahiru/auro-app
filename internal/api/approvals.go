@@ -24,6 +24,11 @@ var errNoApprovalService = errors.New("api: no approvals service")
 
 // ApprovalsList is the inbox, pending unless the request names another status.
 func (s *Server) ApprovalsList(ctx context.Context, req generated.ApprovalsListRequestObject) (generated.ApprovalsListResponseObject, error) {
+	// statuses is AURO-162's to serve. Until then it answers 503, so the Decided
+	// and All tabs never get a pending list that ignored their filter (AURO-161).
+	if req.Params.Statuses != nil {
+		return generated.ApprovalsListdefaultApplicationProblemPlusJSONResponse{Body: unbuilt, StatusCode: http.StatusServiceUnavailable}, nil
+	}
 	after, limit, ok := pageArgs(req.Params.Cursor, req.Params.Limit)
 	if !ok {
 		return generated.ApprovalsListdefaultApplicationProblemPlusJSONResponse{Body: badCursor, StatusCode: http.StatusBadRequest}, nil

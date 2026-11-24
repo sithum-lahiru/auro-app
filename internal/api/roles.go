@@ -65,6 +65,11 @@ var roleTable = map[string]access{
 	"ConnectRunsPutInteractions": forConnect,
 	"ConnectRunsSucceed":         forConnect,
 	"ConnectRunsFail":            forConnect,
+	// AURO-161's operations, closed until AURO-162 serves them (unbuilt.go).
+	"PoliciesList":  closed,
+	"PoliciesGet":   closed,
+	"GetSummary":    closed,
+	"GetDeployment": closed,
 }
 
 // requireRole refuses a session without one of the operation's roles with 403

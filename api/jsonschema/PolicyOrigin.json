@@ -1,0 +1,10 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PolicyOrigin.json",
+    "type": "string",
+    "enum": [
+        "auro_default",
+        "custom"
+    ],
+    "description": "registry.policy.origin: Auro's library, or the client's own. Not an object_source."
+}

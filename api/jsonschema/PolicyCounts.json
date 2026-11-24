@@ -1,0 +1,43 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PolicyCounts.json",
+    "type": "object",
+    "properties": {
+        "activeAuroDefault": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+        },
+        "activeCustom": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+        },
+        "notApplied": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Auro defaults the client hasn't adopted."
+        },
+        "rulesInUse": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Distinct rules held by at least one active policy."
+        },
+        "rulesShared": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Distinct rules held by two or more active policies."
+        }
+    },
+    "required": [
+        "activeAuroDefault",
+        "activeCustom",
+        "notApplied",
+        "rulesInUse",
+        "rulesShared"
+    ],
+    "description": "Policies and their rules, as of now."
+}

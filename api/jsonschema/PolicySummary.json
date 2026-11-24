@@ -1,0 +1,56 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PolicySummary.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "key": {
+            "type": "string"
+        },
+        "name": {
+            "type": "string"
+        },
+        "origin": {
+            "$ref": "PolicyOrigin.json"
+        },
+        "version": {
+            "type": "string",
+            "description": "The number in the policy's YAML, shown as a label."
+        },
+        "baseVersion": {
+            "type": "string",
+            "description": "The Auro library version a copy came from. Absent for a policy the client wrote."
+        },
+        "mapsTo": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "The regulations the policy maps to, such as Privacy Act. Empty when it names none."
+        },
+        "status": {
+            "$ref": "PolicyStatus.json"
+        },
+        "ruleCount": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "How many rules the policy holds."
+        },
+        "lastApply": {
+            "$ref": "ApplyRef.json",
+            "description": "Absent when no apply has written the policy."
+        }
+    },
+    "required": [
+        "id",
+        "key",
+        "origin",
+        "mapsTo",
+        "status",
+        "ruleCount"
+    ],
+    "description": "One policy, as a list shows it (registry.policy)."
+}

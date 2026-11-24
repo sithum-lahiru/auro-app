@@ -20,4 +20,5 @@ export type ApprovalsListParams = {
    */
   limit?: AuroHttpPageParamsLimitParameter;
   status?: ApprovalStatus;
+  statuses?: ApprovalStatus[];
 };

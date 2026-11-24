@@ -1,0 +1,29 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "Summary.json",
+    "type": "object",
+    "properties": {
+        "decisions": {
+            "$ref": "DecisionCounts.json"
+        },
+        "approvalsWaiting": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Approvals pending now, whatever the range."
+        },
+        "aiInUse": {
+            "$ref": "AiInUse.json"
+        },
+        "policies": {
+            "$ref": "PolicyCounts.json"
+        }
+    },
+    "required": [
+        "decisions",
+        "approvalsWaiting",
+        "aiInUse",
+        "policies"
+    ],
+    "description": "The Overview's numbers. The decision counts cover the request's [from, to), or its defaults. The rest are as of now."
+}

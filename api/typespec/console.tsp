@@ -17,6 +17,12 @@ enum ApprovalStatus { pending, approved, denied, expired, cancelled }
 /** evidence.pack.status */
 enum EvidencePackStatus { queued, generating, ready, failed }
 
+/** registry.policy.origin: Auro's library, or the client's own. Not an object_source. */
+enum PolicyOrigin { auro_default, custom }
+
+/** registry.policy.status. not_applied is an Auro default the client hasn't adopted. */
+enum PolicyStatus { active, not_applied, retired }
+
 /** A principal as the console names it. displayName is absent for an observed principal with no name. */
 model PrincipalRef {
   id: uuid;
@@ -137,10 +143,16 @@ interface Decisions {
 @route("approvals")
 @tag("Approvals")
 interface Approvals {
-  /** Newest first, by requestedAt then id. */
+  /**
+   * Newest first, by requestedAt then id. One status, or several through
+   * statuses: the Decided tab sends every status but pending, and All sends all
+   * five. With neither, pending. status and statuses together are refused with
+   * 400 invalid-request.
+   */
   @get list(
     ...PageParams,
-    @query status?: ApprovalStatus = ApprovalStatus.pending,
+    @query status?: ApprovalStatus,
+    @query(#{ explode: true }) statuses?: ApprovalStatus[],
   ): ApprovalSummaryPage | ProblemResponse;
 
   /**
@@ -171,3 +183,165 @@ interface EvidencePacks {
     @body file: bytes;
   } | ProblemResponse;
 }
+
+/** The apply that last wrote a row: which commit of which policy repository, and when (registry.apply). */
+model ApplyRef {
+  id: uuid;
+
+  /** The policy repository, as config names it, such as northwind/policy. */
+  repo?: string;
+
+  /** What the apply asked for: a branch, tag or commit. */
+  ref?: string;
+
+  /** The commit applied, as lower-case hex. */
+  commitSha: string;
+
+  /** Absent while the apply runs. */
+  finishedAt?: utcDateTime;
+}
+
+/** One policy, as a list shows it (registry.policy). */
+model PolicySummary {
+  id: uuid;
+  key: string;
+  name?: string;
+  origin: PolicyOrigin;
+
+  /** The number in the policy's YAML, shown as a label. */
+  version?: string;
+
+  /** The Auro library version a copy came from. Absent for a policy the client wrote. */
+  baseVersion?: string;
+
+  /** The regulations the policy maps to, such as Privacy Act. Empty when it names none. */
+  mapsTo: string[];
+
+  status: PolicyStatus;
+
+  /** How many rules the policy holds. */
+  ruleCount: int32;
+
+  /** Absent when no apply has written the policy. */
+  lastApply?: ApplyRef;
+}
+
+model PolicySummaryPage is Page<PolicySummary>;
+
+/** One rule, as a policy holds it (registry.rule, through registry.policy_rule). */
+model PolicyRule {
+  id: uuid;
+  key: string;
+
+  /** Its place in the policy's file, from 1. Absent when the apply recorded none, as registry.policy_rule.position allows. */
+  position?: int32;
+
+  /** The rule's plain sentence, its `@rule` annotation, which reasons and evidence use. */
+  description?: string;
+
+  effect?: Effect;
+  action?: Action;
+
+  /** The rule's Cedar source, annotations included (ADR-031). */
+  cedar?: string;
+
+  /** How many active policies hold this rule, this one included when it's active. */
+  activePolicyCount: int32;
+}
+
+model PolicyDetail {
+  ...PolicySummary;
+
+  /** In the policy's order: by position, then key, with a rule that has no position last. */
+  rules: PolicyRule[];
+}
+
+/**
+ * Decision counts over a range. Each counts the latest row of each correction
+ * chain, as the decision list does, so a superseded observation isn't counted.
+ */
+model DecisionCounts {
+  /** Every row, decisions and observations. */
+  all: int32;
+
+  /** Decisions whose result is deny. */
+  blocked: int32;
+
+  /** Decisions whose routedTo is set: a route rule sent the call to another resource. */
+  rerouted: int32;
+
+  /** Observations whose result is deny. */
+  flagged: int32;
+
+  /** Decisions whose result is pending: sent for approval. */
+  pending: int32;
+}
+
+/**
+ * Active principals, by type. Observed ones count. Auro's own principals don't:
+ * the connect and teams-bot apps the registry makes for itself.
+ */
+model AiInUse {
+  apps: int32;
+  agents: int32;
+  vendorAgents: int32;
+}
+
+/** Policies and their rules, as of now. */
+model PolicyCounts {
+  activeAuroDefault: int32;
+  activeCustom: int32;
+
+  /** Auro defaults the client hasn't adopted. */
+  notApplied: int32;
+
+  /** Distinct rules held by at least one active policy. */
+  rulesInUse: int32;
+
+  /** Distinct rules held by two or more active policies. */
+  rulesShared: int32;
+}
+
+/** The Overview's numbers. The decision counts cover the request's [from, to), or its defaults. The rest are as of now. */
+model Summary {
+  decisions: DecisionCounts;
+
+  /** Approvals pending now, whatever the range. */
+  approvalsWaiting: int32;
+
+  aiInUse: AiInUse;
+  policies: PolicyCounts;
+}
+
+/** What this deployment calls itself. Set per deployment. */
+model Deployment {
+  /** The client organisation's display name, such as Northwind Housing Agency. Absent when the deployment sets none. */
+  organisationName?: string;
+}
+
+@route("policies")
+@tag("Policies")
+interface Policies {
+  /** Ordered by key. Every status, unless status names some. */
+  @get list(
+    ...PageParams,
+    @query(#{ explode: true }) status?: PolicyStatus[],
+  ): PolicySummaryPage | ProblemResponse;
+
+  /** 404 not-found when no policy has the key, whatever its status. */
+  @get @route("{key}") get(@path @maxLength(128) key: string): PolicyDetail | ProblemResponse;
+}
+
+/**
+ * Counts for the Overview and the Policies screen. to defaults to now, and from
+ * to 24 hours before to. A from that isn't before to, or a range longer than 31
+ * days, is refused with 400 invalid-request.
+ */
+@route("summary")
+@get
+op getSummary(@query from?: utcDateTime, @query to?: utcDateTime): Summary | ProblemResponse;
+
+/** The deployment's display values, for anyone with a role. */
+@route("deployment")
+@get
+op getDeployment(): Deployment | ProblemResponse;

@@ -1,0 +1,11 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PolicyStatus.json",
+    "type": "string",
+    "enum": [
+        "active",
+        "not_applied",
+        "retired"
+    ],
+    "description": "registry.policy.status. not_applied is an Auro default the client hasn't adopted."
+}

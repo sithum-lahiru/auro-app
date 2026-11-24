@@ -1,0 +1,32 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ApplyRef.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "repo": {
+            "type": "string",
+            "description": "The policy repository, as config names it, such as northwind/policy."
+        },
+        "ref": {
+            "type": "string",
+            "description": "What the apply asked for: a branch, tag or commit."
+        },
+        "commitSha": {
+            "type": "string",
+            "description": "The commit applied, as lower-case hex."
+        },
+        "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Absent while the apply runs."
+        }
+    },
+    "required": [
+        "id",
+        "commitSha"
+    ],
+    "description": "The apply that last wrote a row: which commit of which policy repository, and when (registry.apply)."
+}

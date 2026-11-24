@@ -1,0 +1,45 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PolicyRule.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "key": {
+            "type": "string"
+        },
+        "position": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Its place in the policy's file, from 1. Absent when the apply recorded none, as registry.policy_rule.position allows."
+        },
+        "description": {
+            "type": "string",
+            "description": "The rule's plain sentence, its `@rule` annotation, which reasons and evidence use."
+        },
+        "effect": {
+            "$ref": "Effect.json"
+        },
+        "action": {
+            "$ref": "Action.json"
+        },
+        "cedar": {
+            "type": "string",
+            "description": "The rule's Cedar source, annotations included (ADR-031)."
+        },
+        "activePolicyCount": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "How many active policies hold this rule, this one included when it's active."
+        }
+    },
+    "required": [
+        "id",
+        "key",
+        "activePolicyCount"
+    ],
+    "description": "One rule, as a policy holds it (registry.rule, through registry.policy_rule)."
+}

@@ -1,0 +1,12 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "Deployment.json",
+    "type": "object",
+    "properties": {
+        "organisationName": {
+            "type": "string",
+            "description": "The client organisation's display name, such as Northwind Housing Agency. Absent when the deployment sets none."
+        }
+    },
+    "description": "What this deployment calls itself. Set per deployment."
+}

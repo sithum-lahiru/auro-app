@@ -1,0 +1,45 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "DecisionCounts.json",
+    "type": "object",
+    "properties": {
+        "all": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Every row, decisions and observations."
+        },
+        "blocked": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Decisions whose result is deny."
+        },
+        "rerouted": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Decisions whose routedTo is set: a route rule sent the call to another resource."
+        },
+        "flagged": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Observations whose result is deny."
+        },
+        "pending": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "Decisions whose result is pending: sent for approval."
+        }
+    },
+    "required": [
+        "all",
+        "blocked",
+        "rerouted",
+        "flagged",
+        "pending"
+    ],
+    "description": "Decision counts over a range. Each counts the latest row of each correction\nchain, as the decision list does, so a superseded observation isn't counted."
+}

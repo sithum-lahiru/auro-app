@@ -1,0 +1,28 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "AiInUse.json",
+    "type": "object",
+    "properties": {
+        "apps": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+        },
+        "agents": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+        },
+        "vendorAgents": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+        }
+    },
+    "required": [
+        "apps",
+        "agents",
+        "vendorAgents"
+    ],
+    "description": "Active principals, by type. Observed ones count. Auro's own principals don't:\nthe connect and teams-bot apps the registry makes for itself."
+}
