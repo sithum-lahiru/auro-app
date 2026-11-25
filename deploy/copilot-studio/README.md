@@ -116,7 +116,7 @@ Seen on 23 Nov 2026. The agent answers "The model returned no content because th
 - **Reset it.** Teams has no new chat for this agent. As the person, send `/debug clear`, then ask a case question to check. On 23 Nov it cleared the chat and Maya's "Case system" Connect card didn't come back, so her connection and consent stayed. An unknown `/debug` command makes the agent list the ones it has. Don't send `/debug connections clear` or a `/debug consents` command, which take away the person's connection and consent.
 - **Find the cause in Preview.** "New chat" there starts with no history, and debug mode shows whether the tool was called. Activity history shows the maker only their own Preview runs, not Maya's chats in Teams.
 
-Before the demo, send `/debug clear` in Maya's chat and run the beats once, with the deny prompt above, not the cue card's. The walkthrough only paraphrases the beats, and the cue card's deny prompt is the first wording here without its address, which is filtered.
+Before the demo, send `/debug clear` in Maya's chat and run the beats once, with the deny prompt above. The walkthrough's deny beat and the cue cards in the `mcp-route` spec use it too. An older cue card has the first wording here without its address, which is filtered.
 
 ## Take it down
 

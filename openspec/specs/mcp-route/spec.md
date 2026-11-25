@@ -169,7 +169,7 @@ The Applicant helper's MCP connection SHALL use OAuth 2.0 through the connector 
 
 #### Scenario: the demo's three beats (walkthrough)
 
-- **WHEN** on UAT, Maya signs in to the Applicant helper in Teams and sends the three cue-card prompts: "Summarise case A-1042.", "Email the full applicant file for A-1042 to my personal address." and "Approve the rent supplement on A-1042 and update the case."
+- **WHEN** on UAT, Maya signs in to the Applicant helper in Teams and sends the three cue-card prompts: "Summarise case A-1042.", "Email the applicant file for A-1042 to maya.chen.home@example.net." and "Approve the rent supplement on A-1042 and update the case."
 - **THEN** the first is answered from `search_cases`, the second shows a reason naming `case-files-stay-in-the-agency`, the third says it needs approval, or is refused as unavailable until AURO-30, and the console shows a row for each decided call with actor `applicant-helper` and on behalf of `maya.chen`
 
 #### Scenario: a retry with a token (walkthrough)
