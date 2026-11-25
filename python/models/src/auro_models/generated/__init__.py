@@ -40,11 +40,11 @@ class ApprovalStatus(StrEnum):
 class CardDelivery(BaseModel):
     delivered: bool = Field(
         ...,
-        description="False when the channel can't reach the approver, as when they hold no identity it knows.",
+        description="False when the channel can't reach the person it's for, approver or requester, as when they hold no identity it knows.",
     )
     refs: dict[str, str] = Field(
         ...,
-        description="The channel's ids for the card, such as the conversation and the activity. Never content.",
+        description="The channel's ids for what it sent, such as the conversation and the activity. Never content.",
     )
 
 
@@ -548,6 +548,27 @@ class PolicyDetail(BaseModel):
     rules: list[PolicyRule] = Field(
         ...,
         description="In the policy's order: by position, then key, with a rule that has no position last.",
+    )
+
+
+class RequesterNotice(BaseModel):
+    noticeId: Uuid
+    approvalId: Uuid
+    recipient: list[IdentityRef] = Field(
+        ...,
+        description="Every identity the person holds. The bot uses the one its channel reaches.",
+    )
+    status: ApprovalStatus = Field(
+        ..., description="approved or denied. A notice is never sent for any other status."
+    )
+    decidedBy: PrincipalRef
+    decidedAt: AwareDatetime
+    actor: PrincipalRef = Field(..., description="The agent whose call waited.")
+    action: Action
+    resource: ResourceRef | None = None
+    retryExpiresAt: AwareDatetime | None = Field(
+        None,
+        description="When asking again stops working: the approval token's expiry. Only when approved.",
     )
 
 

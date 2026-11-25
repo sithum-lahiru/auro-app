@@ -9,6 +9,6 @@
  */
 
 /**
- * The channel's ids for the card, such as the conversation and the activity. Never content.
+ * The channel's ids for what it sent, such as the conversation and the activity. Never content.
  */
 export type CardDeliveryRefs = {[key: string]: string};

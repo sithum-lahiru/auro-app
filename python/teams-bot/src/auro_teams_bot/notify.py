@@ -14,13 +14,14 @@ import hmac
 import json
 import logging
 import re
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from auro_models.generated import ApprovalCard, CardDelivery, Problem
+from auro_models.generated import ApprovalCard, CardDelivery, IdentityRef, Problem
 from auro_teams_bot import card as cards
 from auro_teams_bot.chat import Chat, NotReachable, TeamsUnavailable
 from auro_teams_bot.settings import Settings
@@ -54,7 +55,8 @@ def token_matches(authorization: str | None, sha256_hex: str) -> bool:
 
 
 class Remembered:
-    """Each 200 the bot gave, by notification id, until that card expires."""
+    """Each 200 the bot gave, by notification id, until that card expires. The
+    notice route keeps its own, by notice id (`requester.py`)."""
 
     def __init__(self) -> None:
         self._answers: dict[UUID, tuple[datetime, CardDelivery]] = {}
@@ -67,7 +69,10 @@ class Remembered:
         return answer[1] if answer else None
 
     def keep(self, card: ApprovalCard, delivery: CardDelivery) -> None:
-        self._answers[card.notificationId.root] = (card.expiresAt, delivery)
+        self.remember(card.notificationId.root, card.expiresAt, delivery)
+
+    def remember(self, key: UUID, until: datetime, delivery: CardDelivery) -> None:
+        self._answers[key] = (until, delivery)
 
     def _forget_expired(self) -> None:
         now = datetime.now(UTC)
@@ -104,7 +109,7 @@ def add_routes(app: FastAPI, settings: Settings, chat: Chat) -> None:
         try:
             # One budget for every try, so the answer still fits the registry's 10 seconds.
             async with asyncio.timeout(BUDGET_SECONDS):
-                for object_id in _object_ids(card, issuer):
+                for object_id in object_ids(card.recipient, issuer):
                     sent = await chat.send_card(object_id, cards.approval(card))
                     if isinstance(sent, NotReachable):
                         continue  # the approver's next identity, if they hold one (AURO-153)
@@ -122,12 +127,12 @@ def add_routes(app: FastAPI, settings: Settings, chat: Chat) -> None:
         return _delivered(notification, delivery, repeat=False)
 
 
-def _object_ids(card: ApprovalCard, issuer: str) -> list[str]:
-    """The approver's object ids: the subject of each identity they hold under the
+def object_ids(recipient: Sequence[IdentityRef], issuer: str) -> list[str]:
+    """A recipient's object ids: the subject of each identity they hold under the
     bot's tenant, in the registry's order. A seed can leave a test id beside the real
     one (AURO-153). The issuer is compared as a string, as the registry's ApproverFor does."""
     subjects: list[str] = []
-    for identity in card.recipient:
+    for identity in recipient:
         fields = identity.model_dump()
         if fields["issuer"] == issuer:
             subjects.append(str(fields["subject"]))

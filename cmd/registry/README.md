@@ -36,8 +36,8 @@ The registry reads these only when serving, and stops at start-up, naming the va
 | `AURO_CONNECT_TOKEN_SHA256` | Optional. The SHA-256 of Connect's token, as 64 hex characters ([Connect](../../python/connect/README.md#read-the-demo-tenant-from-a-laptop) says how to make both). With it set, the registry needs its database at start-up, to make the `connect` principal. Unset, Connect's operations answer 401 |
 | `AURO_AUTHORIZER_ADDR` | Optional. The Authorizer's host and port, for deciding Connect's interactions. Unset, every interactions batch answers 503, while runs and labels still work |
 | `AURO_INTERNAL_ADDR` | Optional. The internal listener, such as `127.0.0.1:8082` on a laptop, where Keycloak has 8081, or `:8081` on DAE. It serves only the Teams bot's answers, and nothing publishes it. If it can't listen, say because the port is taken, the registry stops, public listener and all. Unset, there's no internal listener, so the bot can't answer a card |
-| `AURO_TEAMS_BOT_URL` | Optional. The bot's base URL on the private network, such as `http://teams-bot:8080`, with no credentials in it. The notifier sends each card to it plus `/api/notify`. Unset, no card is sent and no notification row is written: approvals still expire, and wait in the console |
-| `AURO_TEAMS_BOT_NOTIFY_TOKEN` | Needed with the bot's URL: the registry won't start with the URL and no token. Without the URL it's ignored. The token the registry sends with each card, as a bearer token |
+| `AURO_TEAMS_BOT_URL` | Optional. The bot's base URL on the private network, such as `http://teams-bot:8080`, with no credentials in it. The notifier sends each card to it plus `/api/notify`, and each requester's notice to it plus `/api/notify-requester` (AURO-163). Unset, no card or notice is sent and no notification row is written: approvals still expire, and wait in the console. `Decide` still writes a notice row for an approval that acted for a person, and it stays unsent |
+| `AURO_TEAMS_BOT_NOTIFY_TOKEN` | Needed with the bot's URL: the registry won't start with the URL and no token. Without the URL it's ignored. The token the registry sends with each card and notice, as a bearer token |
 | `AURO_TEAMS_BOT_TOKEN_SHA256` | Optional. The SHA-256, as 64 hex characters, of the token the bot sends with its answers. With it set, the registry needs its database at start-up, to make the `teams-bot` principal. Unset, both of the bot's operations answer 401. To cut the bot off, unset it and restart every replica: retiring the `teams-bot` principal doesn't stop a running registry from taking the token |
 
 `make run-registry` doesn't pass the optional values on from `.env`. They reach the registry from the shell, as in `AURO_CONNECT_TOKEN_SHA256=<hash> AURO_AUTHORIZER_ADDR=<host:port> make run-registry`.
@@ -60,13 +60,13 @@ The Authorizer opens an approval, with its pool, in the pending decision's own t
 
 - **The console** approves and denies at `POST /api/v1/approvals/{id}/approve` and `/deny`, for `admin` and `approver`, and only for an active person in the approval's pool. Approving issues the token the retry uses, valid for 15 minutes.
 - **The Teams bot** answers a card at `POST /api/v1/approval-notifications/{id}/approve` and `/deny`, with its own token, only on the internal listener. It counts only for the person the card went to. On the public listener, these paths are 404.
-- **The notifier** always runs. Every 3 seconds, the one replica holding its database lock expires the pending approvals that are past due. With the bot's URL set, it then sends each approver of an open approval one card. A failed send waits 3 seconds, then twice as long each time, up to 5 minutes, until the approval closes. A card the bot can't deliver isn't retried, because the console inbox is the fallback.
+- **The notifier** always runs. Every 3 seconds, the one replica holding its database lock expires the pending approvals that are past due. With the bot's URL set, it then sends each approver of an open approval one card. A failed send waits 3 seconds, then twice as long each time, up to 5 minutes, until the approval closes. A card the bot can't deliver isn't retried, because the console inbox is the fallback. Once an approval that acted for a person is decided, it also tells that person, so they know to ask again: one notice, sent with the same backoff for as long as asking again still works, 15 minutes from the decision. A notice is skipped once the person's retry has used the token (AURO-163).
 
 With none of the four values set, the registry serves the console's two operations, and approvals expire and wait in the inbox.
 
 ### What it logs
 
-Each line holds ids, counts and kinds, never a note, an identity, a token or a card.
+Each line holds ids, counts and kinds, never a note, an identity, a token, a card or a notice.
 
 | Line | When |
 |---|---|
@@ -74,11 +74,13 @@ Each line holds ids, counts and kinds, never a note, an identity, a token or a c
 | `approvals.expired` | A tick that expired at least one approval |
 | `approvals.notified` | The bot answered 200, with whether it `delivered` the card |
 | `approvals.notify_failed` | A failed send, with the bot's `status` or an `error_kind`, and `retry_in` |
+| `approvals.told` | The bot answered 200 to a notice, with the `notice_id`, the `approval_id` and whether it `delivered` it |
+| `approvals.tell_failed` | A failed notice, with the bot's `status` or an `error_kind`, and `retry_in` |
 | `approvals.tick_failed` | A tick that couldn't run, or recovered from a panic |
 | `approvals.notifier_lock` | This replica took the lock, `held` true, or lost it |
 | `approvals.notifier_stalled` | Once a minute while the last tick attempt is over 60 seconds old |
 
-**A failing notifier.** `approvals.tick_failed` with `error_kind` `lock` on every tick means the database can't be reached: each tick checks the lock's connection first, and stops there. With `expire` or `claim` on every tick, a step is waiting past its 10 seconds, as when a lock holds `approvals.approval` or `approvals.notification`. Either way, expiry and cards wait until it clears, and the next tick after that goes through. A tick writes both tables, so find a lock from the waiting side, while a tick waits:
+**A failing notifier.** `approvals.tick_failed` with `error_kind` `lock` on every tick means the database can't be reached: each tick checks the lock's connection first, and stops there. With `expire` on every tick, a step is waiting past its 10 seconds, as when a lock holds `approvals.approval`: expiry, cards and notices all wait until it clears. With `claim`, expiry has already run, and the cards wait, as when a lock holds `approvals.notification`. The notices still go out, because they don't read that table. `notices` on every tick means `DueNotices` can't read: an error in its query, such as a missing grant, or a table lock on one of the tables it reads, such as `approvals.requester_notice`. A row lock doesn't stop a read. `told` on every tick means a lock on a `requester_notice` row, which the update waits on. The bot was given the notice, so the next tick posts it again, and the bot answers a notice id it has already sent without sending it again, unless it has restarted since. The next tick after the lock clears goes through. `channel` would mean the bot client reports no channel. Today's client always reports `teams`, so that would be a bug in the code, and no notice is sent while it lasts. A tick writes all three tables, so find a lock from the waiting side, while a tick waits:
 
 ```sql
 SELECT pid, pg_blocking_pids(pid), wait_event_type, left(query, 60)
@@ -87,9 +89,9 @@ FROM pg_stat_activity WHERE wait_event_type = 'Lock';
 
 **A stalled notifier.** `approvals.notifier_stalled` means no tick has finished for over a minute, as when one tick's sends to a slow bot run that long, or the notifier has stopped. If the bot answers in time, restart the registry. Another replica takes the lock within one tick.
 
-`/healthz` stays 200 through both: DAE's health check would take the whole registry out of the proxy over cards that stopped.
+`/healthz` stays 200 through both: DAE's health check would take the whole registry out of the proxy over cards or notices that stopped.
 
-**Cutting the bot off.** For a leaked bot token, change `AURO_TEAMS_BOT_TOKEN_SHA256`, give the bot its new token, and restart: answers with the old token get 401. For a bot you no longer trust, also unset `AURO_TEAMS_BOT_URL` and `AURO_TEAMS_BOT_NOTIFY_TOKEN`, so no more cards, with their display names, go to it. Either way, approvers can still decide in the console.
+**Cutting the bot off.** For a leaked bot token, change `AURO_TEAMS_BOT_TOKEN_SHA256`, give the bot its new token, and restart: answers with the old token get 401. For a bot you no longer trust, also unset `AURO_TEAMS_BOT_URL` and `AURO_TEAMS_BOT_NOTIFY_TOKEN`, so no more cards or notices, with their display names, go to it. Either way, approvers can still decide in the console.
 
 ### Try it on a laptop
 

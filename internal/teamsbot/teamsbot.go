@@ -1,6 +1,8 @@
 // Package teamsbot is the registry's client of the Teams bot (AURO-28). The
 // notifier gives it each approver's card, and it posts the card to the bot's
-// /api/notify, which sends the Adaptive Card in Teams. It's a client of Auro's
+// /api/notify, which sends the Adaptive Card in Teams. Once an approval that
+// acted for a person is decided, it posts that person's notice to
+// /api/notify-requester (AURO-163). It's a client of Auro's
 // own service, as internal/azurevm is of the VM's metadata, so it has its own
 // net/http exception in .golangci.yml.
 package teamsbot
@@ -24,37 +26,55 @@ import (
 // The most of the bot's answer this reads, which a CardDelivery never nears.
 const maxAnswer = 64 << 10
 
-// Client sends cards to the bot at one base URL, with the notify token.
+// Client sends cards and notices to the bot at one base URL, with the notify
+// token.
 type Client struct {
 	notify string // the base URL plus /api/notify
+	tell   string // the base URL plus /api/notify-requester
 	token  string
 	http   *http.Client
 }
 
-var _ approvals.Sender = (*Client)(nil)
+var (
+	_ approvals.Sender = (*Client)(nil)
+	_ approvals.Teller = (*Client)(nil)
+)
 
 // New is a client of the bot at baseURL, AURO_TEAMS_BOT_URL, which sends token,
 // AURO_TEAMS_BOT_NOTIFY_TOKEN, as its bearer token. Each send has 10 seconds.
 func New(baseURL, token string) *Client {
 	return &Client{
 		notify: strings.TrimRight(baseURL, "/") + "/api/notify",
+		tell:   strings.TrimRight(baseURL, "/") + "/api/notify-requester",
 		token:  token,
 		http:   &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
-// Channel is the notification channel this client sends on.
+// Channel is the channel this client sends cards and notices on.
 func (c *Client) Channel() string { return "teams" }
 
 // Send posts one ApprovalCard. A 200 with a CardDelivery is the answer.
 // Anything else is an error that names the status, or that the answer wasn't a
 // CardDelivery, and never holds the body.
 func (c *Client) Send(ctx context.Context, card approvals.Card) (delivered bool, refs map[string]string, err error) {
-	body, err := json.Marshal(wireCard(card))
+	return c.post(ctx, c.notify, "card", wireCard(card))
+}
+
+// Tell posts one RequesterNotice, with the same rules as Send: a 200 with a
+// CardDelivery is the answer, and an error never holds the body.
+func (c *Client) Tell(ctx context.Context, n approvals.Notice) (delivered bool, refs map[string]string, err error) {
+	return c.post(ctx, c.tell, "notice", wireNotice(n))
+}
+
+// post sends v as JSON to url, and reads the bot's CardDelivery. what names v
+// in an error.
+func (c *Client) post(ctx context.Context, url, what string, v any) (delivered bool, refs map[string]string, err error) {
+	body, err := json.Marshal(v)
 	if err != nil {
-		return false, nil, fmt.Errorf("teamsbot: encode the card: %w", err)
+		return false, nil, fmt.Errorf("teamsbot: encode the %s: %w", what, err)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.notify, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 	if err != nil {
 		return false, nil, fmt.Errorf("teamsbot: %w", err)
 	}
@@ -63,7 +83,7 @@ func (c *Client) Send(ctx context.Context, card approvals.Card) (delivered bool,
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return false, nil, fmt.Errorf("teamsbot: send the card: %w", err)
+		return false, nil, fmt.Errorf("teamsbot: send the %s: %w", what, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
@@ -144,6 +164,42 @@ func wireCard(c approvals.Card) card {
 	}
 	if r := c.Rule; r != nil {
 		out.Rule = &ruleRef{ID: r.ID, Key: r.Key, Description: r.Description}
+	}
+	return out
+}
+
+// notice is RequesterNotice as the contract writes it (approvals.tsp), and
+// nothing more: no note and no tool's arguments (ADR-022).
+type notice struct {
+	NoticeID       uuid.UUID    `json:"noticeId"`
+	ApprovalID     uuid.UUID    `json:"approvalId"`
+	Recipient      []identity   `json:"recipient"`
+	Status         string       `json:"status"`
+	DecidedBy      principalRef `json:"decidedBy"`
+	DecidedAt      time.Time    `json:"decidedAt"`
+	Actor          principalRef `json:"actor"`
+	Action         string       `json:"action"`
+	Resource       *resourceRef `json:"resource,omitempty"`
+	RetryExpiresAt *time.Time   `json:"retryExpiresAt,omitempty"`
+}
+
+func wireNotice(n approvals.Notice) notice {
+	out := notice{
+		NoticeID:       n.NoticeID,
+		ApprovalID:     n.ApprovalID,
+		Recipient:      make([]identity, len(n.Recipient)),
+		Status:         n.Status,
+		DecidedBy:      principal(n.DecidedBy),
+		DecidedAt:      n.DecidedAt,
+		Actor:          principal(n.Actor),
+		Action:         n.Action,
+		RetryExpiresAt: n.RetryExpiresAt,
+	}
+	for i, id := range n.Recipient {
+		out.Recipient[i] = identity{Issuer: id.Issuer, Subject: id.Subject}
+	}
+	if r := n.Resource; r != nil {
+		out.Resource = &resourceRef{ID: r.ID, Type: r.Type, DisplayName: r.DisplayName}
 	}
 	return out
 }

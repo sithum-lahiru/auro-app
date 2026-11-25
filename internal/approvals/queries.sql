@@ -209,3 +209,43 @@ WHERE a.id = t.approval_id AND t.approval_id = @approval_id
   AND a.actor_id = @actor_id
   AND a.on_behalf_of_id IS NOT DISTINCT FROM sqlc.narg('on_behalf_of_id')::uuid
   AND a.action = CAST(@action::text AS vocab.action) AND a.resource_id = @resource_id;
+
+-- name: InsertNotice :exec
+-- The notice to the person the approval acted for, if it names one who is still
+-- an active person, and only once it's approved or denied (AURO-163). Decide
+-- runs it in the decision's transaction, so only a decision made through Auro
+-- gets one, and a seeded approval never does.
+INSERT INTO approvals.requester_notice (id, approval_id, person_id, created_at)
+SELECT @id, a.id, p.id, @now::timestamptz
+FROM approvals.approval a
+JOIN registry.principal p ON p.id = a.on_behalf_of_id AND p.type = 'person' AND p.status = 'active'
+WHERE a.id = @approval_id AND a.status IN ('approved', 'denied');
+
+-- name: DueNotices :many
+-- Every unsent notice made since @since (now less RetryWindow), with what it
+-- shows: ids, types, names and the outcome, never content (ADR-022). An
+-- approved notice whose token is already used isn't due: the person has
+-- already asked again. With no token row, an approved notice looks unused.
+-- Nothing deletes tokens today. A cleanup that ever does must delete only
+-- expired ones, which can no longer have a notice due.
+SELECT n.id AS notice_id, a.id AS approval_id, n.person_id, a.status::text AS status,
+       n.created_at AS decided_at, t.expires_at AS retry_expires_at, a.action::text AS action,
+       decider.id AS decided_by_id, decider.type::text AS decided_by_type, decider.display_name AS decided_by_name,
+       actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
+       res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name
+FROM approvals.requester_notice n
+JOIN approvals.approval a ON a.id = n.approval_id
+JOIN registry.principal decider ON decider.id = a.decided_by_id
+JOIN registry.principal actor ON actor.id = a.actor_id
+LEFT JOIN registry.resource res ON res.id = a.resource_id
+LEFT JOIN approvals.token t ON t.approval_id = a.id
+WHERE n.sent_at IS NULL AND n.created_at > @since::timestamptz
+  AND (a.status = 'denied' OR (a.status = 'approved' AND t.used_at IS NULL))
+ORDER BY n.created_at, n.id;
+
+-- name: SetTold :execrows
+-- A notice the channel accepted, delivered or not, with the channel and its refs.
+UPDATE approvals.requester_notice
+SET channel = @channel::text, sent_at = @now::timestamptz,
+    delivered_at = CASE WHEN @delivered::boolean THEN @now::timestamptz END, refs = @refs::jsonb
+WHERE id = @id AND sent_at IS NULL;

@@ -74,13 +74,42 @@ model ApprovalCard {
   inboxUrl: url;
 }
 
-/** The bot's reply when it is sent a card. */
+/** The bot's reply when it is sent a card or a notice. */
 model CardDelivery {
-  /** False when the channel can't reach the approver, as when they hold no identity it knows. */
+  /** False when the channel can't reach the person it's for, approver or requester, as when they hold no identity it knows. */
   delivered: boolean;
 
-  /** The channel's ids for the card, such as the conversation and the activity. Never content. */
+  /** The channel's ids for what it sent, such as the conversation and the activity. Never content. */
   refs: Record<string>;
+}
+
+/**
+ * What the registry sends the bot once an approval that acted for a person is
+ * decided, so that person knows to ask again (AURO-163). Sent once for each
+ * approval, and answered with a CardDelivery. Metadata only (ADR-022): names,
+ * keys and the outcome, never a tool's arguments or the approver's note.
+ */
+model RequesterNotice {
+  noticeId: uuid;
+  approvalId: uuid;
+
+  /** Every identity the person holds. The bot uses the one its channel reaches. */
+  recipient: IdentityRef[];
+
+  /** approved or denied. A notice is never sent for any other status. */
+  status: ApprovalStatus;
+
+  decidedBy: PrincipalRef;
+  decidedAt: utcDateTime;
+
+  /** The agent whose call waited. */
+  actor: PrincipalRef;
+
+  action: Action;
+  resource?: ResourceRef;
+
+  /** When asking again stops working: the approval token's expiry. Only when approved. */
+  retryExpiresAt?: utcDateTime;
 }
 
 /** The Teams bot's answers. Its token only, on the internal listener only. */

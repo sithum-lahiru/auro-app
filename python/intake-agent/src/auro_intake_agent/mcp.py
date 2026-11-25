@@ -5,7 +5,8 @@ then the one `tools/call`, with the intake agent's token on each. The gateway
 answers with plain JSON or an event stream whose `data:` line holds the
 message (deploy/compose/README.md:110). Pending and refused look alike on the
 wire, because the gateway passes on only the reason (ADR-018), so only the
-"Approval ID:" ExtMcp appends tells them apart (internal/extmcp/extmcp.go:145).
+"Approval ID:" ExtMcp appends tells them apart (internal/extmcp/extmcp.go, the
+pending case). It always ends the reason (AURO-163).
 """
 
 import contextlib

@@ -28,7 +28,8 @@ type ChannelResponse struct {
 	AnswerRef, ConversationRef string
 }
 
-// Decide approves or denies, and on approve issues the token, in one
+// Decide approves or denies, writes the requester's notice when the approval
+// acted for an active person, and on approve issues the token, all in one
 // transaction. ErrNotFound, ErrNotAnApprover, ErrAlreadyDecided or ErrExpired.
 func (s *Service) Decide(ctx context.Context, d Decision) (Summary, error) {
 	if (d.Notification == nil) != (d.Response == nil) {
@@ -79,7 +80,8 @@ func (s *Service) Decide(ctx context.Context, d Decision) (Summary, error) {
 		return Summary{}, ErrExpired
 	}
 
-	// 5. The decision, the token on approve, and the card's answer.
+	// 5. The decision, the requester's notice, the token on approve, and the
+	// card's answer.
 	status, verb := "denied", "deny"
 	if d.Approve {
 		status, verb = "approved", "approve"
@@ -93,6 +95,12 @@ func (s *Service) Decide(ctx context.Context, d Decision) (Summary, error) {
 	})
 	if err != nil {
 		return Summary{}, fmt.Errorf("approvals: decide %s: %w", d.ApprovalID, err)
+	}
+	// The notice to the person acted for, if the approval names one, in this
+	// transaction, so only a decision made through Auro gets one (AURO-163).
+	err = q.InsertNotice(ctx, queries.InsertNoticeParams{ID: uuid.Must(uuid.NewV7()), Now: now, ApprovalID: d.ApprovalID})
+	if err != nil {
+		return Summary{}, fmt.Errorf("approvals: decide %s: the requester's notice: %w", d.ApprovalID, err)
 	}
 	if d.Approve {
 		err = q.InsertToken(ctx, queries.InsertTokenParams{

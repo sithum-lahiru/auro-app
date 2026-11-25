@@ -592,7 +592,7 @@ The bot (AURO-29) sends an approver a card in Teams and reports their press to t
 |---|---|
 | The Entra app | `Auro Teams bot`, single tenant, with a client secret that expires on 15 Feb 2027 |
 | The Azure Bot | `auro-teams-bot`, in the resource group `auro-bot-rg`, on the Auro UAT subscription. OpenTofu doesn't manage either, so a `tofu destroy` of UAT leaves the bot alone |
-| The Teams app | `Auro Approvals`, in the tenant's catalogue since 18 Nov. Jordan Blake has it since 19 Nov, added to his account by hand. The setup policy `Auro approvers` was assigned to him on 18 Nov and hadn't installed it a day later, so don't rely on the policy for a new approver |
+| The Teams app | `Auro Approvals`, in the tenant's catalogue since 18 Nov. Jordan Blake has it since 19 Nov, added to his account by hand. The setup policy `Auro approvers` was assigned to him on 18 Nov and hadn't installed it a day later, so don't rely on the policy for a new approver. Maya Chen has it since 25 Nov, added to her account by hand from Built for your org, so she's told when her approval is decided (AURO-163). After the demo, remove it from both accounts |
 
 One bot serves DAE and UAT, and an Azure Bot has one messaging endpoint. So cards work on whichever environment the endpoint names, never on both. Port 3978 and `/api/messages` are the bot's own.
 
@@ -647,7 +647,7 @@ The demo has no live hook, so nothing moves by DNS on Thu 26 Nov. If AURO-77 nee
    az bot update -g auro-bot-rg -n auro-teams-bot --endpoint https://auro-northwind-bot.typeb-lab.online/api/messages
    ```
 
-5. **The Teams app.** It was uploaded on 18 Nov, so check it's there: in Teams, Apps, Built for your org lists `Auro Approvals`. AURO-29's owner confirms Jordan has it before this step, because without it Teams refuses the card and none arrives.
+5. **The Teams app.** It was uploaded on 18 Nov, so check it's there: in Teams, Apps, Built for your org lists `Auro Approvals`. AURO-29's owner confirms Jordan has it, and Maya too since AURO-163, before this step. Without it, Teams refuses the card, or Maya's message, and none arrives.
 6. **Check.** Run [The public addresses](../demo/northwind/WALKTHROUGH.md#the-public-addresses) in the walkthrough.
 
 **Moving back.** Set the messaging endpoint back to `https://auro-dae-bot.typeb-lab.online/api/messages`, as in step 4. If UAT is destroyed after the demo, the tech lead deletes UAT's records.

@@ -352,3 +352,19 @@ Every time column SHALL be `timestamptz`, every lifecycle status SHALL be text w
 
 - **WHEN** `ALTER DATABASE` sets `auro.seed_issuer` to `https://auth.example.test/realms/auro` and `Seed` then runs
 - **THEN** every row in `registry.principal_identity` with `kind = 'oidc'` has that issuer
+
+### Requirement: One requester notice per approval, read only by the registry
+
+`approvals.requester_notice` SHALL allow one row per approval, SHALL take the `approvals` schema's default grants, and SHALL NOT be readable by `auro_authorizer`.
+
+Scenarios are locked.
+
+#### Scenario: a second notice
+
+- **WHEN** a second `requester_notice` row is inserted for an approval that has one
+- **THEN** the insert fails on the unique constraint
+
+#### Scenario: the grants
+
+- **WHEN** the privileges on `approvals.requester_notice` are read
+- **THEN** `auro_registry` holds exactly `SELECT`, `INSERT` and `UPDATE`, and `auro_authorizer` holds none

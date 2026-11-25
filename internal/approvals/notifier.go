@@ -18,24 +18,28 @@ import (
 // time, across all replicas. Its value only has to be Auro's own.
 const notifierLock int64 = 0x4155524f_4e4f5449 // "AURONOTI"
 
-// How long a card waits after a failed send: from firstRetry, doubling to at
-// most lastRetry, until it's sent or its approval closes (design.md).
+// How long a card or a notice waits after a failed send: from firstRetry,
+// doubling to at most lastRetry, until it's sent, its approval closes, or for a
+// notice, its window ends (design.md).
 const (
 	firstRetry = 3 * time.Second
 	lastRetry  = 5 * time.Minute
 	sendWithin = 10 * time.Second
 	stalledAt  = time.Minute
 	// stepWithin is how long each database step of a tick has: the lock's
-	// check, Expire, Claim and each Sent. A hung query then ends the tick,
-	// rather than holding the lock and stopping expiry on every replica.
+	// check, Expire, Claim, each Sent, DueNotices and each Told. A hung query
+	// then ends the tick, rather than holding the lock and stopping expiry on
+	// every replica.
 	stepWithin = 10 * time.Second
 )
 
-// Notifier expires approvals and sends cards, on one replica at a time.
+// Notifier expires approvals, sends cards, and tells the people approvals
+// acted for once they're decided, on one replica at a time.
 type Notifier struct {
 	Service *Service
 	Pool    *pgxpool.Pool // for the lock's own connection
-	Sender  Sender        // nil: expire only, no notification rows
+	Sender  Sender        // nil: no notification rows, and no cards sent
+	Teller  Teller        // nil: no notices sent (AURO-163)
 	Every   time.Duration // 3 s in the registry
 	Logger  *slog.Logger
 	// PublicURL is the console's origin, AURO_PUBLIC_URL, such as
@@ -48,8 +52,9 @@ type Notifier struct {
 	mu sync.Mutex // one tick at a time, and the fields below it
 	// conn holds the lock. It's taken out of Pool once the lock is held, so the
 	// pool never waits on it, and closing it releases the lock on the server.
-	conn  *pgx.Conn
-	retry map[uuid.UUID]backoff
+	conn      *pgx.Conn
+	retry     map[uuid.UUID]backoff // the cards' waits, by notification id
+	toldRetry map[uuid.UUID]backoff // the notices' waits, by notice id
 
 	// lastTick is when the last tick attempt finished, in Unix nanoseconds by
 	// the Service's clock. It's apart from mu, so Watch never waits on a tick.
@@ -63,7 +68,8 @@ type Notifier struct {
 	within time.Duration
 }
 
-// backoff is when a card that failed may be sent again, and how long it waited.
+// backoff is when a card or a notice that failed may be sent again, and how
+// long it waited.
 type backoff struct {
 	next time.Time
 	wait time.Duration
@@ -91,8 +97,9 @@ func (n *Notifier) Run(ctx context.Context) error {
 }
 
 // Once takes the lock if it can, then runs one tick: Expire, then, with a
-// Sender, Claim and each card due a send, in turn. It reports whether this
-// Notifier held the lock. Tests drive the notifier through it.
+// Sender, Claim and each card due a send, then, with a Teller, each notice
+// due, in turn. It reports whether this Notifier held the lock. Tests drive
+// the notifier through it.
 func (n *Notifier) Once(ctx context.Context) (held bool, err error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -143,7 +150,13 @@ func (n *Notifier) Watch(ctx context.Context) {
 	}
 }
 
-// tick is one round of work, under the lock. A panic is logged and returned.
+// tick is one round of work, under the lock: expire, then the cards with a
+// Sender, then the notices with a Teller. A failed Expire ends the tick, as
+// the database or a lock on approvals.approval is in the way of both. A failed
+// card pass doesn't stop the notices, which don't read
+// approvals.notification, and the tick returns the first error it met
+// (AURO-163). A panic in either pass ends the tick, and is logged and
+// returned.
 func (n *Notifier) tick(ctx context.Context) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -161,10 +174,21 @@ func (n *Notifier) tick(ctx context.Context) (err error) {
 	if expired > 0 {
 		n.log().Info("approvals.expired", "count", expired)
 	}
-	if n.Sender == nil {
-		return nil
+	var first error
+	if n.Sender != nil {
+		first = n.cards(ctx)
 	}
-	stepCtx, cancel = n.step(ctx)
+	if n.Teller != nil && ctx.Err() == nil {
+		if err := n.notices(ctx); first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// cards claims and sends every card due on the Sender's channel.
+func (n *Notifier) cards(ctx context.Context) error {
+	stepCtx, cancel := n.step(ctx)
 	cards, err := n.Service.Claim(stepCtx, n.Sender.Channel())
 	cancel()
 	if err != nil {
@@ -189,6 +213,38 @@ func (n *Notifier) tick(ctx context.Context) (err error) {
 	return nil
 }
 
+// notices sends every notice still due on the Teller's channel (AURO-163).
+// A Teller with no channel sends nothing, as Claim refuses one for cards.
+func (n *Notifier) notices(ctx context.Context) error {
+	if n.Teller.Channel() == "" {
+		n.log().Error("approvals.tick_failed", "error_kind", "channel")
+		return errors.New("approvals: notices: no channel")
+	}
+	stepCtx, cancel := n.step(ctx)
+	due, err := n.Service.DueNotices(stepCtx)
+	cancel()
+	if err != nil {
+		n.log().Error("approvals.tick_failed", "error_kind", "notices")
+		return err
+	}
+	// The notices keep a backoff of their own, rebuilt the same way, so one
+	// pass can't forget the other's waits.
+	retry := make(map[uuid.UUID]backoff, len(due))
+	for _, d := range due {
+		if b, ok := n.toldRetry[d.NoticeID]; ok {
+			retry[d.NoticeID] = b
+		}
+	}
+	n.toldRetry = retry
+	for _, d := range due {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		n.tell(ctx, d)
+	}
+	return nil
+}
+
 // send sends one card if it's due, and records the answer. A failed send
 // waits longer each time, and never logs the body or the error's text.
 func (n *Notifier) send(ctx context.Context, c Card) {
@@ -201,24 +257,9 @@ func (n *Notifier) send(ctx context.Context, c Card) {
 	delivered, refs, err := n.Sender.Send(sendCtx, c)
 	cancel()
 	if err != nil {
-		wait := firstRetry
-		if b, ok := n.retry[c.NotificationID]; ok {
-			wait = min(b.wait*2, lastRetry)
-		}
-		n.retry[c.NotificationID] = backoff{next: now.Add(wait), wait: wait}
-		attrs := []any{"notification_id", c.NotificationID, "retry_in", wait.String()}
-		var status *StatusError
-		switch {
-		case errors.As(err, &status):
-			attrs = append(attrs, "status", status.Status)
-		case errors.Is(err, ErrBadAnswer):
-			attrs = append(attrs, "error_kind", "bad_answer")
-		case errors.Is(err, context.DeadlineExceeded):
-			attrs = append(attrs, "error_kind", "timeout")
-		default:
-			attrs = append(attrs, "error_kind", "unreachable")
-		}
-		n.log().Warn("approvals.notify_failed", attrs...)
+		b := nextTry(n.retry, c.NotificationID, now)
+		n.retry[c.NotificationID] = b
+		n.log().Warn("approvals.notify_failed", failure("notification_id", c.NotificationID, b, err)...)
 		return
 	}
 	delete(n.retry, c.NotificationID)
@@ -230,6 +271,69 @@ func (n *Notifier) send(ctx context.Context, c Card) {
 		return
 	}
 	n.log().Info("approvals.notified", "notification_id", c.NotificationID, "delivered", delivered)
+}
+
+// tell sends one notice if it's due, and records the answer, with the same
+// backoff and logging rules as a card. It never logs the recipient or the
+// notice's body.
+func (n *Notifier) tell(ctx context.Context, d Notice) {
+	now := n.Service.now()
+	if b, ok := n.toldRetry[d.NoticeID]; ok && now.Before(b.next) {
+		return
+	}
+	// The window is read once for the whole pass, so a slow DueNotices read or
+	// slow sends before this one can carry the clock past it. Past the window,
+	// asking again no longer works, so the notice stays unsent (design.md,
+	// decision 2).
+	if !now.Before(d.DecidedAt.Add(RetryWindow)) {
+		return
+	}
+	sendCtx, cancel := context.WithTimeout(ctx, sendWithin)
+	delivered, refs, err := n.Teller.Tell(sendCtx, d)
+	cancel()
+	if err != nil {
+		b := nextTry(n.toldRetry, d.NoticeID, now)
+		n.toldRetry[d.NoticeID] = b
+		n.log().Warn("approvals.tell_failed", failure("notice_id", d.NoticeID, b, err)...)
+		return
+	}
+	delete(n.toldRetry, d.NoticeID)
+	stepCtx, cancel := n.step(ctx)
+	err = n.Service.Told(stepCtx, d.NoticeID, n.Teller.Channel(), delivered, refs)
+	cancel()
+	if err != nil {
+		n.log().Error("approvals.tick_failed", "error_kind", "told", "notice_id", d.NoticeID)
+		return
+	}
+	n.log().Info("approvals.told", "notice_id", d.NoticeID, "approval_id", d.ApprovalID, "delivered", delivered)
+}
+
+// nextTry is the backoff once a send for id fails at now: firstRetry, then
+// twice the last wait, to at most lastRetry.
+func nextTry(retry map[uuid.UUID]backoff, id uuid.UUID, now time.Time) backoff {
+	wait := firstRetry
+	if b, ok := retry[id]; ok {
+		wait = min(b.wait*2, lastRetry)
+	}
+	return backoff{next: now.Add(wait), wait: wait}
+}
+
+// failure is a failed send's log attributes: the id, the wait, and the
+// channel's status or a kind, never the error's text.
+func failure(key string, id uuid.UUID, b backoff, err error) []any {
+	attrs := []any{key, id, "retry_in", b.wait.String()}
+	var status *StatusError
+	switch {
+	case errors.As(err, &status):
+		attrs = append(attrs, "status", status.Status)
+	case errors.Is(err, ErrBadAnswer):
+		attrs = append(attrs, "error_kind", "bad_answer")
+	case errors.Is(err, context.DeadlineExceeded):
+		attrs = append(attrs, "error_kind", "timeout")
+	default:
+		attrs = append(attrs, "error_kind", "unreachable")
+	}
+	return attrs
 }
 
 // lock is whether this Notifier holds the lock, taking it if no one does. A

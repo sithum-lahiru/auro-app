@@ -71,6 +71,7 @@ export * from './policySummaryPage.ts';
 export * from './principalRef.ts';
 export * from './principalType.ts';
 export * from './problem.ts';
+export * from './requesterNotice.ts';
 export * from './resourceRef.ts';
 export * from './resourceType.ts';
 export * from './result.ts';

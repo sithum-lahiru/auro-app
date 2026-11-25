@@ -43,12 +43,13 @@ const botTokenEnv = "AURO_TEAMS_BOT_TOKEN_SHA256"
 const internalAddrEnv = "AURO_INTERNAL_ADDR"
 
 // botURLEnv is the Teams bot's base URL on the private network, such as
-// http://teams-bot:8080, where the notifier sends cards (AURO-28). It's
-// optional: without it, no card is sent and approvals wait in the console.
+// http://teams-bot:8080, where the notifier sends cards (AURO-28) and requesters'
+// notices (AURO-163). It's optional: without it, no card or notice is sent and
+// approvals wait in the console.
 const botURLEnv = "AURO_TEAMS_BOT_URL"
 
-// notifyTokenEnv is the token the registry sends the bot with each card. It's
-// required when botURLEnv is set.
+// notifyTokenEnv is the token the registry sends the bot with each card and
+// notice. It's required when botURLEnv is set.
 const notifyTokenEnv = "AURO_TEAMS_BOT_NOTIFY_TOKEN"
 
 // authorizerEnv is the Authorizer's host and port, for Connect's interactions.
@@ -67,8 +68,8 @@ type config struct {
 	botToken *[32]byte
 	// internalAddr is AURO_INTERNAL_ADDR, or "" for no internal listener.
 	internalAddr string
-	// botURL and notifyToken are where cards go and what goes with them, or ""
-	// for no cards.
+	// botURL and notifyToken are where cards and notices go and what goes with
+	// them, or "" for neither.
 	botURL      string
 	notifyToken string
 	// evidenceDir is optional. Without it the evidence list still works, and a
@@ -210,8 +211,8 @@ type served struct {
 	public       http.Handler
 	internal     http.Handler
 	internalAddr string
-	// notifier always runs: it expires approvals, and sends cards when the bot's
-	// URL is set (AURO-28).
+	// notifier always runs: it expires approvals, and sends cards and notices
+	// when the bot's URL is set (AURO-28, AURO-163).
 	notifier *approvals.Notifier
 }
 
@@ -274,7 +275,10 @@ func newHandler(getenv func(string) string, logger *slog.Logger) (served, *pgxpo
 		Service: srv.ApprovalService, Pool: pool, Every: 3 * time.Second, Logger: logger, PublicURL: c.publicURL,
 	}
 	if c.botURL != "" {
-		notifier.Sender = teamsbot.New(c.botURL, c.notifyToken)
+		// One client sends the approvers' cards and tells the people approvals
+		// acted for (AURO-163).
+		bot := teamsbot.New(c.botURL, c.notifyToken)
+		notifier.Sender, notifier.Teller = bot, bot
 	}
 	out := served{public: api.NewHandler(cfg, svc, srv), internalAddr: c.internalAddr, notifier: notifier}
 	if c.internalAddr != "" {

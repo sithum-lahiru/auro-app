@@ -47,6 +47,11 @@ const (
 	malformedReason    = "Auro couldn't read this MCP message."
 )
 
+// toldReason goes in a pending reply when the call names a person, because
+// the registry messages them once the approval is decided (AURO-163). It names
+// Auro's own app, never a vendor (ADR-009).
+const toldReason = "Auro Approvals will message you when it's decided."
+
 // Register adds ExtMcp to s. log takes extmcp.refused, and nil means
 // slog.Default().
 func Register(s grpc.ServiceRegistrar, svc *toolaccess.Service, log *slog.Logger) {
@@ -141,8 +146,14 @@ func (s *server) CheckRequest(ctx context.Context, in *extmcppb.McpRequest) (*ex
 		}, nil
 	case policy.ResultPending:
 		// The gateway passes on only the reason (ADR-018), so it carries the
-		// approval ID. mcp_error is kept for a release that passes it on.
-		reason := d.Reason + " Approval ID: " + d.ApprovalID.String()
+		// approval ID, always last: the intake agent finds it there. With a
+		// person named, it also says a message is coming. mcp_error is kept
+		// for a release that passes it on.
+		reason := d.Reason
+		if onBehalfOf != nil {
+			reason += " " + toldReason
+		}
+		reason += " Approval ID: " + d.ApprovalID.String()
 		mcpErr, err := json.Marshal(map[string]any{
 			"code":    pendingCode,
 			"message": reason,

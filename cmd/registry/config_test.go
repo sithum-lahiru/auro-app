@@ -87,6 +87,39 @@ func TestNewHandlerStopsOnABadIssuerFile(t *testing.T) {
 	}
 }
 
+// The bot client is the notifier's Sender and its Teller, or neither, so a
+// registry with the bot's URL tells the people approvals acted for (AURO-163).
+// The pool connects lazily, so no database is needed.
+func TestNewHandlerWiresTheBotAsSenderAndTeller(t *testing.T) {
+	vars := complete()
+	vars["AURO_ISSUERS_FILE"] = "../../config/identity/issuers.yaml"
+	vars["KEYCLOAK_PUBLIC_URL"] = "http://127.0.0.1:8180"
+	vars["KEYCLOAK_AURO_CLIENT_SECRET"] = "northwind-secret"
+
+	out, pool, err := newHandler(env(vars), slog.Default())
+	if err != nil {
+		t.Fatalf("without the bot's URL: newHandler: %v", err)
+	}
+	pool.Close()
+	if out.notifier.Sender != nil || out.notifier.Teller != nil {
+		t.Errorf("without the bot's URL: Sender set %t and Teller set %t, want neither", out.notifier.Sender != nil, out.notifier.Teller != nil)
+	}
+
+	vars[botURLEnv] = "http://teams-bot:8080"
+	vars[notifyTokenEnv] = "northwind-notify-token"
+	out, pool, err = newHandler(env(vars), slog.Default())
+	if err != nil {
+		t.Fatalf("with the bot's URL: newHandler: %v", err)
+	}
+	defer pool.Close()
+	if out.notifier.Sender == nil || out.notifier.Teller == nil {
+		t.Fatalf("with the bot's URL: Sender set %t and Teller set %t, want both", out.notifier.Sender != nil, out.notifier.Teller != nil)
+	}
+	if got := out.notifier.Teller.Channel(); got != "teams" {
+		t.Errorf("the Teller's channel is %q, want teams", got)
+	}
+}
+
 func TestTheConnectTokenHash(t *testing.T) {
 	const hash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
 	if got, err := loadConfig(env(complete())); err != nil || got.connectToken != nil {

@@ -84,6 +84,29 @@ func TestCall(t *testing.T) {
 		}
 	})
 
+	// AURO-163: a call that names a person says a message is coming, and the
+	// approval ID stays last, where the intake agent looks for it.
+	t.Run("a pending reply says a message is coming only when a person is named", func(t *testing.T) {
+		reason := "Waiting for approval under case-updates-need-approval in the Privacy Act starter."
+		c, _ := start(t, &policytest.Fake{Answer: func(policy.Request) policy.Decision {
+			return policy.Decision{Result: policy.ResultPending, Reason: reason, ApprovalID: uuid.MustParse(approvalID)}
+		}})
+		for _, tc := range []struct {
+			name string
+			md   map[string]any
+			want string
+		}{
+			{"for a person", map[string]any{"auro_obo_issuer": issuer, "auro_obo_subject": "caseworker-17"},
+				reason + " Auro Approvals will message you when it's decided. Approval ID: " + approvalID},
+			{"for nobody", nil, reason + " Approval ID: " + approvalID},
+		} {
+			out := call(t, c, metadata(t, tc.md), callUpdate)
+			if got := out.GetError().GetReason(); got != tc.want {
+				t.Errorf("%s: reason = %q, want %q", tc.name, got, tc.want)
+			}
+		}
+	})
+
 	t.Run("a retry carries its approval token, and it's never returned", func(t *testing.T) {
 		for _, res := range []policy.Result{policy.ResultAllow, policy.ResultDeny, policy.ResultPending} {
 			f := &policytest.Fake{Answer: func(policy.Request) policy.Decision {

@@ -9,9 +9,9 @@ Both Coolify files run it. [Deployment](../../docs/DEPLOYMENT.md#the-teams-bot) 
 | Listener | Port | For | Routes |
 |---|---|---|---|
 | Public | `PORT`, 3978 | Teams, through the proxy | `GET /healthz`, `POST /api/messages` |
-| Private | `INTERNAL_PORT`, 8080 | The registry. Never published | `GET /healthz`, `POST /api/notify` |
+| Private | `INTERNAL_PORT`, 8080 | The registry. Never published | `GET /healthz`, `POST /api/notify`, `POST /api/notify-requester` |
 
-`/api/notify` is only on the private listener, so it can't be reached from the internet.
+`/api/notify` and `/api/notify-requester` are only on the private listener, so they can't be reached from the internet. `/api/notify` sends an approver their card. `/api/notify-requester` tells the person an approval acted for that it was decided, and to ask the agent again if it was approved, because Auro keeps no arguments to replay the call (AURO-163). Both take the registry's notify token, try each identity the person holds in the bot's tenant, and answer with a `CardDelivery`.
 
 ## What it trusts
 

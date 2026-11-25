@@ -356,6 +356,16 @@ approvals.notification              -- one per approver per channel
   sent_at, delivered_at, responded_at
   response        jsonb             -- the verb and the channel's own refs to the answer: for Teams, the invoke and its conversation (ADR-032)
   created_at
+
+approvals.requester_notice          -- one per decided approval that acted for a person, so they know to ask again (AURO-163)
+  id              uuid pk
+  approval_id     uuid -> approval not null unique
+  person_id       uuid -> registry.principal not null   -- the person acted for
+  channel         text              -- null until a channel takes it
+  refs            jsonb not null default '{}'   -- the channel's identifiers: conversation, activity
+  sent_at, delivered_at
+  created_at                        -- the decision's time; the notice is due for 15 minutes from it
+  index (created_at) where sent_at is null
 ```
 
 The pool is resolved from the rule's `@approvers` group to concrete people when the approval is created, so the evidence shows who was asked, and `expires_at` comes from its `@expires` (ADR-031). It's the group's active people, less the actor and the person acted for, and with nobody left the gate answers `unavailable` (ADR-032). The first to act decides, and the binding check is membership of the pool. Approving issues one token row, valid for 15 minutes. Expiry and notifications aren't jobs saved with the approval, because the Authorizer has no grant on `jobs` (ADR-032). A notifier in the registry binary, on one replica at a time, polls every few seconds: it expires pending approvals past `expires_at`, then sends each approver a card and records it in `notification`. The Authorizer also checks the token's `expires_at` when it's used.
@@ -501,7 +511,7 @@ The hooks binary has no database role: it calls the Authorizer over gRPC. Connec
 
 The Authorizer's insert on the two principal tables is the one place a second writer touches `registry`. It exists because a decision row needs its actor row first and the Authorizer must keep logging when the registry binary is down. The row-level policy keeps the rule that only apply writes declared rows enforced by the database, not by convention: the Authorizer can add an observed principal with no key, and an observed identity only on an observed principal. Row-level security denies every row to a role with no policy, so those two tables carry three: the registry role sees and writes every row, the Authorizer reads every row, and the Authorizer inserts observed rows only.
 
-Its insert on `approvals.approval` and `approvals.approver` lets it open an approval in the pending decision's transaction (ADR-032). It can't read the pool or the notifications, or change an approval once it's written.
+Its insert on `approvals.approval` and `approvals.approver` lets it open an approval in the pending decision's transaction (ADR-032). It can't read the pool, the notifications or the requester notices, or change an approval once it's written.
 
 ## How the data moves
 

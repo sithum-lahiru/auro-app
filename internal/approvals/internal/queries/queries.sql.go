@@ -99,6 +99,85 @@ func (q *Queries) DueCards(ctx context.Context, arg DueCardsParams) ([]DueCardsR
 	return items, nil
 }
 
+const dueNotices = `-- name: DueNotices :many
+SELECT n.id AS notice_id, a.id AS approval_id, n.person_id, a.status::text AS status,
+       n.created_at AS decided_at, t.expires_at AS retry_expires_at, a.action::text AS action,
+       decider.id AS decided_by_id, decider.type::text AS decided_by_type, decider.display_name AS decided_by_name,
+       actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
+       res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name
+FROM approvals.requester_notice n
+JOIN approvals.approval a ON a.id = n.approval_id
+JOIN registry.principal decider ON decider.id = a.decided_by_id
+JOIN registry.principal actor ON actor.id = a.actor_id
+LEFT JOIN registry.resource res ON res.id = a.resource_id
+LEFT JOIN approvals.token t ON t.approval_id = a.id
+WHERE n.sent_at IS NULL AND n.created_at > $1::timestamptz
+  AND (a.status = 'denied' OR (a.status = 'approved' AND t.used_at IS NULL))
+ORDER BY n.created_at, n.id
+`
+
+type DueNoticesRow struct {
+	NoticeID       uuid.UUID
+	ApprovalID     uuid.UUID
+	PersonID       uuid.UUID
+	Status         string
+	DecidedAt      time.Time
+	RetryExpiresAt *time.Time
+	Action         string
+	DecidedByID    uuid.UUID
+	DecidedByType  string
+	DecidedByName  *string
+	ActorID        uuid.UUID
+	ActorType      string
+	ActorName      *string
+	ResourceID     *uuid.UUID
+	ResourceType   string
+	ResourceName   *string
+}
+
+// Every unsent notice made since @since (now less RetryWindow), with what it
+// shows: ids, types, names and the outcome, never content (ADR-022). An
+// approved notice whose token is already used isn't due: the person has
+// already asked again. With no token row, an approved notice looks unused.
+// Nothing deletes tokens today. A cleanup that ever does must delete only
+// expired ones, which can no longer have a notice due.
+func (q *Queries) DueNotices(ctx context.Context, since time.Time) ([]DueNoticesRow, error) {
+	rows, err := q.db.Query(ctx, dueNotices, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DueNoticesRow
+	for rows.Next() {
+		var i DueNoticesRow
+		if err := rows.Scan(
+			&i.NoticeID,
+			&i.ApprovalID,
+			&i.PersonID,
+			&i.Status,
+			&i.DecidedAt,
+			&i.RetryExpiresAt,
+			&i.Action,
+			&i.DecidedByID,
+			&i.DecidedByType,
+			&i.DecidedByName,
+			&i.ActorID,
+			&i.ActorType,
+			&i.ActorName,
+			&i.ResourceID,
+			&i.ResourceType,
+			&i.ResourceName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const expireDue = `-- name: ExpireDue :execrows
 UPDATE approvals.approval SET status = 'expired', updated_at = $1
 WHERE status = 'pending' AND expires_at <= $1
@@ -355,6 +434,29 @@ func (q *Queries) InsertCards(ctx context.Context, arg InsertCardsParams) error 
 		arg.Channel,
 		arg.Now,
 	)
+	return err
+}
+
+const insertNotice = `-- name: InsertNotice :exec
+INSERT INTO approvals.requester_notice (id, approval_id, person_id, created_at)
+SELECT $1, a.id, p.id, $2::timestamptz
+FROM approvals.approval a
+JOIN registry.principal p ON p.id = a.on_behalf_of_id AND p.type = 'person' AND p.status = 'active'
+WHERE a.id = $3 AND a.status IN ('approved', 'denied')
+`
+
+type InsertNoticeParams struct {
+	ID         uuid.UUID
+	Now        time.Time
+	ApprovalID uuid.UUID
+}
+
+// The notice to the person the approval acted for, if it names one who is still
+// an active person, and only once it's approved or denied (AURO-163). Decide
+// runs it in the decision's transaction, so only a decision made through Auro
+// gets one, and a seeded approval never does.
+func (q *Queries) InsertNotice(ctx context.Context, arg InsertNoticeParams) error {
+	_, err := q.db.Exec(ctx, insertNotice, arg.ID, arg.Now, arg.ApprovalID)
 	return err
 }
 
@@ -764,6 +866,36 @@ type SetSentParams struct {
 // A card the channel accepted, delivered or not, with the channel's own refs.
 func (q *Queries) SetSent(ctx context.Context, arg SetSentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setSent,
+		arg.Now,
+		arg.Delivered,
+		arg.Refs,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setTold = `-- name: SetTold :execrows
+UPDATE approvals.requester_notice
+SET channel = $1::text, sent_at = $2::timestamptz,
+    delivered_at = CASE WHEN $3::boolean THEN $2::timestamptz END, refs = $4::jsonb
+WHERE id = $5 AND sent_at IS NULL
+`
+
+type SetToldParams struct {
+	Channel   string
+	Now       time.Time
+	Delivered bool
+	Refs      []byte
+	ID        uuid.UUID
+}
+
+// A notice the channel accepted, delivered or not, with the channel and its refs.
+func (q *Queries) SetTold(ctx context.Context, arg SetToldParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTold,
+		arg.Channel,
 		arg.Now,
 		arg.Delivered,
 		arg.Refs,

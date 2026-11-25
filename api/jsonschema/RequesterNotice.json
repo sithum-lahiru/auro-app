@@ -1,0 +1,57 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "RequesterNotice.json",
+    "type": "object",
+    "properties": {
+        "noticeId": {
+            "$ref": "uuid.json"
+        },
+        "approvalId": {
+            "$ref": "uuid.json"
+        },
+        "recipient": {
+            "type": "array",
+            "items": {
+                "$ref": "IdentityRef.json"
+            },
+            "description": "Every identity the person holds. The bot uses the one its channel reaches."
+        },
+        "status": {
+            "$ref": "ApprovalStatus.json",
+            "description": "approved or denied. A notice is never sent for any other status."
+        },
+        "decidedBy": {
+            "$ref": "PrincipalRef.json"
+        },
+        "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "actor": {
+            "$ref": "PrincipalRef.json",
+            "description": "The agent whose call waited."
+        },
+        "action": {
+            "$ref": "Action.json"
+        },
+        "resource": {
+            "$ref": "ResourceRef.json"
+        },
+        "retryExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When asking again stops working: the approval token's expiry. Only when approved."
+        }
+    },
+    "required": [
+        "noticeId",
+        "approvalId",
+        "recipient",
+        "status",
+        "decidedBy",
+        "decidedAt",
+        "actor",
+        "action"
+    ],
+    "description": "What the registry sends the bot once an approval that acted for a person is\ndecided, so that person knows to ask again (AURO-163). Sent once for each\napproval, and answered with a CardDelivery. Metadata only (ADR-022): names,\nkeys and the outcome, never a tool's arguments or the approver's note."
+}
