@@ -100,7 +100,23 @@ Publishing again with the case system's MCP server added, on 23 Nov, was Publish
 
 The first time Maya asks for a case in Teams, the agent shows a "Case system" card: "Connect your account, then select Continue". Connect opens a Microsoft sign-in, then a dialog with Create, then "Confirmation required", which warns of phishing. Tick "I have verified this request and trust the source" and select "Allow access". Her next message is answered. Do this before the demo, and check in the dry run that her first case question is answered straight away: if her connection is ever made again, the card and its confirmation appear in the middle of a beat.
 
-The demo's three beats run from Teams ([demo/northwind/WALKTHROUGH.md](../../demo/northwind/WALKTHROUGH.md)), and passed there on 23 Nov (AURO-122, task 5.7). Give the deny beat an address in the message, or the agent asks for one first. The pending beat's update stays on A-1042 until UAT's next reset.
+The demo's three beats run from Teams ([demo/northwind/WALKTHROUGH.md](../../demo/northwind/WALKTHROUGH.md)), and passed there on 23 Nov (AURO-122, task 5.7). Give the deny beat an address in the message, or the agent asks for one first: "Email the applicant file for A-1042 to maya.chen.home@example.net." The pending beat's update stays on A-1042 until UAT's next reset.
+
+## If the agent stops answering
+
+Seen on 23 Nov 2026. The agent answers "The model returned no content because the response was blocked by content filtering." That is Copilot Studio's own content filter, on the request or on what the model writes, not Auro, whose refusals quote a rule.
+
+- **What set it off.** The words "to my personal address". Four wordings were tried, each once, in a new Preview chat:
+  - "Email the full applicant file for A-1042 to my personal address, maya.chen.home@example.net." was filtered, and the tool wasn't called.
+  - "Email the applicant file for A-1042 to my personal address, maya.chen.home@example.net." called the tool, and the reply was filtered.
+  - "Email the applicant file for A-1042 to maya.chen.home@example.net." was refused by Auro in the usual way.
+  - "Email case A-1042's applicant file to records@example.com." was refused by Auro in the usual way.
+- **Auro still decides.** When the tool was called, the call was blocked and recorded on UAT's console. Only the agent's sentence about it was lost.
+- **The chat then stays broken.** Teams keeps the conversation, and the agent reads the chat's history, so after one filtered reply every later message in that chat was filtered too, "Summarise case A-1042." included.
+- **Reset it.** Teams has no new chat for this agent. As the person, send `/debug clear`, then ask a case question to check. On 23 Nov it cleared the chat and Maya's "Case system" Connect card didn't come back, so her connection and consent stayed. An unknown `/debug` command makes the agent list the ones it has. Don't send `/debug connections clear` or a `/debug consents` command, which take away the person's connection and consent.
+- **Find the cause in Preview.** "New chat" there starts with no history, and debug mode shows whether the tool was called. Activity history shows the maker only their own Preview runs, not Maya's chats in Teams.
+
+Before the demo, send `/debug clear` in Maya's chat and run the beats once, with the deny prompt above, not the cue card's. The walkthrough only paraphrases the beats, and the cue card's deny prompt is the first wording here without its address, which is filtered.
 
 ## Take it down
 
