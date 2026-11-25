@@ -490,72 +490,120 @@ VALUES
    '5eed0e00-0000-4000-8000-000000000001', '5eed0e00-0000-4000-8000-000000000004',
    pg_temp.seed_now() - interval '2 hours', pg_temp.seed_now() - interval '30 minutes', pg_temp.seed_now());
 
--- The seeded week (AURO-63): six days of history before the scenes. Day 0 starts
--- at the seed's clock less 7 days plus 4 hours, so it falls on or after the
--- evidence pack's first day, and day 5's last row is more than a day old. Each
--- row's id is 100 up, by day, so the week's rows can point at each other and
--- every reset is the same. Both functions go when the seed ends, like seed_now.
+-- The seeded week (AURO-63, AURO-158): six working days of history before the
+-- scenes, in Ottawa's business hours. They're Monday to Friday and a Saturday,
+-- each the latest of its weekday before the clock's Ottawa date. On a Sunday
+-- reset the Saturday is the one 8 days back, so the week still starts at least
+-- 6 days before the scenes, and yesterday stays empty. Each row is keyed to a
+-- weekday, 1 Monday to 6 Saturday, so every reset holds the same rows and only
+-- their dates move. Its id is 1000 + weekday × 100 + slot. The functions go
+-- when the seed ends, like seed_now.
 CREATE FUNCTION pg_temp.week_id(prefix text, n int) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$
   SELECT (prefix || '-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid
 $$;
-CREATE FUNCTION pg_temp.week_at(day int, minutes int) RETURNS timestamptz LANGUAGE sql STABLE AS $$
-  SELECT pg_temp.seed_now() - interval '7 days' + make_interval(days => day, hours => 4, mins => minutes)
+CREATE FUNCTION pg_temp.week_date(weekday int) RETURNS date LANGUAGE sql STABLE AS $$
+  SELECT today - ((extract(isodow FROM today)::int - weekday + 6) % 7 + 1)
+         - CASE WHEN extract(isodow FROM today) = 7 AND weekday = 6 THEN 7 ELSE 0 END
+  FROM (SELECT (pg_temp.seed_now() AT TIME ZONE 'America/Toronto')::date AS today) AS clock
+$$;
+-- A slot's time: 09:00 in Ottawa on its weekday, plus its base minutes, plus 0
+-- to 25 minutes from md5, which every Postgres version computes alike.
+CREATE FUNCTION pg_temp.week_at(weekday int, slot int, minutes int) RETURNS timestamptz LANGUAGE sql STABLE AS $$
+  SELECT (pg_temp.week_date(weekday) + time '09:00'
+          + make_interval(mins => minutes + ('x' || substr(md5(weekday::text || ':' || slot::text), 1, 7))::bit(28)::int % 26))
+         AT TIME ZONE 'America/Toronto'
 $$;
 
--- Each day the intake agent updates a case, and Jordan answers in Teams within 15
--- minutes: approved, but for day 2's, denied. So scene 4's stays the one pending
--- approval, and the notifier sends no card for the week.
+-- Monday to Friday the intake agent updates a case, and Jordan answers in Teams:
+-- approved, but for Wednesday's, denied. So scene 4's stays the one pending
+-- approval, and the notifier sends no card for the week. Each approval's times
+-- are its hold's: the card goes 1 minute after it, Jordan answers at 10 and the
+-- retry comes at 15, so the answer always falls between the hold and the retry.
 INSERT INTO approvals.approval (id, status, requested_at, expires_at, decided_at, decided_by_id, actor_id, action,
                                 resource_id, rule_id, policy_id, apply_id, pending_decision_id, created_at, updated_at)
-SELECT pg_temp.week_id('5eed0c00', 100 + day), CASE day WHEN 2 THEN 'denied' ELSE 'approved' END,
-       pg_temp.week_at(day, 120), pg_temp.week_at(day, 120) + interval '1 day', pg_temp.week_at(day, 135),
+SELECT pg_temp.week_id('5eed0c00', 1000 + w * 100 + 4), CASE w WHEN 3 THEN 'denied' ELSE 'approved' END,
+       pg_temp.week_at(w, 4, 120), pg_temp.week_at(w, 4, 120) + interval '1 day',
+       pg_temp.week_at(w, 4, 120) + interval '10 minutes',
        '5eed0100-0000-4000-8000-000000000002', '5eed0100-0000-4000-8000-000000000004', 'call',
        '5eed0400-0000-4000-8000-00000000000a', '5eed0700-0000-4000-8000-00000000000f',
        '5eed0800-0000-4000-8000-000000000001', '5eed0b00-0000-4000-8000-000000000001',
-       pg_temp.week_id('5eed0e00', 100 + day * 10 + 3), pg_temp.week_at(day, 120), pg_temp.week_at(day, 135)
-FROM generate_series(0, 5) AS day;
+       pg_temp.week_id('5eed0e00', 1000 + w * 100 + 4), pg_temp.week_at(w, 4, 120),
+       pg_temp.week_at(w, 4, 120) + interval '10 minutes'
+FROM generate_series(1, 5) AS w;
 
 INSERT INTO approvals.approver (approval_id, principal_id, added_at)
-SELECT pg_temp.week_id('5eed0c00', 100 + day), '5eed0100-0000-4000-8000-000000000002', pg_temp.week_at(day, 120)
-FROM generate_series(0, 5) AS day;
+SELECT pg_temp.week_id('5eed0c00', 1000 + w * 100 + 4), '5eed0100-0000-4000-8000-000000000002', pg_temp.week_at(w, 4, 120)
+FROM generate_series(1, 5) AS w;
 
 INSERT INTO approvals.notification (id, approval_id, approver_id, channel, refs, sent_at, delivered_at, responded_at,
                                     response, created_at)
-SELECT pg_temp.week_id('5eed0c10', 100 + day), pg_temp.week_id('5eed0c00', 100 + day),
+SELECT pg_temp.week_id('5eed0c10', 1000 + w * 100 + 4), pg_temp.week_id('5eed0c00', 1000 + w * 100 + 4),
        '5eed0100-0000-4000-8000-000000000002', 'teams', '{}',
-       pg_temp.week_at(day, 121), pg_temp.week_at(day, 121), pg_temp.week_at(day, 135),
-       jsonb_build_object('verb', CASE day WHEN 2 THEN 'deny' ELSE 'approve' END,
-                          'answer_ref', 'answer-' || lpad((100 + day)::text, 4, '0'), 'conversation_ref', 'conversation-' || lpad((100 + day)::text, 4, '0')),
-       pg_temp.week_at(day, 120)
-FROM generate_series(0, 5) AS day;
+       pg_temp.week_at(w, 4, 120) + interval '1 minute', pg_temp.week_at(w, 4, 120) + interval '1 minute',
+       pg_temp.week_at(w, 4, 120) + interval '10 minutes',
+       jsonb_build_object('verb', CASE w WHEN 3 THEN 'deny' ELSE 'approve' END,
+                          'answer_ref', 'answer-' || (1000 + w * 100 + 4), 'conversation_ref', 'conversation-' || (1000 + w * 100 + 4)),
+       pg_temp.week_at(w, 4, 120)
+FROM generate_series(1, 5) AS w;
 
--- Each day Copilot reads something, confirmed by its audit record 90 minutes on:
--- an applicant file for Maya on even days, the policy library for Jordan on odd.
+-- On Thursday the Applicant helper, acting for Maya, updates a case through the
+-- gateway, as the demo's live beat does, and Jordan approves it in Teams. Like a
+-- live approval it names the person and carries the reason. It has no token, so
+-- it can't let the demo's own update through without Jordan.
+INSERT INTO approvals.approval (id, status, requested_at, expires_at, decided_at, decided_by_id, actor_id, on_behalf_of_id,
+                                action, resource_id, rule_id, policy_id, apply_id, context, pending_decision_id,
+                                created_at, updated_at)
+VALUES (pg_temp.week_id('5eed0c00', 1408), 'approved',
+        pg_temp.week_at(4, 8, 230), pg_temp.week_at(4, 8, 230) + interval '1 day',
+        pg_temp.week_at(4, 8, 230) + interval '10 minutes',
+        '5eed0100-0000-4000-8000-000000000002', '5eed0100-0000-4000-8000-000000000005',
+        '5eed0100-0000-4000-8000-000000000001', 'call', '5eed0400-0000-4000-8000-00000000000a',
+        '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000001',
+        '5eed0b00-0000-4000-8000-000000000001',
+        jsonb_build_object('reason', 'Waiting for approval under case-updates-need-approval in the Privacy Act starter: updating a case needs a Finance lead.'),
+        pg_temp.week_id('5eed0e00', 1408), pg_temp.week_at(4, 8, 230),
+        pg_temp.week_at(4, 8, 230) + interval '10 minutes');
+
+INSERT INTO approvals.approver (approval_id, principal_id, added_at)
+VALUES (pg_temp.week_id('5eed0c00', 1408), '5eed0100-0000-4000-8000-000000000002', pg_temp.week_at(4, 8, 230));
+
+INSERT INTO approvals.notification (id, approval_id, approver_id, channel, refs, sent_at, delivered_at, responded_at,
+                                    response, created_at)
+VALUES (pg_temp.week_id('5eed0c10', 1408), pg_temp.week_id('5eed0c00', 1408), '5eed0100-0000-4000-8000-000000000002',
+        'teams', '{}', pg_temp.week_at(4, 8, 230) + interval '1 minute', pg_temp.week_at(4, 8, 230) + interval '1 minute',
+        pg_temp.week_at(4, 8, 230) + interval '10 minutes',
+        '{"verb": "approve", "answer_ref": "answer-1408", "conversation_ref": "conversation-1408"}',
+        pg_temp.week_at(4, 8, 230));
+
+-- Every working day Copilot reads something, confirmed by its audit record 90
+-- minutes on: an applicant file for Maya on Monday, Wednesday and Friday, the
+-- policy library for Jordan on Tuesday, Thursday and Saturday.
 INSERT INTO connect.interaction (id, vendor, account_ref, thread_ref, message_ref, agent_id, person_id, occurred_at,
                                  status, match_method, items, provisional_decision_id, confirmed_decision_id,
                                  first_seen_at, confirmed_at, updated_at)
-SELECT pg_temp.week_id('5eed0d00', 100 + day), 'microsoft', 'northwind-tenant',
-       'thread-' || lpad((100 + day)::text, 4, '0'), 'message-' || lpad((100 + day)::text, 4, '0'),
+SELECT pg_temp.week_id('5eed0d00', 1000 + w * 100 + 6), 'microsoft', 'northwind-tenant',
+       'thread-' || (1000 + w * 100 + 6), 'message-' || (1000 + w * 100 + 6),
        '5eed0100-0000-4000-8000-000000000006',
-       CASE day % 2 WHEN 0 THEN '5eed0100-0000-4000-8000-000000000001' ELSE '5eed0100-0000-4000-8000-000000000002' END::uuid,
-       pg_temp.week_at(day, 240), 'confirmed', 'ids',
-       CASE day % 2
-         WHEN 0 THEN jsonb_build_array(jsonb_build_object('ref', 'applicant-file-' || lpad((100 + day)::text, 4, '0'),
+       CASE w % 2 WHEN 1 THEN '5eed0100-0000-4000-8000-000000000001' ELSE '5eed0100-0000-4000-8000-000000000002' END::uuid,
+       pg_temp.week_at(w, 6, 180), 'confirmed', 'ids',
+       CASE w % 2
+         WHEN 1 THEN jsonb_build_array(jsonb_build_object('ref', 'applicant-file-' || (1000 + w * 100 + 6),
            'resource_id', '5eed0400-0000-4000-8000-000000000003', 'label_at_check', 'label-applicant-confidential'))
-         ELSE jsonb_build_array(jsonb_build_object('ref', 'policy-file-' || lpad((100 + day)::text, 4, '0'),
+         ELSE jsonb_build_array(jsonb_build_object('ref', 'policy-file-' || (1000 + w * 100 + 6),
            'resource_id', '5eed0400-0000-4000-8000-000000000006', 'label_at_check', 'label-general'))
        END,
-       pg_temp.week_id('5eed0e00', 100 + day * 10 + 5), pg_temp.week_id('5eed0e00', 100 + day * 10 + 6),
-       pg_temp.week_at(day, 240), pg_temp.week_at(day, 330), pg_temp.week_at(day, 330)
-FROM generate_series(0, 5) AS day;
+       pg_temp.week_id('5eed0e00', 1000 + w * 100 + 6), pg_temp.week_id('5eed0e00', 1000 + w * 100 + 7),
+       pg_temp.week_at(w, 6, 180), pg_temp.week_at(w, 6, 180) + interval '90 minutes',
+       pg_temp.week_at(w, 6, 180) + interval '90 minutes'
+FROM generate_series(1, 6) AS w;
 
--- The months the seed's decisions fall in, from the seed's clock less 8 days to the
--- clock. The migration makes the month it ran in and the next three, so a reset
+-- The months the seed's decisions fall in, from the seed's clock less 9 days, which
+-- is before a Sunday reset's Saturday, to the clock. The migration makes the month it ran in and the next three, so a reset
 -- months later would otherwise put the week in decision_default. These are
 -- ensure_partitions's own two statements, so a month made here is like any other.
 DO $$
 DECLARE
-  this_month date := date_trunc('month', (pg_temp.seed_now() - interval '8 days') AT TIME ZONE 'UTC')::date;
+  this_month date := date_trunc('month', (pg_temp.seed_now() - interval '9 days') AT TIME ZONE 'UTC')::date;
   last_month date := date_trunc('month', pg_temp.seed_now() AT TIME ZONE 'UTC')::date;
   next_month date;
   part text;
@@ -578,94 +626,122 @@ BEGIN
 END
 $$;
 
--- The week's decisions, slot by slot each day: a route to Model Y, a case search,
--- the case update and its retry once approved, Copilot's read flagged or allowed
--- and then confirmed, and the Applicant helper's search through the hook. Some
--- days add Model X for internal data, a case file the agent may not send, or the
--- helper stopped from exporting one. Metadata only (ADR-022). They're numbered
--- in time order, so seq follows at and the scene rows below stay the newest.
+-- The week's decisions, as design.md's table keys them to weekdays. Monday to
+-- Friday: a route to Model Y, a case search, the case update and its retry once
+-- approved, and the Applicant helper's search through the hook. Every working
+-- day: Copilot's read, flagged or allowed and then confirmed, and the helper's
+-- search for Maya through the gateway. Monday and Tuesday add Model X for
+-- internal data, Thursday the helper's update for Maya, held and then retried,
+-- and the helper stopped from sending her case file, as the demo's live deny is,
+-- and Friday the helper stopped from exporting one through the hook. Neither the
+-- hook nor Connect is live in this deployment, so every hook and Copilot row's
+-- reason starts "Illustrative:", the scenes' too. Metadata only (ADR-022).
+-- They're numbered in time order, so seq follows at and the scene rows below
+-- stay the newest.
 WITH week (n, "at", entry_point, actor_id, on_behalf_of_id, action, resource_id, routed_to_id, data_classes, result,
            reason, rule_id, policy_id, effect, approval_id, supersedes_id, interaction_id, refs, findings) AS (
-  SELECT 100 + day * 10 + 1, pg_temp.week_at(day, 0), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
+  SELECT 1000 + w * 100 + 1, pg_temp.week_at(w, 1, 0), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
          'invoke', '5eed0400-0000-4000-8000-000000000001', '5eed0400-0000-4000-8000-000000000002', '{pii}', 'allow',
          'Routed by pii-to-approved-model in Approved models: personal information went to Model Y, which is approved for it.',
          '5eed0700-0000-4000-8000-000000000002', '5eed0800-0000-4000-8000-000000000002', 'route',
          NULL::uuid, NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
-  FROM generate_series(0, 5) AS day
+  FROM generate_series(1, 5) AS w
   UNION ALL
-  SELECT 100 + day * 10 + 2, pg_temp.week_at(day, 60), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
+  SELECT 1000 + w * 100 + 2, pg_temp.week_at(w, 2, 40), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
          'call', '5eed0400-0000-4000-8000-000000000009', NULL, '{}', 'allow',
          'Allowed by intake-agent-uses-case-tools in Northwind access: the intake agent may call the case system''s tools.',
          '5eed0700-0000-4000-8000-000000000010', '5eed0800-0000-4000-8000-000000000003', 'allow',
          NULL::uuid, NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
-  FROM generate_series(0, 5) AS day
+  FROM generate_series(1, 5) AS w
   UNION ALL
-  SELECT 100 + day * 10 + 3, pg_temp.week_at(day, 120), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
-         'call', '5eed0400-0000-4000-8000-00000000000a', NULL, '{}', 'pending',
-         'Waiting for approval under case-updates-need-approval in the Privacy Act starter: updating a case needs a Finance lead.',
-         '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000001', 'require_approval',
-         pg_temp.week_id('5eed0c00', 100 + day), NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
-  FROM generate_series(0, 5) AS day
-  UNION ALL
-  SELECT 100 + day * 10 + 4, pg_temp.week_at(day, 140), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
-         'call', '5eed0400-0000-4000-8000-00000000000a', NULL, '{}', 'allow',
-         'Allowed by intake-agent-uses-case-tools in Northwind access: a Finance lead approved the update.',
-         '5eed0700-0000-4000-8000-000000000010', '5eed0800-0000-4000-8000-000000000003', 'allow',
-         pg_temp.week_id('5eed0c00', 100 + day), NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
-  FROM generate_series(0, 5) AS day
-  WHERE day <> 2
-  UNION ALL
-  SELECT 100 + day * 10 + slot, pg_temp.week_at(day, CASE slot WHEN 5 THEN 240 ELSE 330 END), 'connect',
-         '5eed0100-0000-4000-8000-000000000006',
-         CASE day % 2 WHEN 0 THEN '5eed0100-0000-4000-8000-000000000001' ELSE '5eed0100-0000-4000-8000-000000000002' END,
-         'read',
-         CASE day % 2 WHEN 0 THEN '5eed0400-0000-4000-8000-000000000003' ELSE '5eed0400-0000-4000-8000-000000000006' END,
-         NULL, CASE day % 2 WHEN 0 THEN '{pii}' ELSE '{internal}' END, CASE day % 2 WHEN 0 THEN 'deny' ELSE 'allow' END,
-         CASE
-           WHEN day % 2 = 0 AND slot = 5 THEN 'Flagged by no-pii-reads-by-vendor-agents in the Privacy Act starter: a vendor agent read a data source that holds personal information. Provisional until the audit record arrives.'
-           WHEN day % 2 = 0 THEN 'Confirmed by the audit record: no-pii-reads-by-vendor-agents in the Privacy Act starter flags a vendor agent reading a data source that holds personal information.'
-           WHEN slot = 5 THEN 'Allowed by vendor-agents-read-for-a-person in Northwind access: a vendor agent read internal files for a person who may read them. Provisional until the audit record arrives.'
-           ELSE 'Confirmed by the audit record: vendor-agents-read-for-a-person in Northwind access allows a vendor agent to read internal files for a person who may read them.'
-         END,
-         CASE day % 2 WHEN 0 THEN '5eed0700-0000-4000-8000-000000000004' ELSE '5eed0700-0000-4000-8000-00000000000c' END,
-         CASE day % 2 WHEN 0 THEN '5eed0800-0000-4000-8000-000000000001' ELSE '5eed0800-0000-4000-8000-000000000003' END,
-         CASE day % 2 WHEN 0 THEN 'deny' ELSE 'allow' END,
-         NULL::uuid, CASE slot WHEN 6 THEN pg_temp.week_id('5eed0e00', 100 + day * 10 + 5) END,
-         pg_temp.week_id('5eed0d00', 100 + day),
-         jsonb_build_object('thread_id', 'thread-' || lpad((100 + day)::text, 4, '0'),
-                            'message_id', 'message-' || lpad((100 + day)::text, 4, '0')),
-         jsonb_build_object('label_ids', jsonb_build_array(CASE day % 2 WHEN 0 THEN 'label-applicant-confidential' ELSE 'label-general' END),
-                            'provisional', slot = 5)
-  FROM generate_series(0, 5) AS day, generate_series(5, 6) AS slot
-  UNION ALL
-  SELECT 100 + day * 10 + 7, pg_temp.week_at(day, 420), 'hook', '5eed0100-0000-4000-8000-000000000005',
+  SELECT 1000 + w * 100 + 3, pg_temp.week_at(w, 3, 80), 'gateway', '5eed0100-0000-4000-8000-000000000005',
          '5eed0100-0000-4000-8000-000000000001', 'call', '5eed0400-0000-4000-8000-000000000009', NULL, '{}', 'allow',
          'Allowed by applicant-helper-uses-case-tools in Northwind access: the Applicant helper may call the case system''s tools for the person it acts for.',
          '5eed0700-0000-4000-8000-000000000011', '5eed0800-0000-4000-8000-000000000003', 'allow',
-         NULL::uuid, NULL::uuid, NULL::uuid,
-         jsonb_build_object('correlation_id', 'correlation-' || lpad((100 + day)::text, 4, '0'), 'conversation_id', 'conversation-' || lpad((100 + day)::text, 4, '0')),
-         '{}'::jsonb
-  FROM generate_series(0, 5) AS day
+         NULL::uuid, NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
+  FROM generate_series(1, 6) AS w
   UNION ALL
-  SELECT 100 + day * 10 + 8, pg_temp.week_at(day, 480), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
+  SELECT 1000 + w * 100 + 4, pg_temp.week_at(w, 4, 120), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
+         'call', '5eed0400-0000-4000-8000-00000000000a', NULL, '{}', 'pending',
+         'Waiting for approval under case-updates-need-approval in the Privacy Act starter: updating a case needs a Finance lead.',
+         '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000001', 'require_approval',
+         pg_temp.week_id('5eed0c00', 1000 + w * 100 + 4), NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
+  FROM generate_series(1, 5) AS w
+  UNION ALL
+  SELECT 1000 + w * 100 + 5, pg_temp.week_at(w, 4, 120) + interval '15 minutes', 'gateway',
+         '5eed0100-0000-4000-8000-000000000004', NULL,
+         'call', '5eed0400-0000-4000-8000-00000000000a', NULL, '{}', 'allow',
+         'Allowed by intake-agent-uses-case-tools in Northwind access: a Finance lead approved the update.',
+         '5eed0700-0000-4000-8000-000000000010', '5eed0800-0000-4000-8000-000000000003', 'allow',
+         pg_temp.week_id('5eed0c00', 1000 + w * 100 + 4), NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
+  FROM generate_series(1, 5) AS w
+  WHERE w <> 3
+  UNION ALL
+  SELECT 1408, pg_temp.week_at(4, 8, 230), 'gateway', '5eed0100-0000-4000-8000-000000000005',
+         '5eed0100-0000-4000-8000-000000000001', 'call', '5eed0400-0000-4000-8000-00000000000a', NULL, '{}', 'pending',
+         'Waiting for approval under case-updates-need-approval in the Privacy Act starter: updating a case needs a Finance lead.',
+         '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000001', 'require_approval',
+         pg_temp.week_id('5eed0c00', 1408), NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
+  UNION ALL
+  SELECT 1409, pg_temp.week_at(4, 8, 230) + interval '15 minutes', 'gateway', '5eed0100-0000-4000-8000-000000000005',
+         '5eed0100-0000-4000-8000-000000000001', 'call', '5eed0400-0000-4000-8000-00000000000a', NULL, '{}', 'allow',
+         'Allowed by applicant-helper-uses-case-tools in Northwind access: a Finance lead approved the update.',
+         '5eed0700-0000-4000-8000-000000000011', '5eed0800-0000-4000-8000-000000000003', 'allow',
+         pg_temp.week_id('5eed0c00', 1408), NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
+  UNION ALL
+  SELECT 1000 + w * 100 + slot,
+         pg_temp.week_at(w, 6, 180) + CASE slot WHEN 7 THEN interval '90 minutes' ELSE interval '0' END, 'connect',
+         '5eed0100-0000-4000-8000-000000000006',
+         CASE w % 2 WHEN 1 THEN '5eed0100-0000-4000-8000-000000000001' ELSE '5eed0100-0000-4000-8000-000000000002' END,
+         'read',
+         CASE w % 2 WHEN 1 THEN '5eed0400-0000-4000-8000-000000000003' ELSE '5eed0400-0000-4000-8000-000000000006' END,
+         NULL, CASE w % 2 WHEN 1 THEN '{pii}' ELSE '{internal}' END, CASE w % 2 WHEN 1 THEN 'deny' ELSE 'allow' END,
+         'Illustrative: ' || CASE
+           WHEN w % 2 = 1 AND slot = 6 THEN 'Flagged by no-pii-reads-by-vendor-agents in the Privacy Act starter: a vendor agent read a data source that holds personal information. Provisional until the audit record arrives.'
+           WHEN w % 2 = 1 THEN 'Confirmed by the audit record: no-pii-reads-by-vendor-agents in the Privacy Act starter flags a vendor agent reading a data source that holds personal information.'
+           WHEN slot = 6 THEN 'Allowed by vendor-agents-read-for-a-person in Northwind access: a vendor agent read internal files for a person who may read them. Provisional until the audit record arrives.'
+           ELSE 'Confirmed by the audit record: vendor-agents-read-for-a-person in Northwind access allows a vendor agent to read internal files for a person who may read them.'
+         END,
+         CASE w % 2 WHEN 1 THEN '5eed0700-0000-4000-8000-000000000004' ELSE '5eed0700-0000-4000-8000-00000000000c' END,
+         CASE w % 2 WHEN 1 THEN '5eed0800-0000-4000-8000-000000000001' ELSE '5eed0800-0000-4000-8000-000000000003' END,
+         CASE w % 2 WHEN 1 THEN 'deny' ELSE 'allow' END,
+         NULL::uuid, CASE slot WHEN 7 THEN pg_temp.week_id('5eed0e00', 1000 + w * 100 + 6) END,
+         pg_temp.week_id('5eed0d00', 1000 + w * 100 + 6),
+         jsonb_build_object('thread_id', 'thread-' || (1000 + w * 100 + 6),
+                            'message_id', 'message-' || (1000 + w * 100 + 6)),
+         jsonb_build_object('label_ids', jsonb_build_array(CASE w % 2 WHEN 1 THEN 'label-applicant-confidential' ELSE 'label-general' END),
+                            'provisional', slot = 6)
+  FROM generate_series(1, 6) AS w, generate_series(6, 7) AS slot
+  UNION ALL
+  SELECT 1000 + w * 100 + 10, pg_temp.week_at(w, 10, 310), 'hook', '5eed0100-0000-4000-8000-000000000005',
+         '5eed0100-0000-4000-8000-000000000001', 'call', '5eed0400-0000-4000-8000-000000000009', NULL, '{}', 'allow',
+         'Illustrative: Allowed by applicant-helper-uses-case-tools in Northwind access: the Applicant helper may call the case system''s tools for the person it acts for.',
+         '5eed0700-0000-4000-8000-000000000011', '5eed0800-0000-4000-8000-000000000003', 'allow',
+         NULL::uuid, NULL::uuid, NULL::uuid,
+         jsonb_build_object('correlation_id', 'correlation-' || (1000 + w * 100 + 10), 'conversation_id', 'conversation-' || (1000 + w * 100 + 10)),
+         '{}'::jsonb
+  FROM generate_series(1, 5) AS w
+  UNION ALL
+  SELECT 1000 + w * 100 + 11, pg_temp.week_at(w, 11, 350), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
          'invoke', '5eed0400-0000-4000-8000-000000000001', NULL, '{internal}', 'allow',
          'Allowed by intake-agent-uses-models in Northwind access: internal data went to Model X, which is approved for it.',
          '5eed0700-0000-4000-8000-000000000008', '5eed0800-0000-4000-8000-000000000003', 'allow',
          NULL::uuid, NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
-  FROM generate_series(1, 5, 2) AS day
+  FROM generate_series(1, 2) AS w
   UNION ALL
-  SELECT 139, pg_temp.week_at(3, 540), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
+  SELECT 1412, pg_temp.week_at(4, 12, 390), 'gateway', '5eed0100-0000-4000-8000-000000000005',
+         '5eed0100-0000-4000-8000-000000000001',
          'call', '5eed0400-0000-4000-8000-00000000000b', NULL, '{}', 'deny',
          'Blocked by case-files-stay-in-the-agency in Northwind access: a case file is never sent outside the agency.',
          '5eed0700-0000-4000-8000-000000000013', '5eed0800-0000-4000-8000-000000000003', 'deny',
          NULL::uuid, NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
   UNION ALL
-  SELECT 149, pg_temp.week_at(4, 540), 'hook', '5eed0100-0000-4000-8000-000000000005',
+  SELECT 1513, pg_temp.week_at(5, 13, 390), 'hook', '5eed0100-0000-4000-8000-000000000005',
          '5eed0100-0000-4000-8000-000000000002', 'export', '5eed0400-0000-4000-8000-000000000003', NULL, '{pii}', 'deny',
-         'Blocked by no-pii-export-by-vendor-agents in the Privacy Act starter: a vendor agent may not send personal information outside the agency.',
+         'Illustrative: Blocked by no-pii-export-by-vendor-agents in the Privacy Act starter: a vendor agent may not send personal information outside the agency.',
          '5eed0700-0000-4000-8000-000000000003', '5eed0800-0000-4000-8000-000000000001', 'deny',
          NULL::uuid, NULL::uuid, NULL::uuid,
-         '{"correlation_id": "correlation-0149", "conversation_id": "conversation-0149"}'::jsonb,
+         '{"correlation_id": "correlation-1513", "conversation_id": "conversation-1513"}'::jsonb,
          '{"recipient_domains": ["example.com"], "label_ids": ["label-applicant-confidential"]}'::jsonb
 ),
 in_order AS MATERIALIZED (SELECT * FROM week ORDER BY "at")
@@ -695,7 +771,7 @@ VALUES
    pg_temp.seed_now() - interval '120 minutes',
    'connect', 'observation', '5eed0100-0000-4000-8000-000000000006', '5eed0100-0000-4000-8000-000000000001',
    'observed', 'read', '5eed0400-0000-4000-8000-000000000003', NULL, '{pii}', 'deny',
-   'Flagged by no-pii-reads-by-vendor-agents in the Privacy Act starter: a vendor agent read a data source that holds personal information. Provisional until the audit record arrives.',
+   'Illustrative: Flagged by no-pii-reads-by-vendor-agents in the Privacy Act starter: a vendor agent read a data source that holds personal information. Provisional until the audit record arrives.',
    '5eed0700-0000-4000-8000-000000000004', '5eed0800-0000-4000-8000-000000000001',
    '[{"rule_id": "5eed0700-0000-4000-8000-000000000004", "policy_id": "5eed0800-0000-4000-8000-000000000001", "effect": "deny"}]',
    '5eed0b00-0000-4000-8000-000000000001', NULL, NULL, '5eed0d00-0000-4000-8000-000000000001',
@@ -706,7 +782,7 @@ VALUES
    pg_temp.seed_now() - interval '90 minutes',
    'hook', 'decision', '5eed0100-0000-4000-8000-000000000005', '5eed0100-0000-4000-8000-000000000002',
    'asserted', 'export', '5eed0400-0000-4000-8000-000000000003', NULL, '{pii}', 'deny',
-   'Blocked by no-pii-export-by-vendor-agents in the Privacy Act starter: a vendor agent may not send personal information outside the agency.',
+   'Illustrative: Blocked by no-pii-export-by-vendor-agents in the Privacy Act starter: a vendor agent may not send personal information outside the agency.',
    '5eed0700-0000-4000-8000-000000000003', '5eed0800-0000-4000-8000-000000000001',
    '[{"rule_id": "5eed0700-0000-4000-8000-000000000003", "policy_id": "5eed0800-0000-4000-8000-000000000001", "effect": "deny"}]',
    '5eed0b00-0000-4000-8000-000000000001', NULL, NULL, NULL,
@@ -726,7 +802,7 @@ VALUES
    pg_temp.seed_now() - interval '30 minutes',
    'connect', 'observation', '5eed0100-0000-4000-8000-000000000006', '5eed0100-0000-4000-8000-000000000001',
    'observed', 'read', '5eed0400-0000-4000-8000-000000000003', NULL, '{pii}', 'deny',
-   'Confirmed by the audit record: no-pii-reads-by-vendor-agents in the Privacy Act starter flags a vendor agent reading a data source that holds personal information.',
+   'Illustrative: Confirmed by the audit record: no-pii-reads-by-vendor-agents in the Privacy Act starter flags a vendor agent reading a data source that holds personal information.',
    '5eed0700-0000-4000-8000-000000000004', '5eed0800-0000-4000-8000-000000000001',
    '[{"rule_id": "5eed0700-0000-4000-8000-000000000004", "policy_id": "5eed0800-0000-4000-8000-000000000001", "effect": "deny"}]',
    '5eed0b00-0000-4000-8000-000000000001', NULL, '5eed0e00-0000-4000-8000-000000000001',
@@ -743,16 +819,19 @@ VALUES
    '[{"rule_id": "5eed0700-0000-4000-8000-000000000005", "policy_id": "5eed0800-0000-4000-8000-000000000001", "effect": "require_approval"}]',
    '5eed0b00-0000-4000-8000-000000000001', '5eed0c00-0000-4000-8000-000000000001', NULL, NULL, '{}', '{}');
 
--- Scene 5: the evidence pack to download (AURO-64). The file is a hand-made sample
--- in demo/northwind/evidence, read through AURO_EVIDENCE_DIR, and sha256 is its
--- hash. V-003's generator replaces it. On a database seeded before this row,
+-- Scene 5: the evidence pack to download (AURO-64). The file is in
+-- demo/northwind/evidence, read through AURO_EVIDENCE_DIR, and sha256 is its hash.
+-- demo/northwind/evidence-pack.py builds it from the week's figures (AURO-158), so a
+-- change to the week's rows means running it again and changing this hash.
+-- TestNorthwindWeek reads the PDF and fails until its figures match the week's.
+-- V-003's generator replaces it. On a database seeded before this row,
 -- docs/DEPLOYMENT.md inserts it on its own, and that insert keeps the current
--- month as its period. Here the period runs from the week's first day, the seed's
--- clock less 7 days, to the clock's day, so it covers every seeded decision.
+-- month as its period. Here the period runs from the week's first working day to
+-- the clock's day, so it covers every seeded decision.
 INSERT INTO evidence.pack (id, pack_key, period_start, period_end, status, storage_key, sha256, created_at, finished_at)
 VALUES
   ('5eed0f00-0000-4000-8000-000000000001', 'privacy-act-starter',
-   ((pg_temp.seed_now() - interval '7 days') AT TIME ZONE 'UTC')::date,
+   (SELECT min(pg_temp.week_date(w)) FROM generate_series(1, 6) AS w),
    (pg_temp.seed_now() AT TIME ZONE 'UTC')::date,
-   'ready', 'northwind/privacy-act-starter-sample.pdf',
-   decode('2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436', 'hex'), pg_temp.seed_now(), pg_temp.seed_now());
+   'ready', 'northwind/privacy-act-starter.pdf',
+   decode('1b6c8aabbdcbd89368af5b82bb4a72464ac3ee3aeaa8579be1b522ae23a701dc', 'hex'), pg_temp.seed_now(), pg_temp.seed_now());

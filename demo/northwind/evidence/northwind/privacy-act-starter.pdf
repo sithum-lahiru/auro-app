@@ -1,0 +1,82 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Length 471 >>
+stream
+BT
+/F2 20 Tf 1 0 0 1 72 760 Tm (Northwind Housing Agency) Tj
+/F1 14 Tf 1 0 0 1 72 731 Tm (Privacy Act starter: evidence pack) Tj
+/F1 11 Tf 1 0 0 1 72 688 Tm (Period: the seeded week) Tj
+/F1 11 Tf 1 0 0 1 72 668 Tm (Prepared by: Auro, for the Northwind privacy officer) Tj
+/F1 11 Tf 1 0 0 1 72 628 Tm (Northwind Housing Agency is fictional. Its figures are the Auro demo's.) Tj
+/F1 9 Tf 1 0 0 1 72 40 Tm (Northwind Housing Agency. Privacy Act starter. Page 1 of 2.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 5 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>
+endobj
+7 0 obj
+<< /Length 1236 >>
+stream
+BT
+/F2 14 Tf 1 0 0 1 72 760 Tm (1. Decisions in the period) Tj
+/F2 11 Tf 1 0 0 1 72 717 Tm (Entry point) Tj
+/F2 11 Tf 1 0 0 1 250 717 Tm (Allowed) Tj
+/F2 11 Tf 1 0 0 1 330 717 Tm (Blocked) Tj
+/F2 11 Tf 1 0 0 1 410 717 Tm (Sent for approval) Tj
+/F1 11 Tf 1 0 0 1 72 697 Tm (Auro gateway) Tj
+/F1 11 Tf 1 0 0 1 250 697 Tm (24) Tj
+/F1 11 Tf 1 0 0 1 330 697 Tm (1) Tj
+/F1 11 Tf 1 0 0 1 410 697 Tm (7) Tj
+/F1 11 Tf 1 0 0 1 72 677 Tm (Live hook) Tj
+/F1 11 Tf 1 0 0 1 250 677 Tm (5) Tj
+/F1 11 Tf 1 0 0 1 330 677 Tm (2) Tj
+/F1 11 Tf 1 0 0 1 410 677 Tm (0) Tj
+/F1 11 Tf 1 0 0 1 72 657 Tm (Activity check) Tj
+/F1 11 Tf 1 0 0 1 250 657 Tm (3) Tj
+/F1 11 Tf 1 0 0 1 330 657 Tm (4) Tj
+/F1 11 Tf 1 0 0 1 410 657 Tm (0) Tj
+/F1 11 Tf 1 0 0 1 72 627 Tm (Illustrative: Live hook and Activity check aren't live in this deployment.) Tj
+/F1 11 Tf 1 0 0 1 72 567 Tm (Every decision names its rule and policy version. The log holds) Tj
+/F1 11 Tf 1 0 0 1 72 547 Tm (metadata only: no prompt, payload or personal information.) Tj
+/F2 14 Tf 1 0 0 1 72 497 Tm (2. Approvals) Tj
+/F1 11 Tf 1 0 0 1 72 454 Tm (Approvals requested: 7. Approved: 5. Denied: 1. Pending: 1.) Tj
+/F1 9 Tf 1 0 0 1 72 40 Tm (Northwind Housing Agency. Privacy Act starter. Page 2 of 2.) Tj
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 7 0 R /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>
+endobj
+9 0 obj
+<< /Title (Northwind Privacy Act starter: evidence pack) /Producer (Auro demo) >>
+endobj
+xref
+0 10
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000000266 00000 n 
+0000000787 00000 n 
+0000000923 00000 n 
+0000002210 00000 n 
+0000002346 00000 n 
+trailer
+<< /Size 10 /Root 1 0 R /Info 9 0 R >>
+startxref
+2443
+%%EOF

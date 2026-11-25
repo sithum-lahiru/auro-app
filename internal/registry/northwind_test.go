@@ -2,8 +2,10 @@ package registry_test
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -125,9 +127,9 @@ func northwindCases(t *testing.T) (schemaVersion int, cases []northwindCase) {
 }
 
 // queryStrings reads one text column from every row.
-func queryStrings(t *testing.T, d *dbtest.DB, sql string) []string {
+func queryStrings(t *testing.T, d *dbtest.DB, sql string, args ...any) []string {
 	t.Helper()
-	rows, err := d.Pool.Query(t.Context(), sql)
+	rows, err := d.Pool.Query(t.Context(), sql, args...)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -463,6 +465,203 @@ func TestNorthwind(t *testing.T) {
 			if !slices.ContainsFunc(cases, found) {
 				t.Errorf("no case is %s", want)
 			}
+		}
+	})
+}
+
+// seedOn seeds a new database with auro.seed_now set to clock, an RFC 3339 time.
+// Seed opens a new connection, so it reads the database's setting.
+func seedOn(t *testing.T, clock string) *dbtest.DB {
+	t.Helper()
+	d := dbtest.New(t)
+	var name string
+	if err := d.Pool.QueryRow(t.Context(), `SELECT current_database()::text`).Scan(&name); err != nil {
+		t.Fatal(err)
+	}
+	// ALTER DATABASE takes no parameters, so the clock goes through format().
+	var stmt string
+	if err := d.Pool.QueryRow(t.Context(), `SELECT format('ALTER DATABASE %I SET auro.seed_now = %L', $1::text, $2::text)`,
+		name, clock).Scan(&stmt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.Pool.Exec(t.Context(), stmt); err != nil {
+		t.Fatal(err)
+	}
+	d.Seed(t)
+	return d
+}
+
+// figures are design.md's two counting queries, one line per row, sorted.
+// Decisions count as /decisions lists them: a superseded row doesn't count.
+func figures(t *testing.T, d *dbtest.DB) []string {
+	t.Helper()
+	got := append(
+		queryStrings(t, d, `SELECT d.entry_point || ' ' || d.result || ' ' || count(*)
+			FROM decisions.decision d
+			WHERE NOT EXISTS (SELECT FROM decisions.decision s WHERE s.supersedes_id = d.id)
+			GROUP BY d.entry_point, d.result`),
+		queryStrings(t, d, `SELECT 'approval ' || a.status || ' ' || count(*)
+			FROM approvals.approval a GROUP BY a.status`)...)
+	slices.Sort(got)
+	return got
+}
+
+// ottawaDays is each Ottawa date of the decisions older than a day before the
+// clock ($1): its weekday, 1 Monday to 7 Sunday, its count and its times.
+const ottawaDays = `
+	SELECT extract(isodow FROM local)::int AS dow, count(*)::int AS n,
+	       string_agg(to_char(local, 'HH24:MI'), ' ' ORDER BY local) AS times, local::date AS day
+	FROM (SELECT d.at AT TIME ZONE 'America/Toronto' AS local FROM decisions.decision d
+	      WHERE d.at < $1::timestamptz - interval '1 day') rows
+	GROUP BY local::date, extract(isodow FROM local)`
+
+// TestNorthwindWeek holds the seeded week's shape (AURO-158): the Applicant
+// helper's calls for Maya, Ottawa's working days, and figures that don't move
+// with the day of the reset.
+func TestNorthwindWeek(t *testing.T) {
+	const demoClock, juneClock = "2026-12-01T00:30:00Z", "2027-06-03T09:00:00Z" // 19:30 on a Monday, 05:00 on a Thursday, in Ottawa
+	demo, june := seedOn(t, demoClock), seedOn(t, juneClock)
+
+	t.Run("the Applicant helper searches for Maya", func(t *testing.T) {
+		var n int
+		err := demo.Pool.QueryRow(t.Context(), `
+			SELECT count(*) FROM decisions.decision d
+			JOIN registry.principal a ON a.id = d.actor_id
+			JOIN registry.principal p ON p.id = d.on_behalf_of_id
+			JOIN registry.resource r ON r.id = d.resource_id
+			JOIN registry.rule w ON w.id = d.winning_rule_id
+			WHERE d.at < $1::timestamptz - interval '1 day' AND d.entry_point = 'gateway'
+			  AND a.key = 'applicant-helper' AND p.key = 'maya.chen' AND d.action = 'call'
+			  AND r.key = 'case-system.search-cases' AND d.result = 'allow'
+			  AND w.key = 'applicant-helper-uses-case-tools'`, demoClock).Scan(&n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n < 3 {
+			t.Errorf("%d of the Applicant helper's gateway searches for Maya are older than a day, want at least 3", n)
+		}
+	})
+
+	t.Run("Maya's update is held and approved", func(t *testing.T) {
+		got := queryStrings(t, demo, `
+			SELECT concat_ws(' ', d.result, w.key, ap.status, j.key, m.key, ap.context ? 'reason',
+			                 n.sent_at IS NOT NULL, ap.decided_at > held.at AND ap.decided_at < retry.at)
+			FROM decisions.decision d
+			JOIN registry.principal a ON a.id = d.actor_id
+			JOIN registry.resource r ON r.id = d.resource_id
+			JOIN registry.rule w ON w.id = d.winning_rule_id
+			JOIN approvals.approval ap ON ap.id = d.approval_id
+			JOIN decisions.decision held ON held.id = ap.pending_decision_id
+			JOIN decisions.decision retry ON retry.approval_id = ap.id AND retry.result = 'allow'
+			LEFT JOIN registry.principal j ON j.id = ap.decided_by_id
+			LEFT JOIN registry.principal m ON m.id = ap.on_behalf_of_id
+			LEFT JOIN approvals.notification n ON n.approval_id = ap.id AND n.channel = 'teams'
+			WHERE a.key = 'applicant-helper' AND r.key = 'case-system.update-case'
+			ORDER BY d.seq`)
+		want := []string{
+			"pending case-updates-need-approval approved jordan.blake maya.chen t t t",
+			"allow applicant-helper-uses-case-tools approved jordan.blake maya.chen t t t",
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("the Applicant helper's case updates are\n %q\nwant\n %q", got, want)
+		}
+		var tokens int
+		err := demo.Pool.QueryRow(t.Context(), `
+			SELECT count(*) FROM approvals.token`).Scan(&tokens)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tokens != 0 {
+			t.Errorf("the seeded approvals have %d tokens, want none, or one lets a live update through without Jordan", tokens)
+		}
+	})
+
+	t.Run("a working week in Ottawa", func(t *testing.T) {
+		for clock, d := range map[string]*dbtest.DB{demoClock: demo, juneClock: june} {
+			outside := queryStrings(t, d, `
+				SELECT to_char(local, 'Dy YYYY-MM-DD HH24:MI')
+				FROM (SELECT d.at AT TIME ZONE 'America/Toronto' AS local FROM decisions.decision d
+				      WHERE d.at < $1::timestamptz - interval '1 day') rows
+				WHERE local::time NOT BETWEEN '09:00' AND '17:00' OR extract(isodow FROM local) = 7`, clock)
+			if len(outside) > 0 {
+				t.Errorf("with the clock at %s, these rows fall outside 09:00 to 17:00 or on a Sunday in Ottawa: %q", clock, outside)
+			}
+			var shaped bool
+			err := d.Pool.QueryRow(t.Context(), `
+				WITH days AS (`+ottawaDays+`)
+				SELECT coalesce((SELECT max(n) FROM days WHERE dow = 6), 0) < (SELECT min(n) FROM days WHERE dow < 6)
+				   AND (SELECT count(DISTINCT n) FROM days) >= 3
+				   AND (SELECT count(DISTINCT times) FROM days) = (SELECT count(*) FROM days)`, clock).Scan(&shaped)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !shaped {
+				t.Errorf("with the clock at %s, want each Saturday quieter than any weekday, at least three daily counts and no two days at the same times, got %q",
+					clock, queryStrings(t, d, `SELECT day || ' (' || dow || ') ' || n || ': ' || times FROM (`+ottawaDays+`) days ORDER BY day`, clock))
+			}
+		}
+	})
+
+	sunday := seedOn(t, "2026-11-29T13:00:00Z") // 08:00 on a Sunday in Ottawa
+
+	t.Run("a reset on a Sunday morning", func(t *testing.T) {
+		var oldestInTime, covered bool
+		err := sunday.Pool.QueryRow(t.Context(), `
+			SELECT min(d.at) <= '2026-11-23T13:00:00Z',
+			       (SELECT bool_and(p.period_start <= (min(d.at) AT TIME ZONE 'UTC')::date) FROM evidence.pack p WHERE p.status = 'ready')
+			FROM decisions.decision d`).Scan(&oldestInTime, &covered)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !oldestInTime || !covered {
+			t.Errorf("the oldest decision is at or before 2026-11-23T13:00:00Z: %t, and the ready pack covers its day: %t; want both", oldestInTime, covered)
+		}
+	})
+
+	t.Run("the same figures on any weekday", func(t *testing.T) {
+		want := []string{
+			"approval approved 5", "approval denied 1", "approval pending 1",
+			"connect allow 3", "connect deny 4",
+			"gateway allow 24", "gateway deny 1", "gateway pending 7",
+			"hook allow 5", "hook deny 2",
+		}
+		for clock, d := range map[string]*dbtest.DB{
+			"2026-11-29T13:00:00Z": sunday,
+			"2026-11-30T15:00:00Z": seedOn(t, "2026-11-30T15:00:00Z"), // a Monday
+			"2026-11-27T15:00:00Z": seedOn(t, "2026-11-27T15:00:00Z"), // a Friday
+		} {
+			if got := figures(t, d); !slices.Equal(got, want) {
+				t.Errorf("with the clock at %s, the figures are\n %q\nwant design.md's\n %q", clock, got, want)
+			}
+		}
+		// The pack prints the same figures, so a change to the week can't leave it stale.
+		pdf, err := os.ReadFile(filepath.Join("..", "..", "demo", "northwind", "evidence", "northwind", "privacy-act-starter.pdf"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := map[string]string{}
+		for _, f := range want {
+			i := strings.LastIndex(f, " ")
+			n[f[:i]] = f[i+1:]
+		}
+		rows := []string{
+			fmt.Sprintf(`\(Auro gateway\) Tj\n.*\(%s\) Tj\n.*\(%s\) Tj\n.*\(%s\) Tj\n`, n["gateway allow"], n["gateway deny"], n["gateway pending"]),
+			fmt.Sprintf(`\(Live hook\) Tj\n.*\(%s\) Tj\n.*\(%s\) Tj\n.*\(0\) Tj\n`, n["hook allow"], n["hook deny"]),
+			fmt.Sprintf(`\(Activity check\) Tj\n.*\(%s\) Tj\n.*\(%s\) Tj\n.*\(0\) Tj\n`, n["connect allow"], n["connect deny"]),
+			fmt.Sprintf(`\(Approvals requested: 7\. Approved: %s\. Denied: %s\. Pending: %s\.\) Tj`,
+				n["approval approved"], n["approval denied"], n["approval pending"]),
+		}
+		for _, row := range rows {
+			if !regexp.MustCompile(row).Match(pdf) {
+				t.Errorf("the evidence pack doesn't print %s; run demo/northwind/evidence-pack.py with the new figures", row)
+			}
+		}
+	})
+
+	t.Run("the same week on every reset", func(t *testing.T) {
+		const rows = `SELECT id::text || ' ' || at::text FROM decisions.decision ORDER BY id`
+		if a, b := queryStrings(t, demo, rows), queryStrings(t, seedOn(t, demoClock), rows); !slices.Equal(a, b) {
+			t.Errorf("two seeds on one clock differ: %d and %d decisions", len(a), len(b))
 		}
 	})
 }

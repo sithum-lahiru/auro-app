@@ -91,20 +91,20 @@ Do these in order, because later steps depend on earlier ones.
     SET ROLE auro_migrate;
     BEGIN;
     ```
-11. **The sample evidence pack.** Once, after the first deploy, copy the fictional sample pack into the `evidence-packs` volume, which `registry` mounts read-only. The image has no shell, so a throwaway container does the copy. The repo isn't on the host, so the file goes over by `scp` first. Coolify prefixes the volume's name with the resource's UUID, so look it up rather than assuming it.
+11. **The evidence pack.** After the first deploy, and again whenever the pack's file changes, copy Northwind's fictional evidence pack into the `evidence-packs` volume, which `registry` mounts read-only. The image has no shell, so a throwaway container does the copy. The repo isn't on the host, so the file goes over by `scp` first. Coolify prefixes the volume's name with the resource's UUID, so look it up rather than assuming it.
 
     ```sh
     # On a laptop, from the repo root
-    scp demo/northwind/evidence/northwind/privacy-act-starter-sample.pdf <coolify-host>:/tmp/
+    scp demo/northwind/evidence/northwind/privacy-act-starter.pdf <coolify-host>:/tmp/
 
     # On the Coolify host
     VOL=$(docker volume ls -q --filter name=evidence-packs)   # such as <resource-uuid>_evidence-packs; exactly one
-    docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter-sample.pdf:/in.pdf:ro alpine:3.20 \
-      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/privacy-act-starter-sample.pdf && sha256sum /evidence/northwind/*.pdf'
-    rm /tmp/privacy-act-starter-sample.pdf
+    docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter.pdf:/in.pdf:ro alpine:3.20 \
+      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/privacy-act-starter.pdf && sha256sum /evidence/northwind/*.pdf'
+    rm /tmp/privacy-act-starter.pdf
     ```
 
-    The file must be `northwind/privacy-act-starter-sample.pdf`, the seed's `storage_key`. Before 19 Nov this step copied it as `northwind/in.pdf`, which a download doesn't find, so a volume holding only that file needs the copy again. The printed SHA-256 is `2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436`, the seed's `evidence.pack` row. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again. The copy is mode 644, so the registry's `nonroot` user can read it. Until the file is there, a download answers 500 and the registry logs `evidence.file_failed`, and the rest of the console works.
+    The file must be `northwind/privacy-act-starter.pdf`, the seed's `storage_key`. AURO-158 renamed it from `privacy-act-starter-sample.pdf`, so a volume holding only the old name needs this copy before the next reset, or a download answers 500. Leave the old file there: an earlier build's seed still names it, so a rollback finds it. The printed SHA-256 is `1b6c8aabbdcbd89368af5b82bb4a72464ac3ee3aeaa8579be1b522ae23a701dc`, the seed's `evidence.pack` row. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again. The copy is mode 644, so the registry's `nonroot` user can read it. Until the file is there, a download answers 500 and the registry logs `evidence.file_failed`, and the rest of the console works.
 
 ## UAT's first-time setup
 
@@ -160,20 +160,20 @@ UAT is a second server in the same Coolify: an Azure VM in Canada Central, with 
     | `ISSUER_URL` | `https://login.microsoftonline.com/<tenant>/v2.0`, with the demo tenant's ID |
 
 12. **First deploy.** Run the workflow from the frozen branch with `deploy` ticked. It waits for the tech lead's approval, then for UAT to report the branch's version and Entra to answer as `ISSUER_URL`. `authorizer` shows unhealthy until the first reset seeds its rules, so after step 13, [reset UAT](#resetting-uat).
-13. **The sample evidence pack.** From AURO-64 on, copy the fictional sample pack into the `evidence-packs` volume, which `registry` mounts read-only, as DAE's setup does. A new volume starts empty, and until the file is there, a download answers 500 and the registry logs `evidence.file_failed`. That fails the walkthrough's steps 15 and 16, and the check after a reset. A reset keeps the volume, so this runs once per VM, and again only if a key change replaces the VM ([deploy/tofu/README.md](../deploy/tofu/README.md)). The registry's image has no shell, so a throwaway container does the copy, and Coolify prefixes the volume's name with the resource's UUID, so look it up.
+13. **The evidence pack.** From AURO-64 on, copy Northwind's fictional evidence pack into the `evidence-packs` volume, which `registry` mounts read-only, as DAE's setup does. A new volume starts empty, and until the file is there, a download answers 500 and the registry logs `evidence.file_failed`. That fails the walkthrough's steps 15 and 16, and the check after a reset. A reset keeps the volume, so this runs once per VM, again whenever the pack's file changes, before the reset that seeds its row, and again if a key change replaces the VM ([deploy/tofu/README.md](../deploy/tofu/README.md)). The registry's image has no shell, so a throwaway container does the copy, and Coolify prefixes the volume's name with the resource's UUID, so look it up.
 
     ```sh
     # On a laptop, from the repo root
-    scp demo/northwind/evidence/northwind/privacy-act-starter-sample.pdf auro@<vm-ip>:/tmp/
+    scp demo/northwind/evidence/northwind/privacy-act-starter.pdf auro@<vm-ip>:/tmp/
 
     # On the VM, as auro
     VOL=$(sudo docker volume ls -q --filter name=evidence-packs)   # such as <resource-uuid>_evidence-packs; exactly one
-    sudo docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter-sample.pdf:/in.pdf:ro alpine:3.20 \
-      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/privacy-act-starter-sample.pdf && sha256sum /evidence/northwind/*.pdf'
-    rm /tmp/privacy-act-starter-sample.pdf
+    sudo docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter.pdf:/in.pdf:ro alpine:3.20 \
+      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/privacy-act-starter.pdf && sha256sum /evidence/northwind/*.pdf'
+    rm /tmp/privacy-act-starter.pdf
     ```
 
-    The printed SHA-256 must be the `sha256` of the seed's `evidence.pack` row for `privacy-act-starter`. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again.
+    The printed SHA-256 must be the `sha256` of the seed's `evidence.pack` row for `privacy-act-starter`. AURO-158 renamed the file from `privacy-act-starter-sample.pdf`. Leave the old file in the volume, so a rollback to an earlier build still finds it. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again.
 
 ## Starting and stopping UAT
 
@@ -211,7 +211,7 @@ Delete this section once DAE has its database.
 
 The console lists and downloads evidence packs from AURO-64 on. DAE was seeded before the pack's row existed, and a second run of the seed fails on its fixed ids. Do this once, after the first deploy that carries it, which creates the `evidence-packs` volume.
 
-1. Copy the sample pack in, as in step 11.
+1. Copy the evidence pack in, as in step 11.
 2. In the Postgres terminal, open `psql -U postgres -d auro` and add the seed's pack row. Running it twice changes nothing.
 
    ```sql
@@ -221,10 +221,22 @@ The console lists and downloads evidence packs from AURO-64 on. DAE was seeded b
      ('5eed0f00-0000-4000-8000-000000000001', 'privacy-act-starter',
       date_trunc('month', now() AT TIME ZONE 'UTC')::date,
       (date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month' - interval '1 day')::date,
-      'ready', 'northwind/privacy-act-starter-sample.pdf',
-      decode('2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436', 'hex'), now(), now())
+      'ready', 'northwind/privacy-act-starter.pdf',
+      decode('1b6c8aabbdcbd89368af5b82bb4a72464ac3ee3aeaa8579be1b522ae23a701dc', 'hex'), now(), now())
    ON CONFLICT (id) DO NOTHING;
    ```
+
+3. A row added before AURO-158 still names the sample. Once step 1 has copied the new file in, point the row at it. Running it twice changes nothing.
+
+   ```sql
+   SET ROLE auro_migrate;
+   UPDATE evidence.pack
+   SET storage_key = 'northwind/privacy-act-starter.pdf',
+       sha256 = decode('1b6c8aabbdcbd89368af5b82bb4a72464ac3ee3aeaa8579be1b522ae23a701dc', 'hex')
+   WHERE id = '5eed0f00-0000-4000-8000-000000000001';
+   ```
+
+   To roll back, set them back to `northwind/privacy-act-starter-sample.pdf` and `2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436`.
 
 Delete this section once DAE has the row.
 
@@ -498,7 +510,7 @@ The reset needs `auro-uat-vm` running, so start it first, as in [Starting and st
 
 | A reset keeps | A reset drops |
 |---|---|
-| The `evidence-packs` volume, so the sample pack still downloads | Every row in `auro`: sessions, decisions, approvals, Connect's cursors, and whatever the demo made. And the case system's notes, because its container restarts |
+| The `evidence-packs` volume, so the evidence pack still downloads | Every row in `auro`: sessions, decisions, approvals, Connect's cursors, and whatever the demo made. And the case system's notes, because its container restarts |
 | The three logins and their passwords, because roles belong to the server | |
 | The server's mark, `auro.environment`, on the `postgres` database | |
 
@@ -547,7 +559,7 @@ docker ps -a --filter label=com.docker.compose.project=<compose-project> --forma
 
 The reset checks the server's mark and stops unless it's `uat`, asks for `uat`, and reads the values file. Then it stops `auro-uat`'s containers, drops `auro` and creates it again with the bootstrap, runs `migrate`, and seeds with the values file's settings. Only then does it start the rest and wait until each is healthy, because the Authorizer is healthy only once it holds the seed's rules. Last, it prints the row count of each table the seed writes. Every SQL goes over SSH on standard input, so no value from the file is on a command line. If the reset stops partway, run it again: the mark is on a database it never drops, so the guard still passes, and it starts over.
 
-Check: `auth.session` is empty, each service on `auro-uat` is healthy in Coolify, the sample evidence pack still downloads from the console, and the reset's output has no line naming `unknown_principal`. Once the gateway's domain is set, the `initialize` in [Releasing to UAT](#releasing-to-uat) still gets 401.
+Check: `auth.session` is empty, each service on `auro-uat` is healthy in Coolify, the evidence pack still downloads from the console, and the reset's output has no line naming `unknown_principal`. Once the gateway's domain is set, the `initialize` in [Releasing to UAT](#releasing-to-uat) still gets 401.
 
 ## Adding the approvers' Microsoft identities to the running DAE
 
