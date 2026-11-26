@@ -1,4 +1,5 @@
-"""A `RequesterNotice` as an Adaptive Card 1.5 (AURO-163 design.md, "The bot").
+"""A `RequesterNotice` as an Adaptive Card 1.5 (AURO-163 design.md, "The bot",
+with AURO-186's words).
 
 The person an approval acted for learns it was decided, and, when it was
 approved, that they have to ask again: Auro keeps no arguments to replay the
@@ -22,16 +23,19 @@ def notice(n: RequesterNotice, now: datetime | None = None) -> Json:
     """The message to the person a decided approval acted for, as of `now`."""
     approver = n.decidedBy.displayName or "An approver"
     agent = n.actor.displayName
-    whose = f"{agent}'s" if agent else "the agent's"
-    what = n.resource.displayName if n.resource and n.resource.displayName else n.action.value
+    # The tool's name as the notice gives it, in quotes. With no name the request
+    # is just "your request": the raw action, such as `call`, is never shown.
+    tool = n.resource.displayName if n.resource else None
+    request = f"your “{tool}” request" if tool else "your request"
     approved = n.status is ApprovalStatus.approved
     outcome = f"{approver} {'approved' if approved else 'denied'}"
     if approved:
-        ask = agent or "the agent"
         within = _time_left(n, now or datetime.now(UTC))
-        follow_up = f"Nothing has happened yet. Ask {ask} again within {within}."
+        ask = agent or "the agent"
+        follow_up = f"Ask {ask} to try again within {within}. It hasn't done anything yet."
     else:
-        follow_up = "Nothing was changed."
+        # The agent starts this sentence, so its fallback takes a capital.
+        follow_up = f"{agent or 'The agent'} didn't do it, and nothing has changed."
     return {
         "type": "AdaptiveCard",
         "$schema": SCHEMA,
@@ -41,7 +45,7 @@ def notice(n: RequesterNotice, now: datetime | None = None) -> Json:
                 "type": "RichTextBlock",
                 "inlines": [
                     {"type": "TextRun", "text": outcome, "weight": "Bolder"},
-                    {"type": "TextRun", "text": f" {whose} request: {what}."},
+                    {"type": "TextRun", "text": f" {request}."},
                 ],
             },
             {"type": "RichTextBlock", "inlines": [{"type": "TextRun", "text": follow_up}]},

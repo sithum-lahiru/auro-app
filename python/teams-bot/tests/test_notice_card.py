@@ -57,8 +57,8 @@ def test_approved() -> None:
     assert card["version"] == "1.5"
     assert "actions" not in card
     assert texts(card) == [
-        "Jordan Blake approved Applicant helper's request: Update a case.",
-        "Nothing has happened yet. Ask Applicant helper again within 15 minutes.",
+        "Jordan Blake approved your “Update a case” request.",
+        "Ask Applicant helper to try again within 15 minutes. It hasn't done anything yet.",
     ]
     first = blocks(card)[0]["inlines"][0]
     assert first == {"type": "TextRun", "text": "Jordan Blake approved", "weight": "Bolder"}
@@ -67,24 +67,51 @@ def test_approved() -> None:
 def test_denied() -> None:
     card = notice_card.notice(notice(status="denied", retryExpiresAt=None))
     assert texts(card) == [
-        "Jordan Blake denied Applicant helper's request: Update a case.",
-        "Nothing was changed.",
+        "Jordan Blake denied your “Update a case” request.",
+        "Applicant helper didn't do it, and nothing has changed.",
     ]
+    assert "again" not in " ".join(texts(card))
+
+
+# A notice with no display name on the approver or the agent, and no resource.
+NO_NAMES: dict[str, Any] = {
+    "decidedBy": {"id": "0193a6f0-29a1-7c00-8000-000000000e12", "type": "person"},
+    "actor": {"id": "0193a6f0-29a1-7c00-8000-000000000e13", "type": "agent"},
+    "resource": None,
+}
 
 
 def test_no_names() -> None:
-    card = notice_card.notice(
-        notice(
-            decidedBy={"id": "0193a6f0-29a1-7c00-8000-000000000e12", "type": "person"},
-            actor={"id": "0193a6f0-29a1-7c00-8000-000000000e13", "type": "agent"},
-            resource=None,
-        ),
-        SENT,
-    )
+    card = notice_card.notice(notice(**NO_NAMES), SENT)
     assert texts(card) == [
-        "An approver approved the agent's request: call.",
-        "Nothing has happened yet. Ask the agent again within 15 minutes.",
+        "An approver approved your request.",
+        "Ask the agent to try again within 15 minutes. It hasn't done anything yet.",
     ]
+
+
+def test_no_names_denied() -> None:
+    card = notice_card.notice(notice(**NO_NAMES, status="denied", retryExpiresAt=None))
+    assert texts(card) == [
+        "An approver denied your request.",
+        "The agent didn't do it, and nothing has changed.",
+    ]
+
+
+def test_a_resource_with_no_name() -> None:
+    # A resource can be there with no display name. The raw action is never shown.
+    resource = {"id": "0193a6f0-29a1-7c00-8000-000000000e14", "type": "tool"}
+    first = texts(notice_card.notice(notice(resource=resource), SENT))[0]
+    assert first == "Jordan Blake approved your request."
+
+
+def test_the_tools_name_as_written() -> None:
+    resource = {
+        "id": "0193a6f0-29a1-7c00-8000-000000000e14",
+        "type": "tool",
+        "displayName": "Update a Case File",
+    }
+    first = texts(notice_card.notice(notice(resource=resource), SENT))[0]
+    assert "“Update a Case File”" in first
 
 
 def test_a_late_notice_says_the_time_left() -> None:
@@ -93,21 +120,21 @@ def test_a_late_notice_says_the_time_left() -> None:
     # the card rounds up to 4 minutes.
     decided = datetime(2026, 11, 25, 9, 0, tzinfo=UTC)
     for sent, want in (
-        (decided + timedelta(minutes=11, seconds=21), "within 4 minutes."),
-        (decided + timedelta(minutes=14, seconds=30), "within a minute."),
+        (decided + timedelta(minutes=11, seconds=21), "within 4 minutes. It"),
+        (decided + timedelta(minutes=14, seconds=30), "within a minute. It"),
         # A send that starts inside the window can land a moment after it.
-        (decided + timedelta(minutes=15, seconds=2), "within a minute."),
+        (decided + timedelta(minutes=15, seconds=2), "within a minute. It"),
         # A bot clock running behind never promises more than the window.
-        (decided - timedelta(seconds=30), "within 15 minutes."),
+        (decided - timedelta(seconds=30), "within 15 minutes. It"),
     ):
-        assert texts(notice_card.notice(notice(), sent))[1].endswith(want), sent
+        assert want in texts(notice_card.notice(notice(), sent))[1], sent
 
 
 def test_an_approved_notice_without_an_expiry_counts_from_the_decision() -> None:
     # Decided at 09:00 and sent at 09:10:03, so 4m57s of the window is left.
     card = notice_card.notice(notice(retryExpiresAt=None), SENT + timedelta(minutes=10))
-    assert (
-        texts(card)[1] == "Nothing has happened yet. Ask Applicant helper again within 5 minutes."
+    assert texts(card)[1] == (
+        "Ask Applicant helper to try again within 5 minutes. It hasn't done anything yet."
     )
 
 
