@@ -32,14 +32,28 @@ describe("Link", () => {
     expect(link).toHaveAttribute("href", "/api/v1/evidence-packs/ep-0042/file");
   });
 
-  it("marks the current nav link as the current page", () => {
+  it("marks the current sidebar link as the current page", () => {
     render(
-      <Link href="/decisions" variant="nav" isCurrent>
+      <Link href="/decisions" variant="sidebar" isCurrent>
         Decisions
       </Link>,
     );
 
     expect(screen.getByRole("link", { name: "Decisions" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("renders a disabled link with no href, out of the tab order", () => {
+    render(
+      <Link variant="sidebar" isDisabled>
+        Overview
+      </Link>,
+    );
+
+    const link = screen.getByRole("link", { name: "Overview" });
+    expect(link).toHaveAttribute("aria-disabled", "true");
+    expect(link).not.toHaveAttribute("href");
+    expect(link).not.toHaveAttribute("tabindex");
+    expect(link).toHaveClass("data-disabled:text-ink-muted");
   });
 
   it("adds a layout className", () => {

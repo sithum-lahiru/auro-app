@@ -12,7 +12,7 @@ export type ChipProps = {
   className?: string;
 };
 
-const base = "inline-flex items-center rounded-pill px-2 py-0.5 text-xs font-medium";
+const base = "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-sm font-medium";
 
 // Soft tints with their text colour, from Type B's roles. Teal stands in for
 // success, since the package has no green.

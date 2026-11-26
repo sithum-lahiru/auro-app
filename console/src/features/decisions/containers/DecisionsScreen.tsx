@@ -1,3 +1,4 @@
+import { PageHeader } from "../../../shared/components/layout/PageHeader";
 import { DecisionDetailSection } from "../sections/DecisionDetailSection";
 import { DecisionListSection } from "../sections/DecisionListSection";
 import type { DecisionsFilter, DecisionsSearch } from "../utils/search-params";
@@ -18,7 +19,7 @@ export function DecisionsScreen({ search, onFilterChange, onOpen, onClose }: Dec
   const filter: DecisionsFilter = { entryPoint: search.entryPoint, result: search.result };
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold text-ink">Decisions</h1>
+      <PageHeader title="Audit trail" />
       <DecisionFilters filter={filter} onChange={onFilterChange} />
       <div className="flex items-start gap-6">
         <div className="flex min-w-0 flex-1 flex-col">

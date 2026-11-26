@@ -5,6 +5,7 @@ import {
   getApprovalsListInfiniteQueryKey,
   getDecisionsGetQueryKey,
   getDecisionsListInfiniteQueryKey,
+  getGetSummaryQueryKey,
 } from "../../../shared/api/client";
 import { statusOf } from "../../../shared/services/api-error";
 import type { ApprovalSummary, DecisionChoice } from "../services/approval-types";
@@ -21,13 +22,17 @@ export type DecideVariables = {
  * pending state and one error. After a decision, and after a 409 or 404, which
  * mean the row is stale, it refreshes the approvals and decisions lists and the
  * pending decision. Success waits for that refresh, so the row has gone by the
- * time the caller's onSuccess runs. It runs offline too, rather than pausing,
- * so a call fails at once and the dialog, which can't close mid-flight, shows it.
+ * time the caller's onSuccess runs. It also refreshes the summary behind the
+ * sidebar's waiting count, without waiting: a failing summary retries with
+ * backoff, and mustn't hold the dialog open. It runs offline too, rather than
+ * pausing, so a call fails at once and the dialog, which can't close
+ * mid-flight, shows it.
  */
 export function useDecideApprovalMutation() {
   const queryClient = useQueryClient();
-  const refresh = (approval: ApprovalSummary) =>
-    Promise.all([
+  const refresh = (approval: ApprovalSummary) => {
+    void queryClient.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: getApprovalsListInfiniteQueryKey() }),
       queryClient.invalidateQueries({ queryKey: getDecisionsListInfiniteQueryKey() }),
       approval.pendingDecisionId
@@ -36,6 +41,7 @@ export function useDecideApprovalMutation() {
           })
         : undefined,
     ]);
+  };
   return useMutation({
     networkMode: "always",
     mutationFn: ({ approval, choice, note }: DecideVariables) => {

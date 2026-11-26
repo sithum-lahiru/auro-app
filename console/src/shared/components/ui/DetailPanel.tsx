@@ -57,15 +57,15 @@ export function DetailPanel({ title, itemKey, onClose, className, children }: De
           onClose();
         }
       }}
-      className={cx("flex flex-col rounded-panel border border-line bg-surface", className)}
+      className={cx("flex flex-col gap-3 rounded-panel border border-line bg-surface", className)}
     >
-      <header className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
+      <header className="flex items-center justify-between gap-4 px-4.5 pt-4.5">
         <h2
           key={itemKey}
           id={titleId}
           ref={focusHeading}
           tabIndex={-1}
-          className="text-base font-semibold text-ink outline-none"
+          className="text-lg font-semibold text-ink outline-none"
         >
           {title}
         </h2>
@@ -73,7 +73,7 @@ export function DetailPanel({ title, itemKey, onClose, className, children }: De
           Close
         </Button>
       </header>
-      <div className="p-4">{children}</div>
+      <div className="px-4.5 pb-4.5">{children}</div>
     </section>
   );
 }

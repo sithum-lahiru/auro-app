@@ -1,26 +1,29 @@
 import type { PropsWithChildren } from "react";
 import { AccessSection } from "../sections/AccessSection";
 import { CurrentUserSection } from "../sections/CurrentUserSection";
+import { OrganisationSection } from "../sections/OrganisationSection";
 import { ScreenNavSection } from "../sections/ScreenNavSection";
+import { Brand } from "../views/Brand";
 
 export type SessionFrameProps = PropsWithChildren<{ currentPath: string }>;
 
 /**
- * The frame around every screen: a header with the links to the screens and
- * the signed-in person, and the screen below it. The full sidebar arrives with
- * U-001.
+ * The frame around every screen: the sidebar, with the screens, and the
+ * organisation and the signed-in person in its footer, and the screen beside
+ * it. The sidebar stays in view as the screen scrolls.
  */
 export function SessionFrame(props: SessionFrameProps) {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="flex items-center justify-between border-b border-line bg-surface px-6 py-3">
-        <div className="flex items-center gap-6">
-          <span className="font-semibold text-ink">Auro</span>
-          <ScreenNavSection currentPath={props.currentPath} />
+    <div className="grid min-h-dvh grid-cols-[232px_minmax(0,1fr)]">
+      <div className="sticky top-0 flex h-dvh flex-col overflow-y-auto border-r border-line bg-surface px-2.5 py-4 text-ink">
+        <Brand />
+        <ScreenNavSection currentPath={props.currentPath} />
+        <div className="mt-auto flex flex-col gap-3 border-t border-line px-2.5 pt-3">
+          <OrganisationSection />
+          <CurrentUserSection />
         </div>
-        <CurrentUserSection />
-      </header>
-      <main className="flex-1 px-6 py-8">
+      </div>
+      <main className="px-7.5 py-6.5">
         <AccessSection>{props.children}</AccessSection>
       </main>
     </div>

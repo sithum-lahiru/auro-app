@@ -1,0 +1,21 @@
+import type { ReactNode } from "react";
+
+export type PageHeaderProps = {
+  title: string;
+  description?: string;
+  /** Buttons or links for the whole screen, on the right. Rendered only when given. */
+  actions?: ReactNode;
+};
+
+/** The top of a screen: its one `h1`, a line on what it's for, and its actions. */
+export function PageHeader({ title, description, actions }: PageHeaderProps) {
+  return (
+    <header className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold text-accent-text">{title}</h1>
+        {description ? <p className="text-md text-ink-muted">{description}</p> : null}
+      </div>
+      {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+    </header>
+  );
+}

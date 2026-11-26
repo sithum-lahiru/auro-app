@@ -124,7 +124,7 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
     If Entra refuses the `post_logout_redirect_uri`, add `https://auro-northwind.typeb-lab.online/` to the console app's Web redirect URIs, record it in [deploy/entra/README.md](../../deploy/entra/README.md), and run this step again.
 
-    Then sign in as Jordan Blake's account. Pass: Entra asks for Jordan's credentials, and the header shows Jordan Blake, not Maya Chen. Rehearse this on the demo laptop itself: a device that holds a Primary Refresh Token for an account can show a picker whatever Auro sends.
+    Then sign in as Jordan Blake's account. Pass: Entra asks for Jordan's credentials, and the sidebar's footer shows Jordan Blake, not Maya Chen. Rehearse this on the demo laptop itself: a device that holds a Primary Refresh Token for an account can show a picker whatever Auro sends.
 
 15. **Priya reads without approving.** Sign in as Priya Nair's account, the auditor. Pass: `/api/v1/me` answers `{"displayName":"Priya Nair","roles":["auditor"]}`, `/decisions` lists the decisions, `/approvals` shows the inbox with no Approve or Deny button, and the sample evidence pack downloads from `/evidence`.
 

@@ -470,12 +470,12 @@ The console SHALL load only with a known user, send the person to sign in when t
 #### Scenario: a pasted link survives sign-in (walkthrough)
 
 - **WHEN** a signed-out person opens a deep link with a query string and signs in as `maya.chen`
-- **THEN** they land on that exact URL, and the header shows "Maya Chen" and `admin`
+- **THEN** they land on that exact URL, and the sidebar's footer shows "Maya Chen" and `admin`
 
 #### Scenario: each role (walkthrough)
 
 - **WHEN** `jordan.blake` and `priya.nair` each sign in
-- **THEN** the header shows `approver` and `auditor` respectively
+- **THEN** the sidebar's footer shows `approver` and `auditor` respectively
 
 #### Scenario: a session ending mid-use (walkthrough)
 

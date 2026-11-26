@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { getDecisionsGetQueryKey } from "../../../shared/api/client";
+import { getDecisionsGetQueryKey, getGetSummaryQueryKey } from "../../../shared/api/client";
 import {
   getApprovalsApproveMockHandler,
   getApprovalsDenyMockHandler,
@@ -301,6 +301,40 @@ describe("ApprovalInboxSection: deciding", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(invalidate).toHaveBeenCalledWith({ queryKey: getDecisionsGetQueryKey("d1") });
+  });
+
+  it("refreshes the sidebar's waiting count after a decision", async () => {
+    const user = userEvent.setup();
+    inbox(pending("a1", "Intake assistant"));
+    const client = createQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderSection(undefined, client);
+    await screen.findByText("Intake assistant");
+
+    await user.click(await screen.findByRole("button", { name: "Deny" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Deny" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: getGetSummaryQueryKey() });
+  });
+
+  it("refreshes the waiting count on a 409 too, since the row was decided elsewhere", async () => {
+    const user = userEvent.setup();
+    inbox(pending("a1", "Intake assistant"));
+    server.use(
+      refuse("approve", "already-decided", 409, "This approval has already been decided."),
+    );
+    const client = createQueryClient();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    renderSection(undefined, client);
+    await screen.findByText("Intake assistant");
+
+    await user.click(await screen.findByRole("button", { name: "Approve" }));
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "Approve" }));
+
+    await within(dialog).findByRole("alert");
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: getGetSummaryQueryKey() });
   });
 
   it("keeps the dialog while a decision is in flight, then shows a refusal in it", async () => {

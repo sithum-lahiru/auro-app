@@ -13,13 +13,19 @@ test.beforeEach(async ({ page }) => {
   );
 });
 
-test("the console loads at / and lands an admin on decisions", async ({ page }) => {
+// Disabled sidebar items still have the link role, so the live links are the
+// ones Playwright doesn't count as disabled (aria-disabled).
+test("the console loads at / and lands an admin on the audit trail", async ({ page }) => {
   await page.goto("/");
 
   await page.waitForURL("**/decisions");
-  await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
-  const screens = page.getByRole("navigation", { name: "Screens" });
-  await expect(screens.getByRole("link")).toHaveText(["Decisions", "Approvals", "Evidence"]);
+  await expect(page.getByRole("heading", { name: "Audit trail", exact: true })).toBeVisible();
+  const primary = page.getByRole("navigation", { name: "Primary" });
+  await expect(primary.getByRole("link", { disabled: false })).toHaveText([
+    "Approvals",
+    "Audit trail",
+    "Evidence",
+  ]);
   await expect(page.getByText("Maya Chen")).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 });
@@ -32,8 +38,8 @@ test("an approver with no other role lands on approvals", async ({ page }) => {
   await page.goto("/");
 
   await page.waitForURL("**/approvals");
-  const screens = page.getByRole("navigation", { name: "Screens" });
-  await expect(screens.getByRole("link")).toHaveText(["Approvals"]);
+  const primary = page.getByRole("navigation", { name: "Primary" });
+  await expect(primary.getByRole("link", { disabled: false })).toHaveText(["Approvals"]);
 });
 
 test("without a session, the console sends the browser to sign in and back", async ({ page }) => {
@@ -64,7 +70,7 @@ for (const [scheme, ground, ink] of [
 
     test("the page takes the token ground and text", async ({ page }) => {
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Audit trail", exact: true })).toBeVisible();
 
       const body = page.locator("body");
       await expect(body).toHaveCSS("background-color", ground);
@@ -86,7 +92,7 @@ test("the fonts load from the console's own origin, and nothing else does", asyn
   });
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Decisions", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Audit trail", exact: true })).toBeVisible();
 
   await expect(page.locator("body")).toHaveCSS("font-family", /^"Funnel Sans"/);
   // fonts.check() is also true when no face for the family exists at all, so

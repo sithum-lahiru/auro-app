@@ -20,7 +20,7 @@ describe("Card", () => {
   it("drops the padding around its content with padding none", () => {
     render(<Card padding="none">Northwind Housing Agency</Card>);
 
-    expect(screen.getByText("Northwind Housing Agency")).not.toHaveClass("p-4");
+    expect(screen.getByText("Northwind Housing Agency")).not.toHaveClass("px-4.5");
   });
 
   it("adds a layout className", () => {

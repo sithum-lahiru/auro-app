@@ -95,18 +95,14 @@ describe("Table", () => {
     );
   });
 
-  it("follows the table recipe: a surface-2 head, hairline rows, tinted hover and selection", () => {
+  it("follows the table recipe: a plain head, hairline rows, tinted hover and selection", () => {
     renderTable({ onRowAction: () => {} });
 
-    expect(screen.getByRole("columnheader", { name: "Agent" })).toHaveClass(
-      "bg-surface-2",
-      "border-hairline",
-    );
-    expect(bodyRows()[0]).toHaveClass(
-      "border-hairline",
-      "data-hovered:bg-row-hover",
-      "data-selected:bg-accent-soft",
-    );
+    expect(screen.getByRole("columnheader", { name: "Agent" })).toHaveClass("border-hairline");
+    expect(screen.getByRole("columnheader", { name: "Agent" })).not.toHaveClass("bg-surface-2");
+    const [firstCell] = within(bodyRows()[0] as HTMLElement).getAllByRole("rowheader");
+    expect(firstCell).toHaveClass("border-hairline");
+    expect(bodyRows()[0]).toHaveClass("data-hovered:bg-row-hover", "data-selected:bg-accent-soft");
   });
 
   it("marks no row as selectable when rows can't be opened", () => {

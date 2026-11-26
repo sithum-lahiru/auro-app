@@ -1,3 +1,4 @@
+import { PageHeader } from "../../../shared/components/layout/PageHeader";
 import { ApprovalInboxSection } from "../sections/ApprovalInboxSection";
 import { ApprovalStatus } from "../services/approval-types";
 import type { ApprovalsSearch } from "../utils/search-params";
@@ -13,7 +14,7 @@ export function ApprovalsScreen({ search, onStatusChange }: ApprovalsScreenProps
   const status = search.status ?? ApprovalStatus.pending;
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold text-ink">Approvals</h1>
+      <PageHeader title="Approvals" />
       <div className="flex gap-4">
         <ApprovalStatusFilter status={status} onChange={onStatusChange} />
       </div>

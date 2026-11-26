@@ -2,26 +2,33 @@ import type { PropsWithChildren } from "react";
 import { Link as AriaLink } from "react-aria-components";
 import { cx } from "./class-names";
 
-export type LinkVariant = "inline" | "nav";
+export type LinkVariant = "inline" | "sidebar";
 
 /**
  * Navigates through RouterBridge, so the page doesn't reload. With `download`,
  * React Aria leaves the click to the browser, as for evidence packs.
+ *
+ * With `isDisabled` and no `href`, React Aria renders a `span` with the link
+ * role and `aria-disabled`, out of the tab order: a screen that isn't built yet.
  */
-export type LinkProps = PropsWithChildren<{
-  href: string;
-  variant?: LinkVariant;
-  download?: boolean;
-  isCurrent?: boolean;
-  className?: string;
-}>;
+export type LinkProps = PropsWithChildren<
+  {
+    variant?: LinkVariant;
+    download?: boolean;
+    isCurrent?: boolean;
+    className?: string;
+  } & ({ href: string; isDisabled?: false } | { href?: undefined; isDisabled: true })
+>;
 
 const base =
-  "rounded-sm outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
+  "outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
 
+// A live sidebar item is in ink and a disabled one in muted ink, with no hover.
+// Muted ink on the surface is 7.29:1 in light and 6.32:1 in dark (tokens.css).
 const variants: Record<LinkVariant, string> = {
-  inline: "text-accent-text underline underline-offset-2 data-hovered:no-underline",
-  nav: "px-2 py-1 text-sm font-medium text-ink-muted data-current:text-ink data-hovered:text-ink",
+  inline: "rounded-sm text-accent-text underline underline-offset-2 data-hovered:no-underline",
+  sidebar:
+    "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-base text-ink data-hovered:bg-row-hover data-current:bg-accent-soft data-current:font-semibold data-current:text-accent-text data-disabled:cursor-default data-disabled:bg-transparent data-disabled:text-ink-muted",
 };
 
 export function Link({
@@ -29,6 +36,7 @@ export function Link({
   variant = "inline",
   download,
   isCurrent,
+  isDisabled,
   className,
   children,
 }: LinkProps) {
@@ -36,6 +44,7 @@ export function Link({
     <AriaLink
       href={href}
       download={download}
+      isDisabled={isDisabled}
       aria-current={isCurrent ? "page" : undefined}
       className={cx(base, variants[variant], className)}
     >
