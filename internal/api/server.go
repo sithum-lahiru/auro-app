@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/google/uuid"
@@ -20,6 +21,7 @@ import (
 	"github.com/Type-B-Digital/auro/internal/console"
 	"github.com/Type-B-Digital/auro/internal/decisionlog"
 	"github.com/Type-B-Digital/auro/internal/evidence"
+	"github.com/Type-B-Digital/auro/internal/registry"
 )
 
 // Config is what the handler needs besides the services.
@@ -65,6 +67,9 @@ type BotToken struct {
 // field is an area's own, and only that area's routes use it, so &Server{}
 // still serves sign-in and /api/v1/me.
 type Server struct {
+	// Registry reads the registry's counts and its policies for the console
+	// (AURO-162).
+	Registry  *registry.Reader
 	Decisions *decisionlog.Reader
 	Approvals *approvals.Reader
 	// ApprovalService decides approvals. nil answers 500 to approve and deny.
@@ -75,6 +80,15 @@ type Server struct {
 	// Decider asks the Authorizer about Connect's interactions. nil, when
 	// AURO_AUTHORIZER_ADDR is unset, answers 503 to every interactions batch.
 	Decider connect.Decider
+	// OrganisationName is AURO_ORGANISATION_NAME, trimmed, or "" when the
+	// deployment sets none (AURO-162).
+	OrganisationName string
+
+	// now is a test's clock, and nil is time.Now. summaryTimeout is a test's
+	// deadline on the summary's reads, and zero is summaryDeadline. Both are set
+	// through export_test.go.
+	now            func() time.Time
+	summaryTimeout time.Duration
 }
 
 var _ generated.StrictServerInterface = (*Server)(nil)
@@ -147,6 +161,10 @@ func (h *routes) apiHandler(srv generated.StrictServerInterface) http.Handler {
 		RequestErrorHandlerFunc: badRequest,
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			h.log.Error("api.failed", "request_id", requestIDFrom(r.Context()), "path", r.URL.Path, "err", err)
+			if errors.Is(err, errTooSlow) {
+				writeProblem(w, http.StatusServiceUnavailable, typeUnavailable, "Auro took too long to count this. Try again in a minute.")
+				return
+			}
 			if errors.Is(err, errUnavailable) {
 				title := "Auro can't reach its database. Try again in a minute."
 				if errors.Is(err, errAuthorizer) {

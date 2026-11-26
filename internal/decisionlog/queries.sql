@@ -30,6 +30,19 @@ WHERE d.at >= @from_at AND d.at < @to_at
 ORDER BY d.at DESC, d.id DESC
 LIMIT @row_limit;
 
+-- name: CountDecisions :one
+-- The console's decision counts over [from, to) (AURO-162), counting the latest row
+-- of each correction chain, as ListDecisions does, with none of its filters. The
+-- window comes first, so Postgres prunes partitions.
+SELECT count(*)::int AS all_rows,
+       count(*) FILTER (WHERE d.kind = 'decision' AND d.result = 'deny')::int AS blocked,
+       count(*) FILTER (WHERE d.kind = 'decision' AND d.routed_to_id IS NOT NULL)::int AS rerouted,
+       count(*) FILTER (WHERE d.kind = 'observation' AND d.result = 'deny')::int AS flagged,
+       count(*) FILTER (WHERE d.kind = 'decision' AND d.result = 'pending')::int AS pending
+FROM decisions.decision d
+WHERE d.at >= @from_at AND d.at < @to_at
+  AND NOT EXISTS (SELECT 1 FROM decisions.decision s WHERE s.supersedes_id = d.id);
+
 -- name: GetDecision :one
 SELECT d.id, d.at, d.entry_point::text AS entry_point, d.kind, d.action::text AS action,
        d.data_classes::text[] AS data_classes, d.result::text AS result, d.reason, d.approval_id,

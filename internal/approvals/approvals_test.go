@@ -106,15 +106,15 @@ func TestReader(t *testing.T) {
 		}
 		insert(t, d, "expired", at.Add(2*time.Hour), nil)
 
-		first, next, err := r.List(t.Context(), "cancelled", nil, 2)
+		first, next, err := r.List(t.Context(), []string{"cancelled"}, nil, 2)
 		if err != nil || len(first) != 2 || first[0].ID != ids[0] || first[1].ID != ids[1] || next == nil {
 			t.Fatalf("the first page is %v, next %v, %v", first, next, err)
 		}
-		second, last, err := r.List(t.Context(), "cancelled", next, 2)
+		second, last, err := r.List(t.Context(), []string{"cancelled"}, next, 2)
 		if err != nil || len(second) != 1 || second[0].ID != ids[2] || last != nil {
 			t.Fatalf("the second page is %v, next %v, %v", second, last, err)
 		}
-		pending, _, err := r.List(t.Context(), "pending", nil, 200)
+		pending, _, err := r.List(t.Context(), []string{"pending"}, nil, 200)
 		if err != nil || len(pending) != 1 || pending[0].ID != seeded {
 			t.Errorf("the pending list is %v, %v, want only the seeded approval", pending, err)
 		}

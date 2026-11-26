@@ -7,9 +7,48 @@ package queries
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+const aIInUse = `-- name: AIInUse :many
+SELECT type::text AS type, count(*)::int AS n
+FROM registry.principal
+WHERE status = 'active' AND type IN ('app', 'agent', 'vendor_agent')
+  AND (key IS NULL OR key NOT IN ('connect', 'teams-bot'))
+GROUP BY type
+`
+
+type AIInUseRow struct {
+	Type string
+	N    int32
+}
+
+// The console's AI in use (AURO-162): active apps, agents and vendor agents by
+// type, observed ones included, less the principals Auro makes for itself above.
+// Those are seeded like Northwind's agents, so they're left out by key, not by
+// source. An observed principal has no key, and key NOT IN (...) alone would
+// leave it out too, because NULL is neither in the list nor out of it.
+func (q *Queries) AIInUse(ctx context.Context) ([]AIInUseRow, error) {
+	rows, err := q.db.Query(ctx, aIInUse)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AIInUseRow
+	for rows.Next() {
+		var i AIInUseRow
+		if err := rows.Scan(&i.Type, &i.N); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const connectIsActive = `-- name: ConnectIsActive :one
 SELECT EXISTS (
@@ -58,6 +97,57 @@ func (q *Queries) GetConnect(ctx context.Context) (GetConnectRow, error) {
 	return i, err
 }
 
+const getPolicy = `-- name: GetPolicy :one
+SELECT p.id, p.key, p.name, p.origin, p.version, p.base_version,
+       coalesce(p.maps_to, '{}')::text[] AS maps_to, p.status,
+       (SELECT count(*) FROM registry.policy_rule pr WHERE pr.policy_id = p.id)::int AS rule_count,
+       a.id AS apply_id, a.repo AS apply_repo, a.ref AS apply_ref, a.commit_sha AS apply_commit_sha,
+       a.finished_at AS apply_finished_at
+FROM registry.policy p
+LEFT JOIN registry.apply a ON a.id = p.last_apply_id
+WHERE p.key = $1
+`
+
+type GetPolicyRow struct {
+	ID              uuid.UUID
+	Key             string
+	Name            *string
+	Origin          string
+	Version         *string
+	BaseVersion     *string
+	MapsTo          []string
+	Status          string
+	RuleCount       int32
+	ApplyID         *uuid.UUID
+	ApplyRepo       *string
+	ApplyRef        *string
+	ApplyCommitSha  *string
+	ApplyFinishedAt *time.Time
+}
+
+// One policy by key, whatever its status.
+func (q *Queries) GetPolicy(ctx context.Context, key string) (GetPolicyRow, error) {
+	row := q.db.QueryRow(ctx, getPolicy, key)
+	var i GetPolicyRow
+	err := row.Scan(
+		&i.ID,
+		&i.Key,
+		&i.Name,
+		&i.Origin,
+		&i.Version,
+		&i.BaseVersion,
+		&i.MapsTo,
+		&i.Status,
+		&i.RuleCount,
+		&i.ApplyID,
+		&i.ApplyRepo,
+		&i.ApplyRef,
+		&i.ApplyCommitSha,
+		&i.ApplyFinishedAt,
+	)
+	return i, err
+}
+
 const getTeamsBot = `-- name: GetTeamsBot :one
 SELECT id, type, status FROM registry.principal WHERE key = 'teams-bot'
 `
@@ -82,7 +172,8 @@ ON CONFLICT (key) DO NOTHING
 `
 
 // Connect's app principal, made at start-up when its token is configured. One that
-// already exists is left as it is, whatever its state.
+// already exists is left as it is, whatever its state. AIInUse leaves it out by
+// key, so a new principal Auro makes for itself goes in AIInUse's list too.
 func (q *Queries) InsertConnect(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, insertConnect, id)
 	return err
@@ -196,6 +287,7 @@ ON CONFLICT (key) DO NOTHING
 
 // The Teams bot's app principal, made at start-up when its token is configured
 // (AURO-28). One that already exists is left as it is, whatever its state.
+// AIInUse leaves it out by key.
 func (q *Queries) InsertTeamsBot(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, insertTeamsBot, id)
 	return err
@@ -221,6 +313,91 @@ func (q *Queries) LatestApply(ctx context.Context) (uuid.UUID, error) {
 	return id, err
 }
 
+const listPolicies = `-- name: ListPolicies :many
+
+SELECT p.id, p.key, p.name, p.origin, p.version, p.base_version,
+       coalesce(p.maps_to, '{}')::text[] AS maps_to, p.status,
+       (SELECT count(*) FROM registry.policy_rule pr WHERE pr.policy_id = p.id)::int AS rule_count,
+       a.id AS apply_id, a.repo AS apply_repo, a.ref AS apply_ref, a.commit_sha AS apply_commit_sha,
+       a.finished_at AS apply_finished_at
+FROM registry.policy p
+LEFT JOIN registry.apply a ON a.id = p.last_apply_id
+WHERE (cardinality($1::text[]) = 0 OR p.status = ANY($1::text[]))
+  AND (NOT $2::boolean OR p.key > $3::text)
+ORDER BY p.key
+LIMIT $4
+`
+
+type ListPoliciesParams struct {
+	Statuses []string
+	Paged    bool
+	AfterKey string
+	RowLimit int32
+}
+
+type ListPoliciesRow struct {
+	ID              uuid.UUID
+	Key             string
+	Name            *string
+	Origin          string
+	Version         *string
+	BaseVersion     *string
+	MapsTo          []string
+	Status          string
+	RuleCount       int32
+	ApplyID         *uuid.UUID
+	ApplyRepo       *string
+	ApplyRef        *string
+	ApplyCommitSha  *string
+	ApplyFinishedAt *time.Time
+}
+
+// The console's policies (AURO-162). Read-only, for admin and auditor, and only
+// registry columns: a rule's Cedar source is policy, not decision content
+// (AURO-161, decision 7).
+// In key order, after after_key when paged. An empty statuses lists every
+// status. maps_to is NULL for a policy that names no regulation, and is read as
+// empty. The apply's columns are NULL when no apply has written the policy.
+func (q *Queries) ListPolicies(ctx context.Context, arg ListPoliciesParams) ([]ListPoliciesRow, error) {
+	rows, err := q.db.Query(ctx, listPolicies,
+		arg.Statuses,
+		arg.Paged,
+		arg.AfterKey,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPoliciesRow
+	for rows.Next() {
+		var i ListPoliciesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Name,
+			&i.Origin,
+			&i.Version,
+			&i.BaseVersion,
+			&i.MapsTo,
+			&i.Status,
+			&i.RuleCount,
+			&i.ApplyID,
+			&i.ApplyRepo,
+			&i.ApplyRef,
+			&i.ApplyCommitSha,
+			&i.ApplyFinishedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockSubject = `-- name: LockSubject :exec
 
 SELECT pg_advisory_xact_lock(hashtextextended($1::text || ' ' || $2::text, 0))
@@ -239,6 +416,101 @@ type LockSubjectParams struct {
 func (q *Queries) LockSubject(ctx context.Context, arg LockSubjectParams) error {
 	_, err := q.db.Exec(ctx, lockSubject, arg.Issuer, arg.Subject)
 	return err
+}
+
+const policyCounts = `-- name: PolicyCounts :one
+WITH held AS (
+  SELECT pr.rule_id, count(*) AS holders
+  FROM registry.policy_rule pr
+  JOIN registry.policy p ON p.id = pr.policy_id AND p.status = 'active'
+  JOIN registry.rule ru ON ru.id = pr.rule_id AND ru.status = 'active'
+  GROUP BY pr.rule_id
+)
+SELECT (SELECT count(*) FROM registry.policy WHERE status = 'active' AND origin = 'auro_default')::int AS active_auro_default,
+       (SELECT count(*) FROM registry.policy WHERE status = 'active' AND origin = 'custom')::int AS active_custom,
+       (SELECT count(*) FROM registry.policy WHERE status = 'not_applied')::int AS not_applied,
+       (SELECT count(*) FROM held)::int AS rules_in_use,
+       (SELECT count(*) FROM held WHERE holders >= 2)::int AS rules_shared
+`
+
+type PolicyCountsRow struct {
+	ActiveAuroDefault int32
+	ActiveCustom      int32
+	NotApplied        int32
+	RulesInUse        int32
+	RulesShared       int32
+}
+
+// The console's policy counts (AURO-162). held is the active rules in active
+// policies, as RulesetRules loads them, so a retired rule left in an active
+// policy is neither in use nor shared.
+func (q *Queries) PolicyCounts(ctx context.Context) (PolicyCountsRow, error) {
+	row := q.db.QueryRow(ctx, policyCounts)
+	var i PolicyCountsRow
+	err := row.Scan(
+		&i.ActiveAuroDefault,
+		&i.ActiveCustom,
+		&i.NotApplied,
+		&i.RulesInUse,
+		&i.RulesShared,
+	)
+	return i, err
+}
+
+const policyRules = `-- name: PolicyRules :many
+SELECT ru.id, ru.key, pr.position, ru.description, coalesce(ru.effect::text, '')::text AS effect,
+       coalesce(ru.action::text, '')::text AS action, ru.condition,
+       (SELECT count(*) FROM registry.policy_rule held
+        JOIN registry.policy holder ON holder.id = held.policy_id AND holder.status = 'active'
+        WHERE held.rule_id = ru.id)::int AS active_policy_count
+FROM registry.policy_rule pr
+JOIN registry.rule ru ON ru.id = pr.rule_id
+WHERE pr.policy_id = $1
+ORDER BY pr.position NULLS LAST, ru.key
+`
+
+type PolicyRulesRow struct {
+	ID                uuid.UUID
+	Key               string
+	Position          *int32
+	Description       *string
+	Effect            string
+	Action            string
+	Condition         *string
+	ActivePolicyCount int32
+}
+
+// Every rule a policy holds, whatever the rule's status, in the policy's order:
+// by position, then key, with a rule that has no position last. An effect or
+// action the rule doesn't name is empty. active_policy_count counts the active
+// policies that hold the rule, this one included when it's active.
+func (q *Queries) PolicyRules(ctx context.Context, policyID uuid.UUID) ([]PolicyRulesRow, error) {
+	rows, err := q.db.Query(ctx, policyRules, policyID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PolicyRulesRow
+	for rows.Next() {
+		var i PolicyRulesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Position,
+			&i.Description,
+			&i.Effect,
+			&i.Action,
+			&i.Condition,
+			&i.ActivePolicyCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const principalByIdentity = `-- name: PrincipalByIdentity :one

@@ -252,3 +252,24 @@ func TestEvidenceDir(t *testing.T) {
 		}
 	}
 }
+
+// AURO_ORGANISATION_NAME is optional, trimmed, and blank means none (AURO-162).
+func TestOrganisationName(t *testing.T) {
+	for _, c := range []struct{ value, want string }{
+		{"  Northwind Housing Agency ", "Northwind Housing Agency"},
+		{"", ""},
+		{"   ", ""},
+	} {
+		vars := complete()
+		if c.value != "" {
+			vars["AURO_ORGANISATION_NAME"] = c.value
+		}
+		got, err := loadConfig(env(vars))
+		if err != nil {
+			t.Fatalf("%q: %v", c.value, err)
+		}
+		if got.organisationName != c.want {
+			t.Errorf("%q: got %q, want %q", c.value, got.organisationName, c.want)
+		}
+	}
+}

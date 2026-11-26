@@ -32,6 +32,23 @@ func pageArgs(cursor *generated.AuroHttpPageParamsCursor, limit *generated.AuroH
 	return &c, n, true
 }
 
+// keyPageArgs is pageArgs for a list ordered by key (AURO-162). A cursor from a
+// list ordered by time is refused like any other cursor Auro didn't write here.
+func keyPageArgs(cursor *generated.AuroHttpPageParamsCursor, limit *generated.AuroHttpPageParamsLimit) (after *page.KeyCursor, n int, ok bool) {
+	n = defaultLimit
+	if limit != nil {
+		n = int(*limit)
+	}
+	if cursor == nil {
+		return nil, n, true
+	}
+	c, err := page.ParseKey(*cursor)
+	if err != nil {
+		return nil, 0, false
+	}
+	return &c, n, true
+}
+
 // nextCursor is a page's nextCursor, absent on the last page.
 func nextCursor(c *page.Cursor) *string {
 	if c == nil {

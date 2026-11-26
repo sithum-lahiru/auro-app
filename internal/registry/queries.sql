@@ -60,7 +60,8 @@ WHERE m.issuer = @issuer AND m.claim_value = ANY(@claim_values::text[]);
 
 -- name: InsertConnect :exec
 -- Connect's app principal, made at start-up when its token is configured. One that
--- already exists is left as it is, whatever its state.
+-- already exists is left as it is, whatever its state. AIInUse leaves it out by
+-- key, so a new principal Auro makes for itself goes in AIInUse's list too.
 INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
 VALUES (@id, 'app', 'connect', 'Auro Connect', 'seeded', 'active', now(), now())
 ON CONFLICT (key) DO NOTHING;
@@ -71,12 +72,25 @@ SELECT id, type, status FROM registry.principal WHERE key = 'connect';
 -- name: InsertTeamsBot :exec
 -- The Teams bot's app principal, made at start-up when its token is configured
 -- (AURO-28). One that already exists is left as it is, whatever its state.
+-- AIInUse leaves it out by key.
 INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
 VALUES (@id, 'app', 'teams-bot', 'Auro Teams bot', 'seeded', 'active', now(), now())
 ON CONFLICT (key) DO NOTHING;
 
 -- name: GetTeamsBot :one
 SELECT id, type, status FROM registry.principal WHERE key = 'teams-bot';
+
+-- name: AIInUse :many
+-- The console's AI in use (AURO-162): active apps, agents and vendor agents by
+-- type, observed ones included, less the principals Auro makes for itself above.
+-- Those are seeded like Northwind's agents, so they're left out by key, not by
+-- source. An observed principal has no key, and key NOT IN (...) alone would
+-- leave it out too, because NULL is neither in the list nor out of it.
+SELECT type::text AS type, count(*)::int AS n
+FROM registry.principal
+WHERE status = 'active' AND type IN ('app', 'agent', 'vendor_agent')
+  AND (key IS NULL OR key NOT IN ('connect', 'teams-bot'))
+GROUP BY type;
 
 -- name: ConnectIsActive :one
 -- Whether id is still Connect's principal, an active app.
@@ -184,3 +198,66 @@ JOIN registry.policy_rule pr ON pr.rule_id = ru.id
 JOIN registry.policy p ON p.id = pr.policy_id
 WHERE ru.status = 'active' AND p.status = 'active'
 ORDER BY p.key, pr.position NULLS LAST, ru.key;
+
+-- name: PolicyCounts :one
+-- The console's policy counts (AURO-162). held is the active rules in active
+-- policies, as RulesetRules loads them, so a retired rule left in an active
+-- policy is neither in use nor shared.
+WITH held AS (
+  SELECT pr.rule_id, count(*) AS holders
+  FROM registry.policy_rule pr
+  JOIN registry.policy p ON p.id = pr.policy_id AND p.status = 'active'
+  JOIN registry.rule ru ON ru.id = pr.rule_id AND ru.status = 'active'
+  GROUP BY pr.rule_id
+)
+SELECT (SELECT count(*) FROM registry.policy WHERE status = 'active' AND origin = 'auro_default')::int AS active_auro_default,
+       (SELECT count(*) FROM registry.policy WHERE status = 'active' AND origin = 'custom')::int AS active_custom,
+       (SELECT count(*) FROM registry.policy WHERE status = 'not_applied')::int AS not_applied,
+       (SELECT count(*) FROM held)::int AS rules_in_use,
+       (SELECT count(*) FROM held WHERE holders >= 2)::int AS rules_shared;
+
+-- The console's policies (AURO-162). Read-only, for admin and auditor, and only
+-- registry columns: a rule's Cedar source is policy, not decision content
+-- (AURO-161, decision 7).
+
+-- name: ListPolicies :many
+-- In key order, after after_key when paged. An empty statuses lists every
+-- status. maps_to is NULL for a policy that names no regulation, and is read as
+-- empty. The apply's columns are NULL when no apply has written the policy.
+SELECT p.id, p.key, p.name, p.origin, p.version, p.base_version,
+       coalesce(p.maps_to, '{}')::text[] AS maps_to, p.status,
+       (SELECT count(*) FROM registry.policy_rule pr WHERE pr.policy_id = p.id)::int AS rule_count,
+       a.id AS apply_id, a.repo AS apply_repo, a.ref AS apply_ref, a.commit_sha AS apply_commit_sha,
+       a.finished_at AS apply_finished_at
+FROM registry.policy p
+LEFT JOIN registry.apply a ON a.id = p.last_apply_id
+WHERE (cardinality(@statuses::text[]) = 0 OR p.status = ANY(@statuses::text[]))
+  AND (NOT @paged::boolean OR p.key > @after_key::text)
+ORDER BY p.key
+LIMIT @row_limit;
+
+-- name: GetPolicy :one
+-- One policy by key, whatever its status.
+SELECT p.id, p.key, p.name, p.origin, p.version, p.base_version,
+       coalesce(p.maps_to, '{}')::text[] AS maps_to, p.status,
+       (SELECT count(*) FROM registry.policy_rule pr WHERE pr.policy_id = p.id)::int AS rule_count,
+       a.id AS apply_id, a.repo AS apply_repo, a.ref AS apply_ref, a.commit_sha AS apply_commit_sha,
+       a.finished_at AS apply_finished_at
+FROM registry.policy p
+LEFT JOIN registry.apply a ON a.id = p.last_apply_id
+WHERE p.key = @key;
+
+-- name: PolicyRules :many
+-- Every rule a policy holds, whatever the rule's status, in the policy's order:
+-- by position, then key, with a rule that has no position last. An effect or
+-- action the rule doesn't name is empty. active_policy_count counts the active
+-- policies that hold the rule, this one included when it's active.
+SELECT ru.id, ru.key, pr.position, ru.description, coalesce(ru.effect::text, '')::text AS effect,
+       coalesce(ru.action::text, '')::text AS action, ru.condition,
+       (SELECT count(*) FROM registry.policy_rule held
+        JOIN registry.policy holder ON holder.id = held.policy_id AND holder.status = 'active'
+        WHERE held.rule_id = ru.id)::int AS active_policy_count
+FROM registry.policy_rule pr
+JOIN registry.rule ru ON ru.id = pr.rule_id
+WHERE pr.policy_id = @policy_id
+ORDER BY pr.position NULLS LAST, ru.key;

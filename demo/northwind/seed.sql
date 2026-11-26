@@ -460,6 +460,12 @@ VALUES
   ('5eed0b00-0000-4000-8000-000000000001', 'refs/heads/main', '5eed000000000000000000000000000000000000',
    'northwind/policy', '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now(), pg_temp.seed_now(), 'applied', '{"rules": 19, "policies": 3}');
 
+-- The console's Policies screen shows the commit that last wrote each policy
+-- (AURO-162). The policies are inserted before the apply, so the foreign key
+-- needs this after it.
+UPDATE registry.policy SET last_apply_id = '5eed0b00-0000-4000-8000-000000000001'
+WHERE key IN ('privacy-act-starter', 'approved-models', 'northwind-access');
+
 -- Scene 4: the intake agent's write to the case system waits for a Finance lead.
 INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, action, resource_id, rule_id, policy_id,
                                 apply_id, pending_decision_id, created_at, updated_at)

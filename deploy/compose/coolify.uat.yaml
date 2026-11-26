@@ -67,6 +67,10 @@ services:
       # DAE. The registry only reads them. docs/DEPLOYMENT.md's UAT step 13 copies
       # the sample pack in, and a reset keeps the volume.
       AURO_EVIDENCE_DIR: /var/lib/auro/evidence
+      # The organisation's display name, for the console's sidebar and Overview
+      # (AURO-162). Defaults to Northwind Housing Agency, the demo client, even
+      # when the Coolify value is blank. A Coolify value overrides it.
+      AURO_ORGANISATION_NAME: ${AURO_ORGANISATION_NAME:-Northwind Housing Agency}
     volumes:
       - evidence-packs:/var/lib/auro/evidence:ro
     healthcheck:

@@ -5,8 +5,9 @@
 -- and versions (AURO-64's design.md).
 
 -- name: ListApprovals :many
--- Newest first. paged is false on the first page, and the after values are then
--- ignored.
+-- Newest first, with any of statuses (AURO-162), so the Decided and All tabs
+-- page across several. paged is false on the first page, and the after values
+-- are then ignored.
 SELECT a.id, a.status, a.requested_at, a.expires_at, a.decided_at, a.action::text AS action, a.pending_decision_id,
        actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
        obo.id AS on_behalf_of_id, coalesce(obo.type::text, '')::text AS on_behalf_of_type, obo.display_name AS on_behalf_of_name,
@@ -21,9 +22,14 @@ LEFT JOIN registry.principal decider ON decider.id = a.decided_by_id
 LEFT JOIN registry.resource res ON res.id = a.resource_id
 LEFT JOIN registry.rule rule ON rule.id = a.rule_id
 LEFT JOIN registry.policy pol ON pol.id = a.policy_id
-WHERE a.status = @status AND (NOT @paged::boolean OR (a.requested_at, a.id) < (@after_at::timestamptz, @after_id::uuid))
+WHERE a.status = ANY(@statuses::text[]) AND (NOT @paged::boolean OR (a.requested_at, a.id) < (@after_at::timestamptz, @after_id::uuid))
 ORDER BY a.requested_at DESC, a.id DESC
 LIMIT @row_limit;
+
+-- name: CountPending :one
+-- The console's approvals waiting (AURO-162): the Pending tab's rows, by the same
+-- predicate, so tile and tab agree.
+SELECT count(*)::int AS pending FROM approvals.approval WHERE status = 'pending';
 
 -- name: GetApproval :one
 SELECT a.id, a.status, a.requested_at, a.expires_at, a.decided_at, a.action::text AS action, a.pending_decision_id,

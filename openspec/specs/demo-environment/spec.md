@@ -242,3 +242,12 @@ The seed SHALL declare Northwind's applications as `applicant-files`, and its ca
 
 - **WHEN** `auro test-policy` runs `demo/northwind/cases.yaml`
 - **THEN** it holds at least one case each for `agent:intake-agent`, `vendor_agent:applicant-helper` and `vendor_agent:m365-copilot` reading HR payroll, and one for a vendor agent reading it on behalf of `person:jordan.blake`, every case where an agent reads HR payroll expects `deny`, with reason code `forbidden` or `no_permit`, and all of them pass
+
+### Requirement: The seeded policies name the apply that wrote them
+
+The seed SHALL set `last_apply_id` of Northwind's three policies, `privacy-act-starter`, `approved-models` and `northwind-access`, to the apply it seeds, so the console's Policies screen can show the commit.
+
+#### Scenario: the three policies (unit test)
+
+- **WHEN** the seed has run
+- **THEN** each of the three policies' `last_apply_id` is the seeded apply, whose repo is `northwind/policy` and whose status is `applied`, and `registry.Reader.Policy` for each, in `internal/registry`'s tests, has a `LastApply` with that commit

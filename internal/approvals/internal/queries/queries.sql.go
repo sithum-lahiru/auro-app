@@ -12,6 +12,19 @@ import (
 	"github.com/google/uuid"
 )
 
+const countPending = `-- name: CountPending :one
+SELECT count(*)::int AS pending FROM approvals.approval WHERE status = 'pending'
+`
+
+// The console's approvals waiting (AURO-162): the Pending tab's rows, by the same
+// predicate, so tile and tab agree.
+func (q *Queries) CountPending(ctx context.Context) (int32, error) {
+	row := q.db.QueryRow(ctx, countPending)
+	var pending int32
+	err := row.Scan(&pending)
+	return pending, err
+}
+
 const dueCards = `-- name: DueCards :many
 SELECT n.id AS notification_id, a.id AS approval_id, n.approver_id,
        a.requested_at, a.expires_at, a.action::text AS action, coalesce(a.context ->> 'reason', '')::text AS reason,
@@ -582,13 +595,13 @@ LEFT JOIN registry.principal decider ON decider.id = a.decided_by_id
 LEFT JOIN registry.resource res ON res.id = a.resource_id
 LEFT JOIN registry.rule rule ON rule.id = a.rule_id
 LEFT JOIN registry.policy pol ON pol.id = a.policy_id
-WHERE a.status = $1 AND (NOT $2::boolean OR (a.requested_at, a.id) < ($3::timestamptz, $4::uuid))
+WHERE a.status = ANY($1::text[]) AND (NOT $2::boolean OR (a.requested_at, a.id) < ($3::timestamptz, $4::uuid))
 ORDER BY a.requested_at DESC, a.id DESC
 LIMIT $5
 `
 
 type ListApprovalsParams struct {
-	Status   string
+	Statuses []string
 	Paged    bool
 	AfterAt  time.Time
 	AfterID  uuid.UUID
@@ -629,11 +642,12 @@ type ListApprovalsRow struct {
 // columns, so a GetApproval row converts to a ListApprovals row. They read only
 // the registry columns a reference needs: ids, types, names, keys, descriptions
 // and versions (AURO-64's design.md).
-// Newest first. paged is false on the first page, and the after values are then
-// ignored.
+// Newest first, with any of statuses (AURO-162), so the Decided and All tabs
+// page across several. paged is false on the first page, and the after values
+// are then ignored.
 func (q *Queries) ListApprovals(ctx context.Context, arg ListApprovalsParams) ([]ListApprovalsRow, error) {
 	rows, err := q.db.Query(ctx, listApprovals,
-		arg.Status,
+		arg.Statuses,
 		arg.Paged,
 		arg.AfterAt,
 		arg.AfterID,

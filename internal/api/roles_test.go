@@ -29,6 +29,11 @@ func TestEveryOperationHasARole(t *testing.T) {
 				kinds++
 			}
 		}
+		// An empty roles slice is a roles entry that lets nobody in, which only
+		// AURO-161's closed operations used until AURO-162 served them.
+		if a.roles != nil && len(a.roles) == 0 {
+			t.Errorf("%s names no role, so nobody may use it", name)
+		}
 		if kinds != 1 {
 			t.Errorf("%s has %d kinds of entry, want exactly one of roles, anySession, connectToken and botToken", name, kinds)
 		}

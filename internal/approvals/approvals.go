@@ -46,12 +46,13 @@ func NewReader(pool *pgxpool.Pool) *Reader {
 	return &Reader{q: queries.New(pool)}
 }
 
-// List is up to limit approvals with status, older than after, newest first by
-// requestedAt, and the cursor for the next page, which is nil on the last one.
-// status and limit are already checked by the API.
-func (r *Reader) List(ctx context.Context, status string, after *page.Cursor, limit int) ([]Summary, *page.Cursor, error) {
+// List is up to limit approvals with any of statuses, older than after, newest
+// first by requestedAt, and the cursor for the next page, which is nil on the
+// last one. statuses and limit are already checked by the API, which never
+// sends an empty list.
+func (r *Reader) List(ctx context.Context, statuses []string, after *page.Cursor, limit int) ([]Summary, *page.Cursor, error) {
 	// One more than limit, to know whether there's a next page.
-	params := queries.ListApprovalsParams{Status: status, RowLimit: int32(limit + 1)}
+	params := queries.ListApprovalsParams{Statuses: statuses, RowLimit: int32(limit + 1)}
 	if after != nil {
 		params.Paged, params.AfterAt, params.AfterID = true, after.At, after.ID
 	}
@@ -70,6 +71,16 @@ func (r *Reader) List(ctx context.Context, status string, after *page.Cursor, li
 		approvals[i] = summaryFrom(row)
 	}
 	return approvals, next, nil
+}
+
+// CountPending is how many approvals are pending now, by the Pending tab's own
+// predicate.
+func (r *Reader) CountPending(ctx context.Context) (int32, error) {
+	n, err := r.q.CountPending(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("approvals: count the pending approvals: %w", err)
+	}
+	return n, nil
 }
 
 // Get is one approval, or ErrNotFound.

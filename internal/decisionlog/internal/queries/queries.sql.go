@@ -12,6 +12,46 @@ import (
 	"github.com/google/uuid"
 )
 
+const countDecisions = `-- name: CountDecisions :one
+SELECT count(*)::int AS all_rows,
+       count(*) FILTER (WHERE d.kind = 'decision' AND d.result = 'deny')::int AS blocked,
+       count(*) FILTER (WHERE d.kind = 'decision' AND d.routed_to_id IS NOT NULL)::int AS rerouted,
+       count(*) FILTER (WHERE d.kind = 'observation' AND d.result = 'deny')::int AS flagged,
+       count(*) FILTER (WHERE d.kind = 'decision' AND d.result = 'pending')::int AS pending
+FROM decisions.decision d
+WHERE d.at >= $1 AND d.at < $2
+  AND NOT EXISTS (SELECT 1 FROM decisions.decision s WHERE s.supersedes_id = d.id)
+`
+
+type CountDecisionsParams struct {
+	FromAt time.Time
+	ToAt   time.Time
+}
+
+type CountDecisionsRow struct {
+	AllRows  int32
+	Blocked  int32
+	Rerouted int32
+	Flagged  int32
+	Pending  int32
+}
+
+// The console's decision counts over [from, to) (AURO-162), counting the latest row
+// of each correction chain, as ListDecisions does, with none of its filters. The
+// window comes first, so Postgres prunes partitions.
+func (q *Queries) CountDecisions(ctx context.Context, arg CountDecisionsParams) (CountDecisionsRow, error) {
+	row := q.db.QueryRow(ctx, countDecisions, arg.FromAt, arg.ToAt)
+	var i CountDecisionsRow
+	err := row.Scan(
+		&i.AllRows,
+		&i.Blocked,
+		&i.Rerouted,
+		&i.Flagged,
+		&i.Pending,
+	)
+	return i, err
+}
+
 const decisionHistory = `-- name: DecisionHistory :many
 WITH RECURSIVE chain AS (
   SELECT c.id, c.at, c.supersedes_id, 1 AS depth

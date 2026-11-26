@@ -65,11 +65,15 @@ var roleTable = map[string]access{
 	"ConnectRunsPutInteractions": forConnect,
 	"ConnectRunsSucceed":         forConnect,
 	"ConnectRunsFail":            forConnect,
-	// AURO-161's operations, closed until AURO-162 serves them (unbuilt.go).
-	"PoliciesList":  closed,
-	"PoliciesGet":   closed,
-	"GetSummary":    closed,
-	"GetDeployment": closed,
+	// The summary (AURO-162), for the Overview and the Policies screen.
+	"GetSummary": {roles: readers, title: "The summary needs the admin or auditor role."},
+	// Policies (AURO-162). A rule's Cedar source is policy, not decision content,
+	// and only these roles read it (AURO-161, decision 7).
+	"PoliciesList": {roles: readers, title: "Policies need the admin or auditor role."},
+	"PoliciesGet":  {roles: readers, title: "A policy's detail needs the admin or auditor role."},
+	// The deployment's display values, for every signed-in person with a role: the
+	// sidebar shows them on every screen (AURO-161, decision 4).
+	"GetDeployment": {anySession: true},
 }
 
 // requireRole refuses a session without one of the operation's roles with 403

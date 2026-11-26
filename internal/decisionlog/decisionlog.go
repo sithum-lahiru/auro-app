@@ -104,6 +104,26 @@ func (r *Reader) List(ctx context.Context, f ListFilter) ([]Summary, *page.Curso
 	return summariesFrom(rows), next, nil
 }
 
+// Counts is the latest row of each correction chain in a range: every row,
+// decisions denied (blocked), decisions routed elsewhere (rerouted), observations
+// denied (flagged), and decisions sent for approval (pending).
+type Counts struct {
+	All      int32
+	Blocked  int32
+	Rerouted int32
+	Flagged  int32
+	Pending  int32
+}
+
+// Counts counts [from, to), which the API has already checked.
+func (r *Reader) Counts(ctx context.Context, from, to time.Time) (Counts, error) {
+	row, err := r.q.CountDecisions(ctx, queries.CountDecisionsParams{FromAt: from, ToAt: to})
+	if err != nil {
+		return Counts{}, fmt.Errorf("decisionlog: count the decisions: %w", err)
+	}
+	return Counts{All: row.AllRows, Blocked: row.Blocked, Rerouted: row.Rerouted, Flagged: row.Flagged, Pending: row.Pending}, nil
+}
+
 // Get is one decision in detail, or ErrNotFound.
 func (r *Reader) Get(ctx context.Context, id uuid.UUID) (Detail, error) {
 	row, err := r.q.GetDecision(ctx, id)

@@ -72,6 +72,9 @@ type config struct {
 	// them, or "" for neither.
 	botURL      string
 	notifyToken string
+	// organisationName is AURO_ORGANISATION_NAME, trimmed, or "" for none
+	// (AURO-162). The console leaves the line out without one.
+	organisationName string
 	// evidenceDir is optional. Without it the evidence list still works, and a
 	// download answers 500 and logs evidence.file_failed.
 	evidenceDir string
@@ -80,13 +83,14 @@ type config struct {
 // loadConfig reads the env, and names every missing value at once.
 func loadConfig(getenv func(string) string) (config, error) {
 	c := config{
-		publicURL:    getenv("AURO_PUBLIC_URL"),
-		issuersFile:  getenv("AURO_ISSUERS_FILE"),
-		databaseURL:  getenv("DATABASE_URL"),
-		evidenceDir:  getenv("AURO_EVIDENCE_DIR"),
-		internalAddr: getenv(internalAddrEnv),
-		botURL:       getenv(botURLEnv),
-		notifyToken:  getenv(notifyTokenEnv),
+		publicURL:        getenv("AURO_PUBLIC_URL"),
+		issuersFile:      getenv("AURO_ISSUERS_FILE"),
+		databaseURL:      getenv("DATABASE_URL"),
+		evidenceDir:      getenv("AURO_EVIDENCE_DIR"),
+		organisationName: strings.TrimSpace(getenv("AURO_ORGANISATION_NAME")),
+		internalAddr:     getenv(internalAddrEnv),
+		botURL:           getenv(botURLEnv),
+		notifyToken:      getenv(notifyTokenEnv),
 	}
 	var missing []string
 	for _, v := range []struct{ name, value string }{
@@ -269,7 +273,9 @@ func newHandler(getenv func(string) string, logger *slog.Logger) (served, *pgxpo
 	srv := &api.Server{
 		Connect: connect.New(pool, connectID), Decider: d,
 		Decisions: decisionlog.NewReader(pool), Approvals: approvals.NewReader(pool), Evidence: packs,
-		ApprovalService: approvals.NewService(pool, nil),
+		Registry:         registry.NewReader(pool),
+		OrganisationName: c.organisationName,
+		ApprovalService:  approvals.NewService(pool, nil),
 	}
 	notifier := &approvals.Notifier{
 		Service: srv.ApprovalService, Pool: pool, Every: 3 * time.Second, Logger: logger, PublicURL: c.publicURL,

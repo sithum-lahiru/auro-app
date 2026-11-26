@@ -22,22 +22,32 @@ const (
 // answers to a decision, as a 500.
 var errNoApprovalService = errors.New("api: no approvals service")
 
-// ApprovalsList is the inbox, pending unless the request names another status.
+// ApprovalsList is the inbox: one status, several through statuses for the
+// Decided and All tabs, or pending when the request names neither (AURO-162).
+// The contract gives status no default, so a request that sends only statuses
+// reaches here without one, and both together are refused.
 func (s *Server) ApprovalsList(ctx context.Context, req generated.ApprovalsListRequestObject) (generated.ApprovalsListResponseObject, error) {
-	// statuses is AURO-162's to serve. Until then it answers 503, so the Decided
-	// and All tabs never get a pending list that ignored their filter (AURO-161).
-	if req.Params.Statuses != nil {
-		return generated.ApprovalsListdefaultApplicationProblemPlusJSONResponse{Body: unbuilt, StatusCode: http.StatusServiceUnavailable}, nil
+	if req.Params.Status != nil && req.Params.Statuses != nil {
+		return generated.ApprovalsListdefaultApplicationProblemPlusJSONResponse{
+			Body:       problem(http.StatusBadRequest, typeInvalidRequest, "Send status or statuses, not both."),
+			StatusCode: http.StatusBadRequest,
+		}, nil
 	}
 	after, limit, ok := pageArgs(req.Params.Cursor, req.Params.Limit)
 	if !ok {
 		return generated.ApprovalsListdefaultApplicationProblemPlusJSONResponse{Body: badCursor, StatusCode: http.StatusBadRequest}, nil
 	}
-	status := generated.ApprovalStatusPending
-	if req.Params.Status != nil {
-		status = *req.Params.Status
+	statuses := []string{string(generated.ApprovalStatusPending)}
+	switch {
+	case req.Params.Status != nil:
+		statuses = []string{string(*req.Params.Status)}
+	case req.Params.Statuses != nil:
+		statuses = make([]string, 0, len(*req.Params.Statuses))
+		for _, st := range *req.Params.Statuses {
+			statuses = append(statuses, string(st))
+		}
 	}
-	list, next, err := s.Approvals.List(ctx, string(status), after, limit)
+	list, next, err := s.Approvals.List(ctx, statuses, after, limit)
 	if err != nil {
 		return nil, err
 	}
