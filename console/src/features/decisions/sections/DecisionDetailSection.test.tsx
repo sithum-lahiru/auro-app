@@ -51,6 +51,14 @@ describe("DecisionDetailSection", () => {
     expect(screen.getByText("Sent for approval")).toBeInTheDocument();
   });
 
+  it("titles the panel with the id's last eight characters, so two made together differ", async () => {
+    server.use(getDecisionsGetMockHandler(getDecisionsGetResponseMock({ id, history: [] })));
+    renderSection();
+
+    expect(await screen.findByRole("heading", { name: "Decision 3e4f·5a6b" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Decision 3e4f·5a6b" })).toBeInTheDocument();
+  });
+
   it("shows a decision that isn't there as not found, with no retry", async () => {
     server.use(
       http.get("*/api/v1/decisions/:id", () =>

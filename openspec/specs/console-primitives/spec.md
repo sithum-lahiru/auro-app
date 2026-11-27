@@ -4,6 +4,7 @@
 The console's shared UI primitives (AURO-86, ADR-016): the only place React Aria is imported; each primitive takes a variant for its look and a `className` for layout, never a `style`; the table, select and detail panel work by keyboard alone; a result is always text, never colour alone; and links navigate through the router instead of reloading the page.
 
 ## Requirements
+
 ### Requirement: The demo primitives
 
 `console/src/shared/components/ui/` SHALL export `Table`, `Chip`, `Select`, `Card`, `DetailPanel`, `Link`, `RouterBridge`, `Spinner` and `DescriptionList`, alongside `Button`. Each SHALL accept a `className`, appended after its own classes for layout, and none SHALL accept a `style` prop. A screen SHALL choose a variant for the look (ADR-016).
@@ -96,3 +97,17 @@ A `Link` inside `RouterBridge` SHALL navigate by calling the bridge's `navigate`
 
 - **WHEN** a `TabList` and a `TabPanel` sit in different places inside one `Tabs`
 - **THEN** the selected tab's `aria-controls` names the `TabPanel`, and the `TabPanel` is labelled by that tab
+
+### Requirement: The segmented control is a labelled choice of one
+
+`SegmentedControl` SHALL show a short list of options as one group with an accessible name, with exactly one chosen. It SHALL be controlled: the chosen option comes from `value`, and a choice calls `onChange` with the option's id. It SHALL be operable with the keyboard, and the chosen option SHALL be marked in more than colour.
+
+#### Scenario: one of four (unit test)
+
+- **WHEN** it renders four options with the second as its `value`
+- **THEN** the group has its label as its name, the second option is the checked one, and no other is
+
+#### Scenario: a choice by keyboard (unit test)
+
+- **WHEN** a person tabs to the group and presses the right arrow
+- **THEN** `onChange` is called once with the third option's id, and the checked option doesn't change until `value` does

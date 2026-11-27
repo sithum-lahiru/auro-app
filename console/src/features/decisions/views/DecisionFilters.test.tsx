@@ -9,7 +9,7 @@ async function choose(label: string, option: string) {
 }
 
 describe("DecisionFilters", () => {
-  it("keeps the Source filter when a Result is chosen", async () => {
+  it("keeps the Entry point filter when a Result is chosen", async () => {
     const onChange = vi.fn();
     render(<DecisionFilters filter={{ entryPoint: "hook" }} onChange={onChange} />);
 
@@ -18,12 +18,40 @@ describe("DecisionFilters", () => {
     expect(onChange).toHaveBeenCalledWith({ entryPoint: "hook", result: "deny" });
   });
 
-  it("clears only the Source filter when All is chosen", async () => {
+  it("clears only the Entry point filter when All is chosen", async () => {
     const onChange = vi.fn();
     render(<DecisionFilters filter={{ entryPoint: "hook", result: "deny" }} onChange={onChange} />);
 
-    await choose("Source", "All");
+    await choose("Entry point", "All");
 
     expect(onChange).toHaveBeenCalledWith({ entryPoint: undefined, result: "deny" });
+  });
+
+  it("shows 30 days as chosen when there's no range", () => {
+    render(<DecisionFilters filter={{}} onChange={() => {}} />);
+
+    const group = screen.getByRole("radiogroup", { name: "Time range" });
+    expect(group).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "30 d" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "24 h" })).not.toBeChecked();
+  });
+
+  it("shows the URL's range as chosen, and keeps the filters when another is picked", async () => {
+    const onChange = vi.fn();
+    render(<DecisionFilters filter={{ range: "24h", result: "deny" }} onChange={onChange} />);
+
+    expect(screen.getByRole("radio", { name: "24 h" })).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "1 h" }));
+
+    expect(onChange).toHaveBeenCalledWith({ range: "1h", result: "deny" });
+  });
+
+  it("clears the range when 30 days is picked, so the default stays out of the URL", async () => {
+    const onChange = vi.fn();
+    render(<DecisionFilters filter={{ range: "24h" }} onChange={onChange} />);
+
+    await userEvent.click(screen.getByRole("radio", { name: "30 d" }));
+
+    expect(onChange).toHaveBeenCalledWith({ range: undefined });
   });
 });

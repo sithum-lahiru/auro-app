@@ -2,6 +2,7 @@ import { LoadProblem } from "../../../shared/components/layout/LoadProblem";
 import { DetailPanel, Spinner } from "../../../shared/components/ui";
 import { problemOf, statusOf } from "../../../shared/services/api-error";
 import { useDecisionQuery } from "../hooks/use-decision-query";
+import { shortId } from "../utils/short-id";
 import { DecisionDetailView } from "../views/DecisionDetailView";
 
 export type DecisionDetailSectionProps = {
@@ -16,7 +17,7 @@ export type DecisionDetailSectionProps = {
 export function DecisionDetailSection({ id, onClose }: DecisionDetailSectionProps) {
   const query = useDecisionQuery(id);
   return (
-    <DetailPanel title="Decision" itemKey={id} onClose={onClose}>
+    <DetailPanel title={`Decision ${shortId(id)}`} itemKey={id} onClose={onClose}>
       {query.isPending ? (
         <Spinner label="Loading the decision" />
       ) : query.isError && query.data === undefined ? (

@@ -232,7 +232,7 @@ test("a shared /decisions link opens with its filters and its decision", async (
   const panel = page.getByRole("region", { name: "Decision" });
   await expect(panel).toBeVisible();
   await expect(panel.getByText(blocked.reason)).toBeVisible();
-  await expect(page.getByRole("button", { name: /Source/ })).toContainText("Live hook");
+  await expect(page.getByRole("button", { name: /Entry point/ })).toContainText("Live hook");
   await expect(page.getByRole("button", { name: /Result/ })).toContainText("Blocked or flagged");
   await expect(
     page.getByRole("grid", { name: "Decisions" }).getByText(blocked.reason),
@@ -303,6 +303,22 @@ test("/evidence opens on the pack list, with a download only for a ready pack", 
   await expect(page).toHaveURL("/evidence");
 });
 
+test("a shared /decisions link with a range opens on that range", async ({ page }) => {
+  const asked = await stubApi(page);
+  await page.goto("/decisions?range=24h&result=deny");
+
+  await expect(
+    page.getByRole("grid", { name: "Decisions" }).getByText(blocked.reason),
+  ).toBeVisible();
+  await expect(page.getByRole("radio", { name: "24 h" })).toBeChecked();
+  await expect(page.getByRole("button", { name: /Result/ })).toContainText("Blocked or flagged");
+  await expect(page).toHaveURL((url) => sameParams(url, { range: "24h", result: "deny" }));
+  const query = asked.decisions.at(-1);
+  expect(query?.get("result")).toBe("deny");
+  expect(query?.get("from")).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00\.000Z$/);
+  expect(query?.has("to")).toBe(false);
+});
+
 test("a bad value leaves the /decisions URL, and the screen shows the default", async ({
   page,
 }) => {
@@ -314,7 +330,7 @@ test("a bad value leaves the /decisions URL, and the screen shows the default", 
     page.getByRole("grid", { name: "Decisions" }).getByText(blocked.reason),
   ).toBeVisible();
   await expect(page).toHaveURL((url) => sameParams(url, { result: "deny" }));
-  await expect(page.getByRole("button", { name: /Source/ })).toContainText("All");
+  await expect(page.getByRole("button", { name: /Entry point/ })).toContainText("All");
   await expect(page.getByRole("button", { name: /Result/ })).toContainText("Blocked or flagged");
   await expect(page.getByRole("region", { name: "Decision" })).toHaveCount(0);
   const query = asked.decisions.at(-1);

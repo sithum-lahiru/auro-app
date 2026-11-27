@@ -1,12 +1,12 @@
-import { Select, type SelectOption } from "../../../shared/components/ui";
+import { SegmentedControl, Select, type SelectOption } from "../../../shared/components/ui";
 import { oneOf } from "../../../shared/utils/search-params";
-import { entryPointLabels } from "../constants/labels";
+import { defaultRange, entryPointLabels, rangeOptions } from "../constants/labels";
 import { EntryPoint, Result } from "../services/decision-types";
-import type { DecisionsFilter } from "../utils/search-params";
+import { type DecisionsFilter, TimeRange } from "../utils/search-params";
 
 const all: SelectOption = { id: "all", label: "All" };
 
-const sourceOptions: SelectOption[] = [
+const entryPointOptions: SelectOption[] = [
   all,
   ...Object.values(EntryPoint).map((id) => ({ id, label: entryPointLabels[id] })),
 ];
@@ -28,10 +28,16 @@ export type DecisionFiltersProps = {
 
 export function DecisionFilters({ filter, onChange }: DecisionFiltersProps) {
   return (
-    <div className="flex gap-4">
+    <div className="flex items-end gap-4">
+      <SegmentedControl
+        label="Time range"
+        options={rangeOptions}
+        value={filter.range ?? defaultRange}
+        onChange={(id) => onChange({ ...filter, range: oneOf(TimeRange, id) })}
+      />
       <Select
-        label="Source"
-        options={sourceOptions}
+        label="Entry point"
+        options={entryPointOptions}
         value={filter.entryPoint ?? all.id}
         onChange={(id) => onChange({ ...filter, entryPoint: oneOf(EntryPoint, id) })}
       />

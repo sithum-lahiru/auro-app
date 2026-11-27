@@ -14,7 +14,7 @@ function decision(overrides: Partial<DecisionSummary>): DecisionSummary {
 const noop = () => {};
 
 describe("DecisionTable", () => {
-  it("shows who acted for whom, the source and the result in words", () => {
+  it("shows who acted for whom, the entry point and the result in words", () => {
     const row = decision({
       entryPoint: "gateway",
       kind: "decision",
@@ -40,6 +40,27 @@ describe("DecisionTable", () => {
     expect(screen.getByText("Personal information to an unapproved model")).toBeInTheDocument();
   });
 
+  it("names its six columns in the mockup's order, with Rule kept", () => {
+    render(
+      <DecisionTable
+        decisions={[decision({})]}
+        onOpen={noop}
+        hasMore={false}
+        isLoadingMore={false}
+        onLoadMore={noop}
+      />,
+    );
+
+    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
+      "Time",
+      "Who",
+      "Did what",
+      "Entry point",
+      "Rule",
+      "Result",
+    ]);
+  });
+
   it("says a blocked action was only tried", () => {
     const row = decision({
       kind: "decision",
@@ -60,7 +81,7 @@ describe("DecisionTable", () => {
     expect(screen.getByText("Tried to export Applicant files")).toBeInTheDocument();
   });
 
-  it("names every source without a vendor", () => {
+  it("names every entry point without a vendor", () => {
     const rows = (["gateway", "hook", "connect"] as const).map((entryPoint, i) =>
       decision({ id: `d${i}`, entryPoint }),
     );

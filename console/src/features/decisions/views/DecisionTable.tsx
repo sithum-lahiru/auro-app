@@ -12,9 +12,9 @@ import { ResultChip } from "./ResultChip";
 
 const columns: TableColumn[] = [
   { id: "time", name: "Time", isRowHeader: true },
-  { id: "source", name: "Source" },
   { id: "who", name: "Who" },
   { id: "did", name: "Did what" },
+  { id: "entryPoint", name: "Entry point" },
   { id: "rule", name: "Rule" },
   { id: "result", name: "Result" },
 ];
@@ -34,12 +34,12 @@ function renderCell(decision: DecisionSummary, columnId: string) {
   switch (columnId) {
     case "time":
       return formatTime(decision.at);
-    case "source":
-      return entryPointLabels[decision.entryPoint];
     case "who":
       return <Who actor={decision.actor} onBehalfOf={decision.onBehalfOf} />;
     case "did":
       return didWhat(decision);
+    case "entryPoint":
+      return entryPointLabels[decision.entryPoint];
     case "rule":
       return (
         <div className="flex flex-col">

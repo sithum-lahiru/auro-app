@@ -1,14 +1,124 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { getDecisionsGetResponseMock } from "../../../shared/api/mocks/index.msw";
 import { DecisionDetailView } from "./DecisionDetailView";
 
+/** A blocked gateway decision by an agent for a person, with a rule, a policy and a hash. */
+function blocked(overrides: Parameters<typeof getDecisionsGetResponseMock>[0] = {}) {
+  return getDecisionsGetResponseMock({
+    kind: "decision",
+    result: "deny",
+    entryPoint: "gateway",
+    at: "2026-11-12T10:20:00Z",
+    actor: { id: "a1", type: "agent", displayName: "Applicant helper" },
+    onBehalfOf: { id: "p1", type: "person", displayName: "Maya Chen" },
+    action: "export",
+    resource: { id: "r1", type: "data_source", displayName: "Applicant files" },
+    identification: "signed",
+    reason: "Case files stay inside Northwind Housing Agency.",
+    rule: { id: "ru1", key: "case-files-stay-inside", description: "Case files never leave" },
+    policy: { id: "po1", key: "northwind-privacy", name: "Northwind privacy", version: "9" },
+    hash: `4be1${"0".repeat(56)}09af`,
+    prevHash: `77aa${"0".repeat(56)}c001`,
+    approval: undefined,
+    history: [],
+    ...overrides,
+  });
+}
+
+/** The value beside a row's label. */
+function row(label: string) {
+  const value = screen.getByText(label, { selector: "dt" }).nextElementSibling;
+  if (!(value instanceof HTMLElement)) throw new Error(`no value for ${label}`);
+  return within(value);
+}
+
 describe("DecisionDetailView", () => {
+  it("lists the mockup's five rows in order, with the entry point in Request", () => {
+    render(<DecisionDetailView decision={blocked()} />);
+
+    const labels = screen.getAllByRole("term").map((term) => term.textContent);
+    expect(labels).toEqual(["Request", "Identity checked", "Rule matched", "Answer", "Recorded"]);
+    const request = row("Request");
+    expect(request.getByText("Applicant helper")).toBeInTheDocument();
+    expect(request.getByText("for Maya Chen", { exact: false })).toBeInTheDocument();
+    expect(request.getByText("Tried to export Applicant files")).toBeInTheDocument();
+    expect(request.getByText("Auro gateway")).toBeInTheDocument();
+    expect(
+      row("Identity checked").getByText("Identity verified · signed token"),
+    ).toBeInTheDocument();
+    const rule = row("Rule matched");
+    expect(rule.getByText("case-files-stay-inside")).toBeInTheDocument();
+    expect(rule.getByText("“Case files never leave”")).toBeInTheDocument();
+    expect(rule.getByText("Northwind privacy, version 9")).toBeInTheDocument();
+    const answer = row("Answer");
+    expect(answer.getByText("Blocked ·")).toBeInTheDocument();
+    expect(
+      answer.getByText("Case files stay inside Northwind Housing Agency."),
+    ).toBeInTheDocument();
+  });
+
+  it("doesn't repeat the result when the reason already opens with it", () => {
+    const reason = "Blocked by case-files-stay-inside in Northwind privacy.";
+    const { rerender } = render(<DecisionDetailView decision={blocked({ reason })} />);
+    expect(screen.getByText("Answer", { selector: "dt" }).nextElementSibling).toHaveTextContent(
+      new RegExp(`^${reason}$`),
+    );
+
+    // A pending decision's reason opens with other words, so the result stays.
+    rerender(
+      <DecisionDetailView
+        decision={blocked({ result: "pending", reason: "Waiting for approval under a rule." })}
+      />,
+    );
+    expect(screen.getByText("Answer", { selector: "dt" }).nextElementSibling).toHaveTextContent(
+      "Sent for approval · Waiting for approval under a rule.",
+    );
+  });
+
+  it("says so when no rule matched", () => {
+    render(<DecisionDetailView decision={blocked({ rule: undefined, policy: undefined })} />);
+
+    expect(row("Rule matched").getByText("No rule matched")).toBeInTheDocument();
+  });
+
+  it("shows the time alone when the record has no hash", () => {
+    render(<DecisionDetailView decision={blocked({ hash: undefined, prevHash: undefined })} />);
+
+    const recorded = screen.getByText("Recorded", { selector: "dt" }).nextElementSibling;
+    expect(recorded).toHaveTextContent(/2026/);
+    expect(recorded).not.toHaveTextContent(/hash|chained/);
+  });
+
+  it("shortens the hash, and says it's chained only with a previous hash", () => {
+    const { rerender } = render(<DecisionDetailView decision={blocked()} />);
+    expect(
+      row("Recorded").getByText("hash 4be1…09af · chained to the previous record"),
+    ).toBeInTheDocument();
+
+    rerender(<DecisionDetailView decision={blocked({ prevHash: undefined })} />);
+    expect(row("Recorded").getByText("hash 4be1…09af")).toBeInTheDocument();
+    expect(screen.queryByText(/chained/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["signed", "Identity verified · signed token"],
+    ["asserted", "Identity asserted by the calling app"],
+    ["observed", "Identity observed"],
+  ] as const)(
+    "says how a %s identity was checked, and names no vendor",
+    (identification, label) => {
+      const { container } = render(<DecisionDetailView decision={blocked({ identification })} />);
+
+      expect(row("Identity checked").getByText(label)).toBeInTheDocument();
+      expect(container).not.toHaveTextContent(/microsoft|copilot|purview|entra|openai/i);
+    },
+  );
+
   it("shows a pending decision's approval and when it expires", () => {
     const decision = getDecisionsGetResponseMock({
       kind: "decision",
       result: "pending",
-      hash: "9f2c4e",
       history: [],
       approval: {
         id: "ap1",
@@ -24,7 +134,6 @@ describe("DecisionDetailView", () => {
     expect(screen.getByText("Sent for approval")).toBeInTheDocument();
     expect(screen.getByText("Waiting for an approver")).toBeInTheDocument();
     expect(screen.getByText("Expires")).toBeInTheDocument();
-    expect(screen.getByText("9f2c4e")).toBeInTheDocument();
   });
 
   it("shows who decided an approval and when, instead of its expiry", () => {

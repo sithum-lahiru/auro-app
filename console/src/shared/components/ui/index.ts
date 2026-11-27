@@ -12,6 +12,11 @@ export { DetailPanel, type DetailPanelProps } from "./DetailPanel";
 export { Dialog, type DialogProps } from "./Dialog";
 export { Link, type LinkProps, type LinkVariant } from "./Link";
 export { RouterBridge, type RouterBridgeProps } from "./RouterBridge";
+export {
+  SegmentedControl,
+  type SegmentedControlProps,
+  type SegmentedOption,
+} from "./SegmentedControl";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Spinner, type SpinnerProps } from "./Spinner";
 export { Table, type TableColumn, type TableProps } from "./Table";

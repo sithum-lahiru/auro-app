@@ -16,6 +16,19 @@ describe("validateDecisionsSearch", () => {
     expect(validateDecisionsSearch({ result: "maybe", entryPoint: 3, decision: "x" })).toEqual({});
   });
 
+  it("keeps a shorter range", () => {
+    expect(validateDecisionsSearch({ range: "24h", result: "deny" })).toEqual({
+      range: "24h",
+      result: "deny",
+    });
+  });
+
+  it("drops a bad range and the default one, so 30 days stays out of the URL", () => {
+    expect(validateDecisionsSearch({ range: "2w" })).toEqual({});
+    expect(validateDecisionsSearch({ range: "30d" })).toEqual({});
+    expect(validateDecisionsSearch({ range: "2026-11-01" })).toEqual({});
+  });
+
   it("never keeps a cursor", () => {
     expect(validateDecisionsSearch({ cursor: "abc" })).toEqual({});
   });
