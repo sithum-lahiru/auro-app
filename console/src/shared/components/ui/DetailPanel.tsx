@@ -1,4 +1,11 @@
-import { type PropsWithChildren, useCallback, useId, useLayoutEffect, useRef } from "react";
+import {
+  type PropsWithChildren,
+  type ReactNode,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { Button } from "./Button";
 import { cx } from "./class-names";
 
@@ -10,7 +17,8 @@ import { cx } from "./class-names";
  * that opened it, if that's still on the page.
  */
 export type DetailPanelProps = PropsWithChildren<{
-  title: string;
+  /** Text, or text with a chip beside it. */
+  title: ReactNode;
   itemKey: string;
   onClose: () => void;
   className?: string;

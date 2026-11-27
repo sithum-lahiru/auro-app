@@ -3,7 +3,7 @@ import {
   type LoadMoreTableProps,
 } from "../../../shared/components/layout/LoadMoreTable";
 import { Chip, Link, type TableColumn } from "../../../shared/components/ui";
-import { formatDate, formatTime } from "../../../shared/utils/format";
+import { formatDate } from "../../../shared/utils/format";
 import { packStatusLabels } from "../constants/labels";
 import { type EvidencePack, EvidencePackStatus, packFileUrl } from "../services/evidence-types";
 
@@ -18,7 +18,6 @@ const columns: TableColumn[] = [
   { id: "pack", name: "Pack", isRowHeader: true },
   { id: "period", name: "Period" },
   { id: "status", name: "Status" },
-  { id: "created", name: "Created" },
   { id: "download", name: "Download" },
 ];
 
@@ -34,8 +33,6 @@ function renderCell(pack: EvidencePack, columnId: string) {
       const { label, tone } = packStatusLabels[pack.status];
       return <Chip tone={tone}>{label}</Chip>;
     }
-    case "created":
-      return formatTime(pack.createdAt);
     case "download":
       // A plain link, so the browser saves the attachment with the session cookie.
       return pack.status === EvidencePackStatus.ready ? (

@@ -5,10 +5,13 @@ import type {
   DecisionSummary,
   EvidencePack,
   Me,
+  PolicyDetail,
   PolicyRef,
+  PolicySummary,
   PrincipalRef,
   ResourceRef,
   RuleRef,
+  Summary,
 } from "../src/shared/api/model";
 
 // A link someone shares opens the same view (ADR-017), and a value the screen
@@ -102,9 +105,30 @@ const packs = [
   },
 ] satisfies EvidencePack[];
 
-/** Answers /api/v1/me and the three lists, and returns each list's requested query. */
+const starter = {
+  id: "5eed0800-0000-4000-8000-000000000001",
+  key: "privacy-act-starter",
+  name: "Privacy Act starter",
+  origin: "auro_default",
+  version: "14",
+  baseVersion: "14",
+  mapsTo: ["Privacy Act"],
+  status: "active",
+  ruleCount: 1,
+} satisfies PolicySummary;
+
+const summary = {
+  decisions: { all: 0, blocked: 0, rerouted: 0, flagged: 0, pending: 0 },
+  approvalsWaiting: 0,
+  aiInUse: { apps: 0, agents: 0, vendorAgents: 0 },
+  policies: { activeAuroDefault: 1, activeCustom: 0, notApplied: 0, rulesInUse: 1, rulesShared: 0 },
+} satisfies Summary;
+
+/** Answers /api/v1/me, the summary, the policies and the three lists, and returns what each list was asked. */
 async function stubApi(page: Page) {
   const asked = {
+    policyPaths: [] as string[],
+    summaries: 0,
     decisions: [] as URLSearchParams[],
     approvals: [] as URLSearchParams[],
     packs: [] as URLSearchParams[],
@@ -153,6 +177,40 @@ async function stubApi(page: Page) {
     (route) => {
       asked.packs.push(new URL(route.request().url()).searchParams);
       route.fulfill({ json: { items: packs } });
+    },
+  );
+  await page.route("**/api/v1/summary", (route) => {
+    asked.summaries += 1;
+    return route.fulfill({ json: summary });
+  });
+  await page.route(
+    (url) => url.pathname.startsWith("/api/v1/policies"),
+    (route) => {
+      const path = new URL(route.request().url()).pathname;
+      asked.policyPaths.push(path);
+      if (path === "/api/v1/policies") return route.fulfill({ json: { items: [starter] } });
+      if (path === `/api/v1/policies/${starter.key}`) {
+        return route.fulfill({
+          json: {
+            ...starter,
+            rules: [
+              {
+                id: rule.id,
+                key: rule.key,
+                position: 1,
+                description: rule.description,
+                effect: "deny",
+                activePolicyCount: 1,
+              },
+            ],
+          } satisfies PolicyDetail,
+        });
+      }
+      return route.fulfill({
+        status: 404,
+        contentType: "application/problem+json",
+        body: JSON.stringify({ type: "not-found", status: 404, title: "No policy has that key." }),
+      });
     },
   );
   return asked;
@@ -234,6 +292,12 @@ test("/evidence opens on the pack list, with a download only for a ready pack", 
   const downloads = table.getByRole("link", { name: "Download" });
   await expect(downloads).toHaveCount(1);
   await expect(downloads).toHaveAttribute("href", `/api/v1/evidence-packs/${readyPackId}/file`);
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "Pack",
+    "Period",
+    "Status",
+    "Download",
+  ]);
   // Every request is for the first page, with no cursor or filter.
   expect(new Set(asked.packs.map(String))).toEqual(new Set([""]));
   await expect(page).toHaveURL("/evidence");
@@ -272,4 +336,49 @@ test("a bad tab, Waiting spelled out, or an old status leaves the /approvals URL
     );
     await expect(page).toHaveURL("/approvals");
   }
+});
+
+test("/policies opens on the table, and a shared ?policy= link opens its panel", async ({
+  page,
+}) => {
+  await stubApi(page);
+
+  await page.goto("/policies");
+
+  await expect(page.getByRole("heading", { name: "Policies", exact: true })).toBeVisible();
+  await expect(page.getByRole("grid", { name: "Policies" }).getByText(starter.name)).toBeVisible();
+  await expect(page).toHaveURL("/policies");
+
+  await page.goto(`/policies?policy=${starter.key}`);
+
+  const panel = page.getByRole("region", { name: /Privacy Act starter/ });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText("Maps to Privacy Act")).toBeVisible();
+  await expect(panel.getByText(rule.description)).toBeVisible();
+  await expect(page).toHaveURL(`/policies?policy=${starter.key}`);
+});
+
+test("an empty or path-like ?policy= leaves the URL, with no request for it", async ({ page }) => {
+  const asked = await stubApi(page);
+  const table = page.getByRole("grid", { name: "Policies" }).getByText(starter.name);
+
+  // A plain load, to count its summary requests. The browser would turn
+  // /api/v1/policies/../summary into /api/v1/summary, so a path-like key that
+  // got through would show up as one more summary request than this.
+  await page.goto("/policies");
+  await expect(table).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  const plain = asked.summaries;
+
+  for (const value of ["", "../summary"]) {
+    asked.summaries = 0;
+    await page.goto(`/policies?policy=${value}`);
+
+    await expect(table).toBeVisible();
+    await expect(page).toHaveURL("/policies");
+    await expect(page.getByRole("button", { name: "Close" })).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+    expect(asked.summaries).toBe(plain);
+  }
+  expect(asked.policyPaths.filter((path) => path !== "/api/v1/policies")).toEqual([]);
 });

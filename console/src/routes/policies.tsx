@@ -1,0 +1,47 @@
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { PoliciesScreen, validatePoliciesSearch } from "../features/policies";
+import { EmptyState } from "../shared/components/layout/EmptyState";
+import { useMeQuery } from "../shared/hooks/use-me-query";
+import { droppedSearchParams } from "../shared/utils/search-params";
+
+// A bad `?policy=` is dropped with a replace before any request, as on
+// /decisions: the generated client puts the key into the path unencoded
+// (design.md, decision 3).
+export const Route = createFileRoute("/policies")({
+  validateSearch: validatePoliciesSearch,
+  beforeLoad: ({ location }) => {
+    const valid = validatePoliciesSearch(location.search);
+    if (droppedSearchParams(location.search, valid)) {
+      throw redirect({ to: "/policies", search: valid, replace: true });
+    }
+  },
+  component: PoliciesPage,
+});
+
+// Every Section here needs admin or auditor, so without either the screen
+// shows one denied state and mounts none, rather than failing requests. The
+// API still refuses; this only hides (ADR-017).
+// Opening or closing a policy adds a history entry, and keeps the scroll
+// position, so the open row stays in view. Validating again keeps a dropped
+// value, which the router merges back into useSearch, away from the screen.
+function PoliciesPage() {
+  const search = validatePoliciesSearch(Route.useSearch());
+  const navigate = Route.useNavigate();
+  const { data: me } = useMeQuery();
+  const canRead = me?.roles.some((role) => role === "admin" || role === "auditor");
+  if (!canRead) {
+    return (
+      <EmptyState
+        title="Policies needs the admin or auditor role."
+        description="Your role doesn't include it. Ask an administrator if you need it."
+      />
+    );
+  }
+  return (
+    <PoliciesScreen
+      search={search}
+      onOpen={(policy) => navigate({ search: { policy }, resetScroll: false })}
+      onClose={() => navigate({ search: {}, resetScroll: false })}
+    />
+  );
+}

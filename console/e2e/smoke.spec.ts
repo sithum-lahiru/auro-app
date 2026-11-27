@@ -24,6 +24,7 @@ test("the console loads at / and lands an admin on the audit trail", async ({ pa
   await expect(primary.getByRole("link", { disabled: false })).toHaveText([
     "Approvals",
     "Audit trail",
+    "Policies",
     "Evidence",
   ]);
   await expect(page.getByText("Maya Chen")).toBeVisible();

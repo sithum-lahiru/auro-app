@@ -58,8 +58,13 @@ async function liveLinksFor(roles: Role[]) {
 }
 
 describe("ScreenNavSection", () => {
-  it.each<Role>(["admin", "auditor"])("links all three screens for %s", async (role) => {
-    expect(await liveLinksFor([role])).toEqual(["Approvals", "Audit trail", "Evidence"]);
+  it.each<Role>(["admin", "auditor"])("links all four screens for %s", async (role) => {
+    expect(await liveLinksFor([role])).toEqual([
+      "Approvals",
+      "Audit trail",
+      "Policies",
+      "Evidence",
+    ]);
   });
 
   it("shows an approver only Platform's Approvals, with no count and no summary request", async () => {
