@@ -10,7 +10,7 @@ function renderAdmin(currentPath = "/decisions") {
 }
 
 describe("Sidebar", () => {
-  it("shows an admin's four groups and fifteen items, with four live links", () => {
+  it("shows an admin's four groups and fifteen items, with five live links", () => {
     const nav = renderAdmin();
 
     expect(within(nav).getAllByRole("list")).toHaveLength(4);
@@ -23,13 +23,14 @@ describe("Sidebar", () => {
     expect(items).toHaveLength(15);
     const live = items.filter((item) => item.hasAttribute("href"));
     expect(live.map((item) => item.textContent)).toEqual([
+      "Overview",
       "Approvals",
       "Audit trail",
       "Policies",
       "Evidence",
     ]);
     const disabled = items.filter((item) => !item.hasAttribute("href"));
-    expect(disabled).toHaveLength(11);
+    expect(disabled).toHaveLength(10);
     for (const item of disabled) expect(item).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -49,17 +50,17 @@ describe("Sidebar", () => {
     renderAdmin();
 
     const reached: (string | null)[] = [];
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       await user.tab();
       reached.push(document.activeElement?.textContent ?? null);
     }
     await user.tab();
 
-    expect(reached).toEqual(["Approvals", "Audit trail", "Policies", "Evidence"]);
+    expect(reached).toEqual(["Overview", "Approvals", "Audit trail", "Policies", "Evidence"]);
     expect(document.activeElement).toBe(document.body);
-    const overview = screen.getByRole("link", { name: "Overview" });
-    expect(overview).toHaveAttribute("aria-disabled", "true");
-    expect(overview).not.toHaveAttribute("href");
+    const insights = screen.getByRole("link", { name: "Insights" });
+    expect(insights).toHaveAttribute("aria-disabled", "true");
+    expect(insights).not.toHaveAttribute("href");
   });
 
   it("shows the waiting count beside Approvals, hidden from screen readers", () => {

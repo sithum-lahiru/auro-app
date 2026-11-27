@@ -1,13 +1,13 @@
+import { ResultChip } from "../../../shared/components/domain/ResultChip";
 import { Who } from "../../../shared/components/domain/Who";
 import { type DescriptionItem, DescriptionList } from "../../../shared/components/ui";
 import { identificationLabels } from "../../../shared/constants/approval-labels";
+import { didWhat } from "../../../shared/utils/did-what";
 import { formatTime, refName } from "../../../shared/utils/format";
+import { resultLabel } from "../../../shared/utils/result-label";
 import { entryPointLabels } from "../constants/labels";
 import type { ApprovalSummary, DecisionDetail, DecisionSummary } from "../services/decision-types";
-import { didWhat } from "../utils/did-what";
-import { resultLabel } from "../utils/result-label";
 import { shortHash } from "../utils/short-id";
-import { ResultChip } from "./ResultChip";
 
 export type DecisionDetailViewProps = { decision: DecisionDetail };
 

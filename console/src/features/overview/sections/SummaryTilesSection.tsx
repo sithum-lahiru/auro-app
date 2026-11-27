@@ -1,0 +1,64 @@
+import { useState } from "react";
+import { LoadProblem } from "../../../shared/components/layout/LoadProblem";
+import { Spinner } from "../../../shared/components/ui";
+import { problemOf, statusOf } from "../../../shared/services/api-error";
+import { useFocusClock } from "../hooks/use-focus-clock";
+import { usePendingApprovalsQuery } from "../hooks/use-pending-approvals-query";
+import { useTodaySummaryQuery } from "../hooks/use-today-summary-query";
+import { useYesterdaySummaryQuery } from "../hooks/use-yesterday-summary-query";
+import { todaySpan } from "../utils/summary-spans";
+import { changeLabel, waitingAge } from "../utils/tile-labels";
+import { SummaryTiles } from "../views/SummaryTiles";
+
+/**
+ * The four tiles. Today's summary is the one that must load, and once it has,
+ * a failed refresh keeps the numbers shown. Without yesterday's there's no
+ * change line, and without the oldest pending approval there's no age, so
+ * neither failure hides the tiles.
+ */
+export function SummaryTilesSection() {
+  const clock = useFocusClock(() => {
+    void today.refetch();
+    void yesterday.refetch();
+  });
+  const today = useTodaySummaryQuery(clock);
+  const yesterday = useYesterdaySummaryQuery(clock);
+  const pending = usePendingApprovalsQuery();
+  // A focus in a later minute asks a new span, which is a new query, so its
+  // failure would lose the numbers on screen. The last that answered stays,
+  // but only within its day: after midnight they'd read as the new day's.
+  const { from } = todaySpan(clock);
+  const [shown, setShown] = useState(today.data && { from, summary: today.data });
+  if (today.data !== undefined && today.data !== shown?.summary) {
+    setShown({ from, summary: today.data });
+  }
+  const summary = today.data ?? (shown?.from === from ? shown.summary : undefined);
+
+  if (summary === undefined) {
+    return today.isPending ? (
+      <Spinner label="Loading today's numbers" className="self-center" />
+    ) : (
+      <LoadProblem
+        title={problemOf(today.error)?.title}
+        denied={statusOf(today.error) === 403}
+        onRetry={() => today.refetch()}
+      />
+    );
+  }
+  const { decisions, approvalsWaiting, aiInUse } = summary;
+  const oldestPending = pending.hasNextPage ? undefined : pending.data?.at(-1);
+  return (
+    <SummaryTiles
+      decisionsToday={decisions.all}
+      change={yesterday.data ? changeLabel(decisions.all, yesterday.data.decisions.all) : undefined}
+      blockedToday={decisions.blocked}
+      waiting={approvalsWaiting}
+      oldestAge={
+        approvalsWaiting > 0 && oldestPending
+          ? waitingAge(oldestPending.requestedAt, clock)
+          : undefined
+      }
+      aiInUse={aiInUse.apps + aiInUse.agents + aiInUse.vendorAgents}
+    />
+  );
+}

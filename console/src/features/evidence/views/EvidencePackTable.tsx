@@ -3,8 +3,8 @@ import {
   type LoadMoreTableProps,
 } from "../../../shared/components/layout/LoadMoreTable";
 import { Chip, Link, type TableColumn } from "../../../shared/components/ui";
+import { packStatusLabels } from "../../../shared/constants/pack-status-labels";
 import { formatDate } from "../../../shared/utils/format";
-import { packStatusLabels } from "../constants/labels";
 import { type EvidencePack, EvidencePackStatus, packFileUrl } from "../services/evidence-types";
 
 export type EvidencePackTableProps = {

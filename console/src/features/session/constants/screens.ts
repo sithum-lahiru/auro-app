@@ -28,7 +28,7 @@ export const screenGroups: ScreenGroup[] = [
   {
     label: "Platform",
     screens: [
-      { label: "Overview", icon: "overview", roles: readers },
+      { label: "Overview", icon: "overview", href: "/overview", roles: readers },
       { label: "Insights", icon: "insights", roles: readers },
       {
         label: "Approvals",

@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Button } from "./Button";
 
@@ -43,6 +44,14 @@ describe("Button", () => {
     );
 
     expect(screen.getByRole("button", { name: "Deny" })).toHaveClass("bg-danger", "w-full");
+  });
+
+  it("passes its ref to the button, so a Section can focus it", () => {
+    const ref = createRef<HTMLButtonElement>();
+    render(<Button ref={ref}>Review</Button>);
+
+    ref.current?.focus();
+    expect(screen.getByRole("button", { name: "Review" })).toHaveFocus();
   });
 
   it("takes no style prop", () => {

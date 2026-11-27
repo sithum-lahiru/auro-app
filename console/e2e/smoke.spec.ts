@@ -1,27 +1,42 @@
 import { expect, test } from "@playwright/test";
 
 // The console renders only for a signed-in person, and the dev server has no
-// Go server behind it here, so /api/v1/me is answered in the browser. / lands an
-// admin on /decisions, whose list is answered empty.
+// Go server behind it here, so the API is answered in the browser. / lands an
+// admin on /overview, whose lists are answered empty.
+const emptySummary = {
+  decisions: { all: 0, blocked: 0, rerouted: 0, flagged: 0, pending: 0 },
+  approvalsWaiting: 0,
+  aiInUse: { apps: 0, agents: 0, vendorAgents: 0 },
+  policies: { activeAuroDefault: 0, activeCustom: 0, notApplied: 0, rulesInUse: 0, rulesShared: 0 },
+};
+
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/me", (route) =>
     route.fulfill({ json: { displayName: "Maya Chen", roles: ["admin"] } }),
   );
+  await page.route("**/api/v1/deployment", (route) => route.fulfill({ json: {} }));
   await page.route(
-    (url) => url.pathname === "/api/v1/decisions",
-    (route) => route.fulfill({ json: { items: [] } }),
+    (url) => url.pathname === "/api/v1/summary",
+    (route) => route.fulfill({ json: emptySummary }),
   );
+  for (const list of ["decisions", "approvals", "policies", "evidence-packs"]) {
+    await page.route(
+      (url) => url.pathname === `/api/v1/${list}`,
+      (route) => route.fulfill({ json: { items: [] } }),
+    );
+  }
 });
 
 // Disabled sidebar items still have the link role, so the live links are the
 // ones Playwright doesn't count as disabled (aria-disabled).
-test("the console loads at / and lands an admin on the audit trail", async ({ page }) => {
+test("the console loads at / and lands an admin on the Overview", async ({ page }) => {
   await page.goto("/");
 
-  await page.waitForURL("**/decisions");
-  await expect(page.getByRole("heading", { name: "Audit trail", exact: true })).toBeVisible();
+  await page.waitForURL("**/overview");
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
   const primary = page.getByRole("navigation", { name: "Primary" });
   await expect(primary.getByRole("link", { disabled: false })).toHaveText([
+    "Overview",
     "Approvals",
     "Audit trail",
     "Policies",
@@ -71,7 +86,7 @@ for (const [scheme, ground, ink] of [
 
     test("the page takes the token ground and text", async ({ page }) => {
       await page.goto("/");
-      await expect(page.getByRole("heading", { name: "Audit trail", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 
       const body = page.locator("body");
       await expect(body).toHaveCSS("background-color", ground);
@@ -93,7 +108,7 @@ test("the fonts load from the console's own origin, and nothing else does", asyn
   });
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Audit trail", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 
   await expect(page.locator("body")).toHaveCSS("font-family", /^"Funnel Sans"/);
   // fonts.check() is also true when no face for the family exists at all, so

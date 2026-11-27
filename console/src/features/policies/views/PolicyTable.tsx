@@ -3,7 +3,8 @@ import {
   type LoadMoreTableProps,
 } from "../../../shared/components/layout/LoadMoreTable";
 import { Chip, type TableColumn } from "../../../shared/components/ui";
-import { policyOriginLabels, policyStatusLabels } from "../constants/labels";
+import { policyOriginLabels } from "../../../shared/constants/policy-origin-labels";
+import { policyStatusLabels } from "../constants/labels";
 import type { PolicySummary } from "../services/policy-types";
 import { versionLabel } from "../utils/version-label";
 

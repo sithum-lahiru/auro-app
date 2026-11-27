@@ -1,6 +1,7 @@
 import { Button, Chip, type DescriptionItem, DescriptionList } from "../../../shared/components/ui";
+import { policyOriginLabels } from "../../../shared/constants/policy-origin-labels";
 import { formatTime } from "../../../shared/utils/format";
-import { effectLabels, policyOriginLabels, policyStatusLabels } from "../constants/labels";
+import { effectLabels, policyStatusLabels } from "../constants/labels";
 import type { ApplyRef, PolicyDetail as Policy, PolicyRule } from "../services/policy-types";
 import { versionLabel } from "../utils/version-label";
 

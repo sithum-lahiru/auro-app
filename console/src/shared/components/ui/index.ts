@@ -1,7 +1,7 @@
 // The primitives (ADR-016). Screens import from here, never from
 // react-aria-components.
 export { Button, type ButtonProps, type ButtonVariant } from "./Button";
-export { Card, type CardPadding, type CardProps } from "./Card";
+export { Card, type CardPadding, type CardProps, type CardTone } from "./Card";
 export { Chip, type ChipProps, type ChipTone } from "./Chip";
 export {
   type DescriptionItem,
@@ -19,7 +19,7 @@ export {
 } from "./SegmentedControl";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Spinner, type SpinnerProps } from "./Spinner";
-export { Table, type TableColumn, type TableProps } from "./Table";
+export { Table, type TableColumn, type TableProps, type TableVariant } from "./Table";
 export {
   Tab,
   TabList,

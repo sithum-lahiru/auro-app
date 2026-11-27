@@ -1,5 +1,5 @@
-import type { ChipTone } from "../../../shared/components/ui";
-import type { DecisionKind, Result } from "../services/decision-types";
+import type { ChipTone } from "../components/ui";
+import type { DecisionKind, Result } from "../services/ref-types";
 
 export type ResultLabel = { label: string; tone: ChipTone };
 

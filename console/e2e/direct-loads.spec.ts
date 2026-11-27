@@ -118,10 +118,16 @@ const starter = {
 } satisfies PolicySummary;
 
 const summary = {
-  decisions: { all: 0, blocked: 0, rerouted: 0, flagged: 0, pending: 0 },
-  approvalsWaiting: 0,
-  aiInUse: { apps: 0, agents: 0, vendorAgents: 0 },
-  policies: { activeAuroDefault: 1, activeCustom: 0, notApplied: 0, rulesInUse: 1, rulesShared: 0 },
+  decisions: { all: 30, blocked: 2, rerouted: 0, flagged: 1, pending: 1 },
+  approvalsWaiting: 1,
+  aiInUse: { apps: 3, agents: 2, vendorAgents: 1 },
+  policies: {
+    activeAuroDefault: 4,
+    activeCustom: 1,
+    notApplied: 0,
+    rulesInUse: 12,
+    rulesShared: 0,
+  },
 } satisfies Summary;
 
 /** Answers /api/v1/me, the summary, the policies and the three lists, and returns what each list was asked. */
@@ -135,6 +141,9 @@ async function stubApi(page: Page) {
   };
   await page.route("**/api/v1/me", (route) =>
     route.fulfill({ json: { displayName: "Maya Chen", roles: ["admin"] } satisfies Me }),
+  );
+  await page.route("**/api/v1/deployment", (route) =>
+    route.fulfill({ json: { organisationName: "Northwind Housing Agency" } }),
   );
   await page.route(
     (url) => url.pathname === "/api/v1/decisions",
@@ -179,10 +188,14 @@ async function stubApi(page: Page) {
       route.fulfill({ json: { items: packs } });
     },
   );
-  await page.route("**/api/v1/summary", (route) => {
-    asked.summaries += 1;
-    return route.fulfill({ json: summary });
-  });
+  // By path, so the Overview's ranged requests match as well as the sidebar's plain one.
+  await page.route(
+    (url) => url.pathname === "/api/v1/summary",
+    (route) => {
+      asked.summaries += 1;
+      return route.fulfill({ json: summary });
+    },
+  );
   await page.route(
     (url) => url.pathname.startsWith("/api/v1/policies"),
     (route) => {
@@ -301,6 +314,27 @@ test("/evidence opens on the pack list, with a download only for a ready pack", 
   // Every request is for the first page, with no cursor or filter.
   expect(new Set(asked.packs.map(String))).toEqual(new Set([""]));
   await expect(page).toHaveURL("/evidence");
+});
+
+test("/overview opens on the tiles and the cards", async ({ page }) => {
+  await stubApi(page);
+
+  await page.goto("/overview");
+
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await expect(page.getByText("Every AI decision at Northwind Housing Agency")).toBeVisible();
+  await expect(page.getByText("AI decisions today")).toBeVisible();
+  await expect(
+    page.getByRole("grid", { name: "Recent decisions" }).getByText("Tried to call send_case_file"),
+  ).toBeVisible();
+  await expect(page.getByText("Auro default · v14 · 1 rule")).toBeVisible();
+  await expect(page.getByText("5 active")).toBeVisible();
+  const evidence = page.getByRole("region", { name: "Evidence" });
+  await expect(evidence.getByRole("link", { name: "Download" })).toHaveAttribute(
+    "href",
+    `/api/v1/evidence-packs/${readyPackId}/file`,
+  );
+  await expect(page).toHaveURL("/overview");
 });
 
 test("a shared /decisions link with a range opens on that range", async ({ page }) => {

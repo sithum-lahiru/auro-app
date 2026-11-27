@@ -131,6 +131,15 @@ describe("Table", () => {
     expect(screen.getByText("No decisions yet")).toBeInTheDocument();
   });
 
+  it("draws its own border unless it's flush", () => {
+    const { unmount } = renderTable();
+    expect(screen.getByRole("grid", { name: "Decisions" })).toHaveClass("border", "rounded-panel");
+    unmount();
+
+    renderTable({ variant: "flush" });
+    expect(screen.getByRole("grid", { name: "Decisions" })).not.toHaveClass("border");
+  });
+
   it("adds a layout className", () => {
     renderTable({ className: "mt-4" });
 

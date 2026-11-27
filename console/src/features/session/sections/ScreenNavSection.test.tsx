@@ -58,8 +58,9 @@ async function liveLinksFor(roles: Role[]) {
 }
 
 describe("ScreenNavSection", () => {
-  it.each<Role>(["admin", "auditor"])("links all four screens for %s", async (role) => {
+  it.each<Role>(["admin", "auditor"])("links all five screens for %s", async (role) => {
     expect(await liveLinksFor([role])).toEqual([
+      "Overview",
       "Approvals",
       "Audit trail",
       "Policies",

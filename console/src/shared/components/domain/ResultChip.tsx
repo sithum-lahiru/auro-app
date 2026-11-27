@@ -1,6 +1,6 @@
-import { Chip } from "../../../shared/components/ui";
-import type { DecisionKind, Result } from "../services/decision-types";
-import { resultLabel } from "../utils/result-label";
+import type { DecisionKind, Result } from "../../services/ref-types";
+import { resultLabel } from "../../utils/result-label";
+import { Chip } from "../ui";
 
 export type ResultChipProps = { kind: DecisionKind; result: Result };
 

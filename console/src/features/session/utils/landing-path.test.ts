@@ -6,9 +6,10 @@ describe("landingPath", () => {
     expect(landingPath(["approver"])).toBe("/approvals");
   });
 
-  it("sends everyone else to decisions", () => {
-    expect(landingPath(["admin"])).toBe("/decisions");
-    expect(landingPath(["approver", "auditor"])).toBe("/decisions");
-    expect(landingPath([])).toBe("/decisions");
+  it("sends everyone else to the Overview", () => {
+    expect(landingPath(["admin"])).toBe("/overview");
+    expect(landingPath(["auditor"])).toBe("/overview");
+    expect(landingPath(["approver", "auditor"])).toBe("/overview");
+    expect(landingPath([])).toBe("/overview");
   });
 });

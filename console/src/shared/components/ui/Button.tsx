@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from "react-aria-components";
 import { cx } from "./class-names";
 
@@ -10,6 +11,8 @@ export type ButtonVariant = "primary" | "secondary" | "danger";
 export type ButtonProps = Omit<AriaButtonProps, "className" | "style"> & {
   variant?: ButtonVariant;
   className?: string;
+  /** For a Section that moves focus to the button, such as after a panel closes. */
+  ref?: Ref<HTMLButtonElement>;
 };
 
 const base =

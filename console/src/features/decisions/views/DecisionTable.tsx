@@ -1,14 +1,14 @@
+import { ResultChip } from "../../../shared/components/domain/ResultChip";
 import { Who } from "../../../shared/components/domain/Who";
 import {
   LoadMoreTable,
   type LoadMoreTableProps,
 } from "../../../shared/components/layout/LoadMoreTable";
 import type { TableColumn } from "../../../shared/components/ui";
+import { didWhat } from "../../../shared/utils/did-what";
 import { formatTime } from "../../../shared/utils/format";
 import { entryPointLabels } from "../constants/labels";
 import type { DecisionSummary } from "../services/decision-types";
-import { didWhat } from "../utils/did-what";
-import { ResultChip } from "./ResultChip";
 
 const columns: TableColumn[] = [
   { id: "time", name: "Time", isRowHeader: true },

@@ -1,5 +1,5 @@
-import type { ChipTone } from "../../../shared/components/ui";
-import type { EvidencePackStatus } from "../services/evidence-types";
+import type { ChipTone } from "../components/ui";
+import type { EvidencePackStatus } from "../services/ref-types";
 
 export const packStatusLabels: Record<EvidencePackStatus, { label: string; tone: ChipTone }> = {
   queued: { label: "Queued", tone: "neutral" },

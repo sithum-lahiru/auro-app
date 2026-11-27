@@ -17,10 +17,38 @@ describe("Card", () => {
     expect(screen.queryByRole("heading")).not.toBeInTheDocument();
   });
 
+  it("puts the aside beside the title, inside the region", () => {
+    render(
+      <Card title="Active policies" aside="5 active">
+        Northwind Housing Agency
+      </Card>,
+    );
+
+    expect(screen.getByRole("region", { name: "Active policies" })).toHaveTextContent("5 active");
+  });
+
+  it("drops the aside without a title", () => {
+    render(<Card aside="5 active">Northwind Housing Agency</Card>);
+
+    expect(screen.queryByText("5 active")).not.toBeInTheDocument();
+  });
+
   it("drops the padding around its content with padding none", () => {
     render(<Card padding="none">Northwind Housing Agency</Card>);
 
     expect(screen.getByText("Northwind Housing Agency")).not.toHaveClass("px-4.5");
+  });
+
+  it("takes the review tint with tone review", () => {
+    render(
+      <Card title="Waiting for a decision" tone="review">
+        Northwind Housing Agency
+      </Card>,
+    );
+
+    const region = screen.getByRole("region", { name: "Waiting for a decision" });
+    expect(region).toHaveClass("bg-brand-soft");
+    expect(region).not.toHaveClass("bg-surface");
   });
 
   it("adds a layout className", () => {

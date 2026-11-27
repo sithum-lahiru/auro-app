@@ -1,0 +1,28 @@
+# Tasks: AURO-39 the Overview screen
+
+## 0. Before code
+
+- [x] 0.1 AURO-38's final PR has merged, and this feature branch has merged `develop`. Check: `openspec validate auro-39-overview --strict` shows no archive note for "The sidebar"
+- [x] 0.2 Before group 3: AURO-40's sub PR 3, where `ApprovalPanel` decides, has merged, and its props match AURO-40's design.md (its task 2.3 posts them on AURO-39). Check: `shared/components/domain/ApprovalPanel.tsx` is on the branch this merges, with `approval`, `onClose` and `onDecided`
+
+## 1. The tiles (sub PR 1)
+
+- [x] 1.1 `features/overview/services/overview-types.ts`, re-exporting the contract's types for the Views. `features/overview/hooks/`: `useTodaySummaryQuery`, `useYesterdaySummaryQuery` and `useOldestPendingQuery`, with the date spans of decision 1, both built from the Section's one `now`, the start of the next minute, taken on mount and when `focusManager`'s listener gets `true`, with `refetchOnWindowFocus: false` on the two summary hooks, and a refetch of both when a focus leaves `now` where it was. Check: unit tests with a fixed clock, including a daylight-saving day, a few seconds into a minute, a focus in the same minute, a hide that asks for nothing, just after midnight and just before midnight, and one that advances the clock and invalidates the summary and still sees one request for each span, of equal length, and `biome ci` passes with no `shared/api` import outside `services` and `hooks`
+- [x] 1.2 `routes/overview.tsx` with the role guard, `OverviewScreen`, `OverviewHeaderSection`, and `SummaryTilesSection` with its View. Check: the "tiles", "the spans stay equal", "a new `now` on focus", "a focus in the same minute", "a call earlier in the minute counts", "just after midnight", "just before midnight", "nothing yesterday", "subtitle" and "approver opens the Overview" unit tests pass
+
+## 2. The cards and the landing (sub PR 2)
+
+- [x] 2.0 Move `resultLabel` and `didWhat`, with their tests, to `shared/utils/`, `ResultChip` to `shared/components/domain/`, and `packStatusLabels` to `shared/constants/`, with `DecisionKind`, `Result` and `EvidencePackStatus` re-exported from `shared/services/`, and `didWhat`'s argument typed from `DecisionKind`, `Result`, `Action` and `ResourceRef` rather than `DecisionSummary` (design.md, decision 7). Point `features/decisions` and `features/evidence` at them. Check: their existing tests pass unchanged, and `git grep` finds no import of `features/decisions` or `features/evidence` from `features/overview` or `shared/`
+- [x] 2.1 `RecentDecisionsSection`, `ActivePoliciesSection` and `LatestEvidenceSection`, with their hooks and Views. Check: the "recent decisions", "one card fails", "the newest pack isn't ready" and "no pack yet" unit tests pass
+- [x] 2.2 `landingPath` sends admin and auditor to `/overview`, and the sidebar's Overview item in `features/session/constants/screens.ts` gets `href: "/overview"`, which is the whole change (AURO-38, decision 2). Check: the "admin's sidebar" and "disabled item" unit tests pass as modified, and `landingPath`'s unit tests
+- [x] 2.3 Playwright: a direct load of `/overview`, and `smoke.spec.ts`'s landing and live links, found with `getByRole("link", { disabled: false })`. The colour-scheme and font tests also go to `/`, so they wait for the "Overview" heading, and `beforeEach` answers the Overview's other six requests besides `/me` and `/decisions`. Check: `make e2e` passes
+
+## 3. The banner (sub PR 3)
+
+- [x] 3.1 `?approval=` on `routes/overview.tsx`, validated in `beforeLoad` as `routes/decisions.tsx` does. Review adds a history entry, and the close after a decision replaces it. Check: route unit tests for a good id, a bad one and none
+- [x] 3.2 The banner `Card` variant in `shared/components/ui/Card.tsx` with its test, `PendingBannerSection` and its View. The Section finds `?approval=` among the pending rows, keeps that copy, renders AURO-40's `ApprovalPanel` beside the grid, and on `onDecided` drops the selection and moves focus (design.md, decision 3). Check: the "oldest is shown", "more than a page pending", "opening the banner's approval", "deciding in the panel", "an auditor reads it", "a shared link" and "none pending" unit tests pass
+
+## 4. Close
+
+- [x] 4.1 By hand: the "direct load" walkthrough scenario on the seeded local stack with AURO-162, the screen in light and dark next to the mockup on AURO-38, and a keyboard pass from the banner's Review through the panel and back. Check: screenshots and the counts on the final PR. Done on 27 Nov on the local stack after `make db-reset`, as Priya and Maya, headless. Priya's tiles matched `psql` on the spans the page asked for: 7 decisions (yesterday 2, so +250%), 2 blocked, 1 waiting. Light and dark sit next to the mockup's screen 01. The keyboard pass reached Review in 6 Tabs, Enter put focus on the panel's heading, and Escape brought it back to Review. Maya's Approve answered 403, since scene 4's approval is Jordan's pool, and the panel kept the refusal. With the panel open, the cards' grid squeezed the policies and evidence cards, so it now follows its column's width with a container query
+- [x] 4.2 `make check` and `make e2e`, then `/self-review` and the final PR into `develop`, with the `make e2e` result at the PR's head in its description. That PR archives this change, and rewords the `console` spec's Purpose for the five screens and the Overview landing, keeping AURO-38's (its task 4.2) and AURO-40's (its task 6.2) rewordings. Done on 27 Nov: the `console` spec's Purpose is reworded by hand for the Overview and its landing, keeping AURO-38's, AURO-40's and AURO-42's wording, with AURO-41's merged in beside it

@@ -11,6 +11,9 @@ import { cx } from "./class-names";
 
 export type TableColumn = { id: string; name: string; isRowHeader?: boolean };
 
+/** `framed` draws the table's own border. `flush` draws none, for a table inside a `Card`. */
+export type TableVariant = "framed" | "flush";
+
 /**
  * A list of records. The selected row comes from `selectedKey`, which a Page
  * reads from the URL; the table never holds it. Enter or a click calls
@@ -29,7 +32,13 @@ export type TableProps<T> = {
   selectedKey?: string | null;
   onRowAction?: (key: string) => void;
   emptyState?: ReactNode;
+  variant?: TableVariant;
   className?: string;
+};
+
+const variants: Record<TableVariant, string> = {
+  framed: "rounded-panel border border-line bg-surface",
+  flush: "",
 };
 
 export function Table<T>({
@@ -41,6 +50,7 @@ export function Table<T>({
   selectedKey,
   onRowAction,
   emptyState,
+  variant = "framed",
   className,
 }: TableProps<T>) {
   const items = rows.map((row) => ({ id: rowKey(row), row }));
@@ -56,7 +66,8 @@ export function Table<T>({
         if (key !== undefined) onRowAction?.(String(key));
       }}
       className={cx(
-        "w-full border-separate border-spacing-0 overflow-hidden rounded-panel border border-line bg-surface text-base",
+        "w-full border-separate border-spacing-0 overflow-hidden text-base",
+        variants[variant],
         className,
       )}
     >

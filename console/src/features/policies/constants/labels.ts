@@ -1,15 +1,5 @@
 import type { ChipTone } from "../../../shared/components/ui";
-import type { Effect, PolicyOrigin, PolicyStatus } from "../services/policy-types";
-
-/**
- * Where a policy came from, as the mockup names it. AURO-39 has the same labels
- * for the Overview, and moves them to `shared/constants/` when it lands
- * (design.md, decision 10).
- */
-export const policyOriginLabels: Record<PolicyOrigin, string> = {
-  auro_default: "Auro default",
-  custom: "Custom",
-};
+import type { Effect, PolicyStatus } from "../services/policy-types";
 
 /**
  * A policy's status. "Not applied" rather than the mockup's "Available", so a

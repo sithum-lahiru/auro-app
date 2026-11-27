@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './../routes/index'
 import { Route as ApprovalsRouteImport } from './../routes/approvals'
 import { Route as DecisionsRouteImport } from './../routes/decisions'
 import { Route as EvidenceRouteImport } from './../routes/evidence'
+import { Route as OverviewRouteImport } from './../routes/overview'
 import { Route as PoliciesRouteImport } from './../routes/policies'
 
 const IndexRoute = IndexRouteImport.update({
@@ -35,6 +36,11 @@ const EvidenceRoute = EvidenceRouteImport.update({
   path: '/evidence',
   getParentRoute: () => rootRouteImport,
 } as any)
+const OverviewRoute = OverviewRouteImport.update({
+  id: '/overview',
+  path: '/overview',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PoliciesRoute = PoliciesRouteImport.update({
   id: '/policies',
   path: '/policies',
@@ -46,6 +52,7 @@ export interface FileRoutesByFullPath {
   '/approvals': typeof ApprovalsRoute
   '/decisions': typeof DecisionsRoute
   '/evidence': typeof EvidenceRoute
+  '/overview': typeof OverviewRoute
   '/policies': typeof PoliciesRoute
 }
 export interface FileRoutesByTo {
@@ -53,6 +60,7 @@ export interface FileRoutesByTo {
   '/approvals': typeof ApprovalsRoute
   '/decisions': typeof DecisionsRoute
   '/evidence': typeof EvidenceRoute
+  '/overview': typeof OverviewRoute
   '/policies': typeof PoliciesRoute
 }
 export interface FileRoutesById {
@@ -61,14 +69,24 @@ export interface FileRoutesById {
   '/approvals': typeof ApprovalsRoute
   '/decisions': typeof DecisionsRoute
   '/evidence': typeof EvidenceRoute
+  '/overview': typeof OverviewRoute
   '/policies': typeof PoliciesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/approvals' | '/decisions' | '/evidence' | '/policies'
+  fullPaths:
+    '/' | '/approvals' | '/decisions' | '/evidence' | '/overview' | '/policies'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/approvals' | '/decisions' | '/evidence' | '/policies'
-  id: '__root__' | '/' | '/approvals' | '/decisions' | '/evidence' | '/policies'
+  to:
+    '/' | '/approvals' | '/decisions' | '/evidence' | '/overview' | '/policies'
+  id:
+    | '__root__'
+    | '/'
+    | '/approvals'
+    | '/decisions'
+    | '/evidence'
+    | '/overview'
+    | '/policies'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -76,6 +94,7 @@ export interface RootRouteChildren {
   ApprovalsRoute: typeof ApprovalsRoute
   DecisionsRoute: typeof DecisionsRoute
   EvidenceRoute: typeof EvidenceRoute
+  OverviewRoute: typeof OverviewRoute
   PoliciesRoute: typeof PoliciesRoute
 }
 
@@ -109,6 +128,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EvidenceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/overview': {
+      id: '/overview'
+      path: '/overview'
+      fullPath: '/overview'
+      preLoaderRoute: typeof OverviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/policies': {
       id: '/policies'
       path: '/policies'
@@ -124,6 +150,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApprovalsRoute: ApprovalsRoute,
   DecisionsRoute: DecisionsRoute,
   EvidenceRoute: EvidenceRoute,
+  OverviewRoute: OverviewRoute,
   PoliciesRoute: PoliciesRoute,
 }
 export const routeTree = rootRouteImport
