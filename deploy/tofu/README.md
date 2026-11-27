@@ -47,14 +47,14 @@ done
 
 ```bash
 az group create --name auro-uat-tfstate --location canadacentral
-az storage account create --name aurouattfstate --resource-group auro-uat-tfstate \
+az storage account create --name aurodemouattfstate --resource-group auro-uat-tfstate \
   --location canadacentral --sku Standard_LRS --kind StorageV2 \
   --allow-shared-key-access false --allow-blob-public-access false \
   --min-tls-version TLS1_2 --https-only true
 az role assignment create --role "Storage Blob Data Contributor" \
   --assignee-object-id "$(az ad signed-in-user show --query id -o tsv)" --assignee-principal-type User \
-  --scope "$(az storage account show --name aurouattfstate --resource-group auro-uat-tfstate --query id -o tsv)"
-az storage container create --name tfstate --account-name aurouattfstate --auth-mode login
+  --scope "$(az storage account show --name aurodemouattfstate --resource-group auro-uat-tfstate --query id -o tsv)"
+az storage container create --name tfstate --account-name aurodemouattfstate --auth-mode login
 ```
 
-The role can take a few minutes to apply. If the container command says you aren't authorised, wait and run it again. The backend in `uat/versions.tf` names this account and container, with `use_azuread_auth = true`. Storage account names are global, so if `aurouattfstate` is taken, change it there and here.
+The role can take a few minutes to apply. If the container command says you aren't authorised, wait and run it again. The backend in `uat/versions.tf` names this account and container, with `use_azuread_auth = true`. Storage account names are global, so if `aurodemouattfstate` is taken, change it there and here.

@@ -12,7 +12,7 @@ terraform {
   # Made once by hand (../README.md). Shared key access is off, so state is
   # read with Entra.
   backend "azurerm" {
-    storage_account_name = "aurouattfstate"
+    storage_account_name = "aurodemouattfstate"
     container_name       = "tfstate"
     key                  = "uat.tfstate"
     use_azuread_auth     = true

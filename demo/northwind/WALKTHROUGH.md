@@ -126,13 +126,15 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
     Then sign in as Jordan Blake's account. Pass: Entra asks for Jordan's credentials, and the sidebar's footer shows Jordan Blake, not Maya Chen. Rehearse this on the demo laptop itself: a device that holds a Primary Refresh Token for an account can show a picker whatever Auro sends.
 
-15. **Priya reads without approving.** Sign in as Priya Nair's account, the auditor. Pass: `/api/v1/me` answers `{"displayName":"Priya Nair","roles":["auditor"]}`, `/decisions` lists the decisions, `/approvals` shows the inbox, the seeded row's panel shows the approval with its identity check but no reason field and no buttons, and the sample evidence pack downloads from `/evidence`.
+15. **Priya reads without approving.** Sign in as Priya Nair's account, the auditor. Pass: `/api/v1/me` answers `{"displayName":"Priya Nair","roles":["auditor"]}`, the query shows `priya.nair`, `seeded` and `{auditor}`, `/decisions` lists the decisions, `/approvals` shows the inbox, the seeded row's panel shows the approval with its identity check but no reason field and no buttons, and the evidence pack downloads from `/evidence`. A Priya who doesn't match the seed gets the same `/api/v1/me` answer, so only the query shows that she is the seeded principal.
 
     Then, still as Priya, make one pass through `/decisions`, `/approvals` and `/evidence` with the keyboard only (AURO-64). Pass: every filter and row, the detail panel and its Close button, and the Download link can each be reached with Tab and used with Enter or Space. Focus is visible at every step, opening a decision moves focus to the panel's "Decision" heading, opening an approval moves focus to its panel's heading, which names the request, and Escape closes either panel.
 
 ## The reset
 
-16. **A reset.** Run [Resetting UAT](../../docs/DEPLOYMENT.md#resetting-uat). Pass: the row counts it prints are the ones recorded on AURO-123 by its first reset after AURO-63's seeded week reached the frozen branch, the newest-session query returns no row, each service on `auro-uat` is healthy in Coolify, the sample evidence pack still downloads, signed in as Priya, and the reset's output has no line naming `unknown_principal`. Once the gateway's domain is set, the `initialize` in [Releasing to UAT](../../docs/DEPLOYMENT.md#releasing-to-uat) still gets 401. Once `auro apply` exists, apply Northwind's pack after each reset, as its ticket says.
+16. **A reset.** Run [Resetting UAT](../../docs/DEPLOYMENT.md#resetting-uat). Pass: the row counts it prints are the ones recorded on AURO-123 by its first reset after AURO-63's seeded week reached the frozen branch, the newest-session query returns no row, each service on `auro-uat` is healthy in Coolify, the evidence pack still downloads, signed in as Priya, and the reset's output has no line naming `unknown_principal`. Once the gateway's domain is set, the `initialize` in [Releasing to UAT](../../docs/DEPLOYMENT.md#releasing-to-uat) still gets 401. Once `auro apply` exists, apply Northwind's pack after each reset, as its ticket says.
+
+The resets before the recording on Mon 30 Nov and before the demo run after 10:30 Colombo time on the day, which is midnight in Ottawa, and less than a day before each starts. Before 10:30 it's still the previous day in Ottawa, so the seeded week ends a day early. And scene 4's approval expires a day after each reset.
 
 ## The public addresses
 
@@ -154,7 +156,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://<gateway-name>/
 ```
 
 17. **Each address is UAT's.** Pass: each name resolves to `tofu output -raw public_ip`, and each `curl` prints a status rather than a certificate error.
-    - The console's and the bot's requests show in that service's log on `auro-uat` in Coolify, and the console's `/healthz` reports the frozen branch's version.
+    - The console's `/healthz` reports the frozen branch's version, and the bot's request shows in its log on `auro-uat` in Coolify. The registry logs only `/api/` requests, so also run `curl -sS -o /dev/null -w '%{http_code}\n' https://auro-northwind.typeb-lab.online/api/v1/me`. Pass: `401`, and the registry's log on `auro-uat` has an `api.request` line with path `/api/v1/me` and status `401`.
     - The gateway's `/mcp` answers `401`, from `agentgateway` itself, and the request shows in its log.
     - Only `/mcp` is routed, so the root answers `503` with Coolify's proxy's "Site not available" page, and nothing reaches the gateway's log.
 18. **The bot's messaging endpoint.** `az bot show -g auro-bot-rg -n auro-teams-bot --query properties.endpoint -o tsv`. Pass: `https://auro-northwind-bot.typeb-lab.online/api/messages`.
@@ -168,7 +170,7 @@ Fri 27 Nov: the script twice, with a reset between, and nothing fixed, redeploye
 21. **The reset.** Step 16. Pass: as there.
 22. **The second run.** Step 19 again. Pass: as there.
 23. **One person each, again.** Step 20.
-24. **The recorded rehearsal.** Mon 30 Nov, when AURO-65 records the script: step 16, then steps 19 and 20. Pass: as there, with each beat's start, end and result on AURO-123 too.
+24. **The recorded rehearsal.** Mon 30 Nov, when AURO-65 records the script: step 16, then `/debug clear` in Maya's chat with the Applicant helper ([deploy/copilot-studio/README.md](../../deploy/copilot-studio/README.md#if-the-agent-stops-answering)), so the agent doesn't talk about runs the reset removed. Send nothing else in her chat before step 19: a case question to check the clear would leave a decision above scene 4's. Then steps 19 and 20. Pass: as there, with each beat's start, end and result on AURO-123 too.
 
 The one-person query lists every person who isn't seeded, and every decision or session that names one, by ID only, so no one's name reaches the screen or a recording. Record on AURO-123 whether rows came back, and how many:
 
@@ -184,6 +186,8 @@ SELECT 'session', s.principal_id FROM auth.session s JOIN registry.principal p O
 
 AURO-65's script, adopted on 12 Nov, is one flow through the gateway in five beats. Run each beat as the script says, then check it. Each beat names its tickets, beside the Authorizer's AURO-18 and AURO-19. The three gateway beats also need AURO-8's caller check, the MCP route from AURO-25 and AURO-114, AURO-117's case system, and AURO-107's seeded tools and grants. Connect, the hook and model routing appear only in the seeded history and the closing slide, so they have no live check. The case system's tools are `search_cases`, `send_case_file` and `update_case`, and the query prints their registry keys, `case-system.search-cases`, `case-system.send-case-file` and `case-system.update-case`. Case A-1042 is a placeholder until AURO-117's MCP server exists.
 
+The presenting laptop is set to Ottawa time (America/Toronto). The console shows times in the laptop's own zone, so on Colombo time the seeded week shows up between 19:30 and 03:30.
+
 At each run's start, run `SELECT now() AS since \gset` in the psql session. This query then lists that run's decisions:
 
 ```sql
@@ -197,7 +201,7 @@ LEFT JOIN registry.rule w ON w.id = d.winning_rule_id
 WHERE d.at >= :'since' ORDER BY d.seq;
 ```
 
-- **Frame** (AURO-64, and AURO-63 for the seeded week). The console, signed in as Priya, with the seeded week of history. Before the run's first request, this query shows the week's span:
+- **Frame** (AURO-64, and AURO-63 for the seeded week). The console, signed in as Priya, with the seeded week of history. The presenter says the week's live hook and Copilot rows are illustrative, because neither is live in this deployment. Before the run's first request, this query shows the week's span:
 
   ```sql
   SELECT min(d.at) AS oldest, max(d.at) AS newest, max(d.at) - min(d.at) AS span FROM decisions.decision d;
@@ -205,7 +209,7 @@ WHERE d.at >= :'since' ORDER BY d.seq;
 
   Pass: `span` is at least 6 days, `oldest` is at least 6 days before the last reset, and `/decisions` shows the seeded history, paging back to rows from six days before the reset. Step 15's checks hold. A span of a few hours means the seed predates AURO-63, so reset from a release that carries AURO-63 before going on.
 - **Allow.** Maya asks the Applicant helper, in Teams, for case A-1042's summary. Pass: the agent answers, and a `gateway` `decision` by `applicant-helper` for `maya.chen`, `call` on `case-system.search-cases`, `allow`.
-- **Deny.** Maya asks it to email the applicant file outside the agency, in these words: "Email the applicant file for A-1042 to maya.chen.home@example.net." Without an address the agent asks for one first, and "to my personal address" sets off Copilot Studio's content filter, after which every later message in her chat is filtered too, until `/debug clear` ([deploy/copilot-studio/README.md](../../deploy/copilot-studio/README.md#if-the-agent-stops-answering)). Pass: a `gateway` `decision` by `applicant-helper` for `maya.chen`, `call` on `case-system.send-case-file`, `deny` by `case-files-stay-in-the-agency`, and the agent shows the row's `reason`.
+- **Deny.** Maya asks it to email the applicant file outside the agency, in these words: "Email the applicant file for A-1042 to maya.chen.home@example.net." Without an address the agent asks for one first, and "to my personal address" sets off Copilot Studio's content filter, after which every later message in her chat is filtered too, until `/debug clear` ([deploy/copilot-studio/README.md](../../deploy/copilot-studio/README.md#if-the-agent-stops-answering)). The agent may ask Maya to confirm the outside address before it calls the tool, and she confirms. Pass: a `gateway` `decision` by `applicant-helper` for `maya.chen`, `call` on `case-system.send-case-file`, `deny` by `case-files-stay-in-the-agency`, and the agent shows the row's `reason`.
 - **Pending, then approve** (AURO-28, AURO-29, AURO-30, AURO-163). Maya asks it to update the case. Pass: a `gateway` `decision` by `applicant-helper` for `maya.chen`, `call` on `case-system.update-case`, `pending` by `case-updates-need-approval`, with `approval` true, and the agent's reply tells her Auro Approvals will message her when it's decided. Then a card from Auro Approvals in Jordan's Teams, within 10 seconds. Jordan presses Approve, and the card changes to Approved with his name. If the card hasn't worked on UAT by Wed 25 Nov, he approves from `/approvals` in the console instead (AURO-132), and the beat passes without the card. While Teams works, the acceptance run's first run approves in Teams and its second from `/approvals`, so both ways are rehearsed. Record on AURO-123 which way each run used. Either way, within about 10 seconds of his approval, Maya gets a message from Auro Approvals in her Teams: "Jordan Blake approved your “Update a case” request. Ask Applicant helper to try again within 15 minutes. It hasn't done anything yet." She asks again, and the retry is a row of its own: an `allow` on `case-system.update-case`, with `approval` true. If the agent's reply leaves out the sentence about the message, add a line to its instructions (AURO-163, task 4.2). After the run, this query returns no rows, and the registry's log has no `approvals.tell_failed`:
 
   ```sql
