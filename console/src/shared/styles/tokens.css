@@ -31,9 +31,9 @@
   /* ── Roles: what screens use ── */
   --color-canvas: var(--color-g-2); /* page ground */
   --color-surface: #ffffff; /* cards, tables, dialogs: one step up from canvas */
-  --color-surface-2: var(--color-g-2); /* wells, table head, chips, segmented-control track */
+  --color-surface-2: var(--color-g-2); /* wells, table head, chips */
   --color-line: var(--color-g-4); /* decorative separators only (1.40:1) */
-  --color-hairline: var(--color-g-3); /* row dividers inside a surface */
+  --color-hairline: var(--color-g-3); /* row dividers inside a surface, the tabs' track */
   --color-control-line: var(--color-g-7); /* input/checkbox borders: WCAG 1.4.11, 3:1 */
   --color-row-hover: var(--color-tq-1);
   --color-ink: var(--color-g-11); /* primary text */

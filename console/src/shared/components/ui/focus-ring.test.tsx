@@ -6,6 +6,7 @@ import { Button } from "./Button";
 import { Link } from "./Link";
 import { Select } from "./Select";
 import { Table } from "./Table";
+import { Tab, TabList, Tabs } from "./Tabs";
 import { TextArea } from "./TextArea";
 
 type Decision = { id: string; agent: string; result: string };
@@ -41,6 +42,15 @@ const select = (
   />
 );
 
+const tabs = (
+  <Tabs selectedKey="waiting" onSelectionChange={() => {}}>
+    <TabList aria-label="Approvals">
+      <Tab id="waiting">Waiting</Tab>
+      <Tab id="decided">Decided</Tab>
+    </TabList>
+  </Tabs>
+);
+
 // Each case is a keyboard path to one interactive primitive's focusable part.
 const cases: [string, ReactElement, string, string][] = [
   ["a Button", <Button key="b">Approve</Button>, "{Tab}", "button"],
@@ -55,6 +65,7 @@ const cases: [string, ReactElement, string, string][] = [
   ["a Select's trigger", select, "{Tab}", "button"],
   ["a Select's option", select, "{Tab}{Enter}{ArrowDown}", "option"],
   ["a Table's row", table, "{Tab}", "row"],
+  ["a Tab", tabs, "{Tab}", "tab"],
   ["a Table's cell", table, "{Tab}{ArrowRight}", "rowheader"],
   ["a Table's column header", table, "{Tab}{ArrowRight}{ArrowUp}", "columnheader"],
   [

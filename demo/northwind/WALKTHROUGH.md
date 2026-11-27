@@ -97,7 +97,7 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
     Then, still as the admin, open `/decisions`, filter Result to "Sent for approval", and open the newest row, scene 4's (AURO-64). The older rows are the seeded week's case updates, each already answered (AURO-63). Pass: the detail panel lists Approval as "Waiting for an approver", and Expires with a time a day after the last reset. The seeded approval expires a day after the seed, so run this within a day of a reset.
 
-    Then open `/approvals`, select Approve on the seeded row, and confirm (AURO-132). Pass: the dialog shows "Only someone this approval asked can decide it.", and after Cancel the row is still pending. The admin isn't in its pool.
+    Then open `/approvals`, select the seeded row, and select Approve in its panel (AURO-132, AURO-40). Pass: the panel's Decision chain starts with "Identity verified · signed token", Approve shows "Only someone this approval asked can decide it.", and after Close the row is still pending. The admin isn't in its pool.
 12. **The seed's groups apply.** Sign in as the Northwind approver account. Pass: the query shows `jordan.blake`, `seeded` and `{approver}`, and this one prints `finance-leads`:
 
     ```sql
@@ -106,7 +106,7 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
     Then open the console's address in the same window (AURO-64). Pass: `/` lands on `/approvals`, the frame's navigation shows only Approvals, and typing `/decisions` into the address bar shows "The decision list needs the admin or auditor role." with no rows.
 
-    On `/approvals`, the seeded row has Approve and Deny (AURO-132). Don't decide it: step 15 checks that Priya sees it with no Approve or Deny button, and with no pending row that check would pass without showing anything.
+    On `/approvals`, select the seeded row (AURO-132, AURO-40). Pass: its panel has "Reason (optional)", "Deny with reason" and Approve, and no "Identity verified" line, because an approver can't read the decision it comes from. Don't decide it: step 15 checks that Priya's panel for it has no reason field and no buttons, and with no pending row that check would pass without showing anything.
 
 13. **No role, no sign-in.** First count the rows:
 
@@ -126,9 +126,9 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
     Then sign in as Jordan Blake's account. Pass: Entra asks for Jordan's credentials, and the sidebar's footer shows Jordan Blake, not Maya Chen. Rehearse this on the demo laptop itself: a device that holds a Primary Refresh Token for an account can show a picker whatever Auro sends.
 
-15. **Priya reads without approving.** Sign in as Priya Nair's account, the auditor. Pass: `/api/v1/me` answers `{"displayName":"Priya Nair","roles":["auditor"]}`, `/decisions` lists the decisions, `/approvals` shows the inbox with no Approve or Deny button, and the sample evidence pack downloads from `/evidence`.
+15. **Priya reads without approving.** Sign in as Priya Nair's account, the auditor. Pass: `/api/v1/me` answers `{"displayName":"Priya Nair","roles":["auditor"]}`, `/decisions` lists the decisions, `/approvals` shows the inbox, the seeded row's panel shows the approval with its identity check but no reason field and no buttons, and the sample evidence pack downloads from `/evidence`.
 
-    Then, still as Priya, make one pass through `/decisions`, `/approvals` and `/evidence` with the keyboard only (AURO-64). Pass: every filter and row, the detail panel and its Close button, and the Download link can each be reached with Tab and used with Enter or Space. Focus is visible at every step, opening a decision moves focus to the panel's "Decision" heading, and Escape closes the panel.
+    Then, still as Priya, make one pass through `/decisions`, `/approvals` and `/evidence` with the keyboard only (AURO-64). Pass: every filter and row, the detail panel and its Close button, and the Download link can each be reached with Tab and used with Enter or Space. Focus is visible at every step, opening a decision moves focus to the panel's "Decision" heading, opening an approval moves focus to its panel's heading, which names the request, and Escape closes either panel.
 
 ## The reset
 
@@ -220,5 +220,5 @@ WHERE d.at >= :'since' ORDER BY d.seq;
   ```
 
   A row with `undelivered` true and `unsent` false means Teams couldn't reach Maya: she doesn't have Auro Approvals. An unsent row with `approvals.tell_failed` in the log means the bot is down, or older than the registry. A notice Maya beat by asking again within 15 seconds stays unsent on purpose, so the query leaves it out.
-- **Proof** (AURO-64, and AURO-63 for the seeded week). Still as Priya. Pass: the run's query lists the allow, the deny, the pending and the approved retry, and `/decisions` shows those rows first, with the seeded week below them, its newest row scene 4's. The approval's detail opens, `/approvals` filtered to Approved shows Jordan's answer to the run's update above the week's, and the evidence pack downloads from `/evidence`. An agent may call a tool more than once, so the check names the rows rather than counting them.
+- **Proof** (AURO-64, and AURO-63 for the seeded week). Still as Priya. Pass: the run's query lists the allow, the deny, the pending and the approved retry, and `/decisions` shows those rows first, with the seeded week below them, its newest row scene 4's. The approval's detail opens, `/approvals`'s Decided tab shows Jordan's answer to the run's update above the week's, and the evidence pack downloads from `/evidence`. An agent may call a tool more than once, so the check names the rows rather than counting them.
 - **A deny, in acceptance runs only** (AURO-163). After Proof, so the rows Proof names are the script's, Maya asks the Applicant helper for another update to the case, and Jordan denies it from `/approvals`. Pass: within about 10 seconds, Maya's message from Auro Approvals reads "Jordan Blake denied your “Update a case” request. Applicant helper didn't do it, and nothing has changed." Record the result on AURO-123.

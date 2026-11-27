@@ -1,14 +1,26 @@
-import { oneOf } from "../../../shared/utils/search-params";
-import { ApprovalStatus } from "../services/approval-types";
+import { oneOf, uuidOf } from "../../../shared/utils/search-params";
+
+/** The inbox's three views: what waits for a person, what was decided, and everything. */
+export const ApprovalTab = { waiting: "waiting", decided: "decided", all: "all" } as const;
+export type ApprovalTab = (typeof ApprovalTab)[keyof typeof ApprovalTab];
 
 /**
- * The view state of /approvals. No status means pending, the API's default, so
- * the inbox's own URL stays plain. The cursor is never here (ADR-030).
+ * The view state of /approvals: the tab, and the open approval. Waiting, the
+ * default, stays out, so the inbox's own URL stays plain. The cursor is never
+ * here (ADR-030).
  */
-export type ApprovalsSearch = { status?: ApprovalStatus };
+export type ApprovalsSearch = { tab?: Exclude<ApprovalTab, "waiting">; approval?: string };
 
-/** Keeps the status when it's one the API knows, and drops anything else (ADR-017). */
+/**
+ * Keeps a tab the inbox has and an approval id that's a UUID, and drops
+ * anything else, so it falls back to the default (ADR-017). That includes an
+ * old `?status=`, which the tabs replaced.
+ */
 export function validateApprovalsSearch(raw: Record<string, unknown>): ApprovalsSearch {
-  const status = oneOf(ApprovalStatus, raw.status);
-  return status && status !== ApprovalStatus.pending ? { status } : {};
+  const search: ApprovalsSearch = {};
+  const tab = oneOf(ApprovalTab, raw.tab);
+  if (tab && tab !== ApprovalTab.waiting) search.tab = tab;
+  const approval = uuidOf(raw.approval);
+  if (approval) search.approval = approval;
+  return search;
 }

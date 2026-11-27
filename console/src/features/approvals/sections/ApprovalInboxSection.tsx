@@ -1,112 +1,123 @@
 import { useEffect, useRef, useState } from "react";
+import { ApprovalPanel } from "../../../shared/components/domain/ApprovalPanel";
 import { EmptyState } from "../../../shared/components/layout/EmptyState";
 import { LoadProblem } from "../../../shared/components/layout/LoadProblem";
-import { Spinner } from "../../../shared/components/ui";
-import { useMeQuery } from "../../../shared/hooks/use-me-query";
+import { DetailPanel, Spinner } from "../../../shared/components/ui";
 import { problemOf, statusOf } from "../../../shared/services/api-error";
-import { isSessionEnded } from "../../../shared/services/query-client";
-import { approvalStatusLabels } from "../constants/labels";
+import type { ApprovalSummary } from "../../../shared/services/approval-types";
 import { useApprovalsListQuery } from "../hooks/use-approvals-list-query";
-import { useDecideApprovalMutation } from "../hooks/use-decide-approval-mutation";
-import {
-  ApprovalStatus,
-  type ApprovalSummary,
-  type DecisionChoice,
-} from "../services/approval-types";
+import { ApprovalTab } from "../utils/search-params";
 import { ApprovalTable } from "../views/ApprovalTable";
-import { DecideDialog } from "../views/DecideDialog";
 
-export type ApprovalInboxSectionProps = { status?: ApprovalStatus };
+// Each tab's empty state (design.md, decision 4).
+const empty: Record<ApprovalTab, { title: string; description: string }> = {
+  waiting: { title: "No pending approvals", description: "Nothing is waiting for an approver." },
+  decided: {
+    title: "No decided approvals",
+    description: "None has been approved, denied, expired or cancelled yet.",
+  },
+  all: { title: "No approvals", description: "Nothing has asked for approval yet." },
+};
 
-type Open = { approval: ApprovalSummary; choice: DecisionChoice; index: number };
+export type ApprovalInboxSectionProps = {
+  tab?: ApprovalTab;
+  /** The open approval's id, from the URL. */
+  selectedId?: string;
+  onOpen: (id: string) => void;
+  /** Drops the open approval from the URL. */
+  onClose: () => void;
+  /** Drops it after a decision, replacing the history entry, so Back never reopens it (design.md, decision 9). */
+  onDecided: () => void;
+};
 
+/**
+ * The approvals list, with the open approval in a panel beside it, where an
+ * admin or approver decides it. The panel holds the deciding; this Section
+ * finds the open approval, keeps it, and moves focus once it's decided.
+ */
 export function ApprovalInboxSection({
-  status = ApprovalStatus.pending,
+  tab = ApprovalTab.waiting,
+  selectedId,
+  onOpen,
+  onClose,
+  onDecided,
 }: ApprovalInboxSectionProps) {
-  const query = useApprovalsListQuery({ status });
-  const { data: me } = useMeQuery();
-  const decide = useDecideApprovalMutation();
-  // The open dialog and the note's unsaved text are temporary UI (ADR-017), not URL state.
-  const [open, setOpen] = useState<Open | null>(null);
-  const [note, setNote] = useState("");
+  const query = useApprovalsListQuery(tab);
   const listRef = useRef<HTMLDivElement>(null);
   const emptyTitleRef = useRef<HTMLHeadingElement>(null);
-  // Set on a success, or on closing after a 409 or 404. The row has gone by then, so focus moves to the
-  // row now at its index, or the last row, or the empty state's title.
+  // The open approval: the first copy found among the rows, kept in the panel
+  // until the selection changes, whatever happens to the row. A decision, a
+  // 409 or 404, or a refetch after it was decided elsewhere can take it out of
+  // the list, or, on All and Decided, bring it back with another status. Either
+  // way the panel, and the note in it, stay as they were. Only an id never
+  // found gets the not-found state (design.md, decision 5).
+  const foundIndex = selectedId
+    ? (query.data?.findIndex((row) => row.id === selectedId) ?? -1)
+    : -1;
+  const found = foundIndex >= 0 ? query.data?.[foundIndex] : undefined;
+  const [kept, setKept] = useState<ApprovalSummary | undefined>();
+  // Where the kept row last was, so focus can go to the row now there once it's decided.
+  const keptIndex = useRef(0);
+  useEffect(() => {
+    if (found) {
+      setKept((prev) => (prev?.id === found.id ? prev : found));
+      keptIndex.current = foundIndex;
+    } else if (!selectedId) setKept(undefined);
+  }, [found, foundIndex, selectedId]);
+  // Before the effect has kept a newly selected row, the found copy stands in.
+  const shown = kept?.id === selectedId ? kept : found;
+  // Set when the panel closes after a decision. Its row has gone by then, so
+  // focus moves to the row now at its index, or the last row, or the empty
+  // state's title (design.md, decision 9).
   const focusAt = useRef<number | null>(null);
-  // The last dialog's row and choice, so reopening it after Cancel keeps the note.
-  const lastOpened = useRef<{ id: string; choice: DecisionChoice } | null>(null);
-
   useEffect(() => {
     const index = focusAt.current;
-    if (open || index === null) return;
-    // After React Aria's own focus restore, which runs on the next frame.
+    if (selectedId || index === null) return;
+    // After the panel's own focus restore, which runs as it unmounts.
     const frame = requestAnimationFrame(() => {
       focusAt.current = null;
-      const approves = listRef.current?.querySelectorAll<HTMLElement>('[data-decide="approve"]');
-      const target = approves?.length ? approves[Math.min(index, approves.length - 1)] : undefined;
+      const rows = listRef.current?.querySelectorAll<HTMLElement>('tbody [role="row"]');
+      const target = rows?.length ? rows[Math.min(index, rows.length - 1)] : undefined;
       (target ?? emptyTitleRef.current)?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [open]);
-
-  const canDecide =
-    status === ApprovalStatus.pending &&
-    (me?.roles.some((role) => role === "admin" || role === "approver") ?? false);
-
-  const onDecide = (approval: ApprovalSummary, choice: DecisionChoice) => {
-    const index = query.data?.findIndex((row) => row.id === approval.id) ?? 0;
-    // The dialog is modal, so none is open when a row's button is pressed. A
-    // refusal keeps the dialog, and with it the note.
-    const last = lastOpened.current;
-    if (last?.id !== approval.id || last.choice !== choice) setNote("");
-    lastOpened.current = { id: approval.id, choice };
-    decide.reset();
-    setOpen({ approval, choice, index });
+  }, [selectedId]);
+  const onPanelDecided = () => {
+    focusAt.current = keptIndex.current;
+    onDecided();
   };
 
-  const dialog = open ? (
-    <DecideDialog
-      approval={open.approval}
-      choice={open.choice}
-      note={note}
-      onNoteChange={setNote}
-      // Held open while a decision is in flight, so its answer, or a refusal, has somewhere to show.
-      onClose={() => {
-        if (decide.isPending) return;
-        // A 409 or 404 refreshes the list, which may drop the row, so focus moves as after a success.
-        const code = decide.isError ? statusOf(decide.error) : undefined;
-        if (code === 409 || code === 404) focusAt.current = open.index;
-        setOpen(null);
-      }}
-      onConfirm={() =>
-        decide.mutate(
-          { approval: open.approval, choice: open.choice, note },
-          {
-            onSuccess: () => {
-              focusAt.current = open.index;
-              setNote("");
-              setOpen(null);
-            },
-          },
-        )
-      }
-      isPending={decide.isPending}
-      sessionEnded={decide.isError && isSessionEnded(decide.error)}
-      problem={
-        decide.isError
-          ? (problemOf(decide.error)?.title ?? "The decision didn't go through. Try again.")
-          : undefined
-      }
-    />
-  ) : null;
-
+  // The open approval sits beside the list, as on /decisions, and sticks to the
+  // top so it stays in view beside a row far down.
   return (
-    <>
-      {renderList()}
-      {dialog}
-    </>
+    <div className="flex items-start gap-6">
+      <div className="flex min-w-0 flex-1 flex-col">{renderList()}</div>
+      {renderPanel()}
+    </div>
   );
+
+  function renderPanel() {
+    // An id can only be looked for once the list has loaded.
+    if (!selectedId || query.data === undefined) return null;
+    return (
+      <div className="sticky top-8 w-96 shrink-0">
+        {shown ? (
+          <ApprovalPanel
+            key={shown.id}
+            approval={shown}
+            onClose={onClose}
+            onDecided={onPanelDecided}
+          />
+        ) : (
+          <DetailPanel title="Approval" itemKey={selectedId} onClose={onClose}>
+            <p className="text-sm text-ink">
+              This approval isn't in this list. It may be on a later page, or on another tab.
+            </p>
+          </DetailPanel>
+        )}
+      </div>
+    );
+  }
 
   function renderList() {
     if (query.isPending) {
@@ -123,25 +134,15 @@ export function ApprovalInboxSection({
       );
     }
     if (query.data.length === 0) {
-      return status === ApprovalStatus.pending ? (
-        <EmptyState
-          title="No pending approvals"
-          description="Nothing is waiting for an approver."
-          titleRef={emptyTitleRef}
-        />
-      ) : (
-        <EmptyState
-          title={`No ${approvalStatusLabels[status].toLowerCase()} approvals`}
-          description="None have this status yet."
-        />
-      );
+      // Focus lands on the title when a decision empties the list.
+      return <EmptyState {...empty[tab]} titleRef={emptyTitleRef} />;
     }
     return (
       <div ref={listRef} className="flex min-w-0 flex-col">
         <ApprovalTable
           approvals={query.data}
-          status={status}
-          onDecide={canDecide ? onDecide : undefined}
+          selectedId={selectedId}
+          onOpen={onOpen}
           hasMore={query.hasNextPage}
           isLoadingMore={query.isFetchingNextPage}
           onLoadMore={() => query.fetchNextPage()}

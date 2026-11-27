@@ -15,4 +15,14 @@ export { RouterBridge, type RouterBridgeProps } from "./RouterBridge";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Spinner, type SpinnerProps } from "./Spinner";
 export { Table, type TableColumn, type TableProps } from "./Table";
+export {
+  Tab,
+  TabList,
+  type TabListProps,
+  TabPanel,
+  type TabPanelProps,
+  type TabProps,
+  Tabs,
+  type TabsProps,
+} from "./Tabs";
 export { TextArea, type TextAreaProps } from "./TextArea";

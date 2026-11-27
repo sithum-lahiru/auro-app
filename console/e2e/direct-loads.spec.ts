@@ -71,7 +71,7 @@ const pendingApproval = {
   expiresAt: "2099-11-12T10:20:00Z",
   actor: helper,
   onBehalfOf: maya,
-  action: "write",
+  action: "call",
   resource: {
     id: "708192a3-b4c5-46d7-e8f9-0a1b2c3d4e56",
     type: "tool",
@@ -136,11 +136,15 @@ async function stubApi(page: Page) {
     (route) => {
       const query = new URL(route.request().url()).searchParams;
       asked.approvals.push(query);
-      const status = query.get("status") ?? "pending";
-      const approval =
-        status === "approved"
-          ? { ...pendingApproval, status, decidedAt: "2026-11-12T10:25:00Z", decidedBy: maya }
-          : pendingApproval;
+      // Waiting sends no statuses, so the API lists pending ones. Decided and All send them.
+      const approval = query.has("statuses")
+        ? {
+            ...pendingApproval,
+            status: "approved" as const,
+            decidedAt: "2026-11-12T10:25:00Z",
+            decidedBy: maya,
+          }
+        : pendingApproval;
       route.fulfill({ json: { items: [approval] } });
     },
   );
@@ -186,25 +190,35 @@ test("a shared /decisions link opens with its filters and its decision", async (
   );
 });
 
-test("/approvals opens on the pending inbox, and ?status=approved on the approved list", async ({
+test("/approvals opens on Waiting, ?tab=decided on Decided, and ?approval= in its panel", async ({
   page,
 }) => {
   const asked = await stubApi(page);
+  const approvals = page.getByRole("grid", { name: "Approvals" });
 
   await page.goto("/approvals");
 
-  const approvals = page.getByRole("grid", { name: "Approvals" });
   await expect(approvals.getByText("Applicant helper")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Status/ })).toContainText("Pending");
-  expect(asked.approvals.at(-1)?.get("status") ?? "pending").toBe("pending");
+  await expect(page.getByRole("tab", { name: /^Waiting/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(asked.approvals.some((q) => !q.has("statuses") && q.get("limit") === "200")).toBe(true);
   await expect(page).toHaveURL("/approvals");
 
-  await page.goto("/approvals?status=approved");
+  await page.goto("/approvals?tab=decided");
 
-  await expect(page.getByRole("button", { name: /Status/ })).toContainText("Approved");
-  await expect(approvals.getByText("Applicant helper")).toBeVisible();
-  expect(asked.approvals.at(-1)?.get("status")).toBe("approved");
-  await expect(page).toHaveURL("/approvals?status=approved");
+  await expect(page.getByRole("tab", { name: "Decided" })).toHaveAttribute("aria-selected", "true");
+  await expect(approvals.getByText("Approved")).toBeVisible();
+  const decided = asked.approvals.find((q) => q.has("statuses"));
+  expect(decided?.getAll("statuses")).toEqual(["approved", "denied", "expired", "cancelled"]);
+  expect(decided?.has("status")).toBe(false);
+  await expect(page).toHaveURL("/approvals?tab=decided");
+
+  await page.goto(`/approvals?approval=${approvalId}`);
+
+  await expect(page.getByRole("region", { name: "Call update_case" })).toBeVisible();
+  await expect(page).toHaveURL(`/approvals?approval=${approvalId}`);
 });
 
 test("/evidence opens on the pack list, with a download only for a ready pack", async ({
@@ -244,13 +258,18 @@ test("a bad value leaves the /decisions URL, and the screen shows the default", 
   expect(query?.get("result")).toBe("deny");
 });
 
-test("a bad or default status leaves the /approvals URL", async ({ page }) => {
+test("a bad tab, Waiting spelled out, or an old status leaves the /approvals URL", async ({
+  page,
+}) => {
   await stubApi(page);
 
-  for (const status of ["thursday", "pending"]) {
-    await page.goto(`/approvals?status=${status}`);
+  for (const query of ["tab=maybe", "tab=waiting", "status=approved"]) {
+    await page.goto(`/approvals?${query}`);
 
-    await expect(page.getByRole("button", { name: /Status/ })).toContainText("Pending");
+    await expect(page.getByRole("tab", { name: /^Waiting/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
     await expect(page).toHaveURL("/approvals");
   }
 });

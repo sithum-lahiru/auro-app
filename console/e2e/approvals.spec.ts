@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 import type { ApprovalSummary, Me } from "../src/shared/api/model";
 
-// Jordan approves scene 4's approval from the inbox (AURO-132). The dev server
-// has no Go server behind it, so the API is answered in the browser with a
-// fictional Northwind approval, which leaves the pending list once approved.
+// Jordan approves scene 4's approval in its panel beside the inbox (AURO-132,
+// AURO-40). The dev server has no Go server behind it, so the API is answered
+// in the browser with a fictional Northwind approval, which leaves the pending
+// list once approved.
 
 const jordan = {
   id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
@@ -34,9 +35,7 @@ const scene4: ApprovalSummary = {
   },
 };
 
-test("an approver approves from /approvals, and the row leaves the pending list", async ({
-  page,
-}) => {
+test("an approver approves in the panel, and the row leaves the pending list", async ({ page }) => {
   let approved = false;
   const bodies: unknown[] = [];
   await page.route("**/api/v1/me", (route) =>
@@ -62,13 +61,17 @@ test("an approver approves from /approvals, and the row leaves the pending list"
   await page.goto("/approvals");
   const approvals = page.getByRole("grid", { name: "Approvals" });
   await expect(approvals.getByText("Applicant helper")).toBeVisible();
+  // The table has no buttons: a row opens in the panel, where it's decided.
+  await expect(approvals.getByRole("button")).toHaveCount(0);
 
-  await approvals.getByRole("button", { name: "Approve" }).click();
-  const dialog = page.getByRole("dialog", { name: "Approve this request?" });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Approve" }).click();
+  await approvals.getByText("Applicant helper").click();
+  const panel = page.getByRole("region", { name: "Call update_case" });
+  await expect(panel).toBeVisible();
+  await expect(page).toHaveURL(`/approvals?approval=${scene4.id}`);
+  await panel.getByRole("button", { name: "Approve" }).click();
 
-  await expect(dialog).toBeHidden();
+  await expect(panel).toBeHidden();
+  await expect(page).toHaveURL("/approvals");
   await expect(page.getByRole("heading", { name: "No pending approvals" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "No pending approvals" })).toBeFocused();
   expect(bodies).toEqual([{}]);

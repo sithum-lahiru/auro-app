@@ -1,6 +1,6 @@
-import { refName } from "../../../shared/utils/format";
-import { askedActionLabels } from "../constants/labels";
+import { askedActionLabels } from "../constants/approval-labels";
 import type { ApprovalSummary } from "../services/approval-types";
+import { refName } from "./format";
 
 /** What the actor asked to do, such as "Export Tenant arrears". */
 export function askedLabel(approval: ApprovalSummary) {

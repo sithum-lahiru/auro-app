@@ -6,8 +6,8 @@ import {
   getDecisionsGetQueryKey,
   getDecisionsListInfiniteQueryKey,
   getGetSummaryQueryKey,
-} from "../../../shared/api/client";
-import { statusOf } from "../../../shared/services/api-error";
+} from "../api/client";
+import { statusOf } from "../services/api-error";
 import type { ApprovalSummary, DecisionChoice } from "../services/approval-types";
 
 export type DecideVariables = {
@@ -18,14 +18,14 @@ export type DecideVariables = {
 };
 
 /**
- * Approves or denies one approval. One mutation for both, so the dialog has one
+ * Approves or denies one approval. One mutation for both, so the panel has one
  * pending state and one error. After a decision, and after a 409 or 404, which
  * mean the row is stale, it refreshes the approvals and decisions lists and the
  * pending decision. Success waits for that refresh, so the row has gone by the
  * time the caller's onSuccess runs. It also refreshes the summary behind the
  * sidebar's waiting count, without waiting: a failing summary retries with
- * backoff, and mustn't hold the dialog open. It runs offline too, rather than
- * pausing, so a call fails at once and the dialog, which can't close
+ * backoff, and mustn't hold the panel open. It runs offline too, rather than
+ * pausing, so a call fails at once and the panel, which won't close
  * mid-flight, shows it.
  */
 export function useDecideApprovalMutation() {

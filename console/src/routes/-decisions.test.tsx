@@ -40,7 +40,9 @@ describe("/decisions", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByText("First row")).toBeInTheDocument();
+    // This first wait also covers loading the route tree, which can outlast the
+    // default second on a slow runner, as in the /approvals route test.
+    expect(await screen.findByText("First row", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ entryPoint: "hook" });
     expect(history.length).toBe(1);
     expect(requested.every((search) => !search.includes("result"))).toBe(true);
