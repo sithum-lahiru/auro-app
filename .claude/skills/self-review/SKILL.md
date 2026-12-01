@@ -22,6 +22,8 @@ If a check fails, stop and report it. A wrong branch name is easiest to fix now,
 
 A final PR after sub PRs has no size cap, so skip `check-pr-size.sh` there. A final PR with no sub PRs keeps the cap.
 
+Then run `/ticket-sync <ticket>`, which catches Plane up with any PRs merged since the last run.
+
 ## 2. Compare with the plan
 
 T0 work has no plan, so skip this step. Otherwise find the change from the ticket in the branch name, in `openspec/changes/`. Read its plan and `deviations.md`, then read the full diff against the base.
@@ -68,4 +70,4 @@ Checks: <what ran and the result>
 Not checked: <anything you couldn't verify>
 ```
 
-Then draft the PR title, such as `feat(AURO-42): add approvals inbox`, check it with `scripts/check-pr-title.sh`, and draft the body from `.github/pull_request_template.md`. Base "What the agent did" and "What I did" on what the developer tells you, and ask if you don't know. Show both, then stop.
+Then draft the PR title, such as `feat(AURO-42): add approvals inbox`, check it with `scripts/check-pr-title.sh`, and draft the body from `.github/pull_request_template.md`. Base "What the agent did" and "What I did" on what the developer tells you, and ask if you don't know. Show both, then stop. If the developer then asks you to open the PR, run `/ticket-sync <ticket>` once it's open, so its ticket or sub-ticket moves to In Review with the PR linked.

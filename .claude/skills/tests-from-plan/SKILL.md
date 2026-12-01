@@ -26,6 +26,8 @@ The person implementing the change must not run this skill. Read the name on the
 
 Then check the first line of `proposal.md` says `Tier: T2`. T1 work has no locked tests.
 
+On a first run, run `/ticket-sync <ticket>`, where `<ticket>` is the change's ticket, such as `AURO-42` for `auro-42-approvals`. It moves the Tests sub-ticket to In Progress.
+
 ## 2. Find the feature branch and check the run matches it
 
 ```bash
@@ -184,6 +186,8 @@ From the repo root:
 git worktree remove --force .claude/worktrees/tests-<change>
 git worktree remove --force .claude/worktrees/build-<change>
 ```
+
+On a first run, run `/ticket-sync <ticket>` again. `tests.lock` is on the feature branch now, so the Tests sub-ticket moves to Done.
 
 Tell the reviewer the tests are in, and that the developer can pull and start, or carry on.
 

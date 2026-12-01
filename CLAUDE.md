@@ -60,6 +60,8 @@ Every ticket has a tier, set on the Plane ticket. When in doubt, go up a tier.
 
 The usual path is `/plan-draft`, `/plan-review`, a plan PR into the feature branch, `/start-feature`, then `/self-review` before each PR. For T2, the plan's reviewer runs `/tests-from-plan` before any code. Reviewers use `/review-pr`, which also runs the fidelity and adversarial agents on final PRs. All agent work runs in people's own Claude Code, never in CI.
 
+Agents keep Plane current as the work moves. `/ticket-sync` creates a T1 or T2 ticket's Plan, Amend, Tests and Build sub-tickets and moves each to the state GitHub shows, and the skills above run it at each step (ADR-034).
+
 Stop and amend the plan by plan PR if you hit any of these: a new dependency, a schema or public interface change that isn't in the plan, a change to auth or personal-information handling that isn't in the plan, a change that deletes data, or work beyond the plan's scope. Log other differences in the change's `deviations.md`.
 
 ## Branches and PRs

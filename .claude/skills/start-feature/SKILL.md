@@ -55,11 +55,13 @@ gh stack add AURO-42/kishon/Approvals-API
 make check-branch
 ```
 
+Once the shape is chosen, run `/ticket-sync <ticket>` with it. It marks the Plan sub-ticket Done, creates a Build sub-ticket for each sub PR group, or one for direct commits, and, for T2, a Tests sub-ticket for the plan's reviewer. Each time a group's branch is created, run it again with the branch's name, so that group's Build sub-ticket gets a link to the branch and moves to In Progress once it's pushed.
+
 ## 5. Tell the developer how it works
 
 Keep this short:
 
 - For a stack: `gh stack add <name>` for the next layer, then `gh stack push` and `gh stack submit` to open the PRs.
-- `/self-review` before each PR.
+- `/self-review` before each PR. It also runs `/ticket-sync`, which keeps the ticket's sub-tickets in step with the branches and PRs, and anyone can run it.
 - If something differs from the plan, log it in `deviations.md`. Stop on anything in the stop-and-amend list.
 - The final PR into `develop` archives the change.
