@@ -428,7 +428,7 @@ WITH held AS (
 )
 SELECT (SELECT count(*) FROM registry.policy WHERE status = 'active' AND origin = 'auro_default')::int AS active_auro_default,
        (SELECT count(*) FROM registry.policy WHERE status = 'active' AND origin = 'custom')::int AS active_custom,
-       (SELECT count(*) FROM registry.policy WHERE status = 'not_applied')::int AS not_applied,
+       (SELECT count(*) FROM registry.policy WHERE status = 'not_applied' AND origin = 'auro_default')::int AS not_applied,
        (SELECT count(*) FROM held)::int AS rules_in_use,
        (SELECT count(*) FROM held WHERE holders >= 2)::int AS rules_shared
 `

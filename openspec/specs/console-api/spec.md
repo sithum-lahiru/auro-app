@@ -392,7 +392,7 @@ The summary's `aiInUse` SHALL count the active apps, agents and vendor agents by
 
 ### Requirement: Policy counts
 
-The summary's `policies` SHALL count the active policies by origin, the ones not applied, the distinct active rules held by at least one active policy, and the distinct active rules held by two or more. A retired rule SHALL count as neither, because the Authorizer loads only active rules in active policies (`RulesetRules`).
+The summary's `policies` SHALL count the active policies by origin, the Auro defaults not applied, the distinct active rules held by at least one active policy, and the distinct active rules held by two or more. A custom policy that isn't applied SHALL NOT count as not applied, because `notApplied` is the Auro defaults the client hasn't adopted (AURO-161). A retired rule SHALL count as neither, because the Authorizer loads only active rules in active policies (`RulesetRules`).
 
 #### Scenario: policy counts on the seed (unit test)
 
@@ -401,8 +401,13 @@ The summary's `policies` SHALL count the active policies by origin, the ones not
 
 #### Scenario: policy counts move (unit test)
 
-- **WHEN** the test adds a `not_applied` policy holding a rule an active policy holds, then an active policy holding that rule, then a retired one holding it
+- **WHEN** the test adds a `not_applied` Auro default holding a rule an active policy holds, then an active policy holding that rule, then a retired one holding it
 - **THEN** after the first `notApplied` rises by 1 and neither rule count changes, after the second `rulesShared` rises by 1 and `rulesInUse` doesn't, and after the third nothing changes
+
+#### Scenario: a custom policy not applied (unit test)
+
+- **WHEN** the test adds a custom policy with status `not_applied`
+- **THEN** `notApplied`, `activeAuroDefault` and `activeCustom` don't change
 
 #### Scenario: a retired rule isn't in use (unit test)
 

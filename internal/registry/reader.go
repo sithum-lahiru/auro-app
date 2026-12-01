@@ -61,7 +61,7 @@ func (r *Reader) AIInUse(ctx context.Context) (AIInUse, error) {
 	return n, nil
 }
 
-// PolicyCounts is the active policies by origin, the ones not applied, and the
+// PolicyCounts is the active policies by origin, the Auro defaults not applied, and the
 // active rules that active policies hold: in use when at least one does, and
 // shared when two or more do.
 type PolicyCounts struct {

@@ -119,6 +119,16 @@ func TestPolicyCounts(t *testing.T) {
 		}
 	})
 
+	t.Run("a custom policy not applied", func(t *testing.T) {
+		// notApplied is the Auro defaults the client hasn't adopted (AURO-161),
+		// so a custom policy that isn't applied moves no count.
+		start := read()
+		rows.policy("northwind-unapplied", "not_applied", nil)
+		if got := read(); got != start {
+			t.Errorf("after a custom not_applied policy: got %+v, want %+v", got, start)
+		}
+	})
+
 	t.Run("a retired rule isn't in use", func(t *testing.T) {
 		start := read()
 		rows.exec(`UPDATE registry.rule SET status = 'retired' WHERE id = $1`, alone)
