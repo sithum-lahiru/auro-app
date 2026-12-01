@@ -59,6 +59,13 @@ describe("RecentDecisionsSection", () => {
     expect(rows[0]).toHaveTextContent("Tried to export Applicant files");
     expect(rows[0]).toHaveTextContent("Blocked");
     expect(rows[0]).toHaveTextContent("pi.no-external-email");
+    // The time and the rule key stay on one line, as the mockup draws them (AURO-189).
+    const [first] = rows;
+    if (!first) throw new Error("the table has no rows");
+    expect(within(first).getByRole("rowheader")).toHaveClass("whitespace-nowrap");
+    expect(within(first).getByText("pi.no-external-email").closest("td")).toHaveClass(
+      "whitespace-nowrap",
+    );
     expect(screen.getByRole("link", { name: "Audit trail" })).toHaveAttribute("href", "/decisions");
     // One page of five, and no second page, though the list has more.
     expect(limits).toEqual(["5"]);

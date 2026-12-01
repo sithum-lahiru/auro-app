@@ -30,6 +30,23 @@ describe("Button", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  // "an enabled control" and "a disabled button". Tailwind writes the disabled
+  // rule later in the stylesheet, so it wins while the button is disabled.
+  it("shows a pointer, and keeps not-allowed for when it's disabled", () => {
+    render(
+      <>
+        <Button>Approve</Button>
+        <Button isDisabled>Export to SIEM</Button>
+      </>,
+    );
+
+    expect(screen.getByRole("button", { name: "Approve" })).toHaveClass("cursor-pointer");
+    expect(screen.getByRole("button", { name: "Export to SIEM" })).toHaveClass(
+      "cursor-pointer",
+      "data-disabled:cursor-not-allowed",
+    );
+  });
+
   it("takes its classes from the variant", () => {
     render(<Button variant="danger">Deny</Button>);
 

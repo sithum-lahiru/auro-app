@@ -48,6 +48,13 @@ describe("Tabs", () => {
     expect(onSelectionChange).toHaveBeenCalledWith("decided");
   });
 
+  // "an enabled control".
+  it("shows a pointer on each tab", () => {
+    render(<Inbox selectedKey="waiting" onSelectionChange={() => {}} />);
+
+    for (const tab of screen.getAllByRole("tab")) expect(tab).toHaveClass("cursor-pointer");
+  });
+
   // "controlled".
   it("keeps the caller's tab selected when the caller keeps it", async () => {
     const user = userEvent.setup();

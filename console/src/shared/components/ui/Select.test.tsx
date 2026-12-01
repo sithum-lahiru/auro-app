@@ -36,6 +36,18 @@ describe("Select", () => {
     expect(screen.getByRole("button", { name: /Result/ })).toHaveClass("border-control-line");
   });
 
+  // "an enabled control".
+  it("shows a pointer on its trigger and its options", async () => {
+    const user = userEvent.setup();
+    render(<Select label="Result" options={results} value="all" onChange={() => {}} />);
+
+    const trigger = screen.getByRole("button", { name: /Result/ });
+    expect(trigger).toHaveClass("cursor-pointer");
+    await user.click(trigger);
+    for (const option of screen.getAllByRole("option"))
+      expect(option).toHaveClass("cursor-pointer");
+  });
+
   it("rings the keyboard-focused option and checks the current one", async () => {
     const user = userEvent.setup();
     render(<Select label="Result" options={results} value="all" onChange={() => {}} />);

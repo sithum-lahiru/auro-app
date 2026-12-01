@@ -237,6 +237,28 @@ function sameParams(url: URL, want: Record<string, string>) {
   );
 }
 
+// AURO-189: a click leaves focus on the panel's heading, as a keyboard open does,
+// so Escape reaches the panel. Only a real browser orders the click's focus.
+test("a decision opened with the mouse puts focus on the panel's heading, and Escape closes it", async ({
+  page,
+}) => {
+  await stubApi(page);
+
+  await page.goto("/decisions");
+  await page.getByRole("grid", { name: "Decisions" }).getByText(blocked.reason).click();
+
+  const panel = page.getByRole("region", { name: "Decision" });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("heading", { level: 2 })).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  // Focus goes back to the pressed row, and the keyboard's Escape leaves it ringed.
+  await expect(
+    page.getByRole("grid", { name: "Decisions" }).getByRole("row").nth(1),
+  ).toHaveAttribute("data-focus-visible-within", "true");
+});
+
 test("a shared /decisions link opens with its filters and its decision", async ({ page }) => {
   const asked = await stubApi(page);
 

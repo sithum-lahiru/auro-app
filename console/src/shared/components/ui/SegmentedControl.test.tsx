@@ -64,6 +64,15 @@ describe("SegmentedControl", () => {
     expect(screen.getByText("1 h")).not.toHaveAttribute("data-selected");
   });
 
+  // "an enabled control".
+  it("shows a pointer on each option", () => {
+    render(
+      <SegmentedControl label="Time range" options={ranges} value="24h" onChange={() => {}} />,
+    );
+
+    for (const range of ranges) expect(screen.getByText(range.label)).toHaveClass("cursor-pointer");
+  });
+
   it("adds a layout className", () => {
     render(
       <SegmentedControl

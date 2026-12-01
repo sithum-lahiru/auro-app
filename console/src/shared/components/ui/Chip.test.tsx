@@ -31,6 +31,13 @@ describe("Chip", () => {
     expect(chip).toHaveClass(fill, ink);
   });
 
+  // "a long result".
+  it("keeps a long result on one line", () => {
+    render(<Chip tone="warning">Sent for approval</Chip>);
+
+    expect(screen.getByText("Sent for approval")).toHaveClass("whitespace-nowrap");
+  });
+
   it("adds a layout className after the tone's classes", () => {
     render(
       <Chip tone="success" className="ml-2">

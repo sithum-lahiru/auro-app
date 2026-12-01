@@ -64,9 +64,7 @@ const cases: [string, ReactElement, string, string][] = [
   ],
   ["a Select's trigger", select, "{Tab}", "button"],
   ["a Select's option", select, "{Tab}{Enter}{ArrowDown}", "option"],
-  ["a Table's row", table, "{Tab}", "row"],
   ["a Tab", tabs, "{Tab}", "tab"],
-  ["a Table's cell", table, "{Tab}{ArrowRight}", "rowheader"],
   ["a Table's column header", table, "{Tab}{ArrowRight}{ArrowUp}", "columnheader"],
   [
     "a TextArea",
@@ -87,5 +85,33 @@ describe("the keyboard focus ring", () => {
     expect(focused).toHaveRole(role);
     expect(focused).toHaveAttribute("data-focus-visible", "true");
     expect(focused).toHaveClass("data-focus-visible:ring-focus");
+  });
+
+  // A row's ring is an outline, because WebKit paints no box shadow on a table row (AURO-189).
+  it("is in the focus token on a Table's row", async () => {
+    const user = userEvent.setup();
+    render(table);
+
+    await user.keyboard("{Tab}");
+
+    const row = document.activeElement as HTMLElement;
+    expect(row).toHaveRole("row");
+    expect(row).toHaveAttribute("data-focus-visible", "true");
+    expect(row).toHaveClass("data-focus-visible:outline-focus");
+  });
+
+  // A focused cell has no ring of its own: its row draws it (AURO-189).
+  it("is in the focus token on the row of a Table's focused cell", async () => {
+    const user = userEvent.setup();
+    render(table);
+
+    await user.keyboard("{Tab}{ArrowRight}");
+
+    const cell = document.activeElement as HTMLElement;
+    expect(cell).toHaveRole("rowheader");
+    expect(cell.className).not.toContain("ring-");
+    const row = cell.closest("tr") as HTMLElement;
+    expect(row).toHaveAttribute("data-focus-visible-within", "true");
+    expect(row).toHaveClass("data-focus-visible-within:outline-focus");
   });
 });

@@ -64,7 +64,7 @@ export type TabProps = {
 
 // The selected tab is told by its raised surface and heavier weight, not by colour alone.
 const tab =
-  "cursor-default rounded-tag border border-transparent px-3 py-1 text-sm font-medium text-ink-muted outline-none data-hovered:text-ink data-selected:border-line data-selected:bg-surface data-selected:font-semibold data-selected:text-ink data-selected:shadow-(--shadow-sm) data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
+  "cursor-pointer rounded-tag border border-transparent px-3 py-1 text-sm font-medium text-ink-muted outline-none data-hovered:text-ink data-selected:border-line data-selected:bg-surface data-selected:font-semibold data-selected:text-ink data-selected:shadow-(--shadow-sm) data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
 
 export function Tab({ id, "aria-label": label, children, className }: TabProps) {
   return (

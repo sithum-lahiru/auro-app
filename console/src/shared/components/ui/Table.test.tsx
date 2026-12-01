@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Table } from "./Table";
@@ -59,6 +59,54 @@ describe("Table", () => {
     expect(onRowAction).toHaveBeenCalledWith("dec-0043");
   });
 
+  // A panel opened on pointerdown would lose its focus to the pressed cell
+  // (AURO-189), so a pointer opens the row when the press ends.
+  it("opens a pressed decision when the press ends, not when it starts", async () => {
+    const user = userEvent.setup();
+    const onRowAction = vi.fn();
+    renderTable({ onRowAction });
+    const target = screen.getByText("Repairs triage");
+
+    await user.pointer({ keys: "[MouseLeft>]", target });
+    expect(onRowAction).not.toHaveBeenCalled();
+
+    await user.pointer({ keys: "[/MouseLeft]", target });
+    expect(onRowAction).toHaveBeenCalledTimes(1);
+    expect(onRowAction).toHaveBeenCalledWith("dec-0042");
+  });
+
+  it("opens with Enter at once, even after a right press that never ended", async () => {
+    const user = userEvent.setup();
+    const onRowAction = vi.fn();
+    renderTable({ onRowAction });
+
+    await user.pointer({ keys: "[MouseRight>]", target: screen.getByText("Tenancy assistant") });
+    await user.keyboard("{ArrowDown}{Enter}");
+
+    expect(onRowAction).toHaveBeenCalledTimes(1);
+  });
+
+  // A ctrl+click on a Mac opens the context menu with the primary button, and
+  // Safari sends no pointercancel when a native drag starts.
+  it.each(["contextmenu", "dragstart"])(
+    "ends a press that %s takes over, and opens nothing for it",
+    async (takeover) => {
+      const user = userEvent.setup();
+      const onRowAction = vi.fn();
+      renderTable({ onRowAction });
+
+      const pressed = screen.getByText("Tenancy assistant");
+      await user.pointer({ keys: "[MouseLeft>]", target: pressed });
+      fireEvent(pressed, new Event(takeover, { bubbles: true }));
+      // A release that does come later, anywhere on the page, opens nothing.
+      await user.pointer({ keys: "[/MouseLeft]", target: document.body });
+      expect(onRowAction).not.toHaveBeenCalled();
+
+      await user.keyboard("{ArrowDown}{Enter}");
+      expect(onRowAction).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("opens another decision with a click while one is open", async () => {
     const user = userEvent.setup();
     const onRowAction = vi.fn();
@@ -111,18 +159,55 @@ describe("Table", () => {
     expect(bodyRows().every((row) => !row.hasAttribute("aria-selected"))).toBe(true);
   });
 
-  it("rings a focused cell and column header like a row", async () => {
+  // "focus on a cell".
+  it("rings the row, not the cell, when a cell has focus, and rings a column header", async () => {
     const user = userEvent.setup();
     renderTable({ onRowAction: () => {} });
 
     await user.tab();
     await user.keyboard("{ArrowRight}");
-    expect(document.activeElement).toHaveAttribute("data-focus-visible", "true");
-    expect(document.activeElement).toHaveClass("data-focus-visible:ring-focus");
+    const cell = document.activeElement as HTMLElement;
+    expect(cell).toHaveAttribute("role", "rowheader");
+    expect(cell.className).not.toContain("ring-");
+    expect(cell.className).not.toContain("outline-focus");
+    const row = bodyRows()[0];
+    expect(row).toHaveAttribute("data-focus-visible-within", "true");
+    expect(row).toHaveClass("data-focus-visible-within:outline-focus");
+    // The cell's divider sits under the ring's bottom edge, so it takes its colour.
+    expect(cell).toHaveClass("group-data-focus-visible-within:border-focus");
 
     await user.keyboard("{ArrowUp}");
     expect(document.activeElement).toHaveAttribute("role", "columnheader");
     expect(document.activeElement).toHaveClass("data-focus-visible:ring-focus");
+  });
+
+  // "an enabled control" and "a read-only table".
+  it("shows a pointer on its rows only when they can be opened", () => {
+    const { unmount } = renderTable({ onRowAction: () => {} });
+    expect(bodyRows().every((row) => row.classList.contains("cursor-pointer"))).toBe(true);
+    unmount();
+
+    renderTable();
+    expect(bodyRows().some((row) => row.classList.contains("cursor-pointer"))).toBe(false);
+  });
+
+  // "a column on one line".
+  it("keeps a noWrap column's header and cells on one line, and no other column's", () => {
+    renderTable({
+      columns: [
+        { id: "agent", name: "Agent", isRowHeader: true },
+        { id: "result", name: "Result", noWrap: true },
+      ],
+    });
+
+    expect(screen.getByRole("columnheader", { name: "Result" })).toHaveClass("whitespace-nowrap");
+    expect(screen.getByRole("columnheader", { name: "Agent" })).not.toHaveClass(
+      "whitespace-nowrap",
+    );
+    for (const row of bodyRows()) {
+      expect(within(row).getByRole("gridcell")).toHaveClass("whitespace-nowrap");
+      expect(within(row).getByRole("rowheader")).not.toHaveClass("whitespace-nowrap");
+    }
   });
 
   it("shows the empty state when there are no rows", () => {

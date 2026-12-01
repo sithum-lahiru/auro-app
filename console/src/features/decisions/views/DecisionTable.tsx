@@ -11,7 +11,7 @@ import { entryPointLabels } from "../constants/labels";
 import type { DecisionSummary } from "../services/decision-types";
 
 const columns: TableColumn[] = [
-  { id: "time", name: "Time", isRowHeader: true },
+  { id: "time", name: "Time", isRowHeader: true, noWrap: true },
   { id: "who", name: "Who" },
   { id: "did", name: "Did what" },
   { id: "entryPoint", name: "Entry point" },
@@ -44,7 +44,8 @@ function renderCell(decision: DecisionSummary, columnId: string) {
       return (
         <div className="flex flex-col">
           {decision.rule ? <span className="font-mono text-xs">{decision.rule.key}</span> : null}
-          <span className="text-ink-muted">{decision.reason}</span>
+          {/* Two lines at most: the panel shows the reason in full. */}
+          <span className="line-clamp-2 text-ink-muted">{decision.reason}</span>
         </div>
       );
     case "result":

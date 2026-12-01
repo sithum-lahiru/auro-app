@@ -15,7 +15,7 @@ const decisions: Decision[] = [
 // Stands in for a Page: the selected key is what the URL would hold. `go` changes
 // it from outside the table, as the browser's Back button would.
 let go: (key: string | null) => void = () => {};
-function TableWithPanel() {
+function TableWithPanel({ keyed = false }: { keyed?: boolean }) {
   const [selected, setSelected] = useState<string | null>(null);
   go = setSelected;
   return (
@@ -31,6 +31,8 @@ function TableWithPanel() {
       />
       {selected ? (
         <DetailPanel
+          // Approvals remounts the whole panel for another record. Audit trail doesn't.
+          key={keyed ? selected : undefined}
           title={`Decision ${selected}`}
           itemKey={selected}
           onClose={() => setSelected(null)}
@@ -149,6 +151,52 @@ describe("DetailPanel", () => {
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
     expect(document.activeElement).toHaveTextContent("Repairs triage");
     expect(document.activeElement).toHaveAttribute("role", "row");
+  });
+
+  // React drops a focus event fired while it commits, so the focus waits for it
+  // to finish. Otherwise React Aria never learns the row has focus (AURO-189).
+  it("rings the row it returns focus to after Escape", async () => {
+    const user = userEvent.setup();
+    render(<TableWithPanel />);
+
+    await user.tab();
+    await user.keyboard("{ArrowDown}{Enter}{Escape}");
+
+    expect(document.activeElement).toHaveAttribute("role", "row");
+    expect(document.activeElement).toHaveAttribute("data-focus-visible", "true");
+  });
+
+  // Approvals keys its panel by the record, so Back swaps one whole panel for
+  // another in one commit. The old panel's focus return mustn't land after the
+  // new heading has taken focus.
+  it("gives a keyed panel that replaces it the focus, and the row as its opener", async () => {
+    const user = userEvent.setup();
+    render(<TableWithPanel keyed />);
+
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("heading", { name: "Decision dec-0041" })).toHaveFocus();
+
+    await act(async () => go("dec-0042"));
+    expect(screen.getByRole("heading", { name: "Decision dec-0042" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(document.activeElement).toHaveAttribute("role", "row");
+    expect(document.activeElement).toHaveTextContent("Tenancy assistant");
+  });
+
+  // "open with the mouse", as far as jsdom can show it. Playwright has the rest.
+  it("takes focus when a click opens it, and Escape then closes it", async () => {
+    const user = userEvent.setup();
+    render(<TableWithPanel />);
+
+    await user.click(screen.getByText("Repairs triage"));
+    expect(screen.getByRole("heading", { name: "Decision dec-0042" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
 
   it("returns focus to the last row that opened it", async () => {

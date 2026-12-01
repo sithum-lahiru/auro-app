@@ -8,33 +8,28 @@ import { recentTime } from "../utils/recent-time";
 export type RecentDecisionsProps = { decisions: DecisionSummary[] };
 
 // The mockup's columns, worded as Audit trail words them (design.md, decision 7).
+// Time and the rule key stay on one line, as the mockup draws them.
 const columns: TableColumn[] = [
-  { id: "time", name: "Time", isRowHeader: true },
+  { id: "time", name: "Time", isRowHeader: true, noWrap: true },
   { id: "who", name: "Who" },
   { id: "did", name: "Did what" },
   { id: "result", name: "Result" },
-  { id: "rule", name: "Rule" },
+  { id: "rule", name: "Rule", noWrap: true },
 ];
 
 function renderCell(decision: DecisionSummary, columnId: string) {
   switch (columnId) {
     case "time":
-      return <span className="font-mono text-xs whitespace-nowrap">{recentTime(decision.at)}</span>;
+      return <span className="font-mono text-xs">{recentTime(decision.at)}</span>;
     case "who":
       return <Who actor={decision.actor} onBehalfOf={decision.onBehalfOf} />;
     case "did":
       return didWhat(decision);
     case "result":
-      return (
-        <span className="whitespace-nowrap">
-          <ResultChip kind={decision.kind} result={decision.result} />
-        </span>
-      );
+      return <ResultChip kind={decision.kind} result={decision.result} />;
     case "rule":
       return decision.rule ? (
-        <span className="font-mono text-xs whitespace-nowrap text-ink-muted">
-          {decision.rule.key}
-        </span>
+        <span className="font-mono text-xs text-ink-muted">{decision.rule.key}</span>
       ) : null;
   }
 }

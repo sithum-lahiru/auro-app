@@ -33,7 +33,7 @@ export function Select({ label, options, value, onChange, className }: SelectPro
       className={cx("flex flex-col gap-1", className)}
     >
       <Label className="text-xs font-medium text-ink-muted">{label}</Label>
-      <AriaButton className="inline-flex items-center justify-between gap-2 rounded-md border border-control-line bg-surface px-3 py-2 text-sm text-ink outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas">
+      <AriaButton className="inline-flex cursor-pointer items-center justify-between gap-2 rounded-md border border-control-line bg-surface px-3 py-2 text-sm text-ink outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas">
         <SelectValue />
         <span aria-hidden="true">▾</span>
       </AriaButton>
@@ -43,7 +43,7 @@ export function Select({ label, options, value, onChange, className }: SelectPro
             <ListBoxItem
               id={option.id}
               textValue={option.label}
-              className="flex cursor-default items-center justify-between gap-4 px-3 py-1.5 text-sm text-ink outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset data-focused:bg-row-hover data-selected:font-medium"
+              className="flex cursor-pointer items-center justify-between gap-4 px-3 py-1.5 text-sm text-ink outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset data-focused:bg-row-hover data-selected:font-medium"
             >
               {({ isSelected }) => (
                 <>

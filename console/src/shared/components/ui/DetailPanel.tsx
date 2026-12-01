@@ -38,19 +38,32 @@ export function DetailPanel({ title, itemKey, onClose, className, children }: De
     if (
       active instanceof HTMLElement &&
       active !== document.body &&
-      !sectionRef.current?.contains(active)
+      // The panel's own section. Its ref isn't set yet when the heading first mounts.
+      !node.closest("section")?.contains(active)
     ) {
       openerRef.current = active;
     }
     node.focus();
   }, []);
   // A layout cleanup runs before the panel leaves the DOM, so it can still see
-  // focus inside it. Without this, closing drops focus to the body.
+  // focus inside it. Without this, closing drops focus to the body. The opener
+  // takes focus at once, so a panel that mounts in the same commit, as a keyed
+  // one does on Back, finds it as its own opener and then takes focus itself.
+  // React doesn't hear a focus event fired while it commits, so React Aria
+  // wouldn't learn the opener has focus, and a keyboard user would get no ring.
+  // So once React has finished, an opener that still has focus takes it again.
+  // It blurs first, because focusing a focused element fires no event.
   useLayoutEffect(
     () => () => {
       const opener = openerRef.current;
-      if (opener?.isConnected && sectionRef.current?.contains(document.activeElement)) {
+      const section = sectionRef.current;
+      if (opener?.isConnected && section?.contains(document.activeElement)) {
         opener.focus();
+        queueMicrotask(() => {
+          if (document.activeElement !== opener) return;
+          opener.blur();
+          opener.focus();
+        });
       }
     },
     [],

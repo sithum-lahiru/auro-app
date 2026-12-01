@@ -12,7 +12,9 @@ export type ChipProps = {
   className?: string;
 };
 
-const base = "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-sm font-medium";
+// A chip never breaks onto two lines, however narrow its cell.
+const base =
+  "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-sm font-medium whitespace-nowrap";
 
 // Soft tints with their text colour, from Type B's roles. Teal stands in for
 // success, since the package has no green.

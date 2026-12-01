@@ -40,6 +40,26 @@ describe("DecisionTable", () => {
     expect(screen.getByText("Personal information to an unapproved model")).toBeInTheDocument();
   });
 
+  // AURO-189: at 1280 with the panel open, the time wrapped and a reason ran to 11 lines.
+  it("keeps Time on one line, and clamps the reason to two with its text still in the row", () => {
+    const row = decision({ reason: "Case files stay inside Northwind Housing Agency." });
+    render(
+      <DecisionTable
+        decisions={[row]}
+        onOpen={noop}
+        hasMore={false}
+        isLoadingMore={false}
+        onLoadMore={noop}
+      />,
+    );
+
+    expect(screen.getByRole("columnheader", { name: "Time" })).toHaveClass("whitespace-nowrap");
+    expect(screen.getByRole("rowheader")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByText("Case files stay inside Northwind Housing Agency.")).toHaveClass(
+      "line-clamp-2",
+    );
+  });
+
   it("names its six columns in the mockup's order, with Rule kept", () => {
     render(
       <DecisionTable
