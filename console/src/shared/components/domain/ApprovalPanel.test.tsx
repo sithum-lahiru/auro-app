@@ -38,7 +38,7 @@ function scene4(overrides: Partial<ApprovalSummary> = {}): ApprovalSummary {
     ...base,
     status: "pending",
     action: "call",
-    resource: { id: "r1", type: "tool", displayName: "update_case" },
+    resource: { id: "r1", type: "tool", displayName: "Update a case" },
     pendingDecisionId,
     ...overrides,
   };
@@ -82,9 +82,19 @@ describe("ApprovalPanel", () => {
   it("is headed by the request, and takes focus there when it opens", async () => {
     await renderPanel(["approver"]);
 
-    const heading = screen.getByRole("heading", { level: 2, name: "Call update_case" });
+    const heading = screen.getByRole("heading", { level: 2, name: "Update a case" });
     expect(heading).toHaveFocus();
-    expect(screen.getByRole("region", { name: "Call update_case" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Update a case" })).toBeInTheDocument();
+  });
+
+  it("is headed by a write's request, with the word between", async () => {
+    const write = scene4({
+      action: "write",
+      resource: { id: "r2", type: "system", displayName: "Case system" },
+    });
+    await renderPanel(["approver"], { approval: write });
+
+    expect(screen.getByRole("heading", { level: 2, name: "Write to Case system" })).toBeVisible();
   });
 
   it("asks its host to close it, from Close or Escape, and never closes itself", async () => {
@@ -96,7 +106,7 @@ describe("ApprovalPanel", () => {
     await user.keyboard("{Escape}");
 
     expect(onClose).toHaveBeenCalledTimes(2);
-    expect(screen.getByRole("region", { name: "Call update_case" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Update a case" })).toBeInTheDocument();
   });
 
   it.each([["admin"], ["auditor"]] as const)(
@@ -204,7 +214,7 @@ describe("ApprovalPanel: deciding", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(title);
     expect(onDecided).not.toHaveBeenCalled();
-    expect(screen.getByRole("region", { name: "Call update_case" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Update a case" })).toBeInTheDocument();
     expect(note()).toHaveValue("Checked with Sam.");
   });
 

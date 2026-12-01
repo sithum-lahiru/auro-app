@@ -95,7 +95,7 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
 11. **An assigned person.** Sign in as the Northwind admin account. Pass: the browser goes to `login.microsoftonline.com` and back to the console, `/api/v1/me` in the same window answers `{"displayName":"Maya Chen","roles":["admin"]}`, and the query shows `maya.chen`, `seeded` and `{admin}`.
 
-    Then, still as the admin, open `/decisions`, filter Result to "Sent for approval", and open the newest row, scene 4's (AURO-64). The older rows are the seeded week's case updates, each already answered (AURO-63). Pass: the detail panel lists Approval as "Waiting for an approver", and Expires with a time a day after the last reset. The seeded approval expires a day after the seed, so run this within a day of a reset.
+    Then, still as the admin, open `/decisions`, filter Result to "Sent for approval", and open the newest row, scene 4's (AURO-64). The older rows are the seeded week's case updates, each already answered (AURO-63). Pass: the detail panel lists Approval as "Needs approval", and Expires with a time a day after the last reset. The seeded approval expires a day after the seed, so run this within a day of a reset.
 
     Then open `/approvals`, select the seeded row, and select Approve in its panel (AURO-132, AURO-40). Pass: the panel's Decision chain starts with "Identity verified · signed token", Approve shows "Only someone this approval asked can decide it.", and after Close the row is still pending. The admin isn't in its pool.
 12. **The seed's groups apply.** Sign in as the Northwind approver account. Pass: the query shows `jordan.blake`, `seeded` and `{approver}`, and this one prints `finance-leads`:

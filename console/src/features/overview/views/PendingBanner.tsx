@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { Button, Card } from "../../../shared/components/ui";
 import type { ApprovalSummary } from "../../../shared/services/approval-types";
-import { askedLabel } from "../../../shared/utils/asked";
+import { askedSentence } from "../../../shared/utils/asked";
 import { formatExpiresIn, formatTime, refName } from "../../../shared/utils/format";
 
 export type PendingBannerProps = {
@@ -11,10 +11,11 @@ export type PendingBannerProps = {
 };
 
 /**
- * The oldest pending approval, in the mockup's "needs review" banner: what was
- * asked, who asked, for whom, and when it expires. Review opens it in the
- * approval panel, which decides who sees Approve and Deny, so an auditor gets
- * the same banner. The region's name reads right for both.
+ * The oldest pending approval, in the mockup's "needs review" banner: who asked
+ * for what, as one sentence, then for whom and when it expires. The title names
+ * the actor, so the line under it doesn't. Review opens it in the approval
+ * panel, which decides who sees Approve and Deny, so an auditor gets the same
+ * banner. The region's name reads right for both.
  */
 export function PendingBanner({ approval, onReview, reviewRef }: PendingBannerProps) {
   return (
@@ -22,10 +23,9 @@ export function PendingBanner({ approval, onReview, reviewRef }: PendingBannerPr
       <Card tone="review">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <p className="font-semibold text-ink">{askedLabel(approval)}</p>
+            <p className="font-semibold text-ink">{askedSentence(approval)}</p>
             <p className="text-sm text-ink-muted">
-              Asked by {refName(approval.actor)}
-              {approval.onBehalfOf ? ` for ${refName(approval.onBehalfOf)}` : null}.{" "}
+              {approval.onBehalfOf ? `Acting for ${refName(approval.onBehalfOf)}. ` : null}
               <time dateTime={approval.expiresAt} title={formatTime(approval.expiresAt)}>
                 {formatExpiresIn(approval.expiresAt)}
               </time>

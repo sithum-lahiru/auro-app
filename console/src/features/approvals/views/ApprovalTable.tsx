@@ -6,7 +6,7 @@ import {
 import type { TableColumn } from "../../../shared/components/ui";
 import type { ApprovalSummary } from "../../../shared/services/approval-types";
 import { askedLabel } from "../../../shared/utils/asked";
-import { formatTime, formatWaited, refName } from "../../../shared/utils/format";
+import { formatSpan, formatTime, refName } from "../../../shared/utils/format";
 
 export type ApprovalTableProps = {
   approvals: ApprovalSummary[];
@@ -50,6 +50,54 @@ function AgentIcon() {
   );
 }
 
+/**
+ * Where an approval stopped waiting, and the word for it: its decision, or its
+ * expiry, since the notifier marks an expired one without a `decidedAt`. A
+ * cancelled one, or one decided with no `decidedAt`, has no end to count to.
+ */
+function closedAt({ status, decidedAt, expiresAt }: ApprovalSummary) {
+  if (status === "expired") return { at: expiresAt, word: "expired" };
+  if ((status === "approved" || status === "denied") && decidedAt) {
+    return { at: decidedAt, word: "decided" };
+  }
+  return undefined;
+}
+
+/**
+ * How long the approval waited, the same on every tab (design.md, decision 4):
+ * to now while it's pending, and to its end once it's closed, or "—" with none.
+ * The title gives when it was asked, and when it closed.
+ */
+function Waited({ approval }: { approval: ApprovalSummary }) {
+  const { status, requestedAt } = approval;
+  const asked = `Asked ${formatTime(requestedAt)}`;
+  const style = "font-mono text-ink-muted";
+  if (status === "pending") {
+    return (
+      <time dateTime={requestedAt} title={asked} className={style}>
+        {formatSpan(requestedAt)}
+      </time>
+    );
+  }
+  const closed = closedAt(approval);
+  if (!closed) {
+    return (
+      <span title={asked} className={style}>
+        —
+      </span>
+    );
+  }
+  return (
+    <time
+      dateTime={requestedAt}
+      title={`${asked} · ${closed.word} ${formatTime(closed.at)}`}
+      className={style}
+    >
+      {formatSpan(requestedAt, closed.at)}
+    </time>
+  );
+}
+
 function renderCell(approval: ApprovalSummary, columnId: string) {
   switch (columnId) {
     case "who":
@@ -73,16 +121,7 @@ function renderCell(approval: ApprovalSummary, columnId: string) {
     case "status":
       return <ApprovalStatusChip status={approval.status} />;
     case "waiting":
-      // How long since it was asked, with the full time in the title.
-      return (
-        <time
-          dateTime={approval.requestedAt}
-          title={formatTime(approval.requestedAt)}
-          className="font-mono text-ink-muted"
-        >
-          {formatWaited(approval.requestedAt)}
-        </time>
-      );
+      return <Waited approval={approval} />;
   }
 }
 

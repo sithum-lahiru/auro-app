@@ -137,7 +137,7 @@ describe("/overview", () => {
     expect(history.length).toBe(2);
     expect(asked("summary")).toBeGreaterThan(before.summary);
     expect(asked("approvals")).toBeGreaterThan(before.approvals);
-    expect(await banner()).toHaveTextContent("Asked by Second agent.");
+    expect(await banner()).toHaveTextContent("Second agent wants to export Tenant arrears");
     await waitFor(() => expect(screen.getByRole("button", { name: "Review" })).toHaveFocus());
 
     // The last one leaves no banner, so focus goes to the page's heading.
@@ -172,7 +172,7 @@ describe("/overview", () => {
     expect(await within(panel).findByText(title)).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole("region", { name: "Waiting for a decision" })).toHaveTextContent(
-        "Asked by Second agent.",
+        "Second agent wants to export Tenant arrears",
       ),
     );
     expect(screen.queryByText(/isn't waiting for a decision/)).not.toBeInTheDocument();

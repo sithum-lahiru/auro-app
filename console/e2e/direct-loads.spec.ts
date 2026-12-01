@@ -78,7 +78,7 @@ const pendingApproval = {
   resource: {
     id: "708192a3-b4c5-46d7-e8f9-0a1b2c3d4e56",
     type: "tool",
-    displayName: "update_case",
+    displayName: "Update a case",
   },
   rule: { id: "8192a3b4-c5d6-47e8-f90a-1b2c3d4e5f67", key: "case-updates-need-approval" },
   policy,
@@ -310,7 +310,7 @@ test("/approvals opens on Waiting, ?tab=decided on Decided, and ?approval= in it
 
   await page.goto(`/approvals?approval=${approvalId}`);
 
-  await expect(page.getByRole("region", { name: "Call update_case" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Update a case" })).toBeVisible();
   await expect(page).toHaveURL(`/approvals?approval=${approvalId}`);
 });
 

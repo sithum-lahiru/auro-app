@@ -31,7 +31,7 @@ const scene4: ApprovalSummary = {
   resource: {
     id: "4d5e6f70-8192-43a4-b5c6-d7e8f90a1b23",
     type: "tool",
-    displayName: "update_case",
+    displayName: "Update a case",
   },
 };
 
@@ -65,7 +65,7 @@ test("an approver approves in the panel, and the row leaves the pending list", a
   await expect(approvals.getByRole("button")).toHaveCount(0);
 
   await approvals.getByText("Applicant helper").click();
-  const panel = page.getByRole("region", { name: "Call update_case" });
+  const panel = page.getByRole("region", { name: "Update a case" });
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(`/approvals?approval=${scene4.id}`);
   await panel.getByRole("button", { name: "Approve" }).click();

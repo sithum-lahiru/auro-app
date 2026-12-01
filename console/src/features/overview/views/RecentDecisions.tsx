@@ -2,8 +2,8 @@ import { ResultChip } from "../../../shared/components/domain/ResultChip";
 import { Who } from "../../../shared/components/domain/Who";
 import { Table, type TableColumn } from "../../../shared/components/ui";
 import { didWhat } from "../../../shared/utils/did-what";
+import { formatRecent, formatTime } from "../../../shared/utils/format";
 import type { DecisionSummary } from "../services/overview-types";
-import { recentTime } from "../utils/recent-time";
 
 export type RecentDecisionsProps = { decisions: DecisionSummary[] };
 
@@ -20,7 +20,16 @@ const columns: TableColumn[] = [
 function renderCell(decision: DecisionSummary, columnId: string) {
   switch (columnId) {
     case "time":
-      return <span className="font-mono text-xs">{recentTime(decision.at)}</span>;
+      // The time alone for today, as the prototype's card has it, with the date in the title.
+      return (
+        <time
+          dateTime={decision.at}
+          title={formatTime(decision.at)}
+          className="font-mono text-xs whitespace-nowrap"
+        >
+          {formatRecent(decision.at)}
+        </time>
+      );
     case "who":
       return <Who actor={decision.actor} onBehalfOf={decision.onBehalfOf} />;
     case "did":

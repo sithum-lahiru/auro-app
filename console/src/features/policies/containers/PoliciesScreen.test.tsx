@@ -37,7 +37,9 @@ describe("PoliciesScreen", () => {
 
     expect(await screen.findByText("Privacy Act starter")).toBeInTheDocument();
     expect(screen.getByText("Rules in use").closest("p")).toHaveTextContent(/^—Rules in use$/);
-    expect(screen.getByText("Not applied").closest("p")).toHaveTextContent(/^—Not applied$/);
+    expect(screen.getByText("Defaults not applied").closest("p")).toHaveTextContent(
+      /^—Defaults not applied$/,
+    );
     expect(screen.queryByText("Something went wrong.")).not.toBeInTheDocument();
   });
 });

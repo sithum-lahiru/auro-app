@@ -2,12 +2,13 @@ import { useState } from "react";
 import { LoadProblem } from "../../../shared/components/layout/LoadProblem";
 import { Spinner } from "../../../shared/components/ui";
 import { problemOf, statusOf } from "../../../shared/services/api-error";
+import { formatSpan } from "../../../shared/utils/format";
 import { useFocusClock } from "../hooks/use-focus-clock";
 import { usePendingApprovalsQuery } from "../hooks/use-pending-approvals-query";
 import { useTodaySummaryQuery } from "../hooks/use-today-summary-query";
 import { useYesterdaySummaryQuery } from "../hooks/use-yesterday-summary-query";
 import { todaySpan } from "../utils/summary-spans";
-import { changeLabel, waitingAge } from "../utils/tile-labels";
+import { changeLabel } from "../utils/tile-labels";
 import { SummaryTiles } from "../views/SummaryTiles";
 
 /**
@@ -55,7 +56,7 @@ export function SummaryTilesSection() {
       waiting={approvalsWaiting}
       oldestAge={
         approvalsWaiting > 0 && oldestPending
-          ? waitingAge(oldestPending.requestedAt, clock)
+          ? formatSpan(oldestPending.requestedAt, undefined, clock.getTime())
           : undefined
       }
       aiInUse={aiInUse.apps + aiInUse.agents + aiInUse.vendorAgents}

@@ -250,7 +250,17 @@ describe("SummaryTilesSection", () => {
     );
     renderSection();
 
-    expect(await screen.findByText("oldest 21 min")).toBeInTheDocument();
+    await waitFor(() => expect(tile("Waiting for a person")).toHaveTextContent("oldest 21 min"));
+  });
+
+  it("reads the oldest's age as a span, in mono", async () => {
+    // 14:00 in the suite's zone is 22:00 UTC, so 19:00 UTC was 3 hours before.
+    setClock(at(25, 14, 0, 0));
+    server.use(getApprovalsListMockHandler(pendingPage("2026-11-25T19:00:00.000Z")));
+    renderSection();
+
+    await waitFor(() => expect(tile("Waiting for a person")).toHaveTextContent("oldest 3 hr"));
+    expect(screen.getByText("3 hr")).toHaveClass("font-mono");
   });
 
   it("shows the Problem's title when today's summary fails", async () => {

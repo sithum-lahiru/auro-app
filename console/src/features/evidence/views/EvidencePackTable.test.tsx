@@ -10,9 +10,6 @@ function pack(overrides: Partial<EvidencePack>): EvidencePack {
   return { ...base, ...overrides };
 }
 
-// The period's days, rendered apart from formatDate so the table can't agree with a wrong day.
-const utc = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: "UTC" });
-
 const paging = { hasMore: false, isLoadingMore: false, onLoadMore: () => {} };
 
 describe("EvidencePackTable", () => {
@@ -27,11 +24,8 @@ describe("EvidencePackTable", () => {
     render(<EvidencePackTable packs={[row]} {...paging} />);
 
     expect(screen.getByText("privacy-act-starter")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        `${utc.format(Date.UTC(2026, 10, 1))} – ${utc.format(Date.UTC(2026, 10, 30))}`,
-      ),
-    ).toBeInTheDocument();
+    // Written out, so the table can't agree with a wrong day, in any browser's locale.
+    expect(screen.getByText("1 Nov 2026 – 30 Nov 2026")).toBeInTheDocument();
     expect(screen.getByText("Ready")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
       "href",

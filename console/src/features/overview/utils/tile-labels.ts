@@ -13,16 +13,3 @@ export function changeLabel(today: number, yesterday: number) {
   }
   return percent < 0 ? `−${-percent}%` : "0%";
 }
-
-/** How long an approval has waited at `clock`, as "21 min", "3 h" or "2 d". */
-export function waitingAge(requestedAt: string, clock: Date) {
-  const minutes = Math.floor((clock.getTime() - Date.parse(requestedAt)) / 60_000);
-  if (minutes < 1) {
-    return "under a minute";
-  }
-  if (minutes < 60) {
-    return `${minutes} min`;
-  }
-  const hours = Math.floor(minutes / 60);
-  return hours < 24 ? `${hours} h` : `${Math.floor(hours / 24)} d`;
-}

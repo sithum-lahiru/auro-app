@@ -369,14 +369,14 @@ describe("ApprovalInboxSection: the panel", () => {
   const scene4 = (): ApprovalSummary => ({
     ...pending(scene4Id, "Applicant helper"),
     action: "call",
-    resource: { id: "r1", type: "tool", displayName: "update_case" },
+    resource: { id: "r1", type: "tool", displayName: "Update a case" },
   });
 
   it("opens the approval a shared link names, beside the list", async () => {
     inbox(scene4());
     await renderSection(undefined, createQueryClient(), { selectedId: scene4Id });
 
-    expect(await screen.findByRole("region", { name: "Call update_case" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Update a case" })).toBeInTheDocument();
     expect(screen.getByRole("grid", { name: "Approvals" })).toBeInTheDocument();
   });
 
@@ -469,7 +469,7 @@ describe("ApprovalInboxSection: the panel", () => {
       );
       await renderHosted(undefined, scene4Id);
 
-      const panel = await screen.findByRole("region", { name: "Call update_case" });
+      const panel = await screen.findByRole("region", { name: "Update a case" });
       if (typed) {
         await user.type(within(panel).getByRole("textbox", { name: "Reason (optional)" }), typed);
       }
@@ -481,7 +481,7 @@ describe("ApprovalInboxSection: the panel", () => {
       cleanup();
       await renderSection("decided", createQueryClient(), { selectedId: scene4Id });
 
-      const listed = await screen.findByRole("region", { name: "Call update_case" });
+      const listed = await screen.findByRole("region", { name: "Update a case" });
       expect(within(listed).getByText(label)).toBeInTheDocument();
       expect(within(listed).getByText(/ by Jordan Blake$/)).toBeInTheDocument();
       expect(within(listed).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
@@ -494,7 +494,7 @@ describe("ApprovalInboxSection: the panel", () => {
     const client = createQueryClient();
     const { decided } = inbox(scene4());
     await renderSection(undefined, client, { selectedId: scene4Id });
-    const panel = await screen.findByRole("region", { name: "Call update_case" });
+    const panel = await screen.findByRole("region", { name: "Update a case" });
     await user.type(within(panel).getByRole("textbox", { name: "Reason (optional)" }), "Checked.");
 
     // Decided elsewhere, such as in Teams, so the next refetch lists nothing.
@@ -504,7 +504,7 @@ describe("ApprovalInboxSection: the panel", () => {
     expect(
       await screen.findByRole("heading", { name: "No pending approvals" }),
     ).toBeInTheDocument();
-    const kept = screen.getByRole("region", { name: "Call update_case" });
+    const kept = screen.getByRole("region", { name: "Update a case" });
     expect(within(kept).getByText("Needs approval")).toBeInTheDocument();
     expect(within(kept).getByRole("button", { name: "Approve" })).toBeInTheDocument();
     expect(within(kept).getByRole("button", { name: "Deny with reason" })).toBeInTheDocument();
@@ -536,7 +536,7 @@ describe("ApprovalInboxSection: the panel", () => {
       }),
     );
     await renderHosted("all", scene4Id);
-    const panel = await screen.findByRole("region", { name: "Call update_case" });
+    const panel = await screen.findByRole("region", { name: "Update a case" });
     await user.type(within(panel).getByRole("textbox", { name: "Reason (optional)" }), "Checked.");
 
     await user.click(within(panel).getByRole("button", { name: "Approve" }));
@@ -566,7 +566,7 @@ describe("ApprovalInboxSection: the panel", () => {
       })),
     );
     await renderSection("all", client, { selectedId: scene4Id });
-    const panel = await screen.findByRole("region", { name: "Call update_case" });
+    const panel = await screen.findByRole("region", { name: "Update a case" });
     await user.type(within(panel).getByRole("textbox", { name: "Reason (optional)" }), "Checked.");
 
     // Decided elsewhere, such as in Teams, so the next refetch lists it as Approved.

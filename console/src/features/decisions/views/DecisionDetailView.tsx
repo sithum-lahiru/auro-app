@@ -1,23 +1,18 @@
 import { ResultChip } from "../../../shared/components/domain/ResultChip";
 import { Who } from "../../../shared/components/domain/Who";
 import { type DescriptionItem, DescriptionList } from "../../../shared/components/ui";
-import { identificationLabels } from "../../../shared/constants/approval-labels";
+import {
+  approvalStatusLabels,
+  identificationLabels,
+} from "../../../shared/constants/approval-labels";
 import { didWhat } from "../../../shared/utils/did-what";
 import { formatTime, refName } from "../../../shared/utils/format";
 import { resultLabel } from "../../../shared/utils/result-label";
 import { entryPointLabels } from "../constants/labels";
-import type { ApprovalSummary, DecisionDetail, DecisionSummary } from "../services/decision-types";
+import type { DecisionDetail, DecisionSummary } from "../services/decision-types";
 import { shortHash } from "../utils/short-id";
 
 export type DecisionDetailViewProps = { decision: DecisionDetail };
-
-const approvalStatusLabels: Record<ApprovalSummary["status"], string> = {
-  pending: "Waiting for an approver",
-  approved: "Approved",
-  denied: "Denied",
-  expired: "Expired",
-  cancelled: "Cancelled",
-};
 
 const lines = "flex flex-col gap-0.5";
 
@@ -90,6 +85,7 @@ function items(decision: DecisionDetail): DescriptionItem[] {
   ];
   const { approval } = decision;
   if (approval) {
+    // The same words as Approvals, so one status never has two names.
     list.push({ label: "Approval", value: approvalStatusLabels[approval.status] });
     if (approval.status === "pending") {
       list.push({ label: "Expires", value: formatTime(approval.expiresAt) });

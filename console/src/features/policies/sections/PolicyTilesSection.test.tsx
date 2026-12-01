@@ -38,14 +38,15 @@ function renderSection() {
   );
 }
 
-const tile = (label: string) => screen.getByText(label).closest("p");
+/** A tile, by its label, whether or not a detail follows it after " · ". */
+const tile = (label: string) => screen.getByText(new RegExp(`^${label}( · |$)`)).closest("p");
 
 describe("PolicyTilesSection", () => {
   it("shows the summary's policy counts", async () => {
     renderSection();
 
-    await waitFor(() => expect(tile("Not applied")).toHaveTextContent("4"));
-    expect(tile("Active")).toHaveTextContent("3Active2 Auro defaults, 1 custom");
+    await waitFor(() => expect(tile("Defaults not applied")).toHaveTextContent("4"));
+    expect(tile("Active")).toHaveTextContent("3Active · 2 Auro defaults, 1 custom");
   });
 
   it("reads — with no error when the first load fails", async () => {
@@ -61,13 +62,13 @@ describe("PolicyTilesSection", () => {
     await waitFor(() => expect(asked).toBeGreaterThan(0));
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(tile("Active")).toHaveTextContent(/^—Active$/);
-    expect(tile("Not applied")).toHaveTextContent(/^—Not applied$/);
+    expect(tile("Defaults not applied")).toHaveTextContent(/^—Defaults not applied$/);
     expect(screen.queryByText("Something went wrong.")).not.toBeInTheDocument();
   });
 
   it("keeps the numbers when a refresh fails", async () => {
     renderSection();
-    await waitFor(() => expect(tile("Not applied")).toHaveTextContent("4"));
+    await waitFor(() => expect(tile("Defaults not applied")).toHaveTextContent("4"));
 
     let failed = false;
     server.use(
@@ -83,7 +84,7 @@ describe("PolicyTilesSection", () => {
     await waitFor(() => expect(failed).toBe(true));
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
 
-    expect(tile("Not applied")).toHaveTextContent("4");
+    expect(tile("Defaults not applied")).toHaveTextContent("4");
     expect(screen.queryByText("Something went wrong.")).not.toBeInTheDocument();
   });
 });

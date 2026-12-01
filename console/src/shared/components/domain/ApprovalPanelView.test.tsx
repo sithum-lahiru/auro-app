@@ -38,7 +38,7 @@ function listed() {
 }
 
 describe("ApprovalPanelView", () => {
-  it("shows scene 4's status, expiry, person, action, resource and rule", () => {
+  it("shows scene 4's status, expiry, person, action with its tool, and rule", () => {
     // Scene 4's approval, which expires a little over 23 hours from now.
     const scene4 = approval({
       status: "pending",
@@ -46,7 +46,7 @@ describe("ApprovalPanelView", () => {
       actor: { id: "a1", type: "agent", displayName: "Applicant helper" },
       onBehalfOf: { id: "p1", type: "person", displayName: "Maya Chen" },
       action: "call",
-      resource: { id: "r1", type: "tool", displayName: "update_case" },
+      resource: { id: "r1", type: "tool", displayName: "Update a case" },
       rule: { id: "u1", key: "case-updates-need-approval" },
     });
     render(<ApprovalPanelView approval={scene4} />);
@@ -55,12 +55,23 @@ describe("ApprovalPanelView", () => {
     expect(screen.getByText("Expires in 23 hours")).toBeInTheDocument();
     // The mockup's second line, as Auro has it: a retry after expiry opens a new approval.
     expect(screen.getByText(/the next try opens a new approval/)).toBeInTheDocument();
+    // A call's tool goes in Action, and there's no Resource row.
     expect(listed()).toEqual({
       "Acting for": "Maya Chen",
-      Action: "Call",
-      Resource: "update_case",
+      Action: "Call · Update a case",
     });
     expect(chain()).toEqual(["Rule case-updates-need-approval requires a person"]);
+  });
+
+  it("keeps Action and Resource apart for anything but a call", () => {
+    const write = approval({
+      status: "pending",
+      action: "write",
+      resource: { id: "r2", type: "system", displayName: "Case system" },
+    });
+    render(<ApprovalPanelView approval={write} />);
+
+    expect(listed()).toEqual({ Action: "Write", Resource: "Case system" });
   });
 
   it("says who decided an approved one, and when, with no expiry", () => {

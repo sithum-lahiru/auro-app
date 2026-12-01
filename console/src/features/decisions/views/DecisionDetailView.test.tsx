@@ -1,5 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getDecisionsGetResponseMock } from "../../../shared/api/mocks/index.msw";
 import { DecisionDetailView } from "./DecisionDetailView";
 
@@ -86,7 +86,8 @@ describe("DecisionDetailView", () => {
     render(<DecisionDetailView decision={blocked({ hash: undefined, prevHash: undefined })} />);
 
     const recorded = screen.getByText("Recorded", { selector: "dt" }).nextElementSibling;
-    expect(recorded).toHaveTextContent(/2026/);
+    // 10:20 UTC is 02:20 in the suite's zone. The year shows only once 2026 is past.
+    expect(recorded).toHaveTextContent(/^12 Nov( 2026)?, 02:20$/);
     expect(recorded).not.toHaveTextContent(/hash|chained/);
   });
 
@@ -132,7 +133,8 @@ describe("DecisionDetailView", () => {
     render(<DecisionDetailView decision={decision} />);
 
     expect(screen.getByText("Sent for approval")).toBeInTheDocument();
-    expect(screen.getByText("Waiting for an approver")).toBeInTheDocument();
+    // Approvals' word for a pending approval, not a second name for it.
+    expect(row("Approval").getByText("Needs approval")).toBeInTheDocument();
     expect(screen.getByText("Expires")).toBeInTheDocument();
   });
 
@@ -189,5 +191,25 @@ describe("DecisionDetailView", () => {
     expect(screen.getByText("Earlier records")).toBeInTheDocument();
     expect(screen.getByText("Flagged")).toBeInTheDocument();
     expect(screen.getByText("Labelled file, no label seen")).toBeInTheDocument();
+  });
+});
+
+describe("DecisionDetailView's Recorded", () => {
+  // Noon on 30 Nov 2026. Only Date is faked, so React Aria's own timers run as usual.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 30, 12, 0), toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    [new Date(2026, 10, 24, 10, 39), "24 Nov, 10:39"],
+    [new Date(2025, 10, 24, 14, 2), "24 Nov 2025, 14:02"],
+  ])("reads a record from %s as %s, with the year only outside this one", (at, text) => {
+    const decision = blocked({ at: at.toISOString(), hash: undefined, prevHash: undefined });
+    render(<DecisionDetailView decision={decision} />);
+
+    expect(row("Recorded").getByText(text)).toBeInTheDocument();
   });
 });

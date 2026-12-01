@@ -63,7 +63,11 @@ export function SummaryTiles({
       </Tile>
       <Tile value={waiting} tone="brand">
         <span>Waiting for a person</span>
-        {oldestAge ? <span>oldest {oldestAge}</span> : null}
+        {oldestAge ? (
+          <span>
+            oldest <span className="font-mono">{oldestAge}</span>
+          </span>
+        ) : null}
       </Tile>
       <Tile value={aiInUse}>
         <span>AI in use: apps, agents, vendor agents</span>

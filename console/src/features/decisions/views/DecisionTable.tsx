@@ -6,7 +6,7 @@ import {
 } from "../../../shared/components/layout/LoadMoreTable";
 import type { TableColumn } from "../../../shared/components/ui";
 import { didWhat } from "../../../shared/utils/did-what";
-import { formatTime } from "../../../shared/utils/format";
+import { formatRecent, formatTime } from "../../../shared/utils/format";
 import { entryPointLabels } from "../constants/labels";
 import type { DecisionSummary } from "../services/decision-types";
 
@@ -33,7 +33,12 @@ const rowKey = (decision: DecisionSummary) => decision.id;
 function renderCell(decision: DecisionSummary, columnId: string) {
   switch (columnId) {
     case "time":
-      return formatTime(decision.at);
+      // Today's rows read the time alone, as the prototype's screen 03 does, and the title gives the date.
+      return (
+        <time dateTime={decision.at} title={formatTime(decision.at)} className="font-mono">
+          {formatRecent(decision.at)}
+        </time>
+      );
     case "who":
       return <Who actor={decision.actor} onBehalfOf={decision.onBehalfOf} />;
     case "did":

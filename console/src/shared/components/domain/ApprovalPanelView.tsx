@@ -45,9 +45,18 @@ function items(approval: ApprovalSummary): DescriptionItem[] {
   if (approval.onBehalfOf) {
     list.push({ label: "Acting for", value: refName(approval.onBehalfOf) });
   }
-  list.push({ label: "Action", value: askedActionLabels[approval.action] });
-  if (approval.resource) {
-    list.push({ label: "Resource", value: refName(approval.resource) });
+  // A call names what it called in Action, as the prototype's "case.write ·
+  // update_decision" does, so a tool never reads as the Resource (decision 5).
+  if (approval.action === "call" && approval.resource) {
+    list.push({
+      label: "Action",
+      value: `${askedActionLabels.call} · ${refName(approval.resource)}`,
+    });
+  } else {
+    list.push({ label: "Action", value: askedActionLabels[approval.action] });
+    if (approval.resource) {
+      list.push({ label: "Resource", value: refName(approval.resource) });
+    }
   }
   // A closed approval says how it closed. An expired one has no one who decided.
   if (approval.status === "expired") {

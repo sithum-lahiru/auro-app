@@ -31,7 +31,7 @@ const server = setupServer(
         id: approvalId,
         status: "pending" as const,
         action: "call" as const,
-        resource: { id: "r1", type: "tool" as const, displayName: "update_case" },
+        resource: { id: "r1", type: "tool" as const, displayName: "Update a case" },
         onBehalfOf: undefined,
         actor: { ...item.actor, displayName: "First actor" },
       }));
@@ -97,13 +97,13 @@ describe("/approvals", () => {
   it("closes the panel on a tab change, replacing the entry", async () => {
     const user = userEvent.setup();
     const { router, history } = renderAt(`/approvals?approval=${approvalId}`);
-    await screen.findByRole("region", { name: "Call update_case" });
+    await screen.findByRole("region", { name: "Update a case" });
 
     await user.click(screen.getByRole("tab", { name: "Decided" }));
 
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "decided" }));
     expect(history.length).toBe(1);
-    expect(screen.queryByRole("region", { name: "Call update_case" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Update a case" })).not.toBeInTheDocument();
   });
 
   // "Back closes the panel".
@@ -116,14 +116,14 @@ describe("/approvals", () => {
     expect(router.state.location.search).toEqual({ approval: approvalId });
     expect(history.length).toBe(2);
     expect(screen.getAllByRole("row")[1]).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByRole("region", { name: "Call update_case" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Update a case" })).toBeInTheDocument();
     // The open approval is view state, so the API never hears of it.
     expect(requested.every((search) => !search.includes("approval"))).toBe(true);
 
     history.back();
 
     await waitFor(() => expect(router.state.location.search).toEqual({}));
-    expect(screen.queryByRole("region", { name: "Call update_case" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Update a case" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("row")[1]).toHaveAttribute("aria-selected", "false");
   });
 
@@ -131,7 +131,7 @@ describe("/approvals", () => {
     const user = userEvent.setup();
     const { router, history } = renderAt(`/approvals?approval=${approvalId}`);
 
-    const panel = await screen.findByRole("region", { name: "Call update_case" });
+    const panel = await screen.findByRole("region", { name: "Update a case" });
     await user.click(within(panel).getByRole("button", { name: "Close" }));
 
     await waitFor(() => expect(router.state.location.search).toEqual({}));
@@ -139,7 +139,7 @@ describe("/approvals", () => {
 
     history.back();
 
-    expect(await screen.findByRole("region", { name: "Call update_case" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Update a case" })).toBeInTheDocument();
     expect(router.state.location.search).toEqual({ approval: approvalId });
   });
 
@@ -147,7 +147,7 @@ describe("/approvals", () => {
     const user = userEvent.setup();
     const { router } = renderAt(`/approvals?tab=decided&approval=${approvalId}`);
 
-    const panel = await screen.findByRole("region", { name: "Call update_case" });
+    const panel = await screen.findByRole("region", { name: "Update a case" });
     await user.click(within(panel).getByRole("button", { name: "Close" }));
 
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "decided" }));
@@ -160,7 +160,7 @@ describe("/approvals", () => {
     const { router, history } = renderAt("/approvals");
 
     await user.click(await screen.findByText("First actor"));
-    const panel = await screen.findByRole("region", { name: "Call update_case" });
+    const panel = await screen.findByRole("region", { name: "Update a case" });
     expect(history.length).toBe(2);
     await user.click(within(panel).getByRole("button", { name: "Approve" }));
 

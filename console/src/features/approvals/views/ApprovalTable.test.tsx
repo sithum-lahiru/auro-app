@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getApprovalsListResponseMock } from "../../../shared/api/mocks/index.msw";
 import type { ApprovalSummary } from "../../../shared/services/approval-types";
 import { ApprovalTable } from "./ApprovalTable";
@@ -31,7 +31,7 @@ describe("ApprovalTable", () => {
       actor: { id: "a1", type: "agent", displayName: "Applicant helper" },
       onBehalfOf: { id: "p1", type: "person", displayName: "Maya Chen" },
       action: "call",
-      resource: { id: "r1", type: "tool", displayName: "update_case" },
+      resource: { id: "r1", type: "tool", displayName: "Update a case" },
     });
     render(<ApprovalTable approvals={[row]} {...paging} />);
 
@@ -48,7 +48,7 @@ describe("ApprovalTable", () => {
     expect(within(body).getByText("for Maya Chen")).toBeInTheDocument();
     // An agent has the mockup's mark before its name, hidden from screen readers.
     expect(body.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(within(body).getByText("Call update_case")).toBeInTheDocument();
+    expect(within(body).getByText("Update a case")).toBeInTheDocument();
     expect(within(body).getByText("Needs approval")).toBeInTheDocument();
     expect(within(body).getByText("9 min")).toHaveAttribute("datetime", row.requestedAt);
   });
@@ -68,6 +68,21 @@ describe("ApprovalTable", () => {
 
     const [, body] = screen.getAllByRole("row");
     expect(body?.querySelector("svg")).toBeNull();
+  });
+
+  it("words a write with the word between, and a call to an unnamed tool by its id", () => {
+    const rows = [
+      approval({
+        id: "ap-1",
+        action: "write",
+        resource: { id: "r2", type: "system", displayName: "Case system" },
+      }),
+      approval({ id: "ap-2", action: "call", resource: { id: "r9", type: "tool" } }),
+    ];
+    render(<ApprovalTable approvals={rows} {...paging} />);
+
+    expect(screen.getByText("Write to Case system")).toBeInTheDocument();
+    expect(screen.getByText("Call r9")).toBeInTheDocument();
   });
 
   it.each([
@@ -104,5 +119,57 @@ describe("ApprovalTable", () => {
 
     expect(screen.queryByRole("columnheader", { name: "Actions" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("ApprovalTable's Waiting", () => {
+  // A local time, in the suite's own zone, as a viewer sees it.
+  const local = (d: number, h: number, m: number) => new Date(2026, 10, d, h, m).toISOString();
+  const asked = local(24, 10, 39);
+
+  // Noon on 30 Nov, six days after the closed rows were asked. Only Date is
+  // faked, so React Aria's own timers run as usual.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date(2026, 10, 30, 12, 0), toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("counts a pending row to now", () => {
+    const row = approval({ status: "pending", requestedAt: local(30, 11, 51) });
+    render(<ApprovalTable approvals={[row]} {...paging} />);
+
+    expect(screen.getByText("9 min")).toHaveAttribute("title", "Asked 30 Nov, 11:51");
+  });
+
+  it.each(["approved", "denied"] as const)(
+    "counts an %s row to its decision, not to now",
+    (status) => {
+      const row = approval({ status, requestedAt: asked, decidedAt: local(24, 10, 41) });
+      render(<ApprovalTable approvals={[row]} {...paging} />);
+
+      expect(screen.getByText("2 min")).toHaveAttribute(
+        "title",
+        "Asked 24 Nov, 10:39 · decided 24 Nov, 10:41",
+      );
+    },
+  );
+
+  it("counts an expired row to its expiry, which has no decidedAt", () => {
+    const row = approval({ status: "expired", requestedAt: asked, expiresAt: local(25, 10, 39) });
+    render(<ApprovalTable approvals={[row]} {...paging} />);
+
+    expect(screen.getByText("1 day")).toHaveAttribute(
+      "title",
+      "Asked 24 Nov, 10:39 · expired 25 Nov, 10:39",
+    );
+  });
+
+  // Nothing sets cancelled today, and a decided row should always have its decidedAt.
+  it.each(["cancelled", "approved"] as const)("reads — for a %s row with no end", (status) => {
+    render(<ApprovalTable approvals={[approval({ status, requestedAt: asked })]} {...paging} />);
+
+    expect(screen.getByText("—")).toHaveAttribute("title", "Asked 24 Nov, 10:39");
   });
 });

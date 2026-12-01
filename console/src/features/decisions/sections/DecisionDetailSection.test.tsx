@@ -47,7 +47,7 @@ describe("DecisionDetailSection", () => {
     );
     renderSection();
 
-    expect(await screen.findByText("Waiting for an approver")).toBeInTheDocument();
+    expect(await screen.findByText("Needs approval")).toBeInTheDocument();
     expect(screen.getByText("Sent for approval")).toBeInTheDocument();
   });
 

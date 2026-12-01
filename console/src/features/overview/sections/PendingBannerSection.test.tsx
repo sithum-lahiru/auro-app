@@ -100,8 +100,8 @@ describe("PendingBannerSection", () => {
     await renderSection(["admin"], { onOpen });
 
     const region = await banner();
-    expect(region).toHaveTextContent("Export Tenant arrears");
-    expect(region).toHaveTextContent("Asked by Intake agent for D. Patel.");
+    expect(region).toHaveTextContent("Intake agent wants to export Tenant arrears");
+    expect(region).toHaveTextContent("Acting for D. Patel.");
     await userEvent.click(within(region).getByRole("button", { name: "Review" }));
     expect(onOpen).toHaveBeenCalledWith(ids.nine);
   });
@@ -128,7 +128,7 @@ describe("PendingBannerSection", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     // While the page is asked again, the error goes, as on a first load.
     expect(screen.queryByText(title)).not.toBeInTheDocument();
-    expect(await banner()).toHaveTextContent("Asked by Intake agent");
+    expect(await banner()).toHaveTextContent("Intake agent wants to export Tenant arrears");
   });
 
   it("shows no banner and no error with none pending", async () => {
