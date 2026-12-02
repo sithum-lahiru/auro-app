@@ -354,6 +354,7 @@ approvals.notification              -- one per approver per channel
   channel         text not null     -- teams, console, and later others
   refs            jsonb not null default '{}'   -- the channel's identifiers: conversation, activity, card
   sent_at, delivered_at, responded_at
+  update_sent_at  timestamptz       -- when the channel took the card's update, once its approval closed (AURO-193); null before
   response        jsonb             -- the verb and the channel's own refs to the answer: for Teams, the invoke and its conversation (ADR-032)
   created_at
 
@@ -368,7 +369,7 @@ approvals.requester_notice          -- one per decided approval that acted for a
   index (created_at) where sent_at is null
 ```
 
-The pool is resolved from the rule's `@approvers` group to concrete people when the approval is created, so the evidence shows who was asked, and `expires_at` comes from its `@expires` (ADR-031). It's the group's active people, less the actor and the person acted for, and with nobody left the gate answers `unavailable` (ADR-032). The first to act decides, and the binding check is membership of the pool. Approving issues one token row, valid for 15 minutes. Expiry and notifications aren't jobs saved with the approval, because the Authorizer has no grant on `jobs` (ADR-032). A notifier in the registry binary, on one replica at a time, polls every few seconds: it expires pending approvals past `expires_at`, then sends each approver a card and records it in `notification`. The Authorizer also checks the token's `expires_at` when it's used.
+The pool is resolved from the rule's `@approvers` group to concrete people when the approval is created, so the evidence shows who was asked, and `expires_at` comes from its `@expires` (ADR-031). It's the group's active people, less the actor and the person acted for, and with nobody left the gate answers `unavailable` (ADR-032). The first to act decides, and the binding check is membership of the pool. Approving issues one token row, valid for 15 minutes. Expiry and notifications aren't jobs saved with the approval, because the Authorizer has no grant on `jobs` (ADR-032). A notifier in the registry binary, on one replica at a time, polls every few seconds: it expires pending approvals past `expires_at`, then sends each approver a card and records it in `notification`. Once an approval closes, it also updates each card it delivered, for up to an hour, and records that in `update_sent_at` (AURO-193). The Authorizer also checks the token's `expires_at` when it's used.
 
 ### connect
 

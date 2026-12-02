@@ -18,9 +18,9 @@ class Sent:
 
 @dataclass(frozen=True)
 class NotReachable:
-    """A person Teams can't reach, which isn't worth a retry."""
+    """A person Teams can't reach, or a card it can no longer change, which isn't worth a retry."""
 
-    reason: Literal["not-installed", "no-such-person"]
+    reason: Literal["not-installed", "no-such-person", "no-such-card"]
 
 
 class TeamsUnavailable(Exception):  # noqa: N818, the name design.md gives it
@@ -28,6 +28,11 @@ class TeamsUnavailable(Exception):  # noqa: N818, the name design.md gives it
 
 
 class Chat(Protocol):
-    """Sends one card to a person's one-to-one chat with the bot, by Entra object id."""
+    """Sends one card to a person's one-to-one chat with the bot, by Entra object id,
+    and replaces a card it sent, by Teams' ids for it (AURO-193)."""
 
     async def send_card(self, object_id: str, card: dict[str, object]) -> Sent | NotReachable: ...
+
+    async def update_card(
+        self, conversation_id: str, activity_id: str, card: dict[str, object]
+    ) -> Sent | NotReachable: ...

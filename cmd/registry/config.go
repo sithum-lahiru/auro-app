@@ -281,10 +281,10 @@ func newHandler(getenv func(string) string, logger *slog.Logger) (served, *pgxpo
 		Service: srv.ApprovalService, Pool: pool, Every: 3 * time.Second, Logger: logger, PublicURL: c.publicURL,
 	}
 	if c.botURL != "" {
-		// One client sends the approvers' cards and tells the people approvals
-		// acted for (AURO-163).
+		// One client sends the approvers' cards, tells the people approvals
+		// acted for (AURO-163), and updates the cards once they close (AURO-193).
 		bot := teamsbot.New(c.botURL, c.notifyToken)
-		notifier.Sender, notifier.Teller = bot, bot
+		notifier.Sender, notifier.Teller, notifier.Updater = bot, bot, bot
 	}
 	out := served{public: api.NewHandler(cfg, svc, srv), internalAddr: c.internalAddr, notifier: notifier}
 	if c.internalAddr != "" {

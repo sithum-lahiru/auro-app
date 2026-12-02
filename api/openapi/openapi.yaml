@@ -799,13 +799,16 @@ components:
       properties:
         delivered:
           type: boolean
-          description: False when the channel can't reach the person it's for, approver or requester, as when they hold no identity it knows.
+          description: |-
+            False when the channel can't reach the person it's for, approver or
+            requester, as when they hold no identity it knows. For an update, false
+            when the channel can no longer change the card.
         refs:
           type: object
           additionalProperties:
             type: string
           description: The channel's ids for what it sent, such as the conversation and the activity. Never content.
-      description: The bot's reply when it is sent a card or a notice.
+      description: The bot's reply when it is sent a card, a notice or a card's update.
     CardResponse:
       type: object
       required:
@@ -832,6 +835,52 @@ components:
         The bot's answer to one card: who answered, as the bot verified them, and
         the channel's own references to that answer, which its audit can resolve
         (ADR-025, as ADR-032 amends it).
+    CardUpdate:
+      type: object
+      required:
+        - notificationId
+        - approvalId
+        - refs
+        - status
+        - actor
+        - action
+      properties:
+        notificationId:
+          $ref: '#/components/schemas/uuid'
+        approvalId:
+          $ref: '#/components/schemas/uuid'
+        refs:
+          type: object
+          additionalProperties:
+            type: string
+          description: The channel's ids for the card, as its CardDelivery gave them.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/ApprovalStatus'
+          description: approved, denied or expired. An update is never sent for any other status.
+        decidedBy:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalRef'
+          description: Who decided, and when. Both absent when it expired.
+        decidedAt:
+          type: string
+          format: date-time
+        actor:
+          $ref: '#/components/schemas/PrincipalRef'
+        onBehalfOf:
+          $ref: '#/components/schemas/PrincipalRef'
+        action:
+          $ref: '#/components/schemas/Action'
+        resource:
+          $ref: '#/components/schemas/ResourceRef'
+        rule:
+          $ref: '#/components/schemas/RuleRef'
+      description: |-
+        What the registry sends the bot once an approval closes, for each card it
+        delivered, so the card shows the outcome in place of its buttons
+        (AURO-193). Answered with a CardDelivery. Metadata only
+        (ADR-022): names, keys and the outcome, never a tool's arguments, the
+        pending reason or the approver's note.
     ConnectActor:
       type: object
       required:

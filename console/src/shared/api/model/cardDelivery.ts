@@ -10,10 +10,14 @@
 import type { CardDeliveryRefs } from './cardDeliveryRefs.ts';
 
 /**
- * The bot's reply when it is sent a card or a notice.
+ * The bot's reply when it is sent a card, a notice or a card's update.
  */
 export interface CardDelivery {
-  /** False when the channel can't reach the person it's for, approver or requester, as when they hold no identity it knows. */
+  /**
+     * False when the channel can't reach the person it's for, approver or
+     * requester, as when they hold no identity it knows. For an update, false
+     * when the channel can no longer change the card.
+     */
   delivered: boolean;
   /** The channel's ids for what it sent, such as the conversation and the activity. Never content. */
   refs: CardDeliveryRefs;

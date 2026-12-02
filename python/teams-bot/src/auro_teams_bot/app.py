@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 import uvicorn
 from fastapi import FastAPI
 
-from auro_teams_bot import __version__, notify, requester
+from auro_teams_bot import __version__, notify, requester, update
 from auro_teams_bot.chat import Chat
 from auro_teams_bot.registry import Registry
 from auro_teams_bot.settings import Listen, Settings
@@ -33,7 +33,7 @@ class Listeners:
     """The bot's two apps, which `main` serves in one process."""
 
     public: FastAPI  # /healthz, and POST /api/messages
-    private: FastAPI  # /healthz, POST /api/notify and POST /api/notify-requester
+    private: FastAPI  # /healthz, POST /api/notify, /api/notify-requester and /api/update-card
 
 
 def health() -> dict[str, str]:
@@ -68,6 +68,7 @@ def build(
         teams = Teams(settings, public, Registry(settings), cloud)
         notify.add_routes(private, settings, chat or teams)
         requester.add_routes(private, settings, chat or teams)
+        update.add_routes(private, settings, chat or teams)
     return Listeners(public=public, private=private)
 
 

@@ -72,6 +72,11 @@ class FakeChat:
             raise result
         return result
 
+    async def update_card(
+        self, conversation_id: str, activity_id: str, card: dict[str, object]
+    ) -> Sent | NotReachable:
+        raise AssertionError("/api/notify never updates a card")
+
 
 def settings_bot(chat: FakeChat) -> Listeners:
     settings = Settings.from_env(

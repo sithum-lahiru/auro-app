@@ -1,0 +1,28 @@
+# Deviations: AURO-193 update the approver's Teams card when an approval is decided outside it
+
+- **Low.** Teams answered no refusal for a removed chat history or a removed app (task 0.3, below). So `Teams.update_card` maps only 403 `ActivityDeletedInConversation` to `no-such-card`, and never returns `not-installed`. design.md's "Interfaces" expected `not-installed` once the app is removed. The "how Teams refuses" unit test checks the answers recorded here: 403 `ActivityDeletedInConversation`, then 429 and 500. Any other refusal is `TeamsUnavailable`, a 502 the registry retries until `UpdateWithin`, as design.md's "Risks" says of an answer the spike didn't see. The scenario's wording is corrected in the `-Bot` sub PR, for Thahsan to confirm there.
+- **Low.** A chat with a bot has no "Delete chat" in Teams. Its ⋯ menu offers "Remove chat history", which clears the chat for that person only, so task 0.3's third case used that.
+- **Low.** Task 1.4's check can't be met in full: two of AURO-163's locked Python tests, `test_maya_is_approved` and `test_maya_is_denied`, already fail on `develop`. They look for "Nothing has happened yet" in the requester's message, which AURO-186 (#434) reworded after AURO-163 merged. This change doesn't touch the bot's notice, and AURO-163's other nine Python tests pass.
+- **Low.** Task 2.5's check can't be met in full on Windows: AURO-30's locked `TestACallHeldAgainReusesTheApprovalStillWaiting` fails with "2 approvals bind scene 4's request, want exactly one", and fails the same way on a clean copy of `develop` (1 Dec), so this change didn't cause it. It's about the Authorizer opening approvals, which this change doesn't touch. AURO-30's `binary` package can't run on Windows, because it builds `authorizer` without `.exe`. This change's own suite, and AURO-28's and AURO-163's Go suites, pass.
+- **Low.** Task 3.6's check can't be met in full on Windows: AURO-29's locked `test_deploy_flow_coolify.py` fails all 25 of its tests with "unknown flag: --env-file", because it runs `docker compose` with a pared-down environment, in which Docker Desktop on Windows finds no Compose plugin. This change doesn't touch `deploy/`. AURO-29's other 22 tests pass, as do this change's 12 Python tests and AURO-163's, apart from the two task 1.4 names.
+- **Low.** `-Registry` was cut from `-Contract` and opened as a stacked PR into it while `-Contract` (#495) waited for review, rather than cut from the feature branch after #495 merged, as tasks.md's opening paragraph says. It needs `-Contract`'s queries. `pr-kind.sh` treats a PR into `-Contract` as a sub PR, so the same gates run. Once #495 merges, the PR's base moves to the feature branch and the feature branch is merged into `-Registry`, so `-Contract` still merges first.
+- **Low.** In microsoft-teams-api 2.2.1 the `conversations.activities(conversation)` accessor is deprecated. The bot calls the flattened `conversations.update_activity` and `conversations.delete_activity`, which send the same `PUT` and `DELETE` to `/v3/conversations/{conversation}/activities/{activity}`.
+- **Low.** tasks.md says Thahsan approves each sub PR, and tasks 1.4, 2.5 and 3.6 are done "when Thahsan has merged the sub PR". Piyal approved `-Contract` (#495) and `-Registry` (#496), and Thahsan approved `-Bot` (#500). Kasun merged all three once each was approved. Thahsan approved the plan (#489), wrote the locked tests, and reviews this final PR.
+
+## Task 0.3: the spike's answers
+
+Run on 1 Dec from Kasun's laptop with the bot's credential, on Priya Nair's account in the demo tenant, as Thahsan named in #489. The script called `update_activity` and `delete_activity` from microsoft-teams-apps 2.2.1, with the bot's service URL, and was deleted afterwards. Each card was an Adaptive Card 1.5 with one line of text and no actions. Auro Approvals was added for Priya from her own Teams, and Jordan's "Auro approvers" setup policy wasn't touched. The tenant's "Users can delete messages sent by bots" policy stayed off.
+
+| Case | Steps | The update's answer | What Priya saw |
+|---|---|---|---|
+| A plain update | Send, then update | 200, body `{"id": <the card's activity id>}` | The card changed, marked "Edited" |
+| A card the bot deleted | Send, delete through `delete_activity` (200, empty body), then update | 403, code `ActivityDeletedInConversation`, "Message has been deleted." | The card was gone, with no placeholder |
+| A chat whose history was removed | Send, "Remove chat history" as Priya, then update | 200, body `{"id": <the card's activity id>}` | Nothing. The card stayed out of her view |
+| The app removed | Send, remove Auro Approvals for Priya, then update after about 1 minute and again after 5 | 200 both times, body `{"id": <the card's activity id>}` | The card changed, marked "Edited", above "You cannot send messages to this bot" |
+
+What follows for the plan:
+
+- **A successful update's answer holds an `id`, the card's own activity id, and the SDK reads it.** So design.md's stop-and-amend line for an answer with no `id` doesn't apply.
+- **Teams can edit the card**, so the other stop-and-amend line doesn't apply either.
+- **Of the four cases, Teams refused only an update to a card the bot deleted.** It's a 403, the same status AURO-29's spike found for a send to a person without the app (`BadArgument`). So the bot reads the code, not the status alone.
+- **A card whose chat history was removed takes the update, but its approver never sees it.** The registry records it as delivered. That's the person's own choice, and nothing is lost: the approval is still in the console.

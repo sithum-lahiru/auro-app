@@ -74,13 +74,45 @@ model ApprovalCard {
   inboxUrl: url;
 }
 
-/** The bot's reply when it is sent a card or a notice. */
+/** The bot's reply when it is sent a card, a notice or a card's update. */
 model CardDelivery {
-  /** False when the channel can't reach the person it's for, approver or requester, as when they hold no identity it knows. */
+  /**
+   * False when the channel can't reach the person it's for, approver or
+   * requester, as when they hold no identity it knows. For an update, false
+   * when the channel can no longer change the card.
+   */
   delivered: boolean;
 
   /** The channel's ids for what it sent, such as the conversation and the activity. Never content. */
   refs: Record<string>;
+}
+
+/**
+ * What the registry sends the bot once an approval closes, for each card it
+ * delivered, so the card shows the outcome in place of its buttons
+ * (AURO-193). Answered with a CardDelivery. Metadata only
+ * (ADR-022): names, keys and the outcome, never a tool's arguments, the
+ * pending reason or the approver's note.
+ */
+model CardUpdate {
+  notificationId: uuid;
+  approvalId: uuid;
+
+  /** The channel's ids for the card, as its CardDelivery gave them. */
+  refs: Record<string>;
+
+  /** approved, denied or expired. An update is never sent for any other status. */
+  status: ApprovalStatus;
+
+  /** Who decided, and when. Both absent when it expired. */
+  decidedBy?: PrincipalRef;
+  decidedAt?: utcDateTime;
+
+  actor: PrincipalRef;
+  onBehalfOf?: PrincipalRef;
+  action: Action;
+  resource?: ResourceRef;
+  rule?: RuleRef;
 }
 
 /**

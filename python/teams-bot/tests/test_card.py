@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from auro_models.generated import ApprovalCard, ApprovalSummary
+from auro_models.generated import ApprovalCard, ApprovalSummary, CardUpdate
 from auro_teams_bot import card as cards
 
 # Fictional values: Northwind is the demo client, and none of these is real.
@@ -142,6 +142,44 @@ def test_a_decided_card_says_who_and_when_and_has_no_buttons() -> None:
         "Action": "write",
     }
     assert "On {{DATE(2026-11-18T10:05:00Z,SHORT)}}" in card["body"][2]["text"]
+    assert "actions" not in card
+
+
+UPDATE: dict[str, Any] = {
+    "notificationId": NOTIFICATION,
+    "approvalId": SUMMARY["id"],
+    "refs": {"conversation": "conv-1", "activity": "activity-1"},
+    **{k: SUMMARY[k] for k in ("status", "decidedAt", "decidedBy", "actor", "action")},
+    "resource": CARD["resource"],
+}
+
+
+def test_an_update_gets_the_card_a_press_gets() -> None:
+    # Every fact a card shows, so Jordan's card reads the same however the approval
+    # was decided.
+    shown = {k: CARD[k] for k in ("onBehalfOf", "resource", "rule")}
+    card: dict[str, Any] = dict(cards.decided(CardUpdate.model_validate({**UPDATE, **shown})))
+
+    assert card == dict(cards.decided(ApprovalSummary.model_validate({**SUMMARY, **shown})))
+    assert set(facts(card)) == {"By", "Agent", "For", "Action", "Resource", "Rule"}
+
+
+def test_no_names() -> None:
+    def nameless(ref: dict[str, Any]) -> dict[str, Any]:
+        return {k: v for k, v in ref.items() if k != "displayName"}
+
+    update = {
+        **{k: v for k, v in UPDATE.items() if k != "decidedAt"},
+        "status": "approved",
+        **{k: nameless(UPDATE[k]) for k in ("decidedBy", "actor", "resource")},
+    }
+    card: dict[str, Any] = dict(cards.decided(CardUpdate.model_validate(update)))
+
+    assert card["body"][0]["text"] == "Approved"
+    assert facts(card) == {"Action": "write"}
+    assert not any(str(e.get("text", "")).startswith("On ") for e in card["body"])
+    runs = [run["text"] for e in card["body"] for run in e.get("inlines", [])]
+    assert all(text.strip() for text in runs)
     assert "actions" not in card
 
 

@@ -34,12 +34,14 @@ const (
 )
 
 // Notifier expires approvals, sends cards, and tells the people approvals
-// acted for once they're decided, on one replica at a time.
+// acted for once they're decided, on one replica at a time. It also updates
+// each delivered card once its approval closes (AURO-193).
 type Notifier struct {
 	Service *Service
 	Pool    *pgxpool.Pool // for the lock's own connection
 	Sender  Sender        // nil: no notification rows, and no cards sent
 	Teller  Teller        // nil: no notices sent (AURO-163)
+	Updater Updater       // nil: no card is updated (AURO-193)
 	Every   time.Duration // 3 s in the registry
 	Logger  *slog.Logger
 	// PublicURL is the console's origin, AURO_PUBLIC_URL, such as
@@ -55,6 +57,8 @@ type Notifier struct {
 	conn      *pgx.Conn
 	retry     map[uuid.UUID]backoff // the cards' waits, by notification id
 	toldRetry map[uuid.UUID]backoff // the notices' waits, by notice id
+
+	updateRetry map[uuid.UUID]backoff // the updates' waits, by notification id (AURO-193)
 
 	// lastTick is when the last tick attempt finished, in Unix nanoseconds by
 	// the Service's clock. It's apart from mu, so Watch never waits on a tick.
@@ -98,8 +102,8 @@ func (n *Notifier) Run(ctx context.Context) error {
 
 // Once takes the lock if it can, then runs one tick: Expire, then, with a
 // Sender, Claim and each card due a send, then, with a Teller, each notice
-// due, in turn. It reports whether this Notifier held the lock. Tests drive
-// the notifier through it.
+// due, then, with an Updater, each card's update due, in turn. It reports
+// whether this Notifier held the lock. Tests drive the notifier through it.
 func (n *Notifier) Once(ctx context.Context) (held bool, err error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -156,7 +160,8 @@ func (n *Notifier) Watch(ctx context.Context) {
 // card pass doesn't stop the notices, which don't read
 // approvals.notification, and the tick returns the first error it met
 // (AURO-163). A panic in either pass ends the tick, and is logged and
-// returned.
+// returned. The updates, with an Updater, go last, even after a failed pass:
+// they only change how a card looks (AURO-193).
 func (n *Notifier) tick(ctx context.Context) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
@@ -180,6 +185,11 @@ func (n *Notifier) tick(ctx context.Context) (err error) {
 	}
 	if n.Teller != nil && ctx.Err() == nil {
 		if err := n.notices(ctx); first == nil {
+			first = err
+		}
+	}
+	if n.Updater != nil && ctx.Err() == nil {
+		if err := n.updates(ctx); first == nil {
 			first = err
 		}
 	}
@@ -245,6 +255,33 @@ func (n *Notifier) notices(ctx context.Context) error {
 	return nil
 }
 
+// updates sends every card's update due on the Updater's channel (AURO-193).
+func (n *Notifier) updates(ctx context.Context) error {
+	stepCtx, cancel := n.step(ctx)
+	due, err := n.Service.DueUpdates(stepCtx, n.Updater.Channel())
+	cancel()
+	if err != nil {
+		n.log().Error("approvals.tick_failed", "error_kind", "updates")
+		return err
+	}
+	// The updates keep a backoff of their own, rebuilt the same way, so a card
+	// past UpdateWithin or already updated doesn't stay in memory.
+	retry := make(map[uuid.UUID]backoff, len(due))
+	for _, u := range due {
+		if b, ok := n.updateRetry[u.NotificationID]; ok {
+			retry[u.NotificationID] = b
+		}
+	}
+	n.updateRetry = retry
+	for _, u := range due {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		n.update(ctx, u)
+	}
+	return nil
+}
+
 // send sends one card if it's due, and records the answer. A failed send
 // waits longer each time, and never logs the body or the error's text.
 func (n *Notifier) send(ctx context.Context, c Card) {
@@ -306,6 +343,39 @@ func (n *Notifier) tell(ctx context.Context, d Notice) {
 		return
 	}
 	n.log().Info("approvals.told", "notice_id", d.NoticeID, "approval_id", d.ApprovalID, "delivered", delivered)
+}
+
+// update sends one card's update if it's due, and records the answer, with the
+// same backoff and logging rules as a card. A card the channel can no longer
+// change, delivered false, is recorded too, so it isn't sent again.
+func (n *Notifier) update(ctx context.Context, u CardUpdate) {
+	now := n.Service.now()
+	if b, ok := n.updateRetry[u.NotificationID]; ok && now.Before(b.next) {
+		return
+	}
+	// DueUpdates reads the window once for the whole pass, so slow sends before
+	// this one can carry the clock past it. Past it, the card stays as it is.
+	if !now.Before(u.ClosedAt.Add(UpdateWithin)) {
+		return
+	}
+	sendCtx, cancel := context.WithTimeout(ctx, sendWithin)
+	delivered, err := n.Updater.UpdateCard(sendCtx, u)
+	cancel()
+	if err != nil {
+		b := nextTry(n.updateRetry, u.NotificationID, now)
+		n.updateRetry[u.NotificationID] = b
+		n.log().Warn("approvals.update_failed", failure("notification_id", u.NotificationID, b, err)...)
+		return
+	}
+	delete(n.updateRetry, u.NotificationID)
+	stepCtx, cancel := n.step(ctx)
+	err = n.Service.UpdateSent(stepCtx, u.NotificationID)
+	cancel()
+	if err != nil {
+		n.log().Error("approvals.tick_failed", "error_kind", "update_sent", "notification_id", u.NotificationID)
+		return
+	}
+	n.log().Info("approvals.card_updated", "notification_id", u.NotificationID, "approval_id", u.ApprovalID, "delivered", delivered)
 }
 
 // nextTry is the backoff once a send for id fails at now: firstRetry, then

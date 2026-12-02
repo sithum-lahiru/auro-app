@@ -61,7 +61,11 @@ class FakeApp:
         self.sent: list[tuple[str, Any]] = []
         self.on_open: Exception | None = None
         self.on_send: Exception | None = None
-        self.api = SimpleNamespace(conversations=SimpleNamespace(create=self._create))
+        self.updated: list[tuple[str, str, Any]] = []
+        self.on_update: Exception | None = None
+        self.api = SimpleNamespace(
+            conversations=SimpleNamespace(create=self._create, update_activity=self._update)
+        )
         self.handlers: list[Any] = []
         FakeApp.made = self
 
@@ -83,6 +87,12 @@ class FakeApp:
         if self.on_send:
             raise self.on_send
         return SimpleNamespace(id="activity-1")
+
+    async def _update(self, conversation_id: str, activity_id: str, activity: Any) -> Any:
+        self.updated.append((conversation_id, activity_id, activity))
+        if self.on_update:
+            raise self.on_update
+        return SimpleNamespace(id=activity_id)
 
 
 class FakeRegistry:
@@ -223,6 +233,54 @@ def test_teams_failing_is_one_fixed_word(
 
     assert str(raised.value) == kind
     # Nothing of Teams' or Entra's own words travels with it.
+    assert raised.value.__cause__ is None
+    assert raised.value.__suppress_context__
+
+
+def update(chat: teams.Teams) -> Sent | NotReachable:
+    return asyncio.run(chat.update_card("conv-1", "activity-1", CARD))
+
+
+def test_an_update_replaces_the_card_teams_named(chat: teams.Teams) -> None:
+    assert update(chat) == Sent(conversation_id="conv-1", activity_id="activity-1")
+
+    app = FakeApp.made
+    assert app.initialized == 1
+    assert app.opened == []
+    conversation_id, activity_id, message = app.updated[0]
+    assert (conversation_id, activity_id) == ("conv-1", "activity-1")
+    assert [(a.content_type, a.content) for a in message.attachments] == [
+        ("application/vnd.microsoft.card.adaptive", CARD)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("error", "kind"),
+    [
+        # What Teams answered on the demo tenant on 1 Dec (AURO-193's deviations.md): it
+        # refused a card the bot deleted, and took the update after "Remove chat
+        # history" and after the app was removed, so neither has a refusal to map.
+        (refusal(403, "ActivityDeletedInConversation"), None),
+        (refusal(403, "BadArgument"), "teams-refused"),
+        (refusal(403), "teams-refused"),
+        (refusal(404), "teams-refused"),
+        (refusal(500, "ActivityDeletedInConversation"), "teams-5xx"),
+        (refusal(429), "throttled"),
+        (refusal(500), "teams-5xx"),
+        (httpx2.ReadTimeout("slow", request=REQUEST), "timeout"),
+        (httpx2.ConnectError("down", request=REQUEST), "network"),
+        (ValueError("AADSTS7000215: Invalid client secret for app 5eed0000"), "teams-error"),
+    ],
+)
+def test_how_teams_refuses_an_update(chat: teams.Teams, error: Exception, kind: str | None) -> None:
+    FakeApp.made.on_update = error
+
+    if kind is None:
+        assert update(chat) == NotReachable(reason="no-such-card")
+        return
+    with pytest.raises(TeamsUnavailable) as raised:
+        update(chat)
+    assert str(raised.value) == kind
     assert raised.value.__cause__ is None
     assert raised.value.__suppress_context__
 

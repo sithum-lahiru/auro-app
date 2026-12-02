@@ -87,10 +87,11 @@ func TestNewHandlerStopsOnABadIssuerFile(t *testing.T) {
 	}
 }
 
-// The bot client is the notifier's Sender and its Teller, or neither, so a
-// registry with the bot's URL tells the people approvals acted for (AURO-163).
-// The pool connects lazily, so no database is needed.
-func TestNewHandlerWiresTheBotAsSenderAndTeller(t *testing.T) {
+// The bot client is the notifier's Sender, Teller and Updater, or none, so a
+// registry with the bot's URL tells the people approvals acted for (AURO-163),
+// and updates their approvers' cards (AURO-193). The pool connects lazily, so
+// no database is needed.
+func TestNewHandlerWiresTheBotAsSenderTellerAndUpdater(t *testing.T) {
 	vars := complete()
 	vars["AURO_ISSUERS_FILE"] = "../../config/identity/issuers.yaml"
 	vars["KEYCLOAK_PUBLIC_URL"] = "http://127.0.0.1:8180"
@@ -101,8 +102,8 @@ func TestNewHandlerWiresTheBotAsSenderAndTeller(t *testing.T) {
 		t.Fatalf("without the bot's URL: newHandler: %v", err)
 	}
 	pool.Close()
-	if out.notifier.Sender != nil || out.notifier.Teller != nil {
-		t.Errorf("without the bot's URL: Sender set %t and Teller set %t, want neither", out.notifier.Sender != nil, out.notifier.Teller != nil)
+	if out.notifier.Sender != nil || out.notifier.Teller != nil || out.notifier.Updater != nil {
+		t.Errorf("without the bot's URL: Sender, Teller or Updater set, want none")
 	}
 
 	vars[botURLEnv] = "http://teams-bot:8080"
@@ -112,11 +113,14 @@ func TestNewHandlerWiresTheBotAsSenderAndTeller(t *testing.T) {
 		t.Fatalf("with the bot's URL: newHandler: %v", err)
 	}
 	defer pool.Close()
-	if out.notifier.Sender == nil || out.notifier.Teller == nil {
-		t.Fatalf("with the bot's URL: Sender set %t and Teller set %t, want both", out.notifier.Sender != nil, out.notifier.Teller != nil)
+	if out.notifier.Sender == nil || out.notifier.Teller == nil || out.notifier.Updater == nil {
+		t.Fatalf("with the bot's URL: Sender set %t, Teller set %t and Updater set %t, want all three", out.notifier.Sender != nil, out.notifier.Teller != nil, out.notifier.Updater != nil)
 	}
 	if got := out.notifier.Teller.Channel(); got != "teams" {
 		t.Errorf("the Teller's channel is %q, want teams", got)
+	}
+	if got := out.notifier.Updater.Channel(); got != "teams" {
+		t.Errorf("the Updater's channel is %q, want teams", got)
 	}
 }
 

@@ -1,0 +1,62 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "CardUpdate.json",
+    "type": "object",
+    "properties": {
+        "notificationId": {
+            "$ref": "uuid.json"
+        },
+        "approvalId": {
+            "$ref": "uuid.json"
+        },
+        "refs": {
+            "$ref": "#/$defs/RecordString",
+            "description": "The channel's ids for the card, as its CardDelivery gave them."
+        },
+        "status": {
+            "$ref": "ApprovalStatus.json",
+            "description": "approved, denied or expired. An update is never sent for any other status."
+        },
+        "decidedBy": {
+            "$ref": "PrincipalRef.json",
+            "description": "Who decided, and when. Both absent when it expired."
+        },
+        "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+        },
+        "actor": {
+            "$ref": "PrincipalRef.json"
+        },
+        "onBehalfOf": {
+            "$ref": "PrincipalRef.json"
+        },
+        "action": {
+            "$ref": "Action.json"
+        },
+        "resource": {
+            "$ref": "ResourceRef.json"
+        },
+        "rule": {
+            "$ref": "RuleRef.json"
+        }
+    },
+    "required": [
+        "notificationId",
+        "approvalId",
+        "refs",
+        "status",
+        "actor",
+        "action"
+    ],
+    "description": "What the registry sends the bot once an approval closes, for each card it\ndelivered, so the card shows the outcome in place of its buttons\n(AURO-193). Answered with a CardDelivery. Metadata only\n(ADR-022): names, keys and the outcome, never a tool's arguments, the\npending reason or the approver's note.",
+    "$defs": {
+        "RecordString": {
+            "type": "object",
+            "properties": {},
+            "unevaluatedProperties": {
+                "type": "string"
+            }
+        }
+    }
+}

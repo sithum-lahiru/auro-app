@@ -40,7 +40,7 @@ class ApprovalStatus(StrEnum):
 class CardDelivery(BaseModel):
     delivered: bool = Field(
         ...,
-        description="False when the channel can't reach the person it's for, approver or requester, as when they hold no identity it knows.",
+        description="False when the channel can't reach the person it's for, approver or\nrequester, as when they hold no identity it knows. For an update, false\nwhen the channel can no longer change the card.",
     )
     refs: dict[str, str] = Field(
         ...,
@@ -494,6 +494,27 @@ class ApprovalSummaryPage(BaseModel):
     nextCursor: str | None = Field(
         None, description="Opaque. Pass it back as cursor for the next page."
     )
+
+
+class CardUpdate(BaseModel):
+    notificationId: Uuid
+    approvalId: Uuid
+    refs: dict[str, str] = Field(
+        ..., description="The channel's ids for the card, as its CardDelivery gave them."
+    )
+    status: ApprovalStatus = Field(
+        ...,
+        description="approved, denied or expired. An update is never sent for any other status.",
+    )
+    decidedBy: PrincipalRef | None = Field(
+        None, description="Who decided, and when. Both absent when it expired."
+    )
+    decidedAt: AwareDatetime | None = None
+    actor: PrincipalRef
+    onBehalfOf: PrincipalRef | None = None
+    action: Action
+    resource: ResourceRef | None = None
+    rule: RuleRef | None = None
 
 
 class ConnectInteractionBatchResult(BaseModel):

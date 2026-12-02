@@ -8,7 +8,7 @@ none. The one `TextBlock` with a value holds only a timestamp the bot formats.
 
 from datetime import UTC, datetime
 
-from auro_models.generated import ApprovalCard, ApprovalStatus, ApprovalSummary
+from auro_models.generated import ApprovalCard, ApprovalStatus, ApprovalSummary, CardUpdate
 
 type Json = dict[str, object]
 
@@ -35,9 +35,10 @@ def approval(card: ApprovalCard) -> Json:
     )
 
 
-def decided(summary: ApprovalSummary) -> Json:
+def decided(summary: ApprovalSummary | CardUpdate) -> Json:
     """What replaces the card once the registry recorded the press: the outcome, by
-    whom and when, from the registry's summary. It has no buttons."""
+    whom and when, from the registry's summary. It has no buttons. An update, once
+    the approval was decided anywhere, names the same fields (AURO-193)."""
     by = summary.decidedBy.displayName if summary.decidedBy else None
     return _card(
         [
@@ -71,7 +72,7 @@ def _card(body: list[Json], actions: list[Json] | None = None) -> Json:
     return card
 
 
-def _facts(about: ApprovalCard | ApprovalSummary) -> list[Json]:
+def _facts(about: ApprovalCard | ApprovalSummary | CardUpdate) -> list[Json]:
     """What is asked, as the contract's fields give it. An absent value has no fact."""
     facts = [
         ("Agent", about.actor.displayName),

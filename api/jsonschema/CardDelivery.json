@@ -5,7 +5,7 @@
     "properties": {
         "delivered": {
             "type": "boolean",
-            "description": "False when the channel can't reach the person it's for, approver or requester, as when they hold no identity it knows."
+            "description": "False when the channel can't reach the person it's for, approver or\nrequester, as when they hold no identity it knows. For an update, false\nwhen the channel can no longer change the card."
         },
         "refs": {
             "$ref": "#/$defs/RecordString",
@@ -16,7 +16,7 @@
         "delivered",
         "refs"
     ],
-    "description": "The bot's reply when it is sent a card or a notice.",
+    "description": "The bot's reply when it is sent a card, a notice or a card's update.",
     "$defs": {
         "RecordString": {
             "type": "object",

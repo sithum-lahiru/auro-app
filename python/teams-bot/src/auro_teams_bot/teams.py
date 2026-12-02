@@ -2,7 +2,7 @@
 
 `Teams` puts the SDK on the public app. It refuses a token that isn't the Bot
 Framework's before the SDK sees it, takes an approver's press, and is the real
-`Chat` that sends a card. It opens the approver's one-to-one chat from their
+`Chat` that sends a card and replaces one. It opens the approver's one-to-one chat from their
 Entra object id on every send and keeps no map of people to conversations
 (decision 5), because opening a chat that exists returns the same one.
 
@@ -52,6 +52,8 @@ ERROR_TYPE = "application/vnd.microsoft.error"
 SERVICE_URL = "https://smba.trafficmanager.net/teams"
 # What Teams answers for an object id that belongs to nobody (deviations.md, task 0.3).
 _NO_SUCH_PERSON = "MemberNotFoundInConversation"
+# What Teams answers for an update to a card the bot deleted (AURO-193's deviations.md).
+_NO_SUCH_CARD = "ActivityDeletedInConversation"
 _BEARER = "Bearer "
 
 type Json = dict[str, object]
@@ -119,6 +121,28 @@ class Teams:
             # ids only, and is the line that says the secret expired.
             raise TeamsUnavailable("teams-error") from None
         return Sent(conversation_id=conversation.id, activity_id=sent.id)
+
+    async def update_card(
+        self, conversation_id: str, activity_id: str, card: dict[str, object]
+    ) -> Sent | NotReachable:
+        """Put `card` in place of one the bot sent. The SDK's `activities()` accessor is
+        deprecated, so this is its flattened `update_activity` (AURO-193)."""
+        message = MessageActivityInput().add_attachments(
+            Attachment(content_type=CARD_TYPE, content=card)
+        )
+        try:
+            await self._start()
+            await self._app.api.conversations.update_activity(conversation_id, activity_id, message)
+        except httpx2.HTTPStatusError as error:
+            return _update_refused(error)
+        except httpx2.TimeoutException:
+            raise TeamsUnavailable("timeout") from None
+        except httpx2.HTTPError:
+            raise TeamsUnavailable("network") from None
+        except Exception:
+            # As for a send: Entra's refusal of the credential is never passed on.
+            raise TeamsUnavailable("teams-error") from None
+        return Sent(conversation_id=conversation_id, activity_id=activity_id)
 
     async def _pressed(self, ctx: ActivityContext[AdaptiveCardInvokeActivity]) -> Any:
         """An `adaptiveCard/action` invoke whose token the gate and the SDK both accepted."""
@@ -262,6 +286,18 @@ def _refused(error: httpx2.HTTPStatusError) -> NotReachable:
         return NotReachable(reason="not-installed")
     if status == 404 or (status == 400 and _code(error.response) == _NO_SUCH_PERSON):
         return NotReachable(reason="no-such-person")
+    if status == 429:
+        raise TeamsUnavailable("throttled") from None
+    raise TeamsUnavailable("teams-5xx" if status >= 500 else "teams-refused") from None
+
+
+def _update_refused(error: httpx2.HTTPStatusError) -> NotReachable:
+    """A card Teams can no longer change, or `TeamsUnavailable` for anything else. Of
+    AURO-193's spike's four cases, Teams refused only a card the bot deleted, so any
+    other refusal is retried until the registry's hour runs out."""
+    status = error.response.status_code
+    if status == 403 and _code(error.response) == _NO_SUCH_CARD:
+        return NotReachable(reason="no-such-card")
     if status == 429:
         raise TeamsUnavailable("throttled") from None
     raise TeamsUnavailable("teams-5xx" if status >= 500 else "teams-refused") from None

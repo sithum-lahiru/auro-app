@@ -176,6 +176,38 @@ UPDATE approvals.notification
 SET sent_at = @now::timestamptz, delivered_at = CASE WHEN @delivered::boolean THEN @now::timestamptz END, refs = @refs::jsonb
 WHERE id = @id AND sent_at IS NULL;
 
+-- name: DueUpdates :many
+-- Every delivered card on the channel, pressed or not, whose update isn't
+-- recorded and whose approval closed after @since (now less UpdateWithin), with
+-- what its outcome shows: ids, types, names and keys, never content (ADR-022).
+-- An expired approval closed at its expires_at, because ExpireDue leaves
+-- decided_at null (AURO-193).
+SELECT n.id AS notification_id, a.id AS approval_id, n.refs, a.status::text AS status,
+       coalesce(a.decided_at, a.expires_at)::timestamptz AS closed_at,
+       a.decided_at, a.action::text AS action,
+       decider.id AS decided_by_id, coalesce(decider.type::text, '')::text AS decided_by_type, decider.display_name AS decided_by_name,
+       actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
+       obo.id AS on_behalf_of_id, coalesce(obo.type::text, '')::text AS on_behalf_of_type, obo.display_name AS on_behalf_of_name,
+       res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name,
+       rule.id AS rule_id, coalesce(rule.key, '')::text AS rule_key, rule.description AS rule_description
+FROM approvals.notification n
+JOIN approvals.approval a ON a.id = n.approval_id
+JOIN registry.principal actor ON actor.id = a.actor_id
+LEFT JOIN registry.principal decider ON decider.id = a.decided_by_id
+LEFT JOIN registry.principal obo ON obo.id = a.on_behalf_of_id
+LEFT JOIN registry.resource res ON res.id = a.resource_id
+LEFT JOIN registry.rule rule ON rule.id = a.rule_id
+WHERE n.channel = @channel::text AND n.delivered_at IS NOT NULL AND n.refs <> '{}'::jsonb
+  AND n.update_sent_at IS NULL
+  AND a.status IN ('approved', 'denied', 'expired')
+  AND coalesce(a.decided_at, a.expires_at) > @since::timestamptz
+ORDER BY closed_at, n.id;
+
+-- name: SetUpdateSent :execrows
+-- A card's update the channel accepted, shown or not (AURO-193).
+UPDATE approvals.notification SET update_sent_at = @now::timestamptz
+WHERE id = @id AND update_sent_at IS NULL;
+
 -- name: LiveApproval :one
 -- The Authorizer's side (AURO-30). The approved approval a retry names, while its
 -- token is live, bound to the request. One indexed read by token_hash.

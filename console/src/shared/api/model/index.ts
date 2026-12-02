@@ -22,6 +22,8 @@ export * from './auroHttpPageParamsLimitParameter.ts';
 export * from './cardDelivery.ts';
 export * from './cardDeliveryRefs.ts';
 export * from './cardResponse.ts';
+export * from './cardUpdate.ts';
+export * from './cardUpdateRefs.ts';
 export * from './connectActor.ts';
 export * from './connectInteraction.ts';
 export * from './connectInteractionBatch.ts';

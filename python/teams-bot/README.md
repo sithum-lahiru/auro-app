@@ -9,9 +9,11 @@ Both Coolify files run it. [Deployment](../../docs/DEPLOYMENT.md#the-teams-bot) 
 | Listener | Port | For | Routes |
 |---|---|---|---|
 | Public | `PORT`, 3978 | Teams, through the proxy | `GET /healthz`, `POST /api/messages` |
-| Private | `INTERNAL_PORT`, 8080 | The registry. Never published | `GET /healthz`, `POST /api/notify`, `POST /api/notify-requester` |
+| Private | `INTERNAL_PORT`, 8080 | The registry. Never published | `GET /healthz`, `POST /api/notify`, `POST /api/notify-requester`, `POST /api/update-card` |
 
-`/api/notify` and `/api/notify-requester` are only on the private listener, so they can't be reached from the internet. `/api/notify` sends an approver their card. `/api/notify-requester` tells the person an approval acted for that it was decided, and to ask the agent again if it was approved, because Auro keeps no arguments to replay the call (AURO-163). Both take the registry's notify token, try each identity the person holds in the bot's tenant, and answer with a `CardDelivery`.
+`/api/notify`, `/api/notify-requester` and `/api/update-card` are only on the private listener, so they can't be reached from the internet. `/api/notify` sends an approver their card. `/api/notify-requester` tells the person an approval acted for that it was decided, and to ask the agent again if it was approved, because Auro keeps no arguments to replay the call (AURO-163). Both take the registry's notify token, try each identity the person holds in the bot's tenant, and answer with a `CardDelivery`.
+
+`/api/update-card` takes the same token. Once an approval closes, however it was decided, the registry sends it for each card it delivered, and the bot replaces that card with the outcome and no buttons (AURO-193). It answers with a `CardDelivery`, `delivered` false when Teams can no longer change the card, as when the bot deleted it. The bot remembers no update, since a repeat puts back the same card.
 
 ## What it trusts
 

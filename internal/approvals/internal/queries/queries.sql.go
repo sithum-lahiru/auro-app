@@ -191,6 +191,107 @@ func (q *Queries) DueNotices(ctx context.Context, since time.Time) ([]DueNotices
 	return items, nil
 }
 
+const dueUpdates = `-- name: DueUpdates :many
+SELECT n.id AS notification_id, a.id AS approval_id, n.refs, a.status::text AS status,
+       coalesce(a.decided_at, a.expires_at)::timestamptz AS closed_at,
+       a.decided_at, a.action::text AS action,
+       decider.id AS decided_by_id, coalesce(decider.type::text, '')::text AS decided_by_type, decider.display_name AS decided_by_name,
+       actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
+       obo.id AS on_behalf_of_id, coalesce(obo.type::text, '')::text AS on_behalf_of_type, obo.display_name AS on_behalf_of_name,
+       res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name,
+       rule.id AS rule_id, coalesce(rule.key, '')::text AS rule_key, rule.description AS rule_description
+FROM approvals.notification n
+JOIN approvals.approval a ON a.id = n.approval_id
+JOIN registry.principal actor ON actor.id = a.actor_id
+LEFT JOIN registry.principal decider ON decider.id = a.decided_by_id
+LEFT JOIN registry.principal obo ON obo.id = a.on_behalf_of_id
+LEFT JOIN registry.resource res ON res.id = a.resource_id
+LEFT JOIN registry.rule rule ON rule.id = a.rule_id
+WHERE n.channel = $1::text AND n.delivered_at IS NOT NULL AND n.refs <> '{}'::jsonb
+  AND n.update_sent_at IS NULL
+  AND a.status IN ('approved', 'denied', 'expired')
+  AND coalesce(a.decided_at, a.expires_at) > $2::timestamptz
+ORDER BY closed_at, n.id
+`
+
+type DueUpdatesParams struct {
+	Channel string
+	Since   time.Time
+}
+
+type DueUpdatesRow struct {
+	NotificationID  uuid.UUID
+	ApprovalID      uuid.UUID
+	Refs            []byte
+	Status          string
+	ClosedAt        time.Time
+	DecidedAt       *time.Time
+	Action          string
+	DecidedByID     *uuid.UUID
+	DecidedByType   string
+	DecidedByName   *string
+	ActorID         uuid.UUID
+	ActorType       string
+	ActorName       *string
+	OnBehalfOfID    *uuid.UUID
+	OnBehalfOfType  string
+	OnBehalfOfName  *string
+	ResourceID      *uuid.UUID
+	ResourceType    string
+	ResourceName    *string
+	RuleID          *uuid.UUID
+	RuleKey         string
+	RuleDescription *string
+}
+
+// Every delivered card on the channel, pressed or not, whose update isn't
+// recorded and whose approval closed after @since (now less UpdateWithin), with
+// what its outcome shows: ids, types, names and keys, never content (ADR-022).
+// An expired approval closed at its expires_at, because ExpireDue leaves
+// decided_at null (AURO-193).
+func (q *Queries) DueUpdates(ctx context.Context, arg DueUpdatesParams) ([]DueUpdatesRow, error) {
+	rows, err := q.db.Query(ctx, dueUpdates, arg.Channel, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DueUpdatesRow
+	for rows.Next() {
+		var i DueUpdatesRow
+		if err := rows.Scan(
+			&i.NotificationID,
+			&i.ApprovalID,
+			&i.Refs,
+			&i.Status,
+			&i.ClosedAt,
+			&i.DecidedAt,
+			&i.Action,
+			&i.DecidedByID,
+			&i.DecidedByType,
+			&i.DecidedByName,
+			&i.ActorID,
+			&i.ActorType,
+			&i.ActorName,
+			&i.OnBehalfOfID,
+			&i.OnBehalfOfType,
+			&i.OnBehalfOfName,
+			&i.ResourceID,
+			&i.ResourceType,
+			&i.ResourceName,
+			&i.RuleID,
+			&i.RuleKey,
+			&i.RuleDescription,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const expireDue = `-- name: ExpireDue :execrows
 UPDATE approvals.approval SET status = 'expired', updated_at = $1
 WHERE status = 'pending' AND expires_at <= $1
@@ -915,6 +1016,25 @@ func (q *Queries) SetTold(ctx context.Context, arg SetToldParams) (int64, error)
 		arg.Refs,
 		arg.ID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setUpdateSent = `-- name: SetUpdateSent :execrows
+UPDATE approvals.notification SET update_sent_at = $1::timestamptz
+WHERE id = $2 AND update_sent_at IS NULL
+`
+
+type SetUpdateSentParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// A card's update the channel accepted, shown or not (AURO-193).
+func (q *Queries) SetUpdateSent(ctx context.Context, arg SetUpdateSentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setUpdateSent, arg.Now, arg.ID)
 	if err != nil {
 		return 0, err
 	}
