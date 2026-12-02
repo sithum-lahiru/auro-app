@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { ApprovalPanel } from "../../../shared/components/domain/ApprovalPanel";
 import { LoadProblem } from "../../../shared/components/layout/LoadProblem";
 import { DetailPanel } from "../../../shared/components/ui";
+import { useMinute } from "../../../shared/hooks/use-minute";
 import { problemOf, statusOf } from "../../../shared/services/api-error";
 import type { ApprovalSummary } from "../../../shared/services/approval-types";
 import { usePendingApprovalsQuery } from "../hooks/use-pending-approvals-query";
@@ -38,6 +39,7 @@ export function PendingBannerSection({
   headingRef,
 }: PendingBannerSectionProps) {
   const query = usePendingApprovalsQuery();
+  const now = useMinute();
   const reviewRef = useRef<HTMLButtonElement>(null);
   // Every page is in once there's no next one (decision 2).
   const rows = query.hasNextPage ? undefined : query.data;
@@ -94,7 +96,12 @@ export function PendingBannerSection({
     }
     if (!oldest) return null;
     return (
-      <PendingBanner approval={oldest} onReview={() => onOpen(oldest.id)} reviewRef={reviewRef} />
+      <PendingBanner
+        approval={oldest}
+        onReview={() => onOpen(oldest.id)}
+        reviewRef={reviewRef}
+        now={now}
+      />
     );
   }
 

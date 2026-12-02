@@ -8,6 +8,8 @@ export type PendingBannerProps = {
   approval: ApprovalSummary;
   onReview: () => void;
   reviewRef?: Ref<HTMLButtonElement>;
+  /** The clock reading the expiry counts down from. The clock now, without it. */
+  now?: number;
 };
 
 /**
@@ -17,7 +19,7 @@ export type PendingBannerProps = {
  * panel, which decides who sees Approve and Deny, so an auditor gets the same
  * banner. The region's name reads right for both.
  */
-export function PendingBanner({ approval, onReview, reviewRef }: PendingBannerProps) {
+export function PendingBanner({ approval, onReview, reviewRef, now }: PendingBannerProps) {
   return (
     <section aria-label="Waiting for a decision">
       <Card tone="review">
@@ -27,7 +29,7 @@ export function PendingBanner({ approval, onReview, reviewRef }: PendingBannerPr
             <p className="text-sm text-ink-muted">
               {approval.onBehalfOf ? `Acting for ${refName(approval.onBehalfOf)}. ` : null}
               <time dateTime={approval.expiresAt} title={formatTime(approval.expiresAt)}>
-                {formatExpiresIn(approval.expiresAt)}
+                {formatExpiresIn(approval.expiresAt, now)}
               </time>
               .
             </p>

@@ -76,3 +76,33 @@ test("an approver approves in the panel, and the row leaves the pending list", a
   await expect(page.getByRole("heading", { name: "No pending approvals" })).toBeFocused();
   expect(bodies).toEqual([{}]);
 });
+
+// AURO-192: the inbox refreshes every 10 seconds. The clock is installed before
+// the page loads, so TanStack's interval runs on it.
+test("the approval leaves the inbox in the browser when it's decided elsewhere", async ({
+  page,
+}) => {
+  let listed = true;
+  await page.clock.install();
+  await page.route("**/api/v1/me", (route) =>
+    route.fulfill({ json: { displayName: "Jordan Blake", roles: ["approver"] } satisfies Me }),
+  );
+  await page.route(
+    (url) => url.pathname === "/api/v1/approvals",
+    (route) => route.fulfill({ json: { items: listed ? [scene4] : [] } }),
+  );
+
+  await page.goto("/approvals");
+  const approvals = page.getByRole("grid", { name: "Approvals" });
+  await expect(approvals.getByText("Applicant helper")).toBeVisible();
+  const focused = () =>
+    page.evaluate(() => `${document.activeElement?.tagName}#${document.activeElement?.id}`);
+  const before = await focused();
+
+  listed = false;
+  await page.clock.runFor(10_000);
+
+  await expect(page.getByRole("heading", { name: "No pending approvals" })).toBeVisible();
+  await expect(page).toHaveURL("/approvals");
+  expect(await focused()).toBe(before);
+});

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useDecideApprovalMutation } from "../../hooks/use-decide-approval-mutation";
 import { useIdentificationQuery } from "../../hooks/use-identification-query";
 import { useMeQuery } from "../../hooks/use-me-query";
+import { useMinute } from "../../hooks/use-minute";
 import { problemOf, statusOf } from "../../services/api-error";
 import type { ApprovalSummary } from "../../services/approval-types";
 import { isSessionEnded } from "../../services/query-client";
@@ -27,6 +28,7 @@ export type ApprovalPanelProps = {
  */
 export function ApprovalPanel({ approval, onClose, onDecided }: ApprovalPanelProps) {
   const { data: me } = useMeQuery();
+  const now = useMinute();
   const roles = me?.roles ?? [];
   // Only admin and auditor can read the decision the identity line comes from.
   // Anyone else gets no line, and makes no request. A failure leaves it out too.
@@ -54,7 +56,7 @@ export function ApprovalPanel({ approval, onClose, onDecided }: ApprovalPanelPro
   return (
     <DetailPanel title={askedLabel(approval)} itemKey={approval.id} onClose={close}>
       <div className="flex flex-col gap-4">
-        <ApprovalPanelView approval={approval} identification={identification.data} />
+        <ApprovalPanelView approval={approval} identification={identification.data} now={now} />
         <ApprovalDecideView
           canDecide={canDecide}
           stale={stale}

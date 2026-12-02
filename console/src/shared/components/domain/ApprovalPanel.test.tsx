@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
@@ -284,5 +284,21 @@ describe("ApprovalPanel: deciding", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Your session ended");
     expect(note()).toHaveValue("Not yet.");
+  });
+});
+
+describe("ApprovalPanel: time", () => {
+  afterEach(() => vi.useRealTimers());
+
+  // "an expiry counts down", in the panel.
+  it("counts the expiry down at the next minute, with no data change", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-11-25T14:00:30Z"));
+    await renderPanel(["admin"], { approval: scene4({ expiresAt: "2026-11-25T14:02:50Z" }) });
+    expect(await screen.findByText("Expires in 2 minutes")).toBeInTheDocument();
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(screen.getByText("Expires in 1 minute")).toBeInTheDocument();
   });
 });

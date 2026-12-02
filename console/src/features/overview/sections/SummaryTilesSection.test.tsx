@@ -1,5 +1,5 @@
 import { focusManager, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { delay, HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -278,5 +278,126 @@ describe("SummaryTilesSection", () => {
       await screen.findByText("The summary needs the admin or auditor role."),
     ).toBeInTheDocument();
     expect(screen.queryByText("AI decisions today")).not.toBeInTheDocument();
+  });
+});
+
+describe("SummaryTilesSection: refresh", () => {
+  const second = 1_000;
+  const minute = 60_000;
+
+  // Every timer is fake here, so the refresh and the idle limit run on the
+  // test's clock. Real time still moves it, so MSW and waitFor work.
+  function startClock(clock: Date) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(clock);
+  }
+  const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  it("takes a new now at a refresh in a later minute", async () => {
+    startClock(at(25, 13, 59, 55));
+    renderSection();
+    await waitFor(() => expect(asked).toHaveLength(2));
+
+    await tick(10 * second);
+
+    await waitFor(() => expect(endsAt("2026-11-25T22:01:00.000Z")).toHaveLength(1));
+    expect(endsAt("2026-11-24T22:01:00.000Z")).toHaveLength(1);
+  });
+
+  // "a new approval": the tile's half. The banner's is in PendingBannerSection.
+  it("shows a new approval on the waiting tile within 10 seconds, asking the same spans again", async () => {
+    let waiting = 0;
+    server.use(
+      http.get("*/api/v1/summary", ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        asked.push({ from: params.get("from"), to: params.get("to") });
+        return HttpResponse.json(getGetSummaryResponseMock({ approvalsWaiting: waiting }));
+      }),
+    );
+    startClock(at(25, 14, 0, 10));
+    renderSection();
+    await waitFor(() => expect(tile("Waiting for a person")).toHaveTextContent("0"));
+
+    waiting = 1;
+    await tick(10 * second);
+
+    await waitFor(() => expect(tile("Waiting for a person")).toHaveTextContent("1"));
+    expect(endsAt("2026-11-25T22:01:00.000Z")).toHaveLength(2);
+  });
+
+  it("keeps the numbers, with no error, when a refresh fails", async () => {
+    startClock(at(25, 14, 0, 10));
+    decisions = { "2026-11-25T08:00:00.000Z": 30 };
+    const client = renderSection();
+    client.setDefaultOptions({ queries: { retry: false } });
+    await waitFor(() => expect(tile("AI decisions today")).toHaveTextContent("30"));
+
+    server.use(
+      http.get("*/api/v1/summary", () => {
+        asked.push({ from: null, to: null });
+        return HttpResponse.json(
+          { type: "internal", status: 500, title: "Down." },
+          { status: 500 },
+        );
+      }),
+    );
+    const before = asked.length;
+    await tick(10 * second);
+    await waitFor(() => expect(asked.length).toBeGreaterThan(before));
+
+    expect(tile("AI decisions today")).toHaveTextContent("30");
+    expect(screen.queryByText("Down.")).not.toBeInTheDocument();
+  });
+
+  // "the oldest age moves". The tab is hidden, so the refresh clock stays put
+  // and only the minute moves the age.
+  it("moves the oldest age on at the next minute, with no data change and no refresh", async () => {
+    startClock(at(25, 14, 0, 30));
+    server.use(getApprovalsListMockHandler(pendingPage("2026-11-25T21:51:00.000Z")));
+    renderSection();
+    await waitFor(() => expect(tile("Waiting for a person")).toHaveTextContent("oldest 9 min"));
+    const before = asked.length;
+
+    act(() => focusManager.setFocused(false));
+    await tick(30 * second);
+
+    await waitFor(() => expect(tile("Waiting for a person")).toHaveTextContent("oldest 10 min"));
+    expect(asked).toHaveLength(before);
+  });
+
+  it("asks nothing while the tab is hidden", async () => {
+    startClock(at(25, 14, 0, 10));
+    renderSection();
+    await waitFor(() => expect(asked).toHaveLength(2));
+
+    act(() => focusManager.setFocused(false));
+    await tick(60 * second);
+
+    expect(asked).toHaveLength(2);
+  });
+
+  it("asks nothing from minute 15 with no input", async () => {
+    startClock(at(25, 14, 0, 10));
+    renderSection();
+    await waitFor(() => expect(asked).toHaveLength(2));
+
+    await tick(15 * minute + second);
+    const paused = asked.length;
+    await tick(5 * minute);
+
+    expect(asked).toHaveLength(paused);
+  });
+
+  it("takes a new now at once when refresh resumes after idle", async () => {
+    startClock(at(25, 14, 0, 10));
+    renderSection();
+    await waitFor(() => expect(asked).toHaveLength(2));
+    await tick(20 * minute + 20 * second);
+    expect(endsAt("2026-11-25T22:21:00.000Z")).toHaveLength(0);
+
+    fireEvent.keyDown(document.body);
+
+    await waitFor(() => expect(endsAt("2026-11-25T22:21:00.000Z")).toHaveLength(1));
+    expect(endsAt("2026-11-24T22:21:00.000Z")).toHaveLength(1);
   });
 });

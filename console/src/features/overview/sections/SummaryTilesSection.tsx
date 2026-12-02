@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { LoadProblem } from "../../../shared/components/layout/LoadProblem";
 import { Spinner } from "../../../shared/components/ui";
+import { useMinute } from "../../../shared/hooks/use-minute";
 import { problemOf, statusOf } from "../../../shared/services/api-error";
 import { formatSpan } from "../../../shared/utils/format";
-import { useFocusClock } from "../hooks/use-focus-clock";
 import { usePendingApprovalsQuery } from "../hooks/use-pending-approvals-query";
+import { useRefreshClock } from "../hooks/use-refresh-clock";
 import { useTodaySummaryQuery } from "../hooks/use-today-summary-query";
 import { useYesterdaySummaryQuery } from "../hooks/use-yesterday-summary-query";
 import { todaySpan } from "../utils/summary-spans";
@@ -18,16 +19,21 @@ import { SummaryTiles } from "../views/SummaryTiles";
  * neither failure hides the tiles.
  */
 export function SummaryTilesSection() {
-  const clock = useFocusClock(() => {
-    void today.refetch();
-    void yesterday.refetch();
+  // A tick leaves a request still in flight to finish, as TanStack's own
+  // interval does, so a slow summary isn't asked again every tick.
+  const clock = useRefreshClock(() => {
+    void today.refetch({ cancelRefetch: false });
+    void yesterday.refetch({ cancelRefetch: false });
   });
   const today = useTodaySummaryQuery(clock);
   const yesterday = useYesterdaySummaryQuery(clock);
   const pending = usePendingApprovalsQuery();
-  // A focus in a later minute asks a new span, which is a new query, so its
-  // failure would lose the numbers on screen. The last that answered stays,
-  // but only within its day: after midnight they'd read as the new day's.
+  // The oldest age moves each minute, apart from the spans (AURO-192 design.md, decision 6).
+  const now = useMinute();
+  // A reading in a later minute, on focus or refresh, asks a new span, which
+  // is a new query, so its failure would lose the numbers on screen. The last
+  // that answered stays, but only within its day: after midnight they'd read
+  // as the new day's.
   const { from } = todaySpan(clock);
   const [shown, setShown] = useState(today.data && { from, summary: today.data });
   if (today.data !== undefined && today.data !== shown?.summary) {
@@ -56,7 +62,7 @@ export function SummaryTilesSection() {
       waiting={approvalsWaiting}
       oldestAge={
         approvalsWaiting > 0 && oldestPending
-          ? formatSpan(oldestPending.requestedAt, undefined, clock.getTime())
+          ? formatSpan(oldestPending.requestedAt, undefined, now)
           : undefined
       }
       aiInUse={aiInUse.apps + aiInUse.agents + aiInUse.vendorAgents}

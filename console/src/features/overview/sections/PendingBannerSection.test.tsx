@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { delay, HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
@@ -164,5 +164,66 @@ describe("PendingBannerSection", () => {
       await panel.findByText(/This approval isn't waiting for a decision\./),
     ).toBeInTheDocument();
     expect(panel.getByRole("button", { name: "Close" })).toBeInTheDocument();
+  });
+});
+
+describe("PendingBannerSection: refresh", () => {
+  afterEach(() => vi.useRealTimers());
+
+  // "a new approval": the banner's half. The tile's is in SummaryTilesSection.
+  it("shows a new approval within 10 seconds, with no input", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let items: ApprovalSummary[] = [];
+    server.use(getApprovalsListMockHandler(() => ({ items })));
+    await renderSection(["auditor"]);
+    await waitFor(() => expect(answered).toContain("/api/v1/approvals"));
+
+    items = [pending(ids.nine, 9, "Intake agent")];
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+    expect(await banner()).toHaveTextContent("Intake agent wants to export Tenant arrears");
+  });
+
+  it("keeps the banner, with no error, when a refresh fails", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let failing = false;
+    server.use(
+      http.get("*/api/v1/approvals", () =>
+        failing
+          ? HttpResponse.json({ type: "internal", status: 500, title: "Down." }, { status: 500 })
+          : HttpResponse.json({ items: [pending(ids.nine, 9, "Intake agent")] }),
+      ),
+    );
+    await renderSection(["auditor"]);
+    await banner();
+
+    failing = true;
+    answered.length = 0;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    await waitFor(() => expect(answered).toContain("/api/v1/approvals"));
+
+    expect(await banner()).toHaveTextContent("Intake agent wants to export Tenant arrears");
+    expect(screen.queryByText("Down.")).not.toBeInTheDocument();
+  });
+});
+
+describe("PendingBannerSection: time", () => {
+  afterEach(() => vi.useRealTimers());
+
+  // "an expiry counts down", in the banner.
+  it("counts the expiry down at the next minute, with no data change", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-11-25T14:00:30Z"));
+    server.use(
+      getApprovalsListMockHandler({
+        items: [{ ...pending(ids.nine, 9), expiresAt: "2026-11-25T14:02:50Z" }],
+      }),
+    );
+    await renderSection(["auditor"]);
+    expect(await banner()).toHaveTextContent("Expires in 2 minutes");
+
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(await banner()).toHaveTextContent("Expires in 1 minute");
   });
 });

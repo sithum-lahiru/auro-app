@@ -43,7 +43,8 @@ describe("/decisions", () => {
   it("opens a shared link with a range as it was sent", async () => {
     const { router, history } = open("/decisions?range=24h&result=deny");
 
-    expect(await screen.findByText("First row")).toBeInTheDocument();
+    // The file's first wait also covers loading the route tree, as below.
+    expect(await screen.findByText("First row", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "24 h" })).toBeChecked();
     expect(router.state.location.search).toEqual({ range: "24h", result: "deny" });
     expect(history.length).toBe(1);

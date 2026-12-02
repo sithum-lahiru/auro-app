@@ -1,8 +1,8 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { delay, HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { getApprovalsListResponseMock } from "../../../shared/api/mocks/index.msw";
 import { createQueryClient } from "../../../shared/services/query-client";
 import { usePendingApprovalsQuery } from "./use-pending-approvals-query";
@@ -50,5 +50,21 @@ describe("usePendingApprovalsQuery", () => {
     await waitFor(() => expect(cursors).toContain("c2"));
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(cursors).toEqual([null, "c2"]);
+  });
+
+  // Above 200 pending: refreshing would ask for every page every 10 seconds.
+  it("stops refreshing once it has followed a second page", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <Reader />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(cursors).toEqual([null, "c2"]));
+
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    expect(cursors).toEqual([null, "c2"]);
+    vi.useRealTimers();
   });
 });

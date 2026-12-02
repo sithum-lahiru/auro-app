@@ -9,6 +9,8 @@ export type ApprovalPanelViewProps = {
   approval: ApprovalSummary;
   /** How the pending decision identified the actor, when the session may read it. */
   identification?: Identification;
+  /** The clock reading the expiry counts down from. The clock now, without it. */
+  now?: number;
 };
 
 // The mockup's icons, drawn in the text's colour. Decoration only, so screen readers skip them.
@@ -75,7 +77,7 @@ function items(approval: ApprovalSummary): DescriptionItem[] {
  * a person. The expiry's second line says what Auro does, not the mockup's
  * "the agent is told why": a retry after expiry opens a new approval.
  */
-export function ApprovalPanelView({ approval, identification }: ApprovalPanelViewProps) {
+export function ApprovalPanelView({ approval, identification, now }: ApprovalPanelViewProps) {
   const chainId = useId();
   const { rule } = approval;
   return (
@@ -89,7 +91,9 @@ export function ApprovalPanelView({ approval, identification }: ApprovalPanelVie
             <Icon>{clock}</Icon>
           </span>
           <p className="flex flex-col gap-0.5">
-            <span className="font-semibold text-ink">{formatExpiresIn(approval.expiresAt)}</span>
+            <span className="font-semibold text-ink">
+              {formatExpiresIn(approval.expiresAt, now)}
+            </span>
             <span className="text-ink-muted">
               <time dateTime={approval.expiresAt}>{formatTime(approval.expiresAt)}</time>. If nobody
               decides by then, it expires, and the next try opens a new approval.

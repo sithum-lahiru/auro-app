@@ -3,6 +3,7 @@ import { ApprovalPanel } from "../../../shared/components/domain/ApprovalPanel";
 import { EmptyState } from "../../../shared/components/layout/EmptyState";
 import { LoadProblem } from "../../../shared/components/layout/LoadProblem";
 import { DetailPanel, Spinner } from "../../../shared/components/ui";
+import { useMinute } from "../../../shared/hooks/use-minute";
 import { problemOf, statusOf } from "../../../shared/services/api-error";
 import type { ApprovalSummary } from "../../../shared/services/approval-types";
 import { useApprovalsListQuery } from "../hooks/use-approvals-list-query";
@@ -43,6 +44,7 @@ export function ApprovalInboxSection({
   onDecided,
 }: ApprovalInboxSectionProps) {
   const query = useApprovalsListQuery(tab);
+  const now = useMinute();
   const listRef = useRef<HTMLDivElement>(null);
   const emptyTitleRef = useRef<HTMLHeadingElement>(null);
   // The open approval: the first copy found among the rows, kept in the panel
@@ -143,6 +145,7 @@ export function ApprovalInboxSection({
           approvals={query.data}
           selectedId={selectedId}
           onOpen={onOpen}
+          now={now}
           hasMore={query.hasNextPage}
           isLoadingMore={query.isFetchingNextPage}
           onLoadMore={() => query.fetchNextPage()}
