@@ -1,6 +1,6 @@
 # Generated paths (ADR-014): collapsed in review and never edited by hand.
 api/openapi/** linguist-generated=true
-api/jsonschema/** linguist-generated=true
+api/jsonschema/*.json linguist-generated=true
 internal/api/generated/** linguist-generated=true
 internal/generated/** linguist-generated=true
 internal/*/internal/queries/** linguist-generated=true

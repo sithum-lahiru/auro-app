@@ -11,7 +11,7 @@ changed=$(git diff --numstat "$(git merge-base "$base" HEAD)" HEAD -- . \
   ':(exclude)yarn.lock' ':(exclude)**/yarn.lock' \
   ':(exclude)uv.lock' ':(exclude)**/uv.lock' \
   ':(exclude)go.sum' \
-  ':(exclude)api/openapi/**' ':(exclude)api/jsonschema/**' \
+  ':(exclude)api/openapi/**' ':(exclude)api/jsonschema/*.json' \
   ':(exclude)console/src/shared/api/**' \
   ':(exclude)**/generated/**' ':(exclude)internal/*/internal/queries/**' |
   awk '$1 != "-" { total += $1 + $2 } END { print total + 0 }')
