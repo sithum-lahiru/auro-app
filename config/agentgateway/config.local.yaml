@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/agentgateway/agentgateway/v1.7.0/schema/config.json
 # agentgateway on a laptop (ADR-018, ADR-019). It's config.yaml with three
 # differences, and a locked test fails on any other: the tracing block, the
-# providers, and each model's target. Both registry keys reach the local model
+# providers, and each model's target. Every registry key reaches the local model
 # named by OLLAMA_MODEL, so make up needs no provider key.
 config:
   # What runs is what's in git: Compose mounts this file read-only, and the
@@ -86,7 +86,7 @@ llm:
       params:
         baseUrl: http://ollama:11434/v1
 
-  # As config.yaml's, with both targets on the local model.
+  # As config.yaml's, with every target on the local model.
   models:
     - name: target-model-x
       visibility: internal
@@ -95,6 +95,12 @@ llm:
       params:
         model: "${OLLAMA_MODEL}"
     - name: target-model-y
+      visibility: internal
+      provider:
+        reference: local
+      params:
+        model: "${OLLAMA_MODEL}"
+    - name: target-model-c
       visibility: internal
       provider:
         reference: local
@@ -110,6 +116,8 @@ llm:
               model: target-model-x
             - when: extauthz.route == "model-y"
               model: target-model-y
+            - when: extauthz.route == "model-c"
+              model: target-model-c
     - name: model-y
       routing:
         conditional:
@@ -118,6 +126,18 @@ llm:
               model: target-model-x
             - when: extauthz.route == "model-y"
               model: target-model-y
+            - when: extauthz.route == "model-c"
+              model: target-model-c
+    - name: model-c
+      routing:
+        conditional:
+          targets:
+            - when: extauthz.route == "model-x"
+              model: target-model-x
+            - when: extauthz.route == "model-y"
+              model: target-model-y
+            - when: extauthz.route == "model-c"
+              model: target-model-c
 
 # As config.yaml's: the case system's tools, on the MCP listener only.
 mcp:

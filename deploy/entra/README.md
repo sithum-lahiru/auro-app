@@ -9,7 +9,7 @@ ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They
 | Copilot Studio hook | Not made. It needs a public URL for `cmd/hooks` first |
 | Teams bot | Not made here. AURO-29 made it in the demo tenant on 17 Nov 2026, below |
 | Auro gateway | Not made here. AURO-122 made it in the demo tenant on 19 Nov 2026, below |
-| Northwind intake agent | Not made here. The demo client's own agent, not an Auro app. AURO-122 made it in the demo tenant on 19 Nov 2026, below. Its walkthrough secret was deleted the same day, and its fallback certificate expires on 7 Dec 2026 |
+| Northwind intake agent | Not made here. The demo client's own agent, not an Auro app. AURO-122 made it in the demo tenant on 19 Nov 2026, below. Its walkthrough secret was deleted the same day, and its fallback certificate expires on 7 Dec 2026. AURO-210's UAT walk adds a certificate of its own, expiring within a day, and deletes it after the walk |
 | Applicant helper's connector app | Not made here. The demo client's app for Copilot Studio's MCP connection, not an Auro app. AURO-122 made it in the demo tenant on 19 Nov 2026, below. Its walkthrough secret and `http://localhost` were deleted the same day |
 
 Every app is "this tenant only", with the app instance property lock on for all properties. New apps had the lock on by default, but the script sets it rather than relying on that.
@@ -131,7 +131,7 @@ The gateway's three values are the tenant's v2.0 issuer, its key set at `https:/
 The demo client's own agent, made here so the demo has a real one. The script won't make it, because it isn't Auro's.
 
 - **API permissions:** `Gateway.Call` on Auro gateway, as an application permission, with admin consent. Nothing else, so the portal's delegated `User.Read` comes off.
-- **Credential:** in the demo tenant, a self-signed certificate that expires within a week after the 1 Dec demo, for the gate's fallback to the intake agent (AURO-122, decision 5). Its private key is in Vaultwarden, and under `~/.config/auro/`, mode 600, on the machine that would drive the fallback, and nowhere else. For the laptop test it also gets a client secret that expires within a day, deleted after the test, as ADR-013 allowed for the console's.
+- **Credential:** in the demo tenant, a self-signed certificate that expires within a week after the 1 Dec demo, for the gate's fallback to the intake agent (AURO-122, decision 5). Its private key is in Vaultwarden, and under `~/.config/auro/`, mode 600, on the machine that would drive the fallback, and nowhere else. For the laptop test it also gets a client secret that expires within a day, deleted after the test, as ADR-013 allowed for the console's. The fallback certificate expires on 7 Dec 2026, so AURO-210's UAT walk of Model C ([WALKTHROUGH.md](../../demo/northwind/WALKTHROUGH.md#the-script)) adds a certificate of its own. It's self-signed, expires within a day and is added as step 9 below adds the fallback's, with only its public part, and its private key kept as the fallback's is. It's deleted from the app, Vaultwarden and `~/.config/auro/` after the walk.
 - **Its token:** client credentials, with `scope=api://<Auro gateway's client ID>/.default`. The token's `azp` is this app's client ID, its `roles` hold `Gateway.Call`, and its `idtyp` is `app`. It carries no `scp`, so it names no person. UAT's seed names the intake agent by that client ID, through `auro.seed_intake_agent_client_id`.
 
 ## Applicant helper's connector app

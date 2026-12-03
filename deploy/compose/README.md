@@ -153,7 +153,7 @@ To check that traces survive a restart, run `make down`, then `make up OBSERVE=1
 
 ## Check the hosted routes
 
-[config/agentgateway/config.yaml](../../config/agentgateway/config.yaml) is the file DAE runs: `model-x` on OpenAI, `model-y` on Azure OpenAI, and Anthropic declared beside them. `make up` doesn't run it. To check it with real keys, run the same pinned image on its own, on port 4001, because `make up` holds 4000. Secrets go in your shell for the run, read without echo, and reach the container by name, never through `.env` or the command line.
+[config/agentgateway/config.yaml](../../config/agentgateway/config.yaml) is the file DAE runs: `model-x` on OpenAI, `model-y` on Azure OpenAI, and `model-c` on Anthropic (ADR-036). `make up` doesn't run it. To check it with real keys, run the same pinned image on its own, on port 4001, because `make up` holds 4000. Secrets go in your shell for the run, read without echo, and reach the container by name, never through `.env` or the command line.
 
 It checks tokens from the local realm, as `make up`'s gateway does, so `make up` must be running. The gateway joins the Compose network to fetch the realm's keys, with the three values and Keycloak's claim map that `compose.yaml` sets.
 
@@ -190,27 +190,28 @@ Then get a token and send three requests to each name:
 TOKEN=$(curl -s http://127.0.0.1:8081/realms/auro/protocol/openid-connect/token \
   -d grant_type=client_credentials -d client_id=intake-agent \
   -d client_secret="$KEYCLOAK_INTAKE_AGENT_SECRET" | jq -r .access_token)
-for model in model-x model-y; do
+for model in model-x model-y model-c; do
   echo "== $model"
+  # Claude refuses a forced tool_choice, so model-c asks for the tool in its prompt.
+  if [ "$model" = model-c ]; then
+    ask='Use the search_cases tool to find Northwind case NW-1001.'; choice='"auto"'
+  else
+    ask='Find Northwind case NW-1001'; choice='{"type":"function","function":{"name":"search_cases"}}'
+  fi
   curl -s http://127.0.0.1:4001/v1/chat/completions -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
     -d '{"model":"'"$model"'","messages":[{"role":"user","content":"Say hello"}]}'; echo
   curl -sN http://127.0.0.1:4001/v1/chat/completions -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
     -d '{"model":"'"$model"'","stream":true,"messages":[{"role":"user","content":"Say hello"}]}'
   curl -s http://127.0.0.1:4001/v1/chat/completions -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
-    -d '{"model":"'"$model"'","messages":[{"role":"user","content":"Find Northwind case NW-1001"}],"tools":[{"type":"function","function":{"name":"search_cases","description":"Find a Northwind housing case by its ID","parameters":{"type":"object","properties":{"case_id":{"type":"string"}},"required":["case_id"]}}}],"tool_choice":{"type":"function","function":{"name":"search_cases"}}}'; echo
+    -d '{"model":"'"$model"'","messages":[{"role":"user","content":"'"$ask"'"}],"tools":[{"type":"function","function":{"name":"search_cases","description":"Find a Northwind housing case by its ID","parameters":{"type":"object","properties":{"case_id":{"type":"string"}},"required":["case_id"]}}}],"tool_choice":'"$choice"'}'; echo
 done
 ```
 
 The first answers with a non-empty `choices[0].message.content`. The second streams `chat.completion.chunk` events ending in `[DONE]`. The third answers with `search_cases` in `choices[0].message.tool_calls[0].function.name`.
 
-Two copies cover what the shipped file doesn't name. For each, stop the gateway with `docker rm -f agentgateway-hosted`, run the copy's commands, which point `CONFIG` at the copy, then start the gateway, get a token and send the requests again.
+`model-c` is Claude Sonnet 5.5, `claude-sonnet-5-5`. It refuses a forced `tool_choice` and a non-default `temperature` with a 400, which the gateway passes back to the caller (AURO-210's live check). So its tool request leaves `tool_choice` on `auto`, and nothing here sends a `temperature`.
 
-- **Anthropic.** `model-x` points at the `anthropic` provider and its model. That's two lines:
-
-  ```bash
-  CONFIG=/tmp/agentgateway-anthropic.yaml
-  sed -e 's/reference: openai/reference: anthropic/' -e 's/model: gpt-4o-2024-11-20/model: claude-sonnet-4-5-20250929/' config/agentgateway/config.yaml > "$CONFIG"
-  ```
+One copy covers what the shipped file doesn't name. Stop the gateway with `docker rm -f agentgateway-hosted`, run the copy's commands, which point `CONFIG` at the copy, then start the gateway, get a token and send the requests again.
 
 - **A test deployment.** A subscription with no `gpt-4o` quota can't host `model-y`'s deployment, so `model-y` asks for the deployment it has instead:
 

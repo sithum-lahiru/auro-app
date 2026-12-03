@@ -195,9 +195,10 @@ services:
       AGENTGATEWAY_AGENT_CLAIM: azp
       AGENTGATEWAY_PERSON_CLAIM: oid
       AGENTGATEWAY_DELEGATION_CLAIM: scp
-      # UAT's models are Azure's only (ADR-020). The config reads both keys.
+      # UAT's models are Azure's (ADR-020), and Model C, Claude through Anthropic
+      # (ADR-036). The config reads both keys.
       OPENAI_API_KEY: ${OPENAI_API_KEY:?set to the placeholder, because UAT calls no OpenAI model}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set to the placeholder, because UAT calls no Anthropic model}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:?set to Northwind's Anthropic key on auro-uat, or the placeholder where no Model C call is made}
       AZURE_OPENAI_RESOURCE: ${AZURE_OPENAI_RESOURCE:?set to the OpenAI account's name}
       AZURE_TENANT_ID: ${AZURE_TENANT_ID:?set to the demo tenant ID}
       # No AZURE_CLIENT_SECRET, so the chain takes the managed identity this names.

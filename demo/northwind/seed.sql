@@ -141,11 +141,13 @@ VALUES
   ('5eed0300-0000-4000-8000-000000000003', '5eed0100-0000-4000-8000-000000000003', 'seeded', pg_temp.seed_now());
 
 -- Model X is approved for internal data only, and Model Y, hosted in Canada East,
--- for personal information too. The applicant files are the data source scene 1
--- reads, and the case system is what scene 4 writes to. The applicant files sit in
--- the case system, held only for assessing applications, and so do its three
--- tools, with the system's data classes, so `resource in system::"case-system"`
--- covers them. The case decisions sit there too, held for no one purpose.
+-- for personal information too. Model C is Claude, in the US, approved for
+-- internal data only, like Model X (ADR-036, AURO-210). The applicant files are
+-- the data source scene 1 reads, and the case system is what scene 4 writes to.
+-- The applicant files sit in the case system, held only for assessing
+-- applications, and so do its three tools, with the system's data classes, so
+-- `resource in system::"case-system"` covers them. The case decisions sit there
+-- too, held for no one purpose.
 -- Northwind names no contractual requirements, so every coverage is empty, never
 -- null. 5eed0400-...0005 to 0008 are left for what Connect reads in Microsoft 365
 -- (AURO-76).
@@ -155,6 +157,8 @@ VALUES
   ('5eed0400-0000-4000-8000-000000000001', 'model', 'model-x', 'Model X', 'seeded', 'active', NULL, '{}', 'US', '{}',
    '{}', '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now(), pg_temp.seed_now()),
   ('5eed0400-0000-4000-8000-000000000002', 'model', 'model-y', 'Model Y', 'seeded', 'active', NULL, '{}', 'CA', '{}',
+   '{}', '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now(), pg_temp.seed_now()),
+  ('5eed0400-0000-4000-8000-00000000000f', 'model', 'model-c', 'Model C', 'seeded', 'active', NULL, '{}', 'US', '{}',
    '{}', '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now(), pg_temp.seed_now()),
   ('5eed0400-0000-4000-8000-000000000003', 'data_source', 'applicant-files', 'Applicant files', 'seeded', 'active',
    '5eed0400-0000-4000-8000-000000000004', '{pii}', 'CA', '{}',
@@ -213,11 +217,18 @@ VALUES
   ('5eed0400-0000-4000-8000-000000000001', 'gpt-4o', 'openai', 'frontier_api', 'api', 'us'),
   ('5eed0400-0000-4000-8000-000000000002', 'gpt-4o', 'azure-openai', 'frontier_api', 'azure', 'canadaeast');
 
+-- Model C names its version: the id the gateway sends Anthropic.
+INSERT INTO registry.model (resource_id, family, provider, version, kind, deployment_kind, region)
+VALUES ('5eed0400-0000-4000-8000-00000000000f', 'claude-sonnet-5.5', 'anthropic',
+        'claude-sonnet-5-5', 'frontier_api', 'api', 'us');
+
 INSERT INTO registry.model_approval (id, resource_id, status, allowed_data_classes, owner_id, review_by, effective_from)
 VALUES
   ('5eed0500-0000-4000-8000-000000000001', '5eed0400-0000-4000-8000-000000000001', 'approved', '{internal,public}',
    '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now()::date + 180, pg_temp.seed_now()),
   ('5eed0500-0000-4000-8000-000000000002', '5eed0400-0000-4000-8000-000000000002', 'approved', '{internal,public,pii}',
+   '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now()::date + 180, pg_temp.seed_now()),
+  ('5eed0500-0000-4000-8000-000000000003', '5eed0400-0000-4000-8000-00000000000f', 'approved', '{internal,public}',
    '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now()::date + 180, pg_temp.seed_now());
 
 -- The tenant and label ids are made up. The demo tenant's own go in its policy repo.

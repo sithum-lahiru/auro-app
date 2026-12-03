@@ -161,10 +161,11 @@ func TestDecideAndPreviewAgree(t *testing.T) {
 			pending++
 		}
 	}
-	// 22 gateway cases, and the approved ones are pending with no token. A
-	// test that compared nothing, or no pending case, would pass for nothing.
-	if compared != 22 || pending == 0 {
-		t.Errorf("compared %d gateway cases, %d of them pending; want all 22, pending ones among them", compared, pending)
+	// 24 gateway cases, Model C's two among them (AURO-210), and the approved
+	// ones are pending with no token. A test that compared nothing, or no
+	// pending case, would pass for nothing.
+	if compared != 24 || pending == 0 {
+		t.Errorf("compared %d gateway cases, %d of them pending; want all 24, pending ones among them", compared, pending)
 	}
 }
 

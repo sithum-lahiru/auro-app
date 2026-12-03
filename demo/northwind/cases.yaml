@@ -25,6 +25,26 @@ cases:
     reason_code: allowed
     rule: intake-agent-uses-models
 
+  # Model C, Claude in the US, decides as Model X does (ADR-036, AURO-210).
+  - name: internal data goes to Model C
+    principal: agent:intake-agent
+    action: invoke
+    resource: model:model-c
+    data_classes: [internal]
+    expect: allow
+    reason_code: allowed
+    rule: intake-agent-uses-models
+
+  - name: personal information meant for Model C goes to Model Y
+    principal: agent:intake-agent
+    action: invoke
+    resource: model:model-c
+    data_classes: [pii]
+    expect: allow
+    reason_code: routed
+    routed_to: model:model-y
+    rule: pii-to-approved-model
+
   - name: a model nobody registered is denied
     principal: agent:intake-agent
     action: invoke

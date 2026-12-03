@@ -112,7 +112,7 @@ Biome SHALL fail on a `style` prop, on `react-aria-components` imported outside 
 
 ### Requirement: A chat request reaches the local model through agentgateway
 
-agentgateway SHALL serve an OpenAI-compatible chat completions endpoint on `127.0.0.1:4000`, configured only from `config/agentgateway/config.local.yaml`, where the registered names `model-x` and `model-y` both reach the local model named by `OLLAMA_MODEL`. No provider credential SHALL be needed for either. A call SHALL need a token from the local realm and the Authorizer's allow.
+agentgateway SHALL serve an OpenAI-compatible chat completions endpoint on `127.0.0.1:4000`, configured only from `config/agentgateway/config.local.yaml`, where the registered names `model-x`, `model-y` and `model-c` each reach the local model named by `OLLAMA_MODEL`. No provider credential SHALL be needed for any of them. A call SHALL need a token from the local realm and the Authorizer's allow.
 
 These scenarios run by hand, as they did under AURO-5, because they need Ollama and a pulled model. "The token" is the `access_token` from the first scenario, and each runs after `make db-reset`.
 
@@ -123,7 +123,7 @@ These scenarios run by hand, as they did under AURO-5, because they need Ollama 
 
 #### Scenario: say hello
 
-- **WHEN** `curl -s http://127.0.0.1:4000/v1/chat/completions -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'` runs with `TOKEN` set to the token, and again with `model-y`
+- **WHEN** `curl -s http://127.0.0.1:4000/v1/chat/completions -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' -d '{"model":"model-x","messages":[{"role":"user","content":"Say hello"}]}'` runs with `TOKEN` set to the token, then again with `model-y`, then with `model-c`
 - **THEN** each returns HTTP 200 with a non-empty `choices[0].message.content`
 
 #### Scenario: no token

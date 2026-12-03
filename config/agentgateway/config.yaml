@@ -3,10 +3,10 @@
 # into auro-agentgateway for DAE. A laptop runs config.local.yaml, which differs
 # only in its tracing, its providers and each model's target.
 #
-# Callers ask for a registry key, model-x or model-y (docs/data-model.md), with a
-# token from the deployment's one issuer (AURO-8). The Authorizer decides every
-# call and names the target it goes to, so any other name gets 403. DAE keeps
-# placeholder provider keys until its runbook has walked these checks.
+# Callers ask for a registry key, model-x, model-y or model-c
+# (docs/data-model.md), with a token from the deployment's one issuer (AURO-8).
+# The Authorizer decides every call and names the target it goes to, so any
+# other name gets 403. DAE has held real OpenAI and Anthropic keys since AURO-8.
 config:
   # What runs is what's in git: the admin UI can't save changes to this file.
   storage:
@@ -96,7 +96,6 @@ llm:
       provider: openAI
       params:
         apiKey: ${OPENAI_API_KEY}
-    # Declared and tested, with no registered model on it yet.
     - name: anthropic
       provider: anthropic
       params:
@@ -129,6 +128,15 @@ llm:
         reference: azure
       params:
         model: gpt-4o
+    # Claude through Anthropic's API, US hosted, for internal and public data
+    # only (ADR-036). Claude's ids name one fixed version with no date, so this
+    # one can't move under the name either (AURO-210, decision 4).
+    - name: target-model-c
+      visibility: internal
+      provider:
+        reference: anthropic
+      params:
+        model: claude-sonnet-5-5
 
   # The names callers ask for are the registry's keys. Each sends the call to the
   # target the Authorizer's route names, which may differ from the name asked
@@ -144,6 +152,8 @@ llm:
               model: target-model-x
             - when: extauthz.route == "model-y"
               model: target-model-y
+            - when: extauthz.route == "model-c"
+              model: target-model-c
     - name: model-y
       routing:
         conditional:
@@ -152,6 +162,18 @@ llm:
               model: target-model-x
             - when: extauthz.route == "model-y"
               model: target-model-y
+            - when: extauthz.route == "model-c"
+              model: target-model-c
+    - name: model-c
+      routing:
+        conditional:
+          targets:
+            - when: extauthz.route == "model-x"
+              model: target-model-x
+            - when: extauthz.route == "model-y"
+              model: target-model-y
+            - when: extauthz.route == "model-c"
+              model: target-model-c
 
 # Tools, on the MCP listener only (AURO-114). One target per route (ADR-018),
 # named as the registry's connector, because a different name hides every tool.

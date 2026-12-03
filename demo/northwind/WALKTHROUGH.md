@@ -132,7 +132,7 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
 ## The reset
 
-16. **A reset.** Run [Resetting UAT](../../docs/DEPLOYMENT.md#resetting-uat). Pass: the row counts it prints are the ones recorded on AURO-123 by its first reset after AURO-63's seeded week reached the frozen branch, the newest-session query returns no row, each service on `auro-uat` is healthy in Coolify, the evidence pack still downloads, signed in as Priya, and the reset's output has no line naming `unknown_principal`. Once the gateway's domain is set, the `initialize` in [Releasing to UAT](../../docs/DEPLOYMENT.md#releasing-to-uat) still gets 401. Once `auro apply` exists, apply Northwind's pack after each reset, as its ticket says.
+16. **A reset.** Run [Resetting UAT](../../docs/DEPLOYMENT.md#resetting-uat). Pass: the row counts it prints are the ones recorded on AURO-123 by its first reset after AURO-63's seeded week reached the frozen branch, the newest-session query returns no row, each service on `auro-uat` is healthy in Coolify, the evidence pack still downloads, signed in as Priya, and the reset's output has no line naming `unknown_principal`. Once the gateway's domain is set, the `initialize` in [Releasing to UAT](../../docs/DEPLOYMENT.md#releasing-to-uat) still gets 401. Once `auro apply` exists, apply Northwind's pack after each reset, as its ticket says. The first reset after AURO-210 reaches UAT prints one more `registry.resource`, `registry.model` and `registry.model_approval` row, for Model C. Record those counts on AURO-210, and they're the baseline from then on.
 
 The resets before the recording on Mon 30 Nov and before the demo run after 10:30 Colombo time on the day, which is midnight in Ottawa, and less than a day before each starts. Before 10:30 it's still the previous day in Ottawa, so the seeded week ends a day early. And scene 4's approval expires a day after each reset.
 
@@ -239,3 +239,42 @@ WHERE d.at >= :'since' ORDER BY d.seq;
   A row is a card that wasn't updated, and `approvals.update_failed` says why: `status` 404 means the bot is older than the registry, `error_kind` `unreachable` or `timeout` means the bot is down, and `status` 502 means Teams is failing.
 - **Proof** (AURO-64, and AURO-63 for the seeded week). Still as Priya. Pass: the run's query lists the allow, the deny, the pending and the approved retry, and `/decisions` shows those rows first, with the seeded week below them, its newest row scene 4's. The approval's detail opens, `/approvals`'s Decided tab shows Jordan's answer to the run's update above the week's, and the evidence pack downloads from `/evidence`. An agent may call a tool more than once, so the check names the rows rather than counting them.
 - **A deny, in acceptance runs only** (AURO-163). After Proof, so the rows Proof names are the script's, Maya asks the Applicant helper for another update to the case, and Jordan denies it from `/approvals`. Pass: within about 10 seconds, Maya's message from Auro Approvals reads "Jordan Blake denied your “Update a case” request. Applicant helper didn't do it, and nothing has changed." Record the result on AURO-123.
+- **Model C, in acceptance runs only** (AURO-210, ADR-036). The intake agent says hello to Model C, Claude Sonnet 5.5, then sends the same with `pii`. UAT's model route has no domain, so the calls go from the `connect` container on `auro-uat`'s network. The token is the intake agent's, from the walk's own certificate, which expires within a day and is deleted afterwards ([deploy/entra/README.md](../../deploy/entra/README.md#northwind-intake-agent)). It never goes on a command line or into a file. On the laptop that holds the certificate, from the repo root, with `~/.config/auro/intake-agent.env` naming it as [python/intake-agent/README.md](../../python/intake-agent/README.md) says:
+
+  ```bash
+  set -a; . ~/.config/auro/intake-agent.env; set +a
+  TOKEN=$(uv run --directory python --package auro-intake-agent python -c '
+  import logging, os
+  from azure.identity import CertificateCredential
+  logging.getLogger("azure.identity").setLevel(logging.ERROR)
+  credential = CertificateCredential(os.environ["ENTRA_TENANT_ID"], os.environ["INTAKE_AGENT_CLIENT_ID"],
+                                     certificate_path=os.path.expanduser(os.environ["INTAKE_AGENT_CERTIFICATE"]))
+  print(credential.get_token(os.environ["AURO_GATEWAY_SCOPE"]).token)')
+  { printf '%s\n' "$TOKEN"; cat <<'PY'
+  import json, urllib.error, urllib.request
+  for label, extra in (("plain", {}), ("pii", {"x-auro-data-classes": "pii"})):
+      body = json.dumps({"model": "model-c", "messages": [{"role": "user", "content": "Say hello to Northwind Housing Agency"}]}).encode()
+      headers = {"content-type": "application/json", "authorization": "Bearer " + token, **extra}
+      request = urllib.request.Request("http://agentgateway:4000/v1/chat/completions", data=body, headers=headers)
+      try:
+          with urllib.request.urlopen(request, timeout=60) as response:
+              answer = json.load(response)
+              print(label, response.status, answer.get("model"), (answer["choices"][0]["message"].get("content") or "")[:40])
+      except urllib.error.HTTPError as error:
+          print(label, error.code, error.read()[:120])
+  PY
+  } | ssh auro@<VM> 'cn=$(docker ps -q --filter label=com.docker.compose.service=connect); [ -n "$cn" ] && [ "$(printf "%s\n" "$cn" | wc -l)" = 1 ] || { echo "not exactly one connect container"; exit 1; }
+    docker exec -i "$cn" python -c "import sys; token = sys.stdin.readline().strip(); exec(sys.stdin.read())"'
+  unset TOKEN
+  ```
+
+  Pass: `plain 200 claude-sonnet-5-5`, then a non-empty reply. Then `pii 200 gpt-4o-2024-11-20`, because `pii-to-approved-model` moved it to Model Y. The run's query lists two `gateway` decisions by `intake-agent` on `model-c`, both `allow`, and this query shows the second routed to `model-y`:
+
+  ```sql
+  SELECT d.at, d.result, rt.key AS routed_to
+  FROM decisions.decision d JOIN registry.resource r ON r.id = d.resource_id
+  LEFT JOIN registry.resource rt ON rt.id = d.routed_to_id
+  WHERE d.at >= :'since' AND r.key = 'model-c' ORDER BY d.seq;
+  ```
+
+  `/decisions` shows both rows on Model C. Record the result on AURO-210 with the rows' times, then delete the walk's certificate.

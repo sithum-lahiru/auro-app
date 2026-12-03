@@ -25,11 +25,13 @@ models:
     status: approved
     allowed_data_classes: [public, internal, pii]
     conditions: { residency: CA, deployment_kinds: [standard] }
+  # The model the gateway sends as Model C (ADR-036, AURO-210). Claude's ids name
+  # one fixed version with no date, so the id is its version.
   - key: claude-sonnet-us
     display_name: Claude Sonnet (US)
-    family: claude-sonnet-4.5
+    family: claude-sonnet-5.5
     provider: anthropic
-    version: "2025-09-29"
+    version: "claude-sonnet-5-5"
     deployment_kind: standard
     region: us
     residency: US
