@@ -396,6 +396,10 @@ test("/overview opens on the tiles and the cards", async ({ page }) => {
   await page.goto("/overview");
 
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  // AURO-191: the sidebar's labels aren't headings, so the outline starts at the page's title.
+  const firstHeading = page.getByRole("heading").first();
+  await expect(firstHeading).toHaveText("Overview");
+  await expect(firstHeading).toHaveJSProperty("tagName", "H1");
   await expect(page.getByText("Every AI decision at Northwind Housing Agency")).toBeVisible();
   await expect(page.getByText("AI decisions today")).toBeVisible();
   await expect(

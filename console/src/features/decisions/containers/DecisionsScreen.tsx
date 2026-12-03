@@ -1,3 +1,4 @@
+import { ListWithPanel } from "../../../shared/components/layout/ListWithPanel";
 import { PageHeader } from "../../../shared/components/layout/PageHeader";
 import { Button } from "../../../shared/components/ui";
 import { DecisionDetailSection } from "../sections/DecisionDetailSection";
@@ -35,16 +36,15 @@ export function DecisionsScreen({ search, onFilterChange, onOpen, onClose }: Dec
         }
       />
       <DecisionFilters filter={filter} onChange={onFilterChange} />
-      <div className="flex items-start gap-6">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <DecisionListSection filter={filter} selectedId={search.decision} onOpen={onOpen} />
-        </div>
-        {search.decision ? (
-          <div className="sticky top-8 w-96 shrink-0">
+      <ListWithPanel
+        panel={
+          search.decision ? (
             <DecisionDetailSection id={search.decision} onClose={onClose} />
-          </div>
-        ) : null}
-      </div>
+          ) : undefined
+        }
+      >
+        <DecisionListSection filter={filter} selectedId={search.decision} onOpen={onOpen} />
+      </ListWithPanel>
     </div>
   );
 }

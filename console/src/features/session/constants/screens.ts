@@ -1,5 +1,5 @@
+import type { ScreenIconName } from "../../../shared/components/ui";
 import type { Role } from "../services/session-types";
-import type { ScreenIconName } from "../views/ScreenIcon";
 
 /**
  * A sidebar item. With an `href` it's a live link; without one it's disabled.

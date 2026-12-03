@@ -483,7 +483,8 @@ describe("ApprovalInboxSection: the panel", () => {
 
       const listed = await screen.findByRole("region", { name: "Update a case" });
       expect(within(listed).getByText(label)).toBeInTheDocument();
-      expect(within(listed).getByText(/ by Jordan Blake$/)).toBeInTheDocument();
+      // The time before it is its own element now, so the text starts at "by" (AURO-191).
+      expect(within(listed).getByText(/by Jordan Blake$/)).toBeInTheDocument();
       expect(within(listed).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     },
   );

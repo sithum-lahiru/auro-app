@@ -13,12 +13,13 @@ describe("Sidebar", () => {
   it("shows an admin's four groups and fifteen items, with eight live links", () => {
     const nav = renderAdmin();
 
-    expect(within(nav).getAllByRole("list")).toHaveLength(4);
-    expect(
-      within(nav)
-        .getAllByRole("heading")
-        .map((h) => h.textContent),
-    ).toEqual(["Platform", "Govern", "Catalogue", "Spend and proof"]);
+    // "the sidebar has no headings": the groups' labels name their lists.
+    expect(within(nav).queryByRole("heading")).not.toBeInTheDocument();
+    const lists = within(nav).getAllByRole("list");
+    expect(lists).toHaveLength(4);
+    for (const [index, name] of ["Platform", "Govern", "Catalogue", "Spend and proof"].entries()) {
+      expect(lists[index]).toHaveAccessibleName(name);
+    }
     const items = within(nav).getAllByRole("link");
     expect(items).toHaveLength(15);
     const live = items.filter((item) => item.hasAttribute("href"));
@@ -37,7 +38,7 @@ describe("Sidebar", () => {
     for (const item of disabled) expect(item).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("puts each group's items in a list named by its heading", () => {
+  it("puts each group's items in a list named by its label", () => {
     const nav = renderAdmin();
 
     const govern = within(nav).getByRole("list", { name: "Govern" });

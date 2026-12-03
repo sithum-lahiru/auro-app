@@ -1,4 +1,4 @@
-import { Card } from "../../../shared/components/ui";
+import { StatTile } from "../../../shared/components/ui";
 import type { PolicyCounts } from "../services/policy-types";
 
 export type PolicyTilesProps = {
@@ -9,24 +9,10 @@ export type PolicyTilesProps = {
 const numbers = new Intl.NumberFormat();
 
 /**
- * One tile. The number and its label are one paragraph, and the label is one
- * string, with its detail after " · ", so a screen reader reads them as the
- * prototype writes them: "3 Active · 2 Auro defaults, 1 custom" (decision 6).
+ * A label, with its detail after " · " when there is one. It's one string, so a
+ * screen reader reads a tile as the prototype writes it: "3 Active · 2 Auro
+ * defaults, 1 custom" (decision 6).
  */
-function Tile({ value, label }: { value?: number; label: string }) {
-  return (
-    <Card>
-      <p className="flex flex-col">
-        <span className="font-mono text-2xl font-medium tracking-tight text-ink">
-          {value === undefined ? "—" : numbers.format(value)}
-        </span>
-        <span className="text-sm text-ink-muted">{label}</span>
-      </p>
-    </Card>
-  );
-}
-
-/** A label, with its detail after " · " when there is one. */
 const withDetail = (label: string, detail?: string) => (detail ? `${label} · ${detail}` : label);
 
 function activeDetail({ activeAuroDefault, activeCustom }: PolicyCounts) {
@@ -44,12 +30,11 @@ export function PolicyTiles({ counts }: PolicyTilesProps) {
     counts && counts.rulesShared > 0 ? `${numbers.format(counts.rulesShared)} shared` : undefined;
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      <Tile
-        value={counts ? counts.activeAuroDefault + counts.activeCustom : undefined}
-        label={withDetail("Active", counts && activeDetail(counts))}
-      />
-      <Tile value={counts?.rulesInUse} label={withDetail("Rules in use", sharedDetail)} />
-      <Tile value={counts?.notApplied} label="Defaults not applied" />
+      <StatTile value={counts ? counts.activeAuroDefault + counts.activeCustom : undefined}>
+        {withDetail("Active", counts && activeDetail(counts))}
+      </StatTile>
+      <StatTile value={counts?.rulesInUse}>{withDetail("Rules in use", sharedDetail)}</StatTile>
+      <StatTile value={counts?.notApplied}>Defaults not applied</StatTile>
     </div>
   );
 }

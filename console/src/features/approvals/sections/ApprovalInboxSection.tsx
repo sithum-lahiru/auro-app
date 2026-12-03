@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApprovalPanel } from "../../../shared/components/domain/ApprovalPanel";
 import { EmptyState } from "../../../shared/components/layout/EmptyState";
+import { ListWithPanel } from "../../../shared/components/layout/ListWithPanel";
 import { LoadProblem } from "../../../shared/components/layout/LoadProblem";
 import { DetailPanel, Spinner } from "../../../shared/components/ui";
 import { useMinute } from "../../../shared/hooks/use-minute";
@@ -91,33 +92,19 @@ export function ApprovalInboxSection({
 
   // The open approval sits beside the list, as on /decisions, and sticks to the
   // top so it stays in view beside a row far down.
-  return (
-    <div className="flex items-start gap-6">
-      <div className="flex min-w-0 flex-1 flex-col">{renderList()}</div>
-      {renderPanel()}
-    </div>
-  );
+  return <ListWithPanel panel={renderPanel()}>{renderList()}</ListWithPanel>;
 
   function renderPanel() {
     // An id can only be looked for once the list has loaded.
     if (!selectedId || query.data === undefined) return null;
-    return (
-      <div className="sticky top-8 w-96 shrink-0">
-        {shown ? (
-          <ApprovalPanel
-            key={shown.id}
-            approval={shown}
-            onClose={onClose}
-            onDecided={onPanelDecided}
-          />
-        ) : (
-          <DetailPanel title="Approval" itemKey={selectedId} onClose={onClose}>
-            <p className="text-sm text-ink">
-              This approval isn't in this list. It may be on a later page, or on another tab.
-            </p>
-          </DetailPanel>
-        )}
-      </div>
+    return shown ? (
+      <ApprovalPanel key={shown.id} approval={shown} onClose={onClose} onDecided={onPanelDecided} />
+    ) : (
+      <DetailPanel title="Approval" itemKey={selectedId} onClose={onClose}>
+        <p className="text-sm text-ink">
+          This approval isn't in this list. It may be on a later page, or on another tab.
+        </p>
+      </DetailPanel>
     );
   }
 

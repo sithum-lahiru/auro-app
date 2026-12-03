@@ -1,12 +1,18 @@
 import { ResultChip } from "../../../shared/components/domain/ResultChip";
 import { Who } from "../../../shared/components/domain/Who";
-import { type DescriptionItem, DescriptionList } from "../../../shared/components/ui";
+import {
+  type DescriptionItem,
+  DescriptionList,
+  Heading,
+  Text,
+  Time,
+} from "../../../shared/components/ui";
 import {
   approvalStatusLabels,
   identificationLabels,
 } from "../../../shared/constants/approval-labels";
 import { didWhat } from "../../../shared/utils/did-what";
-import { formatTime, refName } from "../../../shared/utils/format";
+import { refName } from "../../../shared/utils/format";
 import { resultLabel } from "../../../shared/utils/result-label";
 import { entryPointLabels } from "../constants/labels";
 import type { DecisionDetail, DecisionSummary } from "../services/decision-types";
@@ -22,7 +28,7 @@ function Request({ decision }: DecisionDetailViewProps) {
     <div className={lines}>
       <Who actor={decision.actor} onBehalfOf={decision.onBehalfOf} />
       <span>{didWhat(decision)}</span>
-      <span className="text-ink-muted">{entryPointLabels[decision.entryPoint]}</span>
+      <Text variant="muted">{entryPointLabels[decision.entryPoint]}</Text>
     </div>
   );
 }
@@ -36,9 +42,9 @@ function RuleMatched({ decision: { rule, policy } }: DecisionDetailViewProps) {
       <span className="font-mono text-xs break-all">{rule.key}</span>
       {rule.description ? <span>“{rule.description}”</span> : null}
       {policyName ? (
-        <span className="text-ink-muted">
+        <Text variant="muted">
           {policy?.version ? `${policyName}, version ${policy.version}` : policyName}
-        </span>
+        </Text>
       ) : null}
     </div>
   );
@@ -64,7 +70,7 @@ function Answer({ decision: { kind, result, reason } }: DecisionDetailViewProps)
 function Recorded({ decision: { at, hash, prevHash } }: DecisionDetailViewProps) {
   return (
     <div className={lines}>
-      <span>{formatTime(at)}</span>
+      <Time at={at} />
       {hash ? (
         <span className="font-mono text-xs text-ink-muted">
           hash {shortHash(hash)}
@@ -88,10 +94,18 @@ function items(decision: DecisionDetail): DescriptionItem[] {
     // The same words as Approvals, so one status never has two names.
     list.push({ label: "Approval", value: approvalStatusLabels[approval.status] });
     if (approval.status === "pending") {
-      list.push({ label: "Expires", value: formatTime(approval.expiresAt) });
+      list.push({ label: "Expires", value: <Time at={approval.expiresAt} /> });
     } else if (approval.decidedAt) {
       const by = approval.decidedBy ? ` by ${refName(approval.decidedBy)}` : "";
-      list.push({ label: "Decided", value: `${formatTime(approval.decidedAt)}${by}` });
+      list.push({
+        label: "Decided",
+        value: (
+          <>
+            <Time at={approval.decidedAt} />
+            {by}
+          </>
+        ),
+      });
     }
   }
   return list;
@@ -100,7 +114,7 @@ function items(decision: DecisionDetail): DescriptionItem[] {
 function HistoryRow({ row }: { row: DecisionSummary }) {
   return (
     <li className="flex items-center gap-3 text-sm">
-      <span className="text-ink-muted">{formatTime(row.at)}</span>
+      <Time at={row.at} variant="muted" />
       <ResultChip kind={row.kind} result={row.result} />
       <span>{row.reason}</span>
     </li>
@@ -121,7 +135,9 @@ export function DecisionDetailView({ decision }: DecisionDetailViewProps) {
       </div>
       {decision.history.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-ink">Earlier records</h3>
+          <Heading level={3} size="sm">
+            Earlier records
+          </Heading>
           <ol className="flex flex-col gap-2">
             {decision.history.map((row) => (
               <HistoryRow key={row.id} row={row} />

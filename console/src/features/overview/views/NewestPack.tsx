@@ -1,6 +1,6 @@
-import { Button, Chip, Link } from "../../../shared/components/ui";
+import { Button, Chip, Link, Text, Time } from "../../../shared/components/ui";
 import { packStatusLabels } from "../../../shared/constants/pack-status-labels";
-import { formatDate, formatTime } from "../../../shared/utils/format";
+import { formatDate } from "../../../shared/utils/format";
 import { type EvidencePack, EvidencePackStatus, packFileUrl } from "../services/overview-types";
 
 export type NewestPackProps = { pack: EvidencePack | null };
@@ -32,10 +32,10 @@ export function NewestPack({ pack }: NewestPackProps) {
           <span className="font-mono text-xs text-ink">{pack.packKey}</span>
           <Chip tone={tone}>{label}</Chip>
         </span>
-        <span className="text-sm text-ink-muted">
+        <Text variant="caption">
           {formatDate(pack.periodStart)} – {formatDate(pack.periodEnd)} · created{" "}
-          {formatTime(pack.createdAt)}
-        </span>
+          <Time at={pack.createdAt} />
+        </Text>
       </div>
       {pack.status === EvidencePackStatus.ready ? (
         // A plain link, so the browser saves the attachment with the session cookie.

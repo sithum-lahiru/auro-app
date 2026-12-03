@@ -1,4 +1,4 @@
-import { Button } from "../../../shared/components/ui";
+import { Button, Text } from "../../../shared/components/ui";
 
 export type CurrentUserProps = {
   displayName: string;
@@ -15,9 +15,7 @@ export function CurrentUser(props: CurrentUserProps) {
     <div className="flex flex-col items-start gap-3">
       <div className="flex flex-col">
         <span className="text-base font-medium">{displayName}</span>
-        <span className="text-sm text-ink-muted">
-          {roles.length > 0 ? roles.join(", ") : "No role"}
-        </span>
+        <Text variant="caption">{roles.length > 0 ? roles.join(", ") : "No role"}</Text>
       </div>
       <form method="post" action="/auth/logout">
         <Button type="submit" variant="secondary">

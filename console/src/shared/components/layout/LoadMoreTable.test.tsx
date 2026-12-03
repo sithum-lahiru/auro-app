@@ -37,6 +37,29 @@ describe("LoadMoreTable", () => {
     );
   });
 
+  // The text red, as every other error, not the fill red (AURO-191).
+  it("shows a failed Load more in the error text colour, above the button", () => {
+    render(
+      <LoadMoreTable
+        aria-label="Rows"
+        columns={columns}
+        rows={first}
+        rowKey={(row: Row) => row.id}
+        renderCell={(row: Row) => row.name}
+        hasMore
+        isLoadingMore={false}
+        onLoadMore={noop}
+        loadMoreError="The list is unavailable."
+      />,
+    );
+
+    const error = screen.getByRole("alert");
+    expect(error).toHaveTextContent("The list is unavailable.");
+    expect(error).toHaveClass("text-danger-text");
+    expect(error).not.toHaveClass("text-danger");
+    expect(screen.getByRole("button", { name: "Load more" })).toBeInTheDocument();
+  });
+
   // "Load more while loading"
   it("shows Load more pending while it loads", () => {
     render(

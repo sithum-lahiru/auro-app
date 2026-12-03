@@ -46,7 +46,7 @@ export function LoadMoreTable<T>({
       {hasMore ? (
         <div className="flex flex-col items-center gap-2">
           {loadMoreError ? (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className="text-sm text-danger-text">
               {loadMoreError}
             </p>
           ) : null}

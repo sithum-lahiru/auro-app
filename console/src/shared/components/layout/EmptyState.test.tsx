@@ -13,6 +13,15 @@ describe("EmptyState", () => {
     expect(screen.getByText("Screens land with their tickets.")).toBeInTheDocument();
   });
 
+  // A section with no name tells a screen reader nothing (AURO-191).
+  it("is a plain box, not a section or a region", () => {
+    const { container } = render(<EmptyState title="Nothing to show yet" />);
+
+    expect(container.querySelector("section")).toBeNull();
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(container.firstElementChild?.tagName).toBe("DIV");
+  });
+
   it("renders the action only when one is given", () => {
     const { rerender } = render(<EmptyState title="Empty" />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();

@@ -11,6 +11,23 @@ describe("Card", () => {
     );
   });
 
+  // "a titled card".
+  it("is a section when it has a title", () => {
+    render(<Card title="Recent decisions">Northwind Housing Agency</Card>);
+
+    expect(screen.getByRole("region", { name: "Recent decisions" }).tagName).toBe("SECTION");
+  });
+
+  // "an untitled card".
+  it("is a plain box, not a section or a region, without a title", () => {
+    const { container } = render(<Card>Northwind Housing Agency</Card>);
+
+    expect(container.querySelector("section")).toBeNull();
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(container.firstElementChild?.tagName).toBe("DIV");
+    expect(container.firstElementChild).toHaveClass("rounded-panel");
+  });
+
   it("renders no heading without a title", () => {
     render(<Card>Northwind Housing Agency</Card>);
 

@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ListWithPanel } from "../../../shared/components/layout/ListWithPanel";
 import { ActivePoliciesSection } from "../sections/ActivePoliciesSection";
 import { LatestEvidenceSection } from "../sections/LatestEvidenceSection";
 import { OverviewHeaderSection } from "../sections/OverviewHeaderSection";
@@ -30,29 +31,27 @@ export function OverviewScreen({
   // State, not a ref, so the banner's Section renders again once the slot is there.
   const [panelSlot, setPanelSlot] = useState<HTMLDivElement | null>(null);
   return (
-    <div className="flex items-start gap-6">
-      {/* The cards' grid follows this column's width, not the window's, so it
-          stacks when the panel takes room beside it. */}
-      <div className="@container flex min-w-0 flex-1 flex-col gap-6">
-        <OverviewHeaderSection titleRef={headingRef} />
-        <SummaryTilesSection />
-        <PendingBannerSection
-          selectedId={selectedApproval}
-          onOpen={onOpen}
-          onClose={onClose}
-          onDecided={onDecided}
-          panelSlot={panelSlot}
-          headingRef={headingRef}
-        />
-        <div className="grid gap-3.5 @4xl:grid-cols-[1.45fr_1fr]">
-          <RecentDecisionsSection />
-          <div className="flex min-w-0 flex-col gap-3.5">
-            <ActivePoliciesSection />
-            <LatestEvidenceSection />
-          </div>
+    // The cards' grid follows the list column's width, not the window's, so it
+    // stacks when the panel takes room beside it. The panel's box always
+    // renders, for the banner's portal to fill.
+    <ListWithPanel panelRef={setPanelSlot} className="@container gap-6">
+      <OverviewHeaderSection titleRef={headingRef} />
+      <SummaryTilesSection />
+      <PendingBannerSection
+        selectedId={selectedApproval}
+        onOpen={onOpen}
+        onClose={onClose}
+        onDecided={onDecided}
+        panelSlot={panelSlot}
+        headingRef={headingRef}
+      />
+      <div className="grid gap-3.5 @4xl:grid-cols-[1.45fr_1fr]">
+        <RecentDecisionsSection />
+        <div className="flex min-w-0 flex-col gap-3.5">
+          <ActivePoliciesSection />
+          <LatestEvidenceSection />
         </div>
       </div>
-      <div ref={setPanelSlot} className="sticky top-8 w-96 shrink-0 empty:hidden" />
-    </div>
+    </ListWithPanel>
   );
 }

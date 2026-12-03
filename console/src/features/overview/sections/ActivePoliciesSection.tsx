@@ -1,5 +1,5 @@
 import { LoadProblem } from "../../../shared/components/layout/LoadProblem";
-import { Card, Spinner } from "../../../shared/components/ui";
+import { Card, Spinner, Text } from "../../../shared/components/ui";
 import { problemOf, statusOf } from "../../../shared/services/api-error";
 import {
   useActivePoliciesQuery,
@@ -22,7 +22,9 @@ export function ActivePoliciesSection() {
           onRetry={() => query.refetch()}
         />
       ) : query.data.length === 0 ? (
-        <p className="text-ink-muted">No policy is active.</p>
+        <Text as="p" variant="muted">
+          No policy is active.
+        </Text>
       ) : (
         <ActivePolicies policies={query.data} hasMore={query.hasNextPage} />
       )}

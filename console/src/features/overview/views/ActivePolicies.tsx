@@ -1,4 +1,4 @@
-import { Chip } from "../../../shared/components/ui";
+import { Chip, Text } from "../../../shared/components/ui";
 import { policyOriginLabels } from "../../../shared/constants/policy-origin-labels";
 import type { PolicySummary } from "../services/overview-types";
 
@@ -30,8 +30,8 @@ export function ActivePolicies({ policies, hasMore }: ActivePoliciesProps) {
             className="flex items-center gap-2.5 border-b border-hairline py-2.25 last:border-b-0"
           >
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-ink">{policy.name ?? policy.key}</span>
-              <span className="text-sm text-ink-muted">{policyDetail(policy)}</span>
+              <Text>{policy.name ?? policy.key}</Text>
+              <Text variant="caption">{policyDetail(policy)}</Text>
             </div>
             <Chip tone="success">Active</Chip>
           </li>

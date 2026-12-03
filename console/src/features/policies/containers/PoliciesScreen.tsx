@@ -1,3 +1,4 @@
+import { ListWithPanel } from "../../../shared/components/layout/ListWithPanel";
 import { PageHeader } from "../../../shared/components/layout/PageHeader";
 import { Button } from "../../../shared/components/ui";
 import { PolicyDetailSection } from "../sections/PolicyDetailSection";
@@ -32,16 +33,15 @@ export function PoliciesScreen({ search, onOpen, onClose }: PoliciesScreenProps)
         }
       />
       <PolicyTilesSection />
-      <div className="flex items-start gap-6">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <PolicyListSection selectedKey={search.policy} onOpen={onOpen} />
-        </div>
-        {search.policy ? (
-          <div className="sticky top-8 w-96 shrink-0">
+      <ListWithPanel
+        panel={
+          search.policy ? (
             <PolicyDetailSection policyKey={search.policy} onClose={onClose} />
-          </div>
-        ) : null}
-      </div>
+          ) : undefined
+        }
+      >
+        <PolicyListSection selectedKey={search.policy} onOpen={onOpen} />
+      </ListWithPanel>
     </div>
   );
 }

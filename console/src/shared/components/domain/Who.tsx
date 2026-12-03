@@ -1,5 +1,6 @@
 import type { PrincipalRef } from "../../services/ref-types";
 import { refName } from "../../utils/format";
+import { Text } from "../ui";
 
 export type WhoProps = { actor: PrincipalRef; onBehalfOf?: PrincipalRef };
 
@@ -8,7 +9,7 @@ export function Who({ actor, onBehalfOf }: WhoProps) {
   return (
     <span>
       {refName(actor)}
-      {onBehalfOf ? <span className="text-ink-muted"> for {refName(onBehalfOf)}</span> : null}
+      {onBehalfOf ? <Text variant="muted"> for {refName(onBehalfOf)}</Text> : null}
     </span>
   );
 }

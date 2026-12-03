@@ -3,7 +3,7 @@ import {
   LoadMoreTable,
   type LoadMoreTableProps,
 } from "../../../shared/components/layout/LoadMoreTable";
-import type { TableColumn } from "../../../shared/components/ui";
+import { Icon, type TableColumn } from "../../../shared/components/ui";
 import type { ApprovalSummary } from "../../../shared/services/approval-types";
 import { askedLabel } from "../../../shared/utils/asked";
 import { formatSpan, formatTime, refName } from "../../../shared/utils/format";
@@ -31,27 +31,6 @@ const columns: TableColumn[] = [
 
 const rowKey = (approval: ApprovalSummary) => approval.id;
 
-/** The mockup's mark for an agent, before its name. Decoration only, so screen readers skip it. */
-function AgentIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="15"
-      height="15"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="shrink-0 text-ink-muted"
-    >
-      <rect x="4" y="7" width="16" height="12" rx="3" />
-      <path d="M12 3v4M9 13h.01M15 13h.01" />
-    </svg>
-  );
-}
-
 /**
  * Where an approval stopped waiting, and the word for it: its decision, or its
  * expiry, since the notifier marks an expired one without a `decidedAt`. A
@@ -68,7 +47,8 @@ function closedAt({ status, decidedAt, expiresAt }: ApprovalSummary) {
 /**
  * How long the approval waited, the same on every tab (design.md, decision 4):
  * to now while it's pending, and to its end once it's closed, or "—" with none.
- * The title gives when it was asked, and when it closed.
+ * The title gives when it was asked, and when it closed. It's a span, not a
+ * `<time>`: a length isn't a point in time (AURO-191 design.md, decision 8).
  */
 function Waited({ approval, now }: { approval: ApprovalSummary; now?: number }) {
   const { status, requestedAt } = approval;
@@ -76,9 +56,9 @@ function Waited({ approval, now }: { approval: ApprovalSummary; now?: number }) 
   const style = "font-mono text-ink-muted";
   if (status === "pending") {
     return (
-      <time dateTime={requestedAt} title={asked} className={style}>
+      <span title={asked} className={style}>
         {formatSpan(requestedAt, undefined, now)}
-      </time>
+      </span>
     );
   }
   const closed = closedAt(approval);
@@ -90,13 +70,9 @@ function Waited({ approval, now }: { approval: ApprovalSummary; now?: number }) 
     );
   }
   return (
-    <time
-      dateTime={requestedAt}
-      title={`${asked} · ${closed.word} ${formatTime(closed.at)}`}
-      className={style}
-    >
+    <span title={`${asked} · ${closed.word} ${formatTime(closed.at)}`} className={style}>
       {formatSpan(requestedAt, closed.at)}
-    </time>
+    </span>
   );
 }
 
@@ -109,7 +85,8 @@ function renderCell(approval: ApprovalSummary, columnId: string, now?: number) {
         <div className="flex flex-col">
           <span className="flex items-center gap-2">
             {approval.actor.type === "agent" || approval.actor.type === "vendor_agent" ? (
-              <AgentIcon />
+              // The mockup's mark for an agent, before its name.
+              <Icon name="agents" tone="muted" />
             ) : null}
             {refName(approval.actor)}
           </span>{" "}

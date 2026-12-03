@@ -1,7 +1,6 @@
 import { useId } from "react";
-import { Link } from "../../../shared/components/ui";
+import { Icon, Link } from "../../../shared/components/ui";
 import type { ScreenGroup } from "../constants/screens";
-import { ScreenIcon } from "./ScreenIcon";
 
 export type SidebarProps = {
   groups: ScreenGroup[];
@@ -11,8 +10,10 @@ export type SidebarProps = {
 };
 
 /**
- * The primary navigation: one list per group, under its visible heading. An
- * item with an `href` is a live link; the rest are disabled links. The count is
+ * The primary navigation: one list per group, named by the label above it. The
+ * label is plain text, not a heading, so a page's outline starts at its own
+ * `h1` (AURO-191). An item with an `href` is a live link; the rest are
+ * disabled links. The count is
  * hidden from screen readers and spoken as part of the link's name instead, as
  * "Approvals, 3 waiting". Each item's icon is hidden too.
  */
@@ -21,13 +22,13 @@ export function Sidebar({ groups, currentPath, waiting }: SidebarProps) {
   return (
     <nav aria-label="Primary" className="flex flex-col">
       {groups.map((group, index) => {
-        const headingId = `${idPrefix}-${index}`;
+        const labelId = `${idPrefix}-${index}`;
         return (
           <div key={group.label} className="flex flex-col">
-            <h2 id={headingId} className="px-2.5 pt-3 pb-1 text-xs font-semibold text-ink-muted">
+            <p id={labelId} className="px-2.5 pt-3 pb-1 text-xs font-semibold text-ink-muted">
               {group.label}
-            </h2>
-            <ul aria-labelledby={headingId} className="flex flex-col gap-0.5">
+            </p>
+            <ul aria-labelledby={labelId} className="flex flex-col gap-0.5">
               {group.screens.map((screen) => (
                 <li key={screen.label}>
                   {screen.href ? (
@@ -36,7 +37,7 @@ export function Sidebar({ groups, currentPath, waiting }: SidebarProps) {
                       variant="sidebar"
                       isCurrent={currentPath === screen.href}
                     >
-                      <ScreenIcon name={screen.icon} />
+                      <Icon name={screen.icon} />
                       {screen.showsWaiting && waiting ? (
                         <>
                           <span className="flex-1">
@@ -56,7 +57,7 @@ export function Sidebar({ groups, currentPath, waiting }: SidebarProps) {
                     </Link>
                   ) : (
                     <Link variant="sidebar" isDisabled>
-                      <ScreenIcon name={screen.icon} />
+                      <Icon name={screen.icon} />
                       {screen.label}
                     </Link>
                   )}

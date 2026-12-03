@@ -75,11 +75,10 @@ describe("ScreenNavSection", () => {
     const client = renderSection(["approver"], summary(3));
     const nav = await screen.findByRole("navigation", { name: "Primary" });
 
-    expect(
-      within(nav)
-        .getAllByRole("heading")
-        .map((h) => h.textContent),
-    ).toEqual(["Platform"]);
+    expect(within(nav).queryByRole("heading")).not.toBeInTheDocument();
+    const lists = within(nav).getAllByRole("list");
+    expect(lists).toHaveLength(1);
+    expect(lists[0]).toHaveAccessibleName("Platform");
     expect(
       within(nav)
         .getAllByRole("link")

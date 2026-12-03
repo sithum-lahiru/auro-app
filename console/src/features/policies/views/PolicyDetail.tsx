@@ -1,6 +1,13 @@
-import { Button, Chip, type DescriptionItem, DescriptionList } from "../../../shared/components/ui";
+import {
+  Button,
+  Chip,
+  type DescriptionItem,
+  DescriptionList,
+  Heading,
+  Text,
+  Time,
+} from "../../../shared/components/ui";
 import { policyOriginLabels } from "../../../shared/constants/policy-origin-labels";
-import { formatTime } from "../../../shared/utils/format";
 import { effectLabels, policyStatusLabels } from "../constants/labels";
 import type { ApplyRef, PolicyDetail as Policy, PolicyRule } from "../services/policy-types";
 import { versionLabel } from "../utils/version-label";
@@ -26,15 +33,15 @@ function AppliedFrom({ apply }: { apply?: ApplyRef }) {
   const rest = [
     { id: "repo", text: apply.repo },
     { id: "ref", text: apply.ref },
-    { id: "finished", text: apply.finishedAt && formatTime(apply.finishedAt) },
+    { id: "finished", text: apply.finishedAt && <Time at={apply.finishedAt} /> },
   ].filter((part) => part.text);
   return (
     <span className="flex flex-col gap-1">
-      <span className="font-mono">{apply.commitSha.slice(0, 7)}</span>
+      <Text variant="mono">{apply.commitSha.slice(0, 7)}</Text>
       {rest.map((part) => (
-        <span key={part.id} className="text-ink-muted">
+        <Text key={part.id} variant="muted">
           {part.text}
-        </span>
+        </Text>
       ))}
     </span>
   );
@@ -71,7 +78,9 @@ export function PolicyDetail({ policy }: PolicyDetailProps) {
       ) : null}
       <DescriptionList items={items} />
       <div className="flex flex-col gap-2">
-        <h3 className="text-sm font-semibold text-ink">Rules</h3>
+        <Heading level={3} size="sm">
+          Rules
+        </Heading>
         {policy.rules.length > 0 ? (
           <ol aria-label="Rules" className="flex flex-col gap-2">
             {policy.rules.map((rule) => (
@@ -79,7 +88,9 @@ export function PolicyDetail({ policy }: PolicyDetailProps) {
             ))}
           </ol>
         ) : (
-          <p className="text-sm text-ink-muted">No rules</p>
+          <Text as="p" variant="caption">
+            No rules
+          </Text>
         )}
       </div>
       <div className="flex flex-wrap gap-2">

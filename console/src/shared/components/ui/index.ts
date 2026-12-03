@@ -9,7 +9,19 @@ export {
   type DescriptionListProps,
 } from "./DescriptionList";
 export { DetailPanel, type DetailPanelProps } from "./DetailPanel";
-export { Dialog, type DialogProps } from "./Dialog";
+export {
+  Heading,
+  type HeadingLevel,
+  type HeadingProps,
+  type HeadingSize,
+} from "./Heading";
+export {
+  Icon,
+  type IconName,
+  type IconProps,
+  type IconTone,
+  type ScreenIconName,
+} from "./Icon";
 export { Link, type LinkProps, type LinkVariant } from "./Link";
 export { RouterBridge, type RouterBridgeProps } from "./RouterBridge";
 export {
@@ -19,6 +31,7 @@ export {
 } from "./SegmentedControl";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { Spinner, type SpinnerProps } from "./Spinner";
+export { StatTile, type StatTileProps } from "./StatTile";
 export { Table, type TableColumn, type TableProps, type TableVariant } from "./Table";
 export {
   Tab,
@@ -30,4 +43,6 @@ export {
   Tabs,
   type TabsProps,
 } from "./Tabs";
+export { Text, type TextProps, type TextTone, type TextVariant } from "./Text";
 export { TextArea, type TextAreaProps } from "./TextArea";
+export { Time, type TimeFormat, type TimeProps, type TimeVariant } from "./Time";

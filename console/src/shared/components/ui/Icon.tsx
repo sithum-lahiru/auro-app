@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { cx } from "./class-names";
 
+/** A sidebar item's icon, by its screen. */
 export type ScreenIconName =
   | "overview"
   | "insights"
@@ -17,8 +19,30 @@ export type ScreenIconName =
   | "costs"
   | "evidence";
 
-// The mockup's line icons, drawn on a 24px grid in the item's own colour.
-const paths: Record<ScreenIconName, ReactNode> = {
+export type IconName = ScreenIconName | "clock" | "check" | "dot";
+export type IconTone = "current" | "muted";
+
+/**
+ * One of the console's line icons, by name. It's decoration, hidden from screen
+ * readers: the text beside it carries the meaning.
+ */
+export type IconProps = {
+  name: IconName;
+  /** "current" takes the text's colour, and "muted" is `text-ink-muted`. */
+  tone?: IconTone;
+  className?: string;
+};
+
+// The mockup's line icons, drawn on a 24px grid. The sidebar's clock and the
+// approval panel's are the same drawing.
+const clockFace = (
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </>
+);
+
+const paths: Record<IconName, ReactNode> = {
   overview: <path d="M3 12h4l3-8 4 16 3-8h4" />,
   insights: (
     <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" />
@@ -30,12 +54,7 @@ const paths: Record<ScreenIconName, ReactNode> = {
     </>
   ),
   requests: <path d="M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 01-2 2H4a2 2 0 01-2-2v-6z" />,
-  "audit-trail": (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3 2" />
-    </>
-  ),
+  "audit-trail": clockFace,
   assist: <path d="M4 12l16-8-6 16-2-7z" />,
   policies: <path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z" />,
   rules: (
@@ -75,10 +94,17 @@ const paths: Record<ScreenIconName, ReactNode> = {
       <path d="M14 3v6h6M9 15l2 2 4-4" />
     </>
   ),
+  clock: clockFace,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  dot: <circle cx="12" cy="12" r="3" />,
 };
 
-/** A sidebar item's icon. It's decoration: the item's label is its name. */
-export function ScreenIcon({ name }: { name: ScreenIconName }) {
+const tones: Record<IconTone, string | false> = {
+  current: false,
+  muted: "text-ink-muted",
+};
+
+export function Icon({ name, tone = "current", className }: IconProps) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -90,7 +116,7 @@ export function ScreenIcon({ name }: { name: ScreenIconName }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="flex-none"
+      className={cx("flex-none", tones[tone], className)}
     >
       {paths[name]}
     </svg>

@@ -1,5 +1,5 @@
 import type { ReactNode, Ref } from "react";
-import { cx } from "../ui/class-names";
+import { Heading } from "../ui";
 
 export type PageHeaderProps = {
   title: string;
@@ -19,16 +19,9 @@ export function PageHeader({ title, description, actions, titleRef }: PageHeader
   return (
     <header className="flex items-start justify-between gap-4">
       <div className="flex flex-col gap-1">
-        <h1
-          ref={titleRef}
-          tabIndex={titleRef ? -1 : undefined}
-          className={cx(
-            "text-2xl font-semibold text-accent-text",
-            titleRef ? "outline-none" : undefined,
-          )}
-        >
+        <Heading level={1} size="page" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
           {title}
-        </h1>
+        </Heading>
         {description ? <p className="text-md text-ink-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}

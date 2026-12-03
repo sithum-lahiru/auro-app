@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Button } from "./Button";
 import { cx } from "./class-names";
+import { Heading } from "./Heading";
 
 /**
  * An inline split pane for the selected record, not a modal. Focus moves to the
@@ -92,15 +93,9 @@ export function DetailPanel({
       className={cx("flex flex-col gap-3 rounded-panel border border-line bg-surface", className)}
     >
       <header className="flex items-center justify-between gap-4 px-4.5 pt-4.5">
-        <h2
-          key={itemKey}
-          id={titleId}
-          ref={focusHeading}
-          tabIndex={-1}
-          className="text-lg font-semibold text-ink outline-none"
-        >
+        <Heading key={itemKey} level={2} size="lg" id={titleId} ref={focusHeading} tabIndex={-1}>
           {title}
-        </h2>
+        </Heading>
         <Button variant="secondary" isDisabled={isCloseDisabled} onPress={onClose}>
           Close
         </Button>

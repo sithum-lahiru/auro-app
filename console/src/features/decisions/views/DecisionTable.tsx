@@ -4,9 +4,8 @@ import {
   LoadMoreTable,
   type LoadMoreTableProps,
 } from "../../../shared/components/layout/LoadMoreTable";
-import type { TableColumn } from "../../../shared/components/ui";
+import { type TableColumn, Time } from "../../../shared/components/ui";
 import { didWhat } from "../../../shared/utils/did-what";
-import { formatRecent, formatTime } from "../../../shared/utils/format";
 import { entryPointLabels } from "../constants/labels";
 import type { DecisionSummary } from "../services/decision-types";
 
@@ -34,11 +33,7 @@ function renderCell(decision: DecisionSummary, columnId: string) {
   switch (columnId) {
     case "time":
       // Today's rows read the time alone, as the prototype's screen 03 does, and the title gives the date.
-      return (
-        <time dateTime={decision.at} title={formatTime(decision.at)} className="font-mono">
-          {formatRecent(decision.at)}
-        </time>
-      );
+      return <Time at={decision.at} format="recent" variant="mono" />;
     case "who":
       return <Who actor={decision.actor} onBehalfOf={decision.onBehalfOf} />;
     case "did":

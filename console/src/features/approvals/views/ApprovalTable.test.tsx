@@ -50,7 +50,10 @@ describe("ApprovalTable", () => {
     expect(body.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(within(body).getByText("Update a case")).toBeInTheDocument();
     expect(within(body).getByText("Needs approval")).toBeInTheDocument();
-    expect(within(body).getByText("9 min")).toHaveAttribute("datetime", row.requestedAt);
+    // A length isn't a point in time, so Waiting is no <time> (AURO-191).
+    const waiting = within(body).getByText("9 min");
+    expect(waiting.tagName).toBe("SPAN");
+    expect(body.querySelector("time")).toBeNull();
   });
 
   it.each([["agent"], ["vendor_agent"]] as const)("gives an %s the agent mark", (type) => {
@@ -141,6 +144,30 @@ describe("ApprovalTable's Waiting", () => {
     render(<ApprovalTable approvals={[row]} {...paging} />);
 
     expect(screen.getByText("9 min")).toHaveAttribute("title", "Asked 30 Nov, 11:51");
+  });
+
+  // "Waiting".
+  it("writes a pending row's and a closed row's Waiting in a span with its title, and no time element", () => {
+    const pending = approval({
+      id: "ap-pending",
+      status: "pending",
+      requestedAt: local(30, 11, 51),
+    });
+    const approved = approval({
+      id: "ap-approved",
+      status: "approved",
+      requestedAt: asked,
+      decidedAt: local(24, 10, 41),
+    });
+    render(<ApprovalTable approvals={[pending, approved]} {...paging} />);
+
+    const nine = screen.getByText("9 min");
+    const two = screen.getByText("2 min");
+    expect(nine.tagName).toBe("SPAN");
+    expect(nine).toHaveAttribute("title", "Asked 30 Nov, 11:51");
+    expect(two.tagName).toBe("SPAN");
+    expect(two).toHaveAttribute("title", "Asked 24 Nov, 10:39 · decided 24 Nov, 10:41");
+    expect(screen.getByRole("grid").querySelector("time")).toBeNull();
   });
 
   it.each(["approved", "denied"] as const)(

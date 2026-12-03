@@ -1,5 +1,5 @@
 import type { Ref } from "react";
-import { Button, Card } from "../../../shared/components/ui";
+import { Button, Card, Text } from "../../../shared/components/ui";
 import type { ApprovalSummary } from "../../../shared/services/approval-types";
 import { askedSentence } from "../../../shared/utils/asked";
 import { formatExpiresIn, formatTime, refName } from "../../../shared/utils/format";
@@ -26,13 +26,13 @@ export function PendingBanner({ approval, onReview, reviewRef, now }: PendingBan
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <p className="font-semibold text-ink">{askedSentence(approval)}</p>
-            <p className="text-sm text-ink-muted">
+            <Text as="p" variant="caption">
               {approval.onBehalfOf ? `Acting for ${refName(approval.onBehalfOf)}. ` : null}
               <time dateTime={approval.expiresAt} title={formatTime(approval.expiresAt)}>
                 {formatExpiresIn(approval.expiresAt, now)}
               </time>
               .
-            </p>
+            </Text>
           </div>
           <Button ref={reviewRef} onPress={onReview}>
             Review

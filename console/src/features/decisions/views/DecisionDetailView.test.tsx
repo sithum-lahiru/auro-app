@@ -212,4 +212,14 @@ describe("DecisionDetailView's Recorded", () => {
 
     expect(row("Recorded").getByText(text)).toBeInTheDocument();
   });
+
+  // "a decision's detail".
+  it("writes the recorded time in a time element that holds the decision's timestamp", () => {
+    const at = new Date(2026, 10, 24, 10, 39).toISOString();
+    render(<DecisionDetailView decision={blocked({ at, hash: undefined, prevHash: undefined })} />);
+
+    const time = row("Recorded").getByText("24 Nov, 10:39");
+    expect(time.tagName).toBe("TIME");
+    expect(time).toHaveAttribute("datetime", at);
+  });
 });
