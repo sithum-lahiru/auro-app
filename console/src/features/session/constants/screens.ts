@@ -46,7 +46,7 @@ export const screenGroups: ScreenGroup[] = [
     label: "Govern",
     screens: [
       { label: "Policies", icon: "policies", href: "/policies", roles: readers },
-      { label: "Rules", icon: "rules", roles: readers },
+      { label: "Rules", icon: "rules", href: "/rules", roles: readers },
       { label: "Models", icon: "models", roles: readers },
     ],
   },
@@ -54,8 +54,8 @@ export const screenGroups: ScreenGroup[] = [
     label: "Catalogue",
     screens: [
       { label: "Catalogue", icon: "catalogue", roles: readers },
-      { label: "Agents and MCP", icon: "agents", roles: readers },
-      { label: "Microsoft", icon: "microsoft", roles: readers },
+      { label: "Agents and MCP", icon: "agents", href: "/agents", roles: readers },
+      { label: "Microsoft", icon: "microsoft", href: "/microsoft", roles: readers },
       { label: "Vendor drift", icon: "vendor-drift", roles: readers },
     ],
   },

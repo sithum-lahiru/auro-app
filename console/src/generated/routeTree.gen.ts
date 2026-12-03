@@ -10,15 +10,23 @@
 
 import { Route as rootRouteImport } from './../routes/__root'
 import { Route as IndexRouteImport } from './../routes/index'
+import { Route as AgentsRouteImport } from './../routes/agents'
 import { Route as ApprovalsRouteImport } from './../routes/approvals'
 import { Route as DecisionsRouteImport } from './../routes/decisions'
 import { Route as EvidenceRouteImport } from './../routes/evidence'
+import { Route as MicrosoftRouteImport } from './../routes/microsoft'
 import { Route as OverviewRouteImport } from './../routes/overview'
 import { Route as PoliciesRouteImport } from './../routes/policies'
+import { Route as RulesRouteImport } from './../routes/rules'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AgentsRoute = AgentsRouteImport.update({
+  id: '/agents',
+  path: '/agents',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApprovalsRoute = ApprovalsRouteImport.update({
@@ -36,6 +44,11 @@ const EvidenceRoute = EvidenceRouteImport.update({
   path: '/evidence',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MicrosoftRoute = MicrosoftRouteImport.update({
+  id: '/microsoft',
+  path: '/microsoft',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OverviewRoute = OverviewRouteImport.update({
   id: '/overview',
   path: '/overview',
@@ -46,56 +59,92 @@ const PoliciesRoute = PoliciesRouteImport.update({
   path: '/policies',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RulesRoute = RulesRouteImport.update({
+  id: '/rules',
+  path: '/rules',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/agents': typeof AgentsRoute
   '/approvals': typeof ApprovalsRoute
   '/decisions': typeof DecisionsRoute
   '/evidence': typeof EvidenceRoute
+  '/microsoft': typeof MicrosoftRoute
   '/overview': typeof OverviewRoute
   '/policies': typeof PoliciesRoute
+  '/rules': typeof RulesRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/agents': typeof AgentsRoute
   '/approvals': typeof ApprovalsRoute
   '/decisions': typeof DecisionsRoute
   '/evidence': typeof EvidenceRoute
+  '/microsoft': typeof MicrosoftRoute
   '/overview': typeof OverviewRoute
   '/policies': typeof PoliciesRoute
+  '/rules': typeof RulesRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/agents': typeof AgentsRoute
   '/approvals': typeof ApprovalsRoute
   '/decisions': typeof DecisionsRoute
   '/evidence': typeof EvidenceRoute
+  '/microsoft': typeof MicrosoftRoute
   '/overview': typeof OverviewRoute
   '/policies': typeof PoliciesRoute
+  '/rules': typeof RulesRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
-    '/' | '/approvals' | '/decisions' | '/evidence' | '/overview' | '/policies'
-  fileRoutesByTo: FileRoutesByTo
-  to:
-    '/' | '/approvals' | '/decisions' | '/evidence' | '/overview' | '/policies'
-  id:
-    | '__root__'
     | '/'
+    | '/agents'
     | '/approvals'
     | '/decisions'
     | '/evidence'
+    | '/microsoft'
     | '/overview'
     | '/policies'
+    | '/rules'
+  fileRoutesByTo: FileRoutesByTo
+  to:
+    | '/'
+    | '/agents'
+    | '/approvals'
+    | '/decisions'
+    | '/evidence'
+    | '/microsoft'
+    | '/overview'
+    | '/policies'
+    | '/rules'
+  id:
+    | '__root__'
+    | '/'
+    | '/agents'
+    | '/approvals'
+    | '/decisions'
+    | '/evidence'
+    | '/microsoft'
+    | '/overview'
+    | '/policies'
+    | '/rules'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AgentsRoute: typeof AgentsRoute
   ApprovalsRoute: typeof ApprovalsRoute
   DecisionsRoute: typeof DecisionsRoute
   EvidenceRoute: typeof EvidenceRoute
+  MicrosoftRoute: typeof MicrosoftRoute
   OverviewRoute: typeof OverviewRoute
   PoliciesRoute: typeof PoliciesRoute
+  RulesRoute: typeof RulesRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -105,6 +154,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/agents': {
+      id: '/agents'
+      path: '/agents'
+      fullPath: '/agents'
+      preLoaderRoute: typeof AgentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/approvals': {
@@ -128,6 +184,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EvidenceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/microsoft': {
+      id: '/microsoft'
+      path: '/microsoft'
+      fullPath: '/microsoft'
+      preLoaderRoute: typeof MicrosoftRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/overview': {
       id: '/overview'
       path: '/overview'
@@ -142,16 +205,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PoliciesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rules': {
+      id: '/rules'
+      path: '/rules'
+      fullPath: '/rules'
+      preLoaderRoute: typeof RulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AgentsRoute: AgentsRoute,
   ApprovalsRoute: ApprovalsRoute,
   DecisionsRoute: DecisionsRoute,
   EvidenceRoute: EvidenceRoute,
+  MicrosoftRoute: MicrosoftRoute,
   OverviewRoute: OverviewRoute,
   PoliciesRoute: PoliciesRoute,
+  RulesRoute: RulesRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -338,6 +338,58 @@ test("/evidence opens on the pack list, with a download only for a ready pack", 
   await expect(page).toHaveURL("/evidence");
 });
 
+// AURO-213: a placeholder page, with its own item current.
+test("/rules opens on the rule library, beside the sidebar", async ({ page }) => {
+  await stubApi(page);
+
+  await page.goto("/rules");
+
+  await expect(page.getByRole("heading", { name: "Rules", exact: true })).toBeVisible();
+  await expect(page.getByRole("grid", { name: "Rules" }).getByRole("row")).toHaveCount(5);
+  const primary = page.getByRole("navigation", { name: "Primary" });
+  await expect(primary.getByRole("link", { name: "Rules" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page).toHaveURL("/rules");
+});
+
+test("/microsoft opens on Copilot activity, beside the sidebar", async ({ page }) => {
+  await stubApi(page);
+
+  await page.goto("/microsoft");
+
+  await expect(page.getByRole("heading", { name: "Microsoft", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("grid", { name: "Copilot Studio · live decisions" }).getByRole("row"),
+  ).toHaveCount(3);
+  const primary = page.getByRole("navigation", { name: "Primary" });
+  await expect(primary.getByRole("link", { name: "Microsoft" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page).toHaveURL("/microsoft");
+});
+
+test("/agents opens on the registry, beside the sidebar", async ({ page }) => {
+  await stubApi(page);
+
+  await page.goto("/agents");
+
+  await expect(
+    page.getByRole("heading", { name: "Agents and MCP servers", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("grid", { name: "Agents and MCP servers" }).getByRole("row"),
+  ).toHaveCount(6);
+  const primary = page.getByRole("navigation", { name: "Primary" });
+  await expect(primary.getByRole("link", { name: "Agents and MCP" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page).toHaveURL("/agents");
+});
+
 test("/overview opens on the tiles and the cards", async ({ page }) => {
   await stubApi(page);
 

@@ -1,0 +1,9 @@
+# Deviations: AURO-213 demo placeholders
+
+- **Low.** The Rules page has no search field. The mockup draws one, holding "model", above the filters, and no shared primitive draws a text field, so decision 4 drops it. It's a cut from the mockup's layout, so Thahsan hears of it the same day (task 3.2).
+- **Low.** `ScreenNavSection.test.tsx`, outside the blast radius, also counts the live links, so it takes Rules too: six in `-Rules`, seven in `-Microsoft` and eight in `-Agents`.
+- **Low.** The direct load of each page is in `console/e2e/direct-loads.spec.ts`, not `smoke.spec.ts`, since that's where every other screen's direct load is. `smoke.spec.ts` still checks the frame's live links.
+- **Low.** Group 2 is two sub PRs, `-Microsoft` and `-Agents`, not one `-MicrosoftAgents`. Together they came to 637 lines, over the 600 cap. tasks.md said Agents would go in its own sub PR if this happened, and Thahsan agreed on #503 that a split needs no amendment. Until `-Agents` lands, the sidebar and its tests have seven live links.
+- **Low.** One route test, `routes/-placeholders.test.tsx`, covers all three pages with `describe.each`, in place of `-rules.test.tsx`, rather than a file per page.
+- **Low.** The Microsoft page keeps the mockup's info banner, "Plain Copilot chat has no third-party blocking hook". No primitive has an info tone (`CardTone` is `plain | review`, and `Chip` has none), so decision 4 would drop it. `views/CopilotChatNote.tsx` draws it with the `info` tokens instead, and leaves the mockup's info icon out. Named in #508, and logged here after Thahsan's review of #517.
+- **Low.** Task 3.1's pass ran on the Vite dev server with `/me` stubbed, not on `make up` as `tasks.md` and `design.md` say. The pages send no request and the role guard reads the same `me`, so they render the same either way. Thahsan checks them on UAT after the cut, which is the "build Nabeel uses" check.

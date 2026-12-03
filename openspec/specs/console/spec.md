@@ -1,18 +1,18 @@
 # console Specification
 
 ## Purpose
-The console's five screens (AURO-64, ADR-016, ADR-017): `/overview`, the day at a glance for an admin or auditor, with today's tiles against yesterday's, the oldest pending approval opened in the same panel as on `/approvals`, the newest decisions, the active policies and the newest evidence pack (AURO-39); `/decisions`, labelled Audit trail, with filters and the open decision kept in the URL so a shared link opens the same view and a bad value falls back to the default; `/approvals`, an inbox in three tabs, Waiting, Decided and All, where selecting an approval opens it in a panel beside the list, and an admin or approver approves or denies a pending one there (AURO-132, AURO-40); `/policies`, the policies in force with their counts, where selecting one opens its rules in a panel beside the table, kept in the URL (AURO-42); and `/evidence`, with a download for a ready pack. Every screen sits beside the mockup's sidebar (AURO-38): the built screens are links, the unbuilt ones are shown but disabled, and a person sees only what their roles can read, with the approvals waiting beside Approvals for the roles that can read the summary, and the organisation's name in the footer. `/` lands an admin or auditor on `/overview`, and an approver on `/approvals`.
+The console's eight screens, five built and three placeholders (AURO-64, ADR-016, ADR-017): `/overview`, the day at a glance for an admin or auditor, with today's tiles against yesterday's, the oldest pending approval opened in the same panel as on `/approvals`, the newest decisions, the active policies and the newest evidence pack (AURO-39); `/decisions`, labelled Audit trail, with filters and the open decision kept in the URL so a shared link opens the same view and a bad value falls back to the default; `/approvals`, an inbox in three tabs, Waiting, Decided and All, where selecting an approval opens it in a panel beside the list, and an admin or approver approves or denies a pending one there (AURO-132, AURO-40); `/policies`, the policies in force with their counts, where selecting one opens its rules in a panel beside the table, kept in the URL (AURO-42); and `/evidence`, with a download for a ready pack. Three more, `/rules`, `/microsoft` and `/agents`, are placeholders drawn from the mockup with its fictional Northwind content, hard-coded, with every control disabled, until AURO-165, AURO-209 and the Microsoft screen replace them (AURO-213). Every screen sits beside the mockup's sidebar (AURO-38): the built screens and the placeholders are links, the unbuilt ones are shown but disabled, and a person sees only what their roles can read, with the approvals waiting beside Approvals for the roles that can read the summary, and the organisation's name in the footer. `/` lands an admin or auditor on `/overview`, and an approver on `/approvals`.
 
 ## Requirements
 
 ### Requirement: The demo screens
 
-The console SHALL have five screens, `/overview`, `/decisions`, `/approvals`, `/policies` and `/evidence`, reached from the sidebar. The sidebar SHALL label `/decisions` "Audit trail", and that screen's heading SHALL read "Audit trail". `/` SHALL redirect to `/approvals` for a session whose only role is `approver`, and to `/overview` otherwise. Each screen SHALL show the loading, empty, error and denied states (ADR-017). A screen that needs a role the session lacks MAY show its denied state from the session's roles, before any request, naming the roles it needs. Otherwise the denied and error states SHALL show the API Problem's `title`, read through `shared/services/api-error.ts`.
+The console SHALL have five screens, `/overview`, `/decisions`, `/approvals`, `/policies` and `/evidence`, and three placeholder screens, `/rules`, `/microsoft` and `/agents`, all reached from the sidebar. The sidebar SHALL label `/decisions` "Audit trail", and that screen's heading SHALL read "Audit trail". `/` SHALL redirect to `/approvals` for a session whose only role is `approver`, and to `/overview` otherwise. Each of the five screens SHALL show the loading, empty, error and denied states (ADR-017). A screen that needs a role the session lacks MAY show its denied state from the session's roles, before any request, naming the roles it needs. Otherwise the denied and error states SHALL show the API Problem's `title`, read through `shared/services/api-error.ts`.
 
 #### Scenario: the frame
 
 - **WHEN** a signed-in admin opens `/`
-- **THEN** the browser lands on `/overview`, the heading reads "Overview", and the sidebar's live links, the ones with an `href`, are Overview, Approvals, Audit trail, Policies and Evidence, in that order
+- **THEN** the browser lands on `/overview`, the heading reads "Overview", and the sidebar's live links, the ones with an `href`, are Overview, Approvals, Audit trail, Policies, Rules, Agents and MCP, Microsoft and Evidence, in that order
 
 #### Scenario: an approver's landing screen
 
@@ -240,12 +240,12 @@ Selecting a row SHALL open a detail panel. Its title SHALL be the decision's sho
 
 ### Requirement: The sidebar
 
-Every screen SHALL sit beside a sidebar with four groups, in this order: Platform (Overview, Insights, Approvals, Requests, Audit trail, Assist), Govern (Policies, Rules, Models), Catalogue (Catalogue, Agents and MCP, Microsoft, Vendor drift) and Spend and proof (Costs and keys, Evidence). Overview, Approvals, Audit trail, Policies and Evidence SHALL be live links, with an `href`.
+Every screen SHALL sit beside a sidebar with four groups, in this order: Platform (Overview, Insights, Approvals, Requests, Audit trail, Assist), Govern (Policies, Rules, Models), Catalogue (Catalogue, Agents and MCP, Microsoft, Vendor drift) and Spend and proof (Costs and keys, Evidence). Overview, Approvals, Audit trail, Policies, Rules, Agents and MCP, Microsoft and Evidence SHALL be live links, with an `href`.
 
 #### Scenario: an admin's sidebar (unit test)
 
 - **WHEN** an admin's session renders the frame
-- **THEN** the four groups show all fifteen items in the order above, only Overview, Approvals, Audit trail, Policies and Evidence have an `href`, and the other ten have `aria-disabled="true"`
+- **THEN** the four groups show all fifteen items in the order above, only Overview, Approvals, Audit trail, Policies, Rules, Agents and MCP, Microsoft and Evidence have an `href`, and the other seven have `aria-disabled="true"`
 
 ### Requirement: Unbuilt screens are disabled
 
@@ -254,7 +254,7 @@ Every sidebar item that isn't a live link SHALL be disabled: out of the tab orde
 #### Scenario: a disabled item (unit test)
 
 - **WHEN** someone tabs through the sidebar's navigation
-- **THEN** focus reaches Overview, Approvals, Audit trail, Policies and Evidence and no other item, and Insights has the `link` role, `aria-disabled="true"` and no `href`
+- **THEN** focus reaches Overview, Approvals, Audit trail, Policies, Rules, Agents and MCP, Microsoft and Evidence and no other item, and Insights has the `link` role, `aria-disabled="true"` and no `href`
 
 ### Requirement: The sidebar follows the roles
 
@@ -778,3 +778,37 @@ A pending approval's Waiting on Approvals, the waiting tile's oldest age on the 
 
 - **WHEN** the approval panel, or the Overview's banner, shows "Expires in 2 minutes", and a minute passes with no data change
 - **THEN** it shows "Expires in 1 minute"
+
+### Requirement: Placeholder screens
+
+`/rules`, `/microsoft` and `/agents` SHALL show the mockup's layout and its fictional Northwind content, hard-coded in the console, until their real screens replace them. The pages SHALL make no API request of their own. The frame's requests are unchanged. Every button and filter on them SHALL be disabled. A session without the admin or auditor role SHALL see the denied state, naming those roles.
+
+#### Scenario: the Rules page (unit test)
+
+- **WHEN** an admin opens `/rules`
+- **THEN** the heading reads "Rules", the table's columns are Rule, Source and Used in, with rules 2, 14, 15 and 31, and a card beside the table shows Rule 2 and its three policies
+
+#### Scenario: the Microsoft page (unit test)
+
+- **WHEN** an admin opens `/microsoft`
+- **THEN** the heading reads "Microsoft", and the page shows the live decisions with one Blocked and one Allowed, and one Flagged interaction
+
+#### Scenario: the Agents and MCP servers page (unit test)
+
+- **WHEN** an admin opens `/agents`
+- **THEN** the heading reads "Agents and MCP servers", the registry lists its five entries with their owners, and "Found, not registered" lists two
+
+#### Scenario: no request (unit test)
+
+- **WHEN** an admin opens each of the three pages
+- **THEN** the page's container makes no request, and every button on the page is disabled
+
+#### Scenario: an approver opens a placeholder (unit test)
+
+- **WHEN** a session whose only role is `approver` opens `/rules`, `/microsoft` or `/agents`
+- **THEN** the page shows the denied state naming admin and auditor, and no table
+
+#### Scenario: a direct load
+
+- **WHEN** a signed-in admin loads `/rules`, `/microsoft` and `/agents` directly
+- **THEN** each shows its heading beside the sidebar, with its own item current

@@ -40,6 +40,9 @@ test("the console loads at / and lands an admin on the Overview", async ({ page 
     "Approvals",
     "Audit trail",
     "Policies",
+    "Rules",
+    "Agents and MCP",
+    "Microsoft",
     "Evidence",
   ]);
   await expect(page.getByText("Maya Chen")).toBeVisible();

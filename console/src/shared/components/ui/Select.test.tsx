@@ -48,6 +48,23 @@ describe("Select", () => {
       expect(option).toHaveClass("cursor-pointer");
   });
 
+  // "a disabled select".
+  it("neither opens nor reports a choice when disabled, and looks disabled", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Select label="Result" options={results} value="all" onChange={onChange} isDisabled />);
+
+    const trigger = screen.getByRole("button", { name: /Result/ });
+    expect(trigger).toBeDisabled();
+    expect(trigger).toHaveAttribute("data-disabled");
+    expect(trigger).toHaveClass("data-disabled:cursor-not-allowed", "data-disabled:opacity-50");
+    await user.tab();
+    expect(trigger).not.toHaveFocus();
+    await user.click(trigger);
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("rings the keyboard-focused option and checks the current one", async () => {
     const user = userEvent.setup();
     render(<Select label="Result" options={results} value="all" onChange={() => {}} />);
