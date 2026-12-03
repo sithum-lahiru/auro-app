@@ -1,0 +1,7 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "ResourceName.json",
+    "type": "string",
+    "pattern": "^(model|data_source|tool|system):[a-z0-9][a-z0-9._-]*$",
+    "description": "A resource as type:key, such as system:case-system."
+}

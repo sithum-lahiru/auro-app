@@ -1,0 +1,59 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PolicyFile.json",
+    "type": "object",
+    "properties": {
+        "schema_version": {
+            "type": "number",
+            "const": 1,
+            "description": "The file format. Only 1 exists."
+        },
+        "key": {
+            "$ref": "Key.json",
+            "description": "The file's name without .yaml, and registry.policy.key."
+        },
+        "name": {
+            "type": "string",
+            "minLength": 1
+        },
+        "version": {
+            "$ref": "SemVer.json"
+        },
+        "base_version": {
+            "$ref": "SemVer.json",
+            "description": "The Auro library version it comes from: on an Auro default, its own version; on a client's copy, the default's version it copies. Absent for a policy the client wrote."
+        },
+        "maps_to": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "uniqueItems": true,
+            "description": "The laws or frameworks it maps to, such as \"Privacy Act\"."
+        },
+        "scope": {
+            "$ref": "PolicyScope.json",
+            "description": "None means every request. An empty scope is refused, so that has one spelling."
+        },
+        "rules": {
+            "type": "array",
+            "items": {
+                "$ref": "Key.json"
+            },
+            "minItems": 1,
+            "uniqueItems": true,
+            "description": "Rule keys, in order: registry.policy_rule.position."
+        }
+    },
+    "required": [
+        "schema_version",
+        "key",
+        "name",
+        "version",
+        "rules"
+    ],
+    "unevaluatedProperties": {
+        "not": {}
+    },
+    "description": "policies/<key>.yaml in a policy repo: one policy, as rule references, a scope and a version."
+}

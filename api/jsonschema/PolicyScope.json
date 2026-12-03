@@ -1,0 +1,52 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PolicyScope.json",
+    "type": "object",
+    "properties": {
+        "principal_type": {
+            "type": "array",
+            "items": {
+                "$ref": "PrincipalType.json"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+        },
+        "principal": {
+            "type": "array",
+            "items": {
+                "$ref": "PrincipalName.json"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+        },
+        "group": {
+            "type": "array",
+            "items": {
+                "$ref": "Key.json"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+        },
+        "resource": {
+            "type": "array",
+            "items": {
+                "$ref": "ResourceName.json"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+        },
+        "data_class": {
+            "type": "array",
+            "items": {
+                "$ref": "DataClass.json"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+        }
+    },
+    "unevaluatedProperties": {
+        "not": {}
+    },
+    "minProperties": 1,
+    "description": "Values within a kind are OR'd; kinds are AND'd. The five kinds are registry.policy_scope.target_kind."
+}

@@ -8,6 +8,7 @@ import "./console.tsp";
 import "./approvals.tsp";
 import "./models.tsp";
 import "./policy-cases.tsp";
+import "./policy-files.tsp";
 import "./connect.tsp";
 
 using Http;

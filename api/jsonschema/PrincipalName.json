@@ -1,0 +1,7 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "PrincipalName.json",
+    "type": "string",
+    "pattern": "^(person|app|agent|vendor_agent):[a-z0-9][a-z0-9._-]*$",
+    "description": "A principal as type:key, such as agent:intake-agent."
+}
