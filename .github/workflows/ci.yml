@@ -431,6 +431,7 @@ jobs:
       - name: Every PR behind this one was approved
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN_REVIEWERS: ${{ vars.PLAN_REVIEWERS }}
           TECH_LEAD: ${{ vars.TECH_LEAD }}
           TIER: ${{ needs.kind.outputs.tier }}
         run: scripts/ci/check-approvals.sh "$GITHUB_HEAD_REF" "$TIER"

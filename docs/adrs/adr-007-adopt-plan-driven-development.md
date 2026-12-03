@@ -46,7 +46,7 @@ Plans use OpenSpec from day one. Each change lives in `openspec/changes/<ticket>
 
 1. The developer creates a feature branch from `develop`, then a plan branch from it, named `<ticket>/<dev>/<Description>-Plan`.
 2. The developer drafts the plan with AI and opens a plan PR into the feature branch. Collaboration happens on that PR.
-3. The reviewer checks it against the checklist, with a 30-minute timebox. The tech lead reviews T2 plans, and a senior engineer reviews T1 plans. Longer debates move to a call.
+3. The reviewer checks it against the checklist, with a 30-minute timebox. Plans go to a plan reviewer, an account in the `PLAN_REVIEWERS` repository variable. T2 plans go to the tech lead, or to another plan reviewer when the tech lead opened the plan PR. Longer debates move to a call.
 4. The approved plan merges into the feature branch. The name on the plan owns the outcome.
 5. The developer merges `develop` into the feature branch and starts implementing. Small work is committed directly on the feature branch. Large work uses stacked sub PRs (ADR-003).
 6. The final PR into `develop` archives the change, which updates `openspec/specs/`.

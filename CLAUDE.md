@@ -56,7 +56,7 @@ Every ticket has a tier, set on the Plane ticket. When in doubt, go up a tier.
 |---|---|---|
 | T0 | Typos, copy, small config. A change to anything a locked scenario spells out isn't T0. On `develop`, go up a tier and add a delta for the scenario. In a plan in flight, agree it with that plan's owner first | No plan, one reviewer |
 | T1 | Bounded change, no contract, schema or request-path change | One-screen plan, approved asynchronously |
-| T2 | Anything on the request path, or any change to a contract or schema | Full plan, reviewed by the tech lead, with locked tests |
+| T2 | Anything on the request path, or any change to a contract or schema | Full plan, reviewed by the tech lead, or another plan reviewer when the tech lead opened the plan PR, with locked tests |
 
 The usual path is `/plan-draft`, `/plan-review`, a plan PR into the feature branch, `/start-feature`, then `/self-review` before each PR. For T2, the plan's reviewer runs `/tests-from-plan` before any code. Reviewers use `/review-pr`, which also runs the fidelity and adversarial agents on final PRs. All agent work runs in people's own Claude Code, never in CI.
 

@@ -51,9 +51,13 @@ Checks are layered by where a PR is going, and CI tells them apart by its target
 | Dependency scan, migration order | No | Yes |
 | The feature branch has a plan | Yes | Planned work |
 | Locked tests | No | T2 |
-| The plan PR and every sub PR were approved, and the tech lead approved any T2 plan | No | Planned work |
+| The plan PR and every sub PR were approved, a plan reviewer approved each plan, and the tech lead approved any T2 plan PR someone else opened | No | Planned work |
 
 The approval check exists because a ruleset can't tell a feature branch from a plan or sub PR branch by name, so it can't require those approvals itself.
+
+Plan reviewers are the accounts in the `PLAN_REVIEWERS` repository variable, which has no commit history. The list isn't a file in the repo, because CI runs each PR's merge commit, so the branch a list gates could edit it and have the edit approved with it. The tech lead can't approve a plan PR they opened, so on a T2 plan PR the tech lead opened, another plan reviewer's approval stands in, and that reviewer runs `/tests-from-plan` as usual. The check goes by who opened the PR, not who wrote the plan.
+
+`develop` has no branch protection, because the org is on GitHub Free. On 2 Dec 2026, the branch API said `protected: false`, and the protection and rulesets APIs answered 403 "Upgrade to GitHub Pro", even for an admin token. So a red `approvals` check and CODEOWNERS signal a merge that breaks these rules, but don't block it.
 
 Sprint 2 adds coverage on changed lines to PRs into `develop`. Sprints 3 and 4 add mutation testing on the policy engine.
 

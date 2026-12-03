@@ -53,4 +53,4 @@ Clashes: <other active changes touching the same things, or none>
 Tier: <agree, or suggest another and why>
 ```
 
-Finish by saying whether it's ready for a plan PR. If it is, the developer opens the PR into the feature branch. T2 plans go to the tech lead, and T1 plans go to a senior engineer. Once the plan PR, or an amendment's `-Plan` PR, is open, run `/ticket-sync <ticket>`. It moves the Plan sub-ticket to In Review, or creates an amendment's Amend sub-ticket in In Review, and links the PR.
+Finish by saying whether it's ready for a plan PR. If it is, the developer opens the PR into the feature branch. Plans go to a plan reviewer, an account in the `PLAN_REVIEWERS` repository variable. T2 plans go to the tech lead, or to another plan reviewer when the tech lead opened the plan PR. Once the plan PR, or an amendment's `-Plan` PR, is open, run `/ticket-sync <ticket>`. It moves the Plan sub-ticket to In Review, or creates an amendment's Amend sub-ticket in In Review, and links the PR.

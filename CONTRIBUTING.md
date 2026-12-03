@@ -27,8 +27,8 @@ Every ticket has a tier, set on the Plane ticket and repeated on the first line 
 | Tier | Scope | Process |
 |---|---|---|
 | T0 | Typos, copy, small config. Reversible. A change to anything a locked scenario spells out isn't T0. On `develop`, go up a tier and add a delta for the scenario. In a plan in flight, agree it with that plan's owner first | No plan. One PR into `develop`, CI gates and one reviewer |
-| T1 | Bounded change, with no contract, schema or request-path change | One-screen plan, approved asynchronously by a senior engineer |
-| T2 | Anything on the request path, or any change to a contract or schema | Full plan, reviewed by the tech lead against the checklist, with locked tests |
+| T1 | Bounded change, with no contract, schema or request-path change | One-screen plan, approved asynchronously by a plan reviewer |
+| T2 | Anything on the request path, or any change to a contract or schema | Full plan, reviewed against the checklist by the tech lead, or by another plan reviewer when the tech lead opened the plan PR, with locked tests |
 
 ## Branches
 
@@ -47,7 +47,7 @@ AURO-42/kishon/Approvals-API
 A T0 change is one PR into `develop` with no plan. Everything else follows this path (ADR-007):
 
 1. **Plan.** Run `/plan-draft <ticket>`. It creates a feature branch from `develop` and a `-Plan` branch from it, then drafts the plan as an OpenSpec change in `openspec/changes/<ticket>-<slug>/` with a proposal, design, specs, tasks and an empty deviations log. Interfaces are a TypeSpec or `.proto` diff, never prose, and "I'm not sure about" is required.
-2. **Plan review.** Run `/plan-review`, then open the plan PR into the feature branch, not `develop`. T1 plans go to a senior engineer and T2 plans to the tech lead, with a 30-minute timebox. Longer debates move to a call.
+2. **Plan review.** Run `/plan-review`, then open the plan PR into the feature branch, not `develop`. Plans go to a plan reviewer, an account in the `PLAN_REVIEWERS` repository variable. T2 plans go to the tech lead, or to another plan reviewer when the tech lead opened the plan PR. Reviews have a 30-minute timebox, and longer debates move to a call.
 3. **Locked tests, T2 only.** Once the plan merges, the plan's reviewer runs `/tests-from-plan`. The tests are the first commit on the feature branch, and neither you nor your agent touches them.
 4. **Implement.** Run `/start-feature <change>`, merge `develop` into the feature branch, and keep doing that daily. Under 600 changed lines, commit directly on the feature branch. Larger work uses stacked sub PRs with `gh stack`, foundations first, each under 600 changed lines excluding generated files and lockfiles. Shared schema and API contracts land on `develop` first under their own ticket.
 5. **Self-review.** Run `/self-review` before every PR. It checks the branch name, the gates, plan fidelity and the area rules, and drafts the PR body.
@@ -90,7 +90,7 @@ CI runs on every PR and works out its kind from the base and head branches (ADR-
 | `secret-scan` | Secrets anywhere in the tree | Every PR |
 | `images` | `make images`, never pushed. On PRs into `develop`, also an SBOM per image in the run's `sbom-<sha12>` artifact and a scan that fails on a fixed CRITICAL | Any PR that changes a Dockerfile or the tooling, and every final and T0 PR |
 | `plan` | The plan is on the base branch; a plan PR also has to validate | Plan, sub and final PRs |
-| `approvals` | Every PR merged into the feature branch, the plan PR included, was approved by someone other than its author, and the tech lead approved any T2 plan | Final PRs |
+| `approvals` | Every PR merged into the feature branch, the plan PR included, was approved by someone other than its author, a plan reviewer approved each plan, and the tech lead approved any T2 plan PR someone else opened | Final PRs |
 | `dependencies` | No CRITICAL vulnerability in `go.mod`, `uv.lock` or `yarn.lock` | Final and T0 PRs |
 | `migrations` | New migrations sort after the newest on `develop` | Final and T0 PRs |
 | `locked-tests` | `tests.lock` matches and the acceptance suites pass | T2 final PRs |
