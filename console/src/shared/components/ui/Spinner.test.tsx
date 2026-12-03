@@ -29,4 +29,16 @@ describe("Spinner", () => {
     // @ts-expect-error style is banned (ADR-016)
     render(<Spinner label="Loading decisions" style={{ color: "red" }} />);
   });
+
+  it("sizes to the text and draws in its colour when inline", () => {
+    const { container } = render(<Spinner inline label="In progress" />);
+
+    expect(container.querySelector("[aria-hidden]")).toHaveClass("size-4", "border-t-current");
+  });
+
+  it("keeps its own size and accent without inline", () => {
+    const { container } = render(<Spinner label="Loading decisions" />);
+
+    expect(container.querySelector("[aria-hidden]")).toHaveClass("size-5", "border-t-accent");
+  });
 });

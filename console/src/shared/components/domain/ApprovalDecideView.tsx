@@ -12,7 +12,8 @@ export type ApprovalDecideViewProps = {
   note: string;
   onNoteChange: (note: string) => void;
   onDecide: (choice: DecisionChoice) => void;
-  isPending: boolean;
+  /** The answer being saved, if one is. It shows pending, and the other answer disabled. */
+  pendingChoice?: DecisionChoice;
   /** Why the API refused, as the Problem's title. */
   problem?: string;
   sessionEnded?: boolean;
@@ -23,7 +24,8 @@ export type ApprovalDecideViewProps = {
  * the last answer didn't go through. The field reads "Reason (optional)", as the
  * mockup pairs it with "Deny with reason", but not the mockup's "recorded in the
  * evidence log": the note is kept on the approval. A refusal shows even when the
- * buttons have gone.
+ * buttons have gone. The note is read-only while an answer saves, since later
+ * text wouldn't be sent, and once the buttons have gone.
  */
 export function ApprovalDecideView({
   canDecide,
@@ -31,7 +33,7 @@ export function ApprovalDecideView({
   note,
   onNoteChange,
   onDecide,
-  isPending,
+  pendingChoice,
   problem,
   sessionEnded,
 }: ApprovalDecideViewProps) {
@@ -51,14 +53,24 @@ export function ApprovalDecideView({
         value={note}
         onChange={onNoteChange}
         maxLength={noteMaxLength}
+        isReadOnly={pendingChoice !== undefined || stale}
       />
       {message}
       {stale ? null : (
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onPress={() => onDecide("deny")} isDisabled={isPending}>
+          <Button
+            variant="secondary"
+            onPress={() => onDecide("deny")}
+            isPending={pendingChoice === "deny"}
+            isDisabled={pendingChoice === "approve"}
+          >
             Deny with reason
           </Button>
-          <Button onPress={() => onDecide("approve")} isDisabled={isPending}>
+          <Button
+            onPress={() => onDecide("approve")}
+            isPending={pendingChoice === "approve"}
+            isDisabled={pendingChoice === "deny"}
+          >
             Approve
           </Button>
         </div>

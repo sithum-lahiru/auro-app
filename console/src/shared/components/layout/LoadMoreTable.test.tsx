@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { LoadMoreTable } from "./LoadMoreTable";
@@ -35,5 +35,25 @@ describe("LoadMoreTable", () => {
     await waitFor(() =>
       expect(screen.getByText("Second page row").closest('[role="row"]')).toHaveFocus(),
     );
+  });
+
+  // "Load more while loading"
+  it("shows Load more pending while it loads", () => {
+    render(
+      <LoadMoreTable
+        aria-label="Rows"
+        columns={columns}
+        rows={first}
+        rowKey={(row: Row) => row.id}
+        renderCell={(row: Row) => row.name}
+        hasMore
+        isLoadingMore
+        onLoadMore={noop}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Load more" });
+
+    expect(button).toHaveAttribute("data-pending");
+    expect(within(button).getByRole("progressbar")).toBeInTheDocument();
   });
 });

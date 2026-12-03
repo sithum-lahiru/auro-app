@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
@@ -74,6 +74,23 @@ function refuse(choice: "approve" | "deny", type: string, status: number, title:
   return http.post(`*/api/v1/approvals/:id/${choice}`, () =>
     HttpResponse.json({ type, status, title }, { status }),
   );
+}
+
+/** Holds the answer until release, and counts the posts. */
+function hold(choice: "approve" | "deny", respond: () => Response) {
+  let posts = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  server.use(
+    http.post(`*/api/v1/approvals/:id/${choice}`, async () => {
+      posts += 1;
+      await held;
+      return respond();
+    }),
+  );
+  return { release, posts: () => posts };
 }
 
 const note = () => screen.getByRole("textbox", { name: "Reason (optional)" });
@@ -218,7 +235,8 @@ describe("ApprovalPanel: deciding", () => {
     expect(note()).toHaveValue("Checked with Sam.");
   });
 
-  // "decided elsewhere first", and its 404 twin: either means the row is stale.
+  // "decided elsewhere first", "decided elsewhere, the note stays read-only", and their 404
+  // twins: either means the row is stale.
   it.each([
     ["already-decided", 409, "This approval has already been decided."],
     ["not-found", 404, "No approval has this ID."],
@@ -236,6 +254,7 @@ describe("ApprovalPanel: deciding", () => {
 
       expect(await screen.findByRole("alert")).toHaveTextContent(title);
       expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+      expect(note()).toHaveAttribute("readonly");
       expect(note()).toHaveValue("Checked with Sam.");
       await user.click(screen.getByRole("button", { name: "Close" }));
       expect(onDecided).toHaveBeenCalledTimes(1);
@@ -243,34 +262,115 @@ describe("ApprovalPanel: deciding", () => {
     },
   );
 
-  // While a decision is in flight, the panel holds, so its answer has somewhere to show.
-  it("holds while a decision is in flight: both buttons disabled, Close and Escape do nothing", async () => {
+  // "the pressed answer is pending".
+  it("shows Approve pending while it saves, with focus kept, and Deny disabled", async () => {
+    const user = userEvent.setup();
+    const held = hold("approve", () => HttpResponse.json(scene4({ status: "approved" })));
+    await renderPanel(["approver"]);
+
+    const approve = screen.getByRole("button", { name: "Approve" });
+    await user.click(approve);
+
+    await waitFor(() => expect(approve).toHaveAttribute("data-pending"));
+    expect(approve).toHaveAttribute("aria-disabled", "true");
+    expect(approve).toHaveFocus();
+    expect(within(approve).getByRole("progressbar")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Deny with reason" })).toBeDisabled();
+    held.release();
+  });
+
+  // "Deny is pending".
+  it("shows Deny with reason pending while it saves, and Approve disabled", async () => {
+    const user = userEvent.setup();
+    const held = hold("deny", () => HttpResponse.json(scene4({ status: "denied" })));
+    await renderPanel(["approver"]);
+
+    const deny = screen.getByRole("button", { name: "Deny with reason" });
+    await user.click(deny);
+
+    await waitFor(() => expect(deny).toHaveAttribute("data-pending"));
+    expect(deny).toHaveFocus();
+    expect(within(deny).getByRole("progressbar")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled();
+    held.release();
+  });
+
+  // "one press, one post".
+  it("posts once when Approve is pressed twice before the API answers", async () => {
+    const user = userEvent.setup();
+    const onDecided = vi.fn();
+    const held = hold("approve", () => HttpResponse.json(scene4({ status: "approved" })));
+    await renderPanel(["approver"], { onDecided });
+
+    const approve = screen.getByRole("button", { name: "Approve" });
+    await user.click(approve);
+    await waitFor(() => expect(approve).toHaveAttribute("data-pending"));
+    await user.click(approve);
+    await user.keyboard("{Enter}");
+
+    held.release();
+    await waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));
+    expect(held.posts()).toBe(1);
+  });
+
+  // "the note is held".
+  it("makes the note read-only while it saves, so later typing isn't lost unseen", async () => {
+    const user = userEvent.setup();
+    const held = hold("deny", () => HttpResponse.json(scene4({ status: "denied" })));
+    await renderPanel(["approver"]);
+
+    await user.type(note(), "Add the case number first.");
+    await user.click(screen.getByRole("button", { name: "Deny with reason" }));
+    await waitFor(() => expect(note()).toHaveAttribute("readonly"));
+    await user.type(note(), " Ref 4471.");
+
+    expect(note()).toHaveValue("Add the case number first.");
+    held.release();
+  });
+
+  // "Close is held" and "it ends on success".
+  it("holds Close and Escape while it saves, then tells its host once", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     const onDecided = vi.fn();
-    let release!: () => void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    server.use(
-      http.post("*/api/v1/approvals/:id/approve", async () => {
-        await held;
-        return HttpResponse.json(scene4({ status: "approved" }));
-      }),
-    );
+    const held = hold("approve", () => HttpResponse.json(scene4({ status: "approved" })));
     await renderPanel(["approver"], { onClose, onDecided });
 
     await user.click(screen.getByRole("button", { name: "Approve" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Approve" })).toBeDisabled());
-    expect(screen.getByRole("button", { name: "Deny with reason" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    const close = screen.getByRole("button", { name: "Close" });
+    await waitFor(() => expect(close).toBeDisabled());
+    await user.click(close);
     await user.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();
     expect(onDecided).not.toHaveBeenCalled();
 
-    release();
+    held.release();
     await waitFor(() => expect(onDecided).toHaveBeenCalledTimes(1));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  // "it ends on a refusal".
+  it("lets go on a 403: the title shows, everything is enabled, and Approve keeps focus", async () => {
+    const user = userEvent.setup();
+    const title = "Only someone this approval asked can decide it.";
+    const held = hold("approve", () =>
+      HttpResponse.json({ type: "not-an-approver", status: 403, title }, { status: 403 }),
+    );
+    await renderPanel(["approver"]);
+
+    await user.type(note(), "Checked with Sam.");
+    const approve = screen.getByRole("button", { name: "Approve" });
+    await user.click(approve);
+    await waitFor(() => expect(approve).toHaveAttribute("data-pending"));
+    held.release();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(title);
+    expect(approve).not.toHaveAttribute("aria-disabled");
+    expect(approve).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Deny with reason" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
+    expect(note()).not.toHaveAttribute("readonly");
+    expect(note()).toHaveValue("Checked with Sam.");
   });
 
   // "the session ended".

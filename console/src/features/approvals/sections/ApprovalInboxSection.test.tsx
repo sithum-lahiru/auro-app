@@ -321,7 +321,7 @@ describe("ApprovalInboxSection: deciding in the panel", () => {
     const open = await panel();
     const approve = within(open).getByRole("button", { name: "Approve" });
     await user.click(approve);
-    await waitFor(() => expect(approve).toBeDisabled());
+    await waitFor(() => expect(approve).toHaveAttribute("aria-disabled", "true"));
     await user.click(within(open).getByRole("button", { name: "Close" }));
     await user.keyboard("{Escape}");
     expect(screen.getByRole("region")).toBe(open);

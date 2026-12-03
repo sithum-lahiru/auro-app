@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { describe, expect, it, vi } from "vitest";
@@ -74,5 +74,45 @@ describe("Button", () => {
   it("takes no style prop", () => {
     // @ts-expect-error style is banned (ADR-016)
     render(<Button style={{ color: "red" }}>Deny</Button>);
+  });
+
+  // "a pending button"
+  it("shows a spinner after its label while pending, at full opacity", () => {
+    render(<Button isPending>Approve</Button>);
+    const button = screen.getByRole("button", { name: "Approve" });
+
+    expect(button).toHaveAttribute("data-pending");
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(button).not.toHaveAttribute("data-disabled");
+    expect(button).toHaveClass("data-pending:cursor-wait");
+    const progress = within(button).getByRole("progressbar");
+    expect(button.lastElementChild).toBe(progress);
+    expect(button.textContent).toMatch(/^Approve/);
+  });
+
+  // "a pending press"
+  it("keeps focus and ignores presses while pending", async () => {
+    const user = userEvent.setup();
+    const onPress = vi.fn();
+    const { rerender } = render(<Button onPress={onPress}>Approve</Button>);
+    const button = screen.getByRole("button", { name: "Approve" });
+    button.focus();
+
+    rerender(
+      <Button isPending onPress={onPress}>
+        Approve
+      </Button>,
+    );
+    await user.click(button);
+    await user.keyboard("{Enter}");
+
+    expect(onPress).not.toHaveBeenCalled();
+    expect(button).toHaveFocus();
+  });
+
+  it("shows no spinner when it isn't pending", () => {
+    render(<Button>Approve</Button>);
+
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 });

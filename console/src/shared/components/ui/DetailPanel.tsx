@@ -13,6 +13,8 @@ import { cx } from "./class-names";
  * An inline split pane for the selected record, not a modal. Focus moves to the
  * heading when the panel opens and when `itemKey` changes, so a keyboard user
  * lands on the record they opened. Escape or the close button calls `onClose`.
+ * With `isCloseDisabled`, the close button shows disabled, and Escape still
+ * calls `onClose`, so the host decides.
  * When the panel closes with focus inside it, focus goes back to the element
  * that opened it, if that's still on the page.
  */
@@ -21,10 +23,19 @@ export type DetailPanelProps = PropsWithChildren<{
   title: ReactNode;
   itemKey: string;
   onClose: () => void;
+  /** Shows Close disabled. Escape still calls onClose, and the host decides. */
+  isCloseDisabled?: boolean;
   className?: string;
 }>;
 
-export function DetailPanel({ title, itemKey, onClose, className, children }: DetailPanelProps) {
+export function DetailPanel({
+  title,
+  itemKey,
+  onClose,
+  isCloseDisabled,
+  className,
+  children,
+}: DetailPanelProps) {
   const titleId = useId();
   const sectionRef = useRef<HTMLElement>(null);
   // The element that had focus outside the panel when a record opened, usually its
@@ -90,7 +101,7 @@ export function DetailPanel({ title, itemKey, onClose, className, children }: De
         >
           {title}
         </h2>
-        <Button variant="secondary" onPress={onClose}>
+        <Button variant="secondary" isDisabled={isCloseDisabled} onPress={onClose}>
           Close
         </Button>
       </header>

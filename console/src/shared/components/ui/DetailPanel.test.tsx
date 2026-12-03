@@ -138,6 +138,33 @@ describe("DetailPanel", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // "Close held"
+  it("shows Close disabled with isCloseDisabled, and still calls onClose on Escape", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <DetailPanel title="Decision dec-0041" itemKey="dec-0041" onClose={onClose} isCloseDisabled>
+        Tenancy assistant
+      </DetailPanel>,
+    );
+
+    expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  // "Close by default"
+  it("shows Close enabled by default", () => {
+    render(
+      <DetailPanel title="Decision dec-0041" itemKey="dec-0041" onClose={() => {}}>
+        Tenancy assistant
+      </DetailPanel>,
+    );
+
+    expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
+  });
+
   it("returns focus to the row that opened it when it closes", async () => {
     const user = userEvent.setup();
     render(<TableWithPanel />);

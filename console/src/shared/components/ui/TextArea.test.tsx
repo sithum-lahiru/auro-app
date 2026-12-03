@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { TextArea } from "./TextArea";
 
 function Note() {
@@ -52,5 +52,22 @@ describe("TextArea", () => {
     render(<Note />);
 
     expect(screen.getByRole("textbox")).toHaveClass("border-control-line");
+  });
+
+  // "typing in a read-only field"
+  it("takes focus but ignores typing when read-only", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <TextArea label="Note" value="Add the case number first." onChange={onChange} isReadOnly />,
+    );
+    const field = screen.getByRole("textbox", { name: "Note" });
+
+    await user.click(field);
+    await user.keyboard(" Ref 4471.");
+
+    expect(field).toHaveFocus();
+    expect(field).toHaveValue("Add the case number first.");
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

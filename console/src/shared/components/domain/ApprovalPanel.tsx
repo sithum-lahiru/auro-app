@@ -48,13 +48,19 @@ export function ApprovalPanel({ approval, onClose, onDecided }: ApprovalPanelPro
 
   const close = () => {
     // Held open while a decision is in flight, so its answer has somewhere to show.
+    // Close shows disabled then, and this still ignores Escape.
     if (decide.isPending) return;
     if (stale) onDecided();
     else onClose();
   };
 
   return (
-    <DetailPanel title={askedLabel(approval)} itemKey={approval.id} onClose={close}>
+    <DetailPanel
+      title={askedLabel(approval)}
+      itemKey={approval.id}
+      onClose={close}
+      isCloseDisabled={decide.isPending}
+    >
       <div className="flex flex-col gap-4">
         <ApprovalPanelView approval={approval} identification={identification.data} now={now} />
         <ApprovalDecideView
@@ -65,7 +71,7 @@ export function ApprovalPanel({ approval, onClose, onDecided }: ApprovalPanelPro
           onDecide={(choice) =>
             decide.mutate({ approval, choice, note }, { onSuccess: () => onDecided() })
           }
-          isPending={decide.isPending}
+          pendingChoice={decide.isPending ? decide.variables?.choice : undefined}
           sessionEnded={decide.isError && isSessionEnded(decide.error)}
           problem={
             decide.isError
