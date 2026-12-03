@@ -66,8 +66,9 @@ func TestList(t *testing.T) {
 	d := dbtest.New(t)
 	d.Seed(t)
 	r := decisionlog.NewReader(d.PoolAs(t, "auro_registry"))
-	// A window of its own, so the seed's rows, made at now(), stay out of it.
-	from := time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC)
+	// A window of its own, well in the past, so no row placed by the clock lands
+	// in it: neither the seed's, made at now(), nor the 31-day-old one below.
+	from := time.Date(2026, 1, 12, 0, 0, 0, 0, time.UTC)
 	window := decisionlog.ListFilter{From: from, To: from.Add(24 * time.Hour), Limit: 200}
 	list := func(t *testing.T, f decisionlog.ListFilter) []uuid.UUID {
 		t.Helper()
