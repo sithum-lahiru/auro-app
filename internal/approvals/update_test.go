@@ -18,6 +18,7 @@ type fakeUpdater struct {
 	clock   *clock
 	took    time.Duration     // moved on the clock per update, as a slow send does
 	fails   map[uuid.UUID]int // by approval: how many of its updates fail before one goes through
+	panics  int               // how many of the first updates panic
 	updates []approvals.CardUpdate
 	times   []time.Time
 }
@@ -31,6 +32,10 @@ func (u *fakeUpdater) UpdateCard(_ context.Context, c approvals.CardUpdate) (boo
 	if u.clock != nil {
 		u.times = append(u.times, u.clock.Now())
 		u.clock.Add(u.took)
+	}
+	if u.panics > 0 {
+		u.panics--
+		panic("northwind test panic")
 	}
 	if u.fails[c.ApprovalID] > 0 {
 		u.fails[c.ApprovalID]--
@@ -221,6 +226,62 @@ func TestNotifierUpdates(t *testing.T) {
 			t.Errorf("%d cards' updates unrecorded, want the late one", c)
 		}
 	})
+
+	// The approvals spec's "The update pass stops at its deadline" (AURO-218,
+	// AURO-184 decision 6).
+	for _, tc := range []struct {
+		name     string
+		took     time.Duration // per update
+		perTick  int
+		deferred bool
+	}{
+		{"Teams is slow", 8 * time.Second, 1, true},
+		{"Teams is quick", 0, 10, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			l, up := &logs{}, &fakeUpdater{took: tc.took}
+			up.clock = f.clock
+			n := f.notifier(t, nil, l)
+			n.Updater = up
+			var closed []uuid.UUID // in closed_at order
+			for range 10 {
+				id := f.open(t, 24*time.Hour)
+				f.delivered(t, id)
+				f.approveAsJordan(t, id)
+				closed = append(closed, id)
+				f.clock.Add(time.Second)
+			}
+
+			for tick := range 2 {
+				start := f.clock.Now()
+				mustOnce(t, n)
+				// The deadline, then one update in flight: 3 s plus 8 s at most.
+				if took := f.clock.Now().Sub(start); took > 11*time.Second {
+					t.Errorf("tick %d's update pass took %s, want 11s at most", tick+1, took)
+				}
+			}
+			want := min(2*tc.perTick, len(closed))
+			if len(up.updates) != want {
+				t.Fatalf("%d updates sent over two ticks, want %d", len(up.updates), want)
+			}
+			for i, u := range up.updates {
+				if u.ApprovalID != closed[i] {
+					t.Errorf("update %d is for approval %s, want %s: closed_at order", i+1, u.ApprovalID, closed[i])
+				}
+			}
+			deferred := l.events(t, "approvals.updates_deferred")
+			if tc.deferred && (len(deferred) != 2 || deferred[0]["count"] != float64(9) || deferred[1]["count"] != float64(8)) {
+				t.Errorf("approvals.updates_deferred lines: %v, want counts 9 then 8", deferred)
+			}
+			if !tc.deferred && len(deferred) != 0 {
+				t.Errorf("approvals.updates_deferred lines: %v, want none when every update is quick", deferred)
+			}
+			if lines := l.events(t, "approvals.update_failed"); len(lines) != 0 {
+				t.Errorf("approvals.update_failed lines: %v, want none: a deferred update isn't a failure", lines)
+			}
+		})
+	}
 
 	t.Run("a failed notice pass before the updates", func(t *testing.T) {
 		f := newFixture(t)

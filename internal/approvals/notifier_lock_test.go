@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Type-B-Digital/auro/internal/approvals"
 )
@@ -93,10 +94,32 @@ func TestNotifierExpires(t *testing.T) {
 
 }
 
+// lockSession is the backend pid of the session holding an advisory lock in
+// f's database, or 0 when none does.
+func (f *fixture) lockSession(t *testing.T) int {
+	t.Helper()
+	var pid int
+	err := f.d.Pool.QueryRow(t.Context(), `
+		SELECT pid FROM pg_locks
+		WHERE locktype = 'advisory' AND granted AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`).Scan(&pid)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0
+	}
+	if err != nil {
+		t.Fatalf("find the lock's session: %v", err)
+	}
+	return pid
+}
+
 func TestOneNotifierHoldsTheLock(t *testing.T) {
+	// The first notifier is parked in its wait between ticks, on a timer that
+	// never fires, so it's stopped with no tick in flight. release then unlocks
+	// before Run returns, and the second's tick can't race the server (AURO-184).
 	t.Run("two notifiers, and the second takes over when the first stops", func(t *testing.T) {
 		f := newFixture(t)
 		first, second := f.notifier(t, nil, &logs{}), f.notifier(t, nil, &logs{})
+		never := make(chan time.Time)
+		approvals.SetWait(first, func(time.Duration) <-chan time.Time { return never })
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan error, 1)
 		go func() { done <- first.Run(ctx) }()
@@ -117,6 +140,40 @@ func TestOneNotifierHoldsTheLock(t *testing.T) {
 		}
 		if held, err := second.Once(t.Context()); !held || err != nil {
 			t.Errorf("after the first stopped, the second: held %v, err %v, want the lock", held, err)
+		}
+	})
+
+	// Run's context can end just as a tick starts. The lock check then fails on
+	// the context alone, so the connection, and the lock, stay for release to
+	// give up, and nothing is logged as a failure (AURO-184).
+	t.Run("a tick whose context ended keeps the lock", func(t *testing.T) {
+		f := newFixture(t)
+		l := &logs{}
+		n := f.notifier(t, nil, l)
+		mustOnce(t, n)
+		session := f.lockSession(t)
+		if session == 0 {
+			t.Fatal("setup: no session holds the lock after the first tick")
+		}
+
+		ended, cancel := context.WithCancel(t.Context())
+		cancel()
+		if held, err := n.Once(ended); held || !errors.Is(err, context.Canceled) {
+			t.Errorf("Once with an ended context: held %v, err %v; want not held and context.Canceled", held, err)
+		}
+		if got := f.lockSession(t); got != session {
+			t.Errorf("after the ended tick, session %d holds the lock, want %d still", got, session)
+		}
+		if lines := l.events(t, "approvals.tick_failed"); len(lines) != 0 {
+			t.Errorf("approvals.tick_failed lines: %v, want none for a tick whose context ended", lines)
+		}
+
+		mustOnce(t, n)
+		if got := f.lockSession(t); got != session {
+			t.Errorf("after the next tick, session %d holds the lock, want %d still", got, session)
+		}
+		if lines := l.events(t, "approvals.notifier_lock"); len(lines) != 1 || lines[0]["held"] != true {
+			t.Errorf("approvals.notifier_lock lines: %v, want only the first tick's taking it", lines)
 		}
 	})
 

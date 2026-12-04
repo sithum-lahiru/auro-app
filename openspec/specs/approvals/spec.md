@@ -252,7 +252,7 @@ Scenarios marked "(unit test)" are the implementer's. The rest are locked. "Maya
 
 ### Requirement: The notifier tells the person while asking again still works
 
-With a `Teller`, whether or not it also has a `Sender`, each tick of `approvals.Notifier` SHALL send, after the tick's cards and under the same lock, one `RequesterNotice` for every unsent notice created less than `RetryWindow` ago, except an approved one whose token is already used. It SHALL retry a failed send on a later tick, with the cards' backoff kept apart from theirs, and SHALL record each accepted send's channel, `sent_at`, `delivered_at` and `refs`. `teamsbot.Client` SHALL send to `<url>/api/notify-requester` with the notify token. Without a `Teller`, no notice SHALL be sent.
+With a `Teller`, whether or not it also has a `Sender`, each tick of `approvals.Notifier` SHALL send, after the tick's cards and under the same lock, one `RequesterNotice` for every unsent notice created less than `RetryWindow` ago, except an approved one whose token is already used. It SHALL retry a failed send on a later tick, with the cards' backoff kept apart from theirs, except that its last try is held inside its window, as "A notice's last try falls inside its window" says, and SHALL record each accepted send's channel, `sent_at`, `delivered_at` and `refs`. `teamsbot.Client` SHALL send to `<url>/api/notify-requester` with the notify token. Without a `Teller`, no notice SHALL be sent.
 
 #### Scenario: Maya is told
 
@@ -330,7 +330,7 @@ With a `Teller`, whether or not it also has a `Sender`, each tick of `approvals.
 
 ### Requirement: The notifier updates each card once its approval closes
 
-With an `Updater`, each tick of `approvals.Notifier` SHALL send one `CardUpdate`, after the tick's cards and notices and under the same lock, for every card on the `Updater`'s channel that was delivered with refs, pressed or not, whose approval is approved, denied or expired. `teamsbot.Client` SHALL send it to `<url>/api/update-card` with the notify token. Without an `Updater`, none SHALL be sent.
+With an `Updater`, each tick of `approvals.Notifier` SHALL send one `CardUpdate`, after the tick's cards and notices and under the same lock, for every card on the `Updater`'s channel that was delivered with refs, pressed or not, whose approval is approved, denied or expired, until the update pass's deadline. The cards it doesn't reach SHALL be sent on a later tick, as "The update pass stops at its deadline" says. `teamsbot.Client` SHALL send it to `<url>/api/update-card` with the notify token. Without an `Updater`, none SHALL be sent.
 
 Scenarios marked "(unit test)" are the implementer's. The rest are locked.
 
@@ -411,3 +411,65 @@ The notifier SHALL retry a failed update on a later tick, with a backoff apart f
 
 - **WHEN** one card's update fails three times while another's succeeds
 - **THEN** the failing one waits 3, 6 and 12 seconds between tries, and the other is sent on the first tick
+
+### Requirement: A stopping notifier gives its lock up at once
+
+When `Run`'s context ends, the `Notifier` SHALL release the advisory lock before `Run` returns, so another notifier's next tick can take it. A tick that starts after its context has ended SHALL keep the lock's connection, and SHALL log no `approvals.tick_failed` line. A lock whose connection fails, or whose check takes over 10 seconds, SHALL still be given up.
+
+#### Scenario: the second takes over (unit test)
+
+- **GIVEN** two notifiers on one database, the first running and waiting between ticks
+- **WHEN** the first is stopped, and the second runs one tick
+- **THEN** the second holds the lock, in each of 50 runs
+
+#### Scenario: a tick whose context ended keeps the lock (unit test)
+
+- **GIVEN** a notifier that holds the lock
+- **WHEN** it runs one tick with a context that has ended, then one with a live context
+- **THEN** the first returns the context's error and logs no `approvals.tick_failed` line, the same session holds the lock throughout, and the second holds it with no `approvals.notifier_lock` line
+
+### Requirement: A panic stops only its own send or its own pass
+
+A panic in one `Send`, `Tell` or `UpdateCard` SHALL count as a failed send. It SHALL back off as a failed send does, logged with `error_kind` `panic`, and the pass SHALL go on to the next item. A panic elsewhere in the card, notice or update pass SHALL end only that pass, logged as `approvals.tick_failed` with `error_kind` `panic` and the pass's name, and the passes after it SHALL still run. The tick SHALL return the first error. No line SHALL hold the panic's value.
+
+#### Scenario: a card that always panics (unit test)
+
+- **GIVEN** two open approvals, and Maya's approval approved by Jordan
+- **WHEN** the `Sender` panics on every send of the first approval's card, and the notifier runs one tick
+- **THEN** the second approval's card and Maya's notice are sent, the tick returns no error, and one `approvals.notify_failed` line holds the first card's notification id and `error_kind` `panic`
+- **AND** once the clock moves 3 seconds, the next tick tries the first card again
+
+#### Scenario: a pass that panics (unit test)
+
+- **WHEN** the `Sender`'s `Channel` panics while Maya's notice and a card's update are due, and the notifier runs one tick
+- **THEN** the notice and the update are sent, the tick returns an error, and one `approvals.tick_failed` line holds `error_kind` `panic` and `pass` `cards`
+
+### Requirement: A notice's last try falls inside its window
+
+When a failed notice's next try would fall after one minute before its window closes, `RetryWindow` after the decision, the notifier SHALL try it once more at that minute instead. Cards and card updates SHALL keep their backoff.
+
+#### Scenario: the bot comes back late (unit test)
+
+- **GIVEN** Jordan approves Maya's approval at time T, and the stub answers every notice with 500 until T plus 11 minutes 22 seconds, then with 200
+- **WHEN** the notifier ticks every 3 seconds until T plus 15 minutes
+- **THEN** the stub received tries at T plus 0, 3, 9, 21, 45, 93, 189, 381, 681 and 840 seconds, and the notice row is sent
+
+#### Scenario: the last try fails too (unit test)
+
+- **WHEN** the stub answers every notice with 500 until T plus 15 minutes, while the notifier ticks every 3 seconds
+- **THEN** the try at T plus 840 seconds is the last, and the notice row has `sent_at` null
+
+### Requirement: The update pass stops at its deadline
+
+Once 3 seconds by the Service's clock have passed since the update pass began, it SHALL start no more updates in that tick, except that its first `UpdateCard` call SHALL always start. A card skipped for its backoff makes no call. The updates it doesn't reach SHALL stay due for the next tick, with no backoff and no `approvals.update_failed` line, and the pass SHALL log one `approvals.updates_deferred` line with their count.
+
+#### Scenario: Teams is slow (unit test)
+
+- **GIVEN** ten delivered cards whose approvals closed one after another, and an `Updater` that takes 8 seconds of the clock for each update
+- **WHEN** the notifier runs one tick, then another
+- **THEN** each tick's update pass ends within 11 seconds of its start, the updates go out one per tick in `closed_at` order, and the first tick logs `approvals.updates_deferred` with `count` 9 and no `approvals.update_failed` line
+
+#### Scenario: Teams is quick (unit test)
+
+- **WHEN** the same ten updates are due, and each takes no time
+- **THEN** one tick sends all ten, and logs no `approvals.updates_deferred` line

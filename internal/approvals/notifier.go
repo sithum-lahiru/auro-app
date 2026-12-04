@@ -31,6 +31,15 @@ const (
 	// then ends the tick, rather than holding the lock and stopping expiry on
 	// every replica.
 	stepWithin = 10 * time.Second
+	// lastTry is how long before a notice's window closes its last try is held,
+	// when its backoff would land after that. A message that late still says
+	// "within a minute", so the person can ask again (AURO-184).
+	lastTry = time.Minute
+	// updatesWithin is how long the update pass starts updates for, from its
+	// start, by the Service's clock. The updates come last and only change how
+	// a card looks, so a slow bot can't hold the next tick's expiry, cards and
+	// notices for long (AURO-218).
+	updatesWithin = 3 * time.Second
 )
 
 // Notifier expires approvals, sends cards, and tells the people approvals
@@ -109,11 +118,13 @@ func (n *Notifier) Once(ctx context.Context) (held bool, err error) {
 	defer n.mu.Unlock()
 	defer func() { n.lastTick.Store(n.Service.now().UnixNano()) }()
 
-	lockCtx, cancel := n.step(ctx)
-	held, err = n.lock(lockCtx)
-	cancel()
+	held, err = n.lock(ctx)
 	if err != nil {
-		n.log().Error("approvals.tick_failed", "error_kind", "lock")
+		// A tick that starts after its context has ended isn't a failure: Run
+		// is stopping, and release gives the lock up (AURO-184).
+		if ctx.Err() == nil {
+			n.log().Error("approvals.tick_failed", "error_kind", "lock")
+		}
 		return false, err
 	}
 	if !held {
@@ -159,14 +170,16 @@ func (n *Notifier) Watch(ctx context.Context) {
 // the database or a lock on approvals.approval is in the way of both. A failed
 // card pass doesn't stop the notices, which don't read
 // approvals.notification, and the tick returns the first error it met
-// (AURO-163). A panic in either pass ends the tick, and is logged and
-// returned. The updates, with an Updater, go last, even after a failed pass:
-// they only change how a card looks (AURO-193).
+// (AURO-163). The updates, with an Updater, go last, even after a failed pass:
+// they only change how a card looks (AURO-193). Each pass recovers from its
+// own panic, so a panic ends only that pass, and a panic in Expire ends the
+// tick, as its failure does. A panic's value is neither logged nor returned
+// (AURO-184, ADR-022).
 func (n *Notifier) tick(ctx context.Context) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			n.log().Error("approvals.tick_failed", "error_kind", "panic")
-			err = fmt.Errorf("approvals: a tick panicked: %v", r)
+			err = errors.New("approvals: a tick panicked")
 		}
 	}()
 	stepCtx, cancel := n.step(ctx)
@@ -181,19 +194,46 @@ func (n *Notifier) tick(ctx context.Context) (err error) {
 	}
 	var first error
 	if n.Sender != nil {
-		first = n.cards(ctx)
+		first = n.pass(ctx, "cards", n.cards)
 	}
 	if n.Teller != nil && ctx.Err() == nil {
-		if err := n.notices(ctx); first == nil {
+		if err := n.pass(ctx, "notices", n.notices); first == nil {
 			first = err
 		}
 	}
 	if n.Updater != nil && ctx.Err() == nil {
-		if err := n.updates(ctx); first == nil {
+		if err := n.pass(ctx, "updates", n.updates); first == nil {
 			first = err
 		}
 	}
 	return first
+}
+
+// pass runs one of a tick's passes, and turns a panic in it into an error,
+// logged as approvals.tick_failed with error_kind panic and the pass's name,
+// so the passes after it still run (AURO-184).
+func (n *Notifier) pass(ctx context.Context, name string, run func(context.Context) error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			n.log().Error("approvals.tick_failed", "error_kind", "panic", "pass", name)
+			err = fmt.Errorf("approvals: the %s pass panicked", name)
+		}
+	}()
+	return run(ctx)
+}
+
+// errPanicked is a send that panicked. It backs off as a failed send does.
+var errPanicked = errors.New("approvals: the send panicked")
+
+// recovered calls one send, and turns a panic in it into errPanicked, so one
+// item that always panics can't stop the items after it in its pass (AURO-184).
+func recovered(send func() error) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = errPanicked
+		}
+	}()
+	return send()
 }
 
 // cards claims and sends every card due on the Sender's channel.
@@ -255,8 +295,13 @@ func (n *Notifier) notices(ctx context.Context) error {
 	return nil
 }
 
-// updates sends every card's update due on the Updater's channel (AURO-193).
+// updates sends every card's update due on the Updater's channel (AURO-193),
+// until updatesWithin has passed since the pass began. Its first UpdateCard
+// call always starts, and a card skipped for its backoff makes no call, so a
+// slow read can't stop every update. The rest stay due for the next tick, with
+// no backoff, and one approvals.updates_deferred line counts them (AURO-218).
 func (n *Notifier) updates(ctx context.Context) error {
+	start := n.Service.now()
 	stepCtx, cancel := n.step(ctx)
 	due, err := n.Service.DueUpdates(stepCtx, n.Updater.Channel())
 	cancel()
@@ -273,11 +318,18 @@ func (n *Notifier) updates(ctx context.Context) error {
 		}
 	}
 	n.updateRetry = retry
-	for _, u := range due {
+	called := false
+	for i, u := range due {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		n.update(ctx, u)
+		if called && n.Service.now().Sub(start) >= updatesWithin {
+			n.log().Info("approvals.updates_deferred", "count", len(due)-i)
+			return nil
+		}
+		if n.update(ctx, u) {
+			called = true
+		}
 	}
 	return nil
 }
@@ -291,12 +343,17 @@ func (n *Notifier) send(ctx context.Context, c Card) {
 	}
 	c.InboxURL = n.PublicURL + "/approvals"
 	sendCtx, cancel := context.WithTimeout(ctx, sendWithin)
-	delivered, refs, err := n.Sender.Send(sendCtx, c)
+	var delivered bool
+	var refs map[string]string
+	err := recovered(func() (err error) {
+		delivered, refs, err = n.Sender.Send(sendCtx, c)
+		return err
+	})
 	cancel()
 	if err != nil {
 		b := nextTry(n.retry, c.NotificationID, now)
 		n.retry[c.NotificationID] = b
-		n.log().Warn("approvals.notify_failed", failure("notification_id", c.NotificationID, b, err)...)
+		n.log().Warn("approvals.notify_failed", failure("notification_id", c.NotificationID, b, now, err)...)
 		return
 	}
 	delete(n.retry, c.NotificationID)
@@ -326,12 +383,23 @@ func (n *Notifier) tell(ctx context.Context, d Notice) {
 		return
 	}
 	sendCtx, cancel := context.WithTimeout(ctx, sendWithin)
-	delivered, refs, err := n.Teller.Tell(sendCtx, d)
+	var delivered bool
+	var refs map[string]string
+	err := recovered(func() (err error) {
+		delivered, refs, err = n.Teller.Tell(sendCtx, d)
+		return err
+	})
 	cancel()
 	if err != nil {
 		b := nextTry(n.toldRetry, d.NoticeID, now)
+		// A try the backoff would put after the last minute of the window is
+		// held at that minute, once: the wait isn't changed, so if that try
+		// fails too, the next is due after the window (AURO-184, decision 5).
+		if last := d.DecidedAt.Add(RetryWindow - lastTry); now.Before(last) && b.next.After(last) {
+			b.next = last
+		}
 		n.toldRetry[d.NoticeID] = b
-		n.log().Warn("approvals.tell_failed", failure("notice_id", d.NoticeID, b, err)...)
+		n.log().Warn("approvals.tell_failed", failure("notice_id", d.NoticeID, b, now, err)...)
 		return
 	}
 	delete(n.toldRetry, d.NoticeID)
@@ -347,25 +415,30 @@ func (n *Notifier) tell(ctx context.Context, d Notice) {
 
 // update sends one card's update if it's due, and records the answer, with the
 // same backoff and logging rules as a card. A card the channel can no longer
-// change, delivered false, is recorded too, so it isn't sent again.
-func (n *Notifier) update(ctx context.Context, u CardUpdate) {
+// change, delivered false, is recorded too, so it isn't sent again. It reports
+// whether it called the Updater.
+func (n *Notifier) update(ctx context.Context, u CardUpdate) (called bool) {
 	now := n.Service.now()
 	if b, ok := n.updateRetry[u.NotificationID]; ok && now.Before(b.next) {
-		return
+		return false
 	}
 	// DueUpdates reads the window once for the whole pass, so slow sends before
 	// this one can carry the clock past it. Past it, the card stays as it is.
 	if !now.Before(u.ClosedAt.Add(UpdateWithin)) {
-		return
+		return false
 	}
 	sendCtx, cancel := context.WithTimeout(ctx, sendWithin)
-	delivered, err := n.Updater.UpdateCard(sendCtx, u)
+	var delivered bool
+	err := recovered(func() (err error) {
+		delivered, err = n.Updater.UpdateCard(sendCtx, u)
+		return err
+	})
 	cancel()
 	if err != nil {
 		b := nextTry(n.updateRetry, u.NotificationID, now)
 		n.updateRetry[u.NotificationID] = b
-		n.log().Warn("approvals.update_failed", failure("notification_id", u.NotificationID, b, err)...)
-		return
+		n.log().Warn("approvals.update_failed", failure("notification_id", u.NotificationID, b, now, err)...)
+		return true
 	}
 	delete(n.updateRetry, u.NotificationID)
 	stepCtx, cancel := n.step(ctx)
@@ -373,9 +446,10 @@ func (n *Notifier) update(ctx context.Context, u CardUpdate) {
 	cancel()
 	if err != nil {
 		n.log().Error("approvals.tick_failed", "error_kind", "update_sent", "notification_id", u.NotificationID)
-		return
+		return true
 	}
 	n.log().Info("approvals.card_updated", "notification_id", u.NotificationID, "approval_id", u.ApprovalID, "delivered", delivered)
+	return true
 }
 
 // nextTry is the backoff once a send for id fails at now: firstRetry, then
@@ -388,16 +462,20 @@ func nextTry(retry map[uuid.UUID]backoff, id uuid.UUID, now time.Time) backoff {
 	return backoff{next: now.Add(wait), wait: wait}
 }
 
-// failure is a failed send's log attributes: the id, the wait, and the
-// channel's status or a kind, never the error's text.
-func failure(key string, id uuid.UUID, b backoff, err error) []any {
-	attrs := []any{key, id, "retry_in", b.wait.String()}
+// failure is a failed send's log attributes: the id, the time from now to the
+// next try to the second, and the channel's status or a kind, never the error's
+// text. The time to the next try is the wait, except for a notice's held last
+// try, which is measured to a minute before its window closes.
+func failure(key string, id uuid.UUID, b backoff, now time.Time, err error) []any {
+	attrs := []any{key, id, "retry_in", b.next.Sub(now).Round(time.Second).String()}
 	var status *StatusError
 	switch {
 	case errors.As(err, &status):
 		attrs = append(attrs, "status", status.Status)
 	case errors.Is(err, ErrBadAnswer):
 		attrs = append(attrs, "error_kind", "bad_answer")
+	case errors.Is(err, errPanicked):
+		attrs = append(attrs, "error_kind", "panic")
 	case errors.Is(err, context.DeadlineExceeded):
 		attrs = append(attrs, "error_kind", "timeout")
 	default:
@@ -406,24 +484,33 @@ func failure(key string, id uuid.UUID, b backoff, err error) []any {
 	return attrs
 }
 
-// lock is whether this Notifier holds the lock, taking it if no one does. A
-// held lock's connection is checked first, and given up if it fails, which
-// releases the lock on the server too.
+// lock is whether this Notifier holds the lock, taking it if no one does, all
+// within one step. A held lock's connection is checked first, and given up if
+// the check fails, which releases the lock on the server too. When the check
+// fails only because ctx has ended, the connection is kept, so release can
+// unlock it at once rather than leave the server to free the lock when the
+// session ends (AURO-184). A check that runs out its step still gives it up.
 func (n *Notifier) lock(ctx context.Context) (bool, error) {
+	stepCtx, cancel := n.step(ctx)
+	defer cancel()
 	if n.conn != nil {
-		if err := n.conn.Ping(ctx); err == nil {
+		err := n.conn.Ping(stepCtx)
+		if err == nil {
 			return true, nil
+		}
+		if ctx.Err() != nil {
+			return false, fmt.Errorf("approvals: check the lock: %w", ctx.Err())
 		}
 		_ = n.conn.Close(context.Background())
 		n.conn = nil
 		n.log().Warn("approvals.notifier_lock", "held", false)
 	}
-	conn, err := n.Pool.Acquire(ctx)
+	conn, err := n.Pool.Acquire(stepCtx)
 	if err != nil {
 		return false, fmt.Errorf("approvals: the lock's connection: %w", err)
 	}
 	var got bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, notifierLock).Scan(&got); err != nil {
+	if err := conn.QueryRow(stepCtx, `SELECT pg_try_advisory_lock($1)`, notifierLock).Scan(&got); err != nil {
 		conn.Release()
 		return false, fmt.Errorf("approvals: take the lock: %w", err)
 	}

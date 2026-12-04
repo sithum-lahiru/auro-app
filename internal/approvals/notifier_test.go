@@ -16,9 +16,10 @@ import (
 // fakeSender records each card and answers from a script: the nth send gets
 // the nth answer, and every send past the script gets the last.
 type fakeSender struct {
-	mu      sync.Mutex
-	cards   []approvals.Card
-	answers []sendAnswer
+	mu       sync.Mutex
+	cards    []approvals.Card
+	answers  []sendAnswer
+	panicFor uuid.UUID // every send of this approval's card panics, whatever the script says
 }
 
 type sendAnswer struct {
@@ -40,11 +41,17 @@ func (s *fakeSender) Send(_ context.Context, c approvals.Card) (bool, map[string
 		a = s.answers[min(len(s.cards), len(s.answers))-1]
 	}
 	s.mu.Unlock()
-	if a.panics {
+	if a.panics || c.ApprovalID == s.panicFor {
 		panic("northwind test panic")
 	}
 	return a.delivered, a.refs, a.err
 }
+
+// panickingChannelSender panics when asked its channel, as a fault outside any
+// one send would.
+type panickingChannelSender struct{ fakeSender }
+
+func (*panickingChannelSender) Channel() string { panic("northwind test panic") }
 
 // sentFor is how many sends named the approval.
 func (s *fakeSender) sentFor(approval uuid.UUID) []approvals.Card {
@@ -184,21 +191,135 @@ func TestNotifierSends(t *testing.T) {
 		}
 	})
 
-	t.Run("a tick recovers from a panic", func(t *testing.T) {
+	// A send that panics is a failed send: it backs off, and the tick goes on
+	// (AURO-184, decision 3). It was a failed tick, retried on the very next.
+	t.Run("a send that panics backs off as a failed one does", func(t *testing.T) {
 		f := newFixture(t)
 		l := &logs{}
 		s := &fakeSender{answers: []sendAnswer{{panics: true}, sendDelivered}}
 		n := f.notifier(t, s, l)
 		id := f.open(t, 24*time.Hour)
-		if _, err := n.Once(t.Context()); err == nil {
-			t.Error("a panicking tick returned no error")
+		mustOnce(t, n)
+		lines := l.events(t, "approvals.notify_failed")
+		if len(lines) != 1 || lines[0]["error_kind"] != "panic" || lines[0]["retry_in"] != "3s" {
+			t.Errorf("approvals.notify_failed lines: %v, want one, a panic, retried in 3s", lines)
 		}
-		if lines := l.events(t, "approvals.tick_failed"); len(lines) != 1 || lines[0]["error_kind"] != "panic" {
-			t.Errorf("approvals.tick_failed lines: %v, want one, a panic", lines)
+		if lines := l.events(t, "approvals.tick_failed"); len(lines) != 0 {
+			t.Errorf("approvals.tick_failed lines: %v, want none: the tick went on", lines)
 		}
 		mustOnce(t, n)
+		if got := len(s.sentFor(id)); got != 1 {
+			t.Errorf("sent %d times before the clock moved, want 1: the card is backing off", got)
+		}
+		f.clock.Add(firstRetry)
+		mustOnce(t, n)
 		if got := len(s.sentFor(id)); got != 2 {
-			t.Errorf("sent %d times, want the card again on the next tick", got)
+			t.Errorf("sent %d times, want the card again once its 3 seconds are up", got)
+		}
+		if strings.Contains(l.String(), "northwind test panic") {
+			t.Error("a log line holds the panic's value")
+		}
+	})
+}
+
+// firstRetry is the notifier's first wait after a failed send.
+const firstRetry = 3 * time.Second
+
+// The approvals spec's "A panic stops only its own send or its own pass"
+// (AURO-184, decisions 3 and 4).
+func TestNotifierPanics(t *testing.T) {
+	t.Run("a card that always panics", func(t *testing.T) {
+		f := newFixture(t)
+		l, tl := &logs{}, &fakeTeller{}
+		first, second := f.open(t, 24*time.Hour), f.open(t, 24*time.Hour)
+		forMaya := f.openForMaya(t)
+		f.approveAsJordan(t, forMaya)
+		s := &fakeSender{panicFor: first}
+		n := f.notifier(t, s, l)
+		n.Teller = tl
+
+		held, err := n.Once(t.Context())
+		if !held || err != nil {
+			t.Fatalf("Once: held %v, err %v; want the lock and no error", held, err)
+		}
+		if got := len(s.sentFor(second)); got != 1 {
+			t.Errorf("the second approval's card was sent %d times, want 1", got)
+		}
+		if got := tl.count(); got != 1 {
+			t.Errorf("the teller got %d notices, want Maya's", got)
+		}
+		tried := s.sentFor(first)
+		if len(tried) != 1 {
+			t.Fatalf("the first approval's card was tried %d times, want 1", len(tried))
+		}
+		lines := l.events(t, "approvals.notify_failed")
+		if len(lines) != 1 || lines[0]["notification_id"] != tried[0].NotificationID.String() || lines[0]["error_kind"] != "panic" {
+			t.Errorf("approvals.notify_failed lines: %v, want one for %s, a panic", lines, tried[0].NotificationID)
+		}
+
+		f.clock.Add(firstRetry)
+		mustOnce(t, n)
+		if got := len(s.sentFor(first)); got != 2 {
+			t.Errorf("the first approval's card was tried %d times, want it tried again after 3 seconds", got)
+		}
+	})
+
+	t.Run("a pass that panics", func(t *testing.T) {
+		f := newFixture(t)
+		l, tl, up := &logs{}, &fakeTeller{}, &fakeUpdater{}
+		closed := f.open(t, 24*time.Hour)
+		f.delivered(t, closed)
+		f.approveAsJordan(t, closed)
+		forMaya := f.openForMaya(t)
+		f.approveAsJordan(t, forMaya)
+		n := f.notifier(t, &panickingChannelSender{}, l)
+		n.Teller, n.Updater = tl, up
+
+		held, err := n.Once(t.Context())
+		if !held || err == nil {
+			t.Fatalf("Once: held %v, err %v; want the lock and the card pass's error", held, err)
+		}
+		if got := tl.count(); got != 1 {
+			t.Errorf("the teller got %d notices after the card pass panicked, want Maya's", got)
+		}
+		if got := len(up.updates); got != 1 {
+			t.Errorf("the updater got %d updates after the card pass panicked, want 1", got)
+		}
+		lines := l.events(t, "approvals.tick_failed")
+		if len(lines) != 1 || lines[0]["error_kind"] != "panic" || lines[0]["pass"] != "cards" {
+			t.Errorf("approvals.tick_failed lines: %v, want one, a panic in the cards pass", lines)
+		}
+		if strings.Contains(l.String(), "northwind test panic") {
+			t.Error("a log line holds the panic's value")
+		}
+	})
+
+	t.Run("a notice or an update that panics backs off too", func(t *testing.T) {
+		f := newFixture(t)
+		l := &logs{}
+		tl := &fakeTeller{answers: []sendAnswer{{panics: true}, sendDelivered}}
+		up := &fakeUpdater{panics: 1}
+		closed := f.open(t, 24*time.Hour)
+		f.delivered(t, closed)
+		f.approveAsJordan(t, closed)
+		forMaya := f.openForMaya(t)
+		f.approveAsJordan(t, forMaya)
+		n := f.notifier(t, nil, l)
+		n.Teller, n.Updater = tl, up
+
+		mustOnce(t, n)
+		for _, msg := range []string{"approvals.tell_failed", "approvals.update_failed"} {
+			if lines := l.events(t, msg); len(lines) != 1 || lines[0]["error_kind"] != "panic" {
+				t.Errorf("%s lines: %v, want one, a panic", msg, lines)
+			}
+		}
+		f.clock.Add(firstRetry)
+		mustOnce(t, n)
+		if tl.count() != 2 || len(up.updates) != 2 {
+			t.Errorf("after 3 seconds: %d notices and %d updates sent, want each tried again", tl.count(), len(up.updates))
+		}
+		if lines := l.events(t, "approvals.told"); len(lines) != 1 {
+			t.Errorf("approvals.told lines: %v, want Maya's notice sent on its second try", lines)
 		}
 	})
 }

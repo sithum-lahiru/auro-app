@@ -38,6 +38,9 @@ func (t *fakeTeller) Tell(_ context.Context, n approvals.Notice) (bool, map[stri
 	if len(t.answers) > 0 {
 		a = t.answers[min(len(t.notices), len(t.answers))-1]
 	}
+	if a.panics {
+		panic("northwind test panic")
+	}
 	return a.delivered, a.refs, a.err
 }
 
@@ -157,6 +160,57 @@ func TestNotifierTells(t *testing.T) {
 			}
 		}
 	})
+
+	// The approvals spec's "A notice's last try falls inside its window"
+	// (AURO-184, decision 5). Answers are scripted by try, so "down until
+	// T+11:22" is the first nine tries failing: the ninth goes at +681 s.
+	fail := sendAnswer{err: &approvals.StatusError{Status: 503}}
+	for _, tc := range []struct {
+		name    string
+		answers []sendAnswer
+		sent    bool
+	}{
+		{"the bot comes back late", append(slices.Repeat([]sendAnswer{fail}, 9), sendDelivered), true},
+		{"the last try fails too", []sendAnswer{fail}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			l := &logs{}
+			tl := &fakeTeller{clock: f.clock, answers: tc.answers}
+			n := f.notifier(t, nil, l)
+			n.Teller = tl
+			id := f.openForMaya(t)
+			f.approveAsJordan(t, id)
+			start := f.clock.Now()
+			for f.clock.Now().Before(start.Add(approvals.RetryWindow)) {
+				mustOnce(t, n)
+				f.clock.Add(3 * time.Second)
+			}
+
+			tl.mu.Lock()
+			at := append([]time.Time(nil), tl.at...)
+			tl.mu.Unlock()
+			// After 3 s doubling to 5 minutes, then held at T+14:00, one minute
+			// before the window closes, where the backoff would say +981 s.
+			want := []time.Duration{0, 3, 9, 21, 45, 93, 189, 381, 681, 840}
+			if len(at) != len(want) {
+				t.Fatalf("the teller was called %d times, want %d", len(at), len(want))
+			}
+			for i, w := range want {
+				if got := at[i].Sub(start); got != w*time.Second {
+					t.Errorf("try %d went at +%s, want +%s", i+1, got, w*time.Second)
+				}
+			}
+			failed := l.events(t, "approvals.tell_failed")
+			if len(failed) < 9 || failed[8]["retry_in"] != "2m39s" {
+				t.Errorf("the ninth approvals.tell_failed line is %v, want retry_in 2m39s, the wait to T+14:00", failed)
+			}
+			sent := f.count(t, `SELECT count(*) FROM approvals.requester_notice WHERE approval_id = $1 AND sent_at IS NOT NULL`, id) == 1
+			if sent != tc.sent {
+				t.Errorf("the notice is sent: %v, want %v", sent, tc.sent)
+			}
+		})
+	}
 
 	t.Run("a failed card pass", func(t *testing.T) {
 		f := newFixture(t)
