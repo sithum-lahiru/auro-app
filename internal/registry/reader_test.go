@@ -58,7 +58,7 @@ func TestPolicies(t *testing.T) {
 		}
 		for _, p := range got {
 			if want := int32(len(packs[p.Key])); p.RuleCount != want {
-				t.Errorf("%s holds %d rules, want %d, as its pack file", p.Key, p.RuleCount, want)
+				t.Errorf("%s holds %d rules, want %d, as its policy file", p.Key, p.RuleCount, want)
 			}
 		}
 	})

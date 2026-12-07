@@ -60,7 +60,8 @@ JSON lines on stdout, with no subject, ref, finding or token in any of them (ADR
 | `authorizer.approval_raced` | A retry lost the race for its token to another retry: the decision id, the approval id, and whether the retry `named` it |
 | `authorizer.rpc` | One for each gRPC call: its method, status and duration |
 | `authorizer.latency` | Each entry point's count, p50, p95 and maximum, every minute it decided anything and at shutdown |
-| `authorizer.rules_loaded` | Each good build: its apply id, how long it took and how many warnings it had |
+| `authorizer.rules_loaded` | Each good build: its apply id, how long it took, how many warnings it had, its active policies and shared rules, and `previous_cached_sets`, how many scope combinations the rules it replaced had built sets for |
+| `authorizer.policy_loaded` | Beside `authorizer.rules_loaded`, one for each active policy: its key, version, rule count and scope. A person in a scope reads `principal=person`, never their key |
 | `authorizer.rules_warning` | Beside `authorizer.rules_loaded`, one for each of the build's warnings |
 | `authorizer.rules_failed` | A build that failed, naming the rule or registry row. The last good rules keep deciding. A registry with nothing applied isn't a failure: it has no rules, even after some have loaded, so every `Decide` answers `UNAVAILABLE` and `-readycheck` fails until an apply is there |
 

@@ -1,0 +1,7 @@
+schema_version: 1
+key: models
+name: Models
+version: 0.1.0
+base_version: 0.1.0
+rules:
+  - pii-to-approved-model

@@ -1,0 +1,7 @@
+schema_version: 1
+key: client-access
+name: Client access
+version: 0.1.0
+rules:
+  - staff-use-models
+  - no-export-by-vendor-agents

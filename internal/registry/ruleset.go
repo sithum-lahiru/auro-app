@@ -35,7 +35,7 @@ func Ruleset(ctx context.Context, tx pgx.Tx) (policy.Source, error) {
 	}
 	for _, read := range []func(context.Context, *queries.Queries, *policy.Source) error{
 		readPrincipals, readIdentities, readGroups, readMembers, readClaimMaps,
-		readResources, readTools, readLabels, readRules,
+		readResources, readTools, readLabels, readPolicies, readRules, readScopes,
 	} {
 		if err := read(ctx, q, &src); err != nil {
 			return policy.Source{}, err
@@ -196,10 +196,39 @@ func readRules(ctx context.Context, q *queries.Queries, src *policy.Source) erro
 	}
 	for _, r := range rows {
 		rule := policy.RuleRow{Key: r.RuleKey, Policy: r.PolicyKey}
+		if r.PolicyVersion != nil {
+			rule.Version = *r.PolicyVersion
+		}
 		if r.Condition != nil {
 			rule.Source = *r.Condition
 		}
 		src.Rules = append(src.Rules, rule)
+	}
+	return nil
+}
+
+func readPolicies(ctx context.Context, q *queries.Queries, src *policy.Source) error {
+	rows, err := q.RulesetPolicies(ctx)
+	if err != nil {
+		return fmt.Errorf("registry: read the policies: %w", err)
+	}
+	for _, r := range rows {
+		p := policy.PolicyRow{Key: r.Key, Origin: r.Origin}
+		if r.Version != nil {
+			p.Version = *r.Version
+		}
+		src.Policies = append(src.Policies, p)
+	}
+	return nil
+}
+
+func readScopes(ctx context.Context, q *queries.Queries, src *policy.Source) error {
+	rows, err := q.RulesetScopes(ctx)
+	if err != nil {
+		return fmt.Errorf("registry: read the policy scopes: %w", err)
+	}
+	for _, r := range rows {
+		src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: r.PolicyKey, Kind: r.Kind, Value: r.Value})
 	}
 	return nil
 }

@@ -30,7 +30,9 @@ type Source struct {
 	Resources  []ResourceRow // registered only
 	Tools      []ToolRow
 	Labels     []LabelRow
-	Rules      []RuleRow // active rules in active policies
+	Policies   []PolicyRow // active policies, with or without rules
+	Rules      []RuleRow   // active rules in active policies: one row per (rule, policy)
+	Scopes     []ScopeRow  // the active policies' scopes
 }
 
 // PrincipalRow is a registered principal.
@@ -94,11 +96,35 @@ type LabelRow struct {
 	DataClass DataClass
 }
 
+// PolicyRow is an active policy.
+type PolicyRow struct {
+	Key     string
+	Version string // "" when null
+	Origin  string // auro_default or custom
+}
+
 // RuleRow is one active rule in one active policy. Source is its whole Cedar
 // policy, annotations included, as apply writes registry.rule.condition; ""
-// when the condition is null.
+// when the condition is null. A rule in two policies is two rows with the same
+// Key and Source.
 type RuleRow struct {
-	Key    string
+	Key     string
+	Policy  string // registry.policy.key
+	Version string // registry.policy.version; "" when null
+	Source  string
+}
+
+// Scope is a policy's scope, kind to values: registry.policy_scope's
+// target_kind, which is principal_type, principal, group, resource or
+// data_class. Values within a kind are OR'd and kinds are AND'd. An empty
+// Scope means every request.
+type Scope map[string][]string
+
+// ScopeRow is one value of an active policy's scope. Value is a key; for a
+// principal or a resource it's "<type>:<key>". It's "" when the registry row
+// names nothing, or has the wrong column filled, and Build refuses it.
+type ScopeRow struct {
 	Policy string // registry.policy.key
-	Source string
+	Kind   string
+	Value  string
 }

@@ -2,6 +2,7 @@ package registry_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -269,6 +270,69 @@ func TestRuleset(t *testing.T) {
 			`UPDATE registry.policy SET status = 'not_applied' WHERE key = 'privacy-act-starter'`)
 		if len(src.Rules) != 13 || slices.ContainsFunc(src.Rules, func(r policy.RuleRow) bool { return r.Policy == "privacy-act-starter" }) {
 			t.Errorf("rules = %v, want the other two policies' 13, none from a not_applied policy", src.Rules)
+		}
+	})
+
+	// Each active policy is listed, one with no rules included, so the
+	// snapshot log names it.
+	t.Run("the policies", func(t *testing.T) {
+		src := mustReadRuleset(t, d,
+			`INSERT INTO registry.policy (id, key, origin, version, status, content_hash, created_at, updated_at) VALUES (gen_random_uuid(), 'northwind-empty', 'custom', '0.2.0', 'active', 'test', now(), now())`,
+			`UPDATE registry.policy SET status = 'not_applied' WHERE key = 'approved-models'`)
+		want := []policy.PolicyRow{
+			{Key: "northwind-access", Version: "0.1.0", Origin: "custom"},
+			{Key: "northwind-empty", Version: "0.2.0", Origin: "custom"},
+			{Key: "privacy-act-starter", Version: "0.1.0", Origin: "auro_default"},
+		}
+		if !slices.Equal(src.Policies, want) {
+			t.Errorf("policies = %+v, want %+v", src.Policies, want)
+		}
+	})
+
+	t.Run("each rule carries its policy's version", func(t *testing.T) {
+		src := mustReadRuleset(t, d, `UPDATE registry.policy SET version = '0.2.0' WHERE key = 'approved-models'`)
+		for _, r := range src.Rules {
+			want := "0.1.0"
+			if r.Policy == "approved-models" {
+				want = "0.2.0"
+			}
+			if r.Version != want {
+				t.Errorf("rule %s in %s has version %q, want %q", r.Key, r.Policy, r.Version, want)
+			}
+		}
+	})
+
+	// Each kind comes back as Build reads it, and a row naming nothing, a
+	// retired row, or the wrong column filled stays visible for Build to refuse.
+	t.Run("the scopes", func(t *testing.T) {
+		const scope = `INSERT INTO registry.policy_scope (id, policy_id, target_kind, target_id, target_value)
+			SELECT gen_random_uuid(), id, $$%s$$, %s, %s FROM registry.policy WHERE key = $$northwind-access$$`
+		src := mustReadRuleset(t, d,
+			fmt.Sprintf(scope, "group", `(SELECT id FROM registry."group" WHERE key = 'auditors')`, "NULL"),
+			fmt.Sprintf(scope, "principal", `(SELECT id FROM registry.principal WHERE key = 'intake-agent')`, "NULL"),
+			fmt.Sprintf(scope, "resource", `(SELECT id FROM registry.resource WHERE key = 'model-y')`, "NULL"),
+			fmt.Sprintf(scope, "resource", `(SELECT id FROM registry.resource WHERE key = 'case-system')`, "NULL"),
+			fmt.Sprintf(scope, "resource", `(SELECT id FROM registry.resource WHERE key = 'model-x')`, "'model-x'"),
+			fmt.Sprintf(scope, "data_class", "NULL", "'pii'"),
+			fmt.Sprintf(scope, "group", "gen_random_uuid()", "NULL"),
+			fmt.Sprintf(scope, "principal_type", `(SELECT id FROM registry."group" WHERE key = 'auditors')`, "'agent'"),
+			`UPDATE registry.resource SET status = 'retired', retired_at = now() WHERE key = 'case-system'`,
+			// A policy that isn't applied brings no scope.
+			`UPDATE registry.policy SET status = 'not_applied' WHERE key = 'approved-models'`,
+			fmt.Sprintf(strings.Replace(scope, "northwind-access", "approved-models", 1), "data_class", "NULL", "'public'"),
+		)
+		var got []string
+		for _, r := range src.Scopes {
+			got = append(got, r.Policy+" "+r.Kind+" "+r.Value)
+		}
+		want := []string{
+			"northwind-access data_class pii", "northwind-access group ", "northwind-access group auditors",
+			"northwind-access principal agent:intake-agent", "northwind-access principal_type ",
+			"northwind-access resource ", "northwind-access resource model:model-y", "northwind-access resource system:case-system",
+			"privacy-act-starter principal_type agent", "privacy-act-starter principal_type vendor_agent",
+		}
+		if !slices.Equal(got, want) {
+			t.Errorf("scopes = %q, want %q", got, want)
 		}
 	})
 

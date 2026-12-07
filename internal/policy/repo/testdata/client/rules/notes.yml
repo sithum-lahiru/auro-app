@@ -1,0 +1,1 @@
+notes: a .yml file in rules/ is ignored, as any non-.cedar file is.

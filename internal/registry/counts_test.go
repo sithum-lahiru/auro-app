@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/Type-B-Digital/auro/internal/db/dbtest"
+	"github.com/Type-B-Digital/auro/internal/policy/repo"
 	"github.com/Type-B-Digital/auro/internal/registry"
 )
 
@@ -71,8 +72,8 @@ func TestPolicyCounts(t *testing.T) {
 		// What the pack files say: each policy's origin, and how many policies
 		// hold each rule key.
 		var want registry.PolicyCounts
-		for _, f := range packFiles {
-			if f.origin == "auro_default" {
+		for _, p := range packRepo(t).Policies {
+			if p.Origin == repo.OriginAuro {
 				want.ActiveAuroDefault++
 			} else {
 				want.ActiveCustom++
@@ -96,6 +97,20 @@ func TestPolicyCounts(t *testing.T) {
 	// shared is a rule only privacy-act-starter holds, and alone another one.
 	starter := rulesOf(t, "privacy-act-starter")
 	shared, alone := rows.idOf("rule", starter[0]), rows.idOf("rule", starter[1])
+
+	t.Run("a second policy holding a rule shares it", func(t *testing.T) {
+		start := read()
+		if start.RulesShared != 0 {
+			t.Fatalf("the seed shares %d rules, want none", start.RulesShared)
+		}
+		rows.hold(rows.policy("northwind-records", "active", nil), rows.idOf("rule", "case-files-stay-in-the-agency"), nil)
+		got, want := read(), start
+		want.ActiveCustom++
+		want.RulesShared = 1
+		if got != want {
+			t.Errorf("got %+v, want %+v: one more custom policy and one shared rule, the same rules in use", got, want)
+		}
+	})
 
 	t.Run("policy counts move", func(t *testing.T) {
 		start := read()

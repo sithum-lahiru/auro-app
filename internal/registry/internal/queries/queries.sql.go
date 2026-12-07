@@ -754,6 +754,40 @@ func (q *Queries) RulesetMembers(ctx context.Context) ([]RulesetMembersRow, erro
 	return items, nil
 }
 
+const rulesetPolicies = `-- name: RulesetPolicies :many
+SELECT key, version, origin::text AS origin
+FROM registry.policy
+WHERE status = 'active'
+ORDER BY key
+`
+
+type RulesetPoliciesRow struct {
+	Key     string
+	Version *string
+	Origin  string
+}
+
+// Active policies, with or without active rules, so the snapshot lists each.
+func (q *Queries) RulesetPolicies(ctx context.Context) ([]RulesetPoliciesRow, error) {
+	rows, err := q.db.Query(ctx, rulesetPolicies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetPoliciesRow
+	for rows.Next() {
+		var i RulesetPoliciesRow
+		if err := rows.Scan(&i.Key, &i.Version, &i.Origin); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const rulesetPrincipals = `-- name: RulesetPrincipals :many
 SELECT p.type::text AS type, p.key::text AS key, coalesce(o.type::text, '')::text AS owner_type, o.key AS owner_key,
   coalesce((p.attributes -> 'purposes')::text, '')::text AS purposes
@@ -863,7 +897,7 @@ func (q *Queries) RulesetResources(ctx context.Context) ([]RulesetResourcesRow, 
 }
 
 const rulesetRules = `-- name: RulesetRules :many
-SELECT ru.key AS rule_key, p.key AS policy_key, ru.condition
+SELECT ru.key AS rule_key, p.key AS policy_key, p.version AS policy_version, ru.condition
 FROM registry.rule ru
 JOIN registry.policy_rule pr ON pr.rule_id = ru.id
 JOIN registry.policy p ON p.id = pr.policy_id
@@ -872,14 +906,15 @@ ORDER BY p.key, pr.position NULLS LAST, ru.key
 `
 
 type RulesetRulesRow struct {
-	RuleKey   string
-	PolicyKey string
-	Condition *string
+	RuleKey       string
+	PolicyKey     string
+	PolicyVersion *string
+	Condition     *string
 }
 
 // Active rules in active policies, so a not_applied policy's rules never load.
-// A rule in two policies comes back twice, and Build refuses the repeated @id
-// (AURO-89 decision 3). content_hash isn't read: the condition is the source.
+// A rule in two policies comes back once per policy, and Build merges them.
+// content_hash isn't read: the condition is the source.
 func (q *Queries) RulesetRules(ctx context.Context) ([]RulesetRulesRow, error) {
 	rows, err := q.db.Query(ctx, rulesetRules)
 	if err != nil {
@@ -889,7 +924,61 @@ func (q *Queries) RulesetRules(ctx context.Context) ([]RulesetRulesRow, error) {
 	var items []RulesetRulesRow
 	for rows.Next() {
 		var i RulesetRulesRow
-		if err := rows.Scan(&i.RuleKey, &i.PolicyKey, &i.Condition); err != nil {
+		if err := rows.Scan(
+			&i.RuleKey,
+			&i.PolicyKey,
+			&i.PolicyVersion,
+			&i.Condition,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const rulesetScopes = `-- name: RulesetScopes :many
+SELECT p.key AS policy_key, s.target_kind::text AS kind,
+  coalesce(CASE
+    WHEN s.target_kind IN ('principal_type', 'data_class') AND s.target_id IS NULL THEN s.target_value
+    WHEN s.target_value IS NOT NULL THEN NULL
+    WHEN s.target_kind = 'group' THEN g.key
+    WHEN s.target_kind = 'principal' AND pr.key IS NOT NULL THEN pr.type::text || ':' || pr.key
+    WHEN s.target_kind = 'resource' AND r.key IS NOT NULL THEN r.type::text || ':' || r.key
+  END, '')::text AS value
+FROM registry.policy_scope s
+JOIN registry.policy p ON p.id = s.policy_id
+LEFT JOIN registry."group" g ON s.target_kind = 'group' AND g.id = s.target_id
+LEFT JOIN registry.principal pr ON s.target_kind = 'principal' AND pr.id = s.target_id
+LEFT JOIN registry.resource r ON s.target_kind = 'resource' AND r.id = s.target_id
+WHERE p.status = 'active'
+ORDER BY p.key, s.target_kind, value
+`
+
+type RulesetScopesRow struct {
+	PolicyKey string
+	Kind      string
+	Value     string
+}
+
+// Active policies' scope rows. principal_type and data_class carry target_value;
+// group, principal and resource carry the key of the row target_id names, whatever
+// its state, as "<type>:<key>" for a principal or a resource. A row with the wrong
+// column filled, or a target_id that names nothing, comes back with an empty value,
+// so Build refuses it rather than drop it.
+func (q *Queries) RulesetScopes(ctx context.Context) ([]RulesetScopesRow, error) {
+	rows, err := q.db.Query(ctx, rulesetScopes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RulesetScopesRow
+	for rows.Next() {
+		var i RulesetScopesRow
+		if err := rows.Scan(&i.PolicyKey, &i.Kind, &i.Value); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

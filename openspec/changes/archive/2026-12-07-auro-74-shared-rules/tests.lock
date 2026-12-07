@@ -1,0 +1,6 @@
+b3e574d373ec084786ffe99c3283bff107fdc484336bcf7c1d912edc766370b4  tests/acceptance/auro-74-shared-rules/harness_test.go
+b0d49dcdfd033f3e9d4c036545688a4df8dac4924dc84fdbe6d9fffcf80bf4f5  tests/acceptance/auro-74-shared-rules/main_test.go
+e89388394a65cc61665d5c8ef115a52b67bdfa744e4461cc4b2a62500ab22978  tests/acceptance/auro-74-shared-rules/refusal_test.go
+6adfac5d4e7534f87016eb7dd5fa0bc77dee245efe7a476db07e201723010c85  tests/acceptance/auro-74-shared-rules/registry_test.go
+0e8f6b0650d794afb55e79202b3eb486754f13ef414c552d1845e7b693a7f8f7  tests/acceptance/auro-74-shared-rules/scope_test.go
+9529141969d81a584f16517d1224a5fc42a3132fadd591b2ecafc614278c3e18  tests/acceptance/auro-74-shared-rules/shared_test.go

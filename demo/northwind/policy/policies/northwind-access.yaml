@@ -1,0 +1,18 @@
+# Northwind's own policy, origin custom: who may do what, and where personal
+# information may go. Nothing here is real.
+schema_version: 1
+key: northwind-access
+name: Northwind access
+version: 0.1.0
+rules:
+  - intake-agent-uses-models
+  - intake-agent-writes-cases
+  - staff-use-models
+  - finance-reads
+  - vendor-agents-read-for-a-person
+  - staff-read-public-and-internal
+  - pii-stays-in-canada
+  - intake-agent-uses-case-tools
+  - applicant-helper-uses-case-tools
+  - people-call-case-tools-through-an-agent
+  - case-files-stay-in-the-agency

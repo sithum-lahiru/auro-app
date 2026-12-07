@@ -46,6 +46,7 @@ type freshness[S snapshot] struct {
 // fails; it isn't a failed build. Readiness reads what's in force, not this
 // loop (decision 13).
 func (f freshness[S]) run(ctx context.Context) {
+	var last scoped // the snapshot in force before this rebuild's, if it's one
 	for {
 		started := time.Now()
 		s, err := f.build(ctx)
@@ -57,6 +58,7 @@ func (f freshness[S]) run(ctx context.Context) {
 			// may not have, so they don't stay deciding.
 			var none S
 			f.swap(none)
+			last = nil // nothing was in force, so the next build replaces nothing
 		case err != nil:
 			// The error names a policy or a registry row, never a request value.
 			f.log.LogAttrs(ctx, slog.LevelError, "authorizer.rules_failed", slog.String("error", err.Error()))
@@ -65,10 +67,25 @@ func (f freshness[S]) run(ctx context.Context) {
 			for _, w := range s.Warnings() {
 				f.log.LogAttrs(ctx, slog.LevelWarn, "authorizer.rules_warning", slog.String("warning", w))
 			}
-			f.log.LogAttrs(ctx, slog.LevelInfo, "authorizer.rules_loaded",
+			attrs := []slog.Attr{
 				slog.String("apply_id", s.ApplyID().String()),
 				slog.Int64("build_ms", time.Since(started).Milliseconds()),
-				slog.Int("warnings", len(s.Warnings())))
+				slog.Int("warnings", len(s.Warnings())),
+			}
+			// The sets the replaced snapshot built for the scope combinations
+			// requests met: a cap is a later ticket if this grows (design.md).
+			if last != nil {
+				attrs = append(attrs, slog.Int("previous_cached_sets", last.CachedSets()))
+			}
+			if p, ok := any(s).(scoped); ok {
+				last = p
+				attrs = append(attrs, slog.Int("policies", len(p.Policies())), slog.Int("shared_rules", p.SharedRules()))
+				for _, pol := range p.Policies() {
+					f.log.LogAttrs(ctx, slog.LevelInfo, "authorizer.policy_loaded", slog.String("policy", pol.Key),
+						slog.String("version", pol.Version), slog.Int("rules", pol.Rules), slog.String("scope", pol.ScopeText()))
+				}
+			}
+			f.log.LogAttrs(ctx, slog.LevelInfo, "authorizer.rules_loaded", attrs...)
 		}
 
 		next := rebuildEvery
@@ -81,6 +98,13 @@ func (f freshness[S]) run(ctx context.Context) {
 			return
 		}
 	}
+}
+
+// scoped is a snapshot that knows its policies, as policy.Snapshot does.
+type scoped interface {
+	Policies() []policy.PolicySummary
+	SharedRules() int
+	CachedSets() int
 }
 
 // build returns the rebuild's build: the latest applied ruleset, read in one

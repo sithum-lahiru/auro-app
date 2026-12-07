@@ -4,7 +4,7 @@ TypeSpec in `typespec/` is the source for the Auro API, and `make generate` emit
 
 ## Rules
 
-- **Change TypeSpec, then run `make generate`.** Never edit `openapi/`, `jsonschema/` or any generated client.
+- **Change TypeSpec, then run `make generate`.** Never edit `openapi/`, `jsonschema/` or any generated client. The one hand-written file there is `jsonschema/jsonschema.go`, which embeds the schemas for Go code that reads a file contract.
 - **Routes are relative.** The `Auro` namespace carries `@route("/api/v1")`, and an operation's route is `@route("decisions")`. A collection's operations sit in one `interface` with an `@tag`.
 - **Singletons are `/me`, `/summary` and `/deployment`.** Each is one read-only object with no id. Any other singleton needs a decision (ADR-033).
 - **Errors are the default response.** Every operation returns `X | ProblemResponse`. Never put `@statusCode` on `Problem`, and never list a 4xx or 5xx.

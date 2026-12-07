@@ -283,3 +283,19 @@ func BenchmarkEvaluate(b *testing.B) {
 		s.Evaluate(c)
 	}
 }
+
+// BenchmarkEvaluateCold times a new snapshot's first request, which builds the
+// policy sets for its scope combination (design.md: under 50 µs over warm).
+func BenchmarkEvaluateCold(b *testing.B) {
+	src := northwindPacks(b)
+	c := policy.Call{EntryPoint: policy.EntryPointGateway, Actor: maya, Action: "invoke", Resource: modelX, DataClasses: []policy.DataClass{"pii"}}
+	for range b.N {
+		b.StopTimer()
+		s, err := policy.Build(src)
+		if err != nil {
+			b.Fatal(err)
+		}
+		b.StartTimer()
+		s.Evaluate(c)
+	}
+}

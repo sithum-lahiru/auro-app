@@ -281,7 +281,7 @@ decisions.decision                  -- partitioned by range (at), one partition 
   reason_code     text              -- stable code for vendor replies
   winning_rule_id   uuid -> registry.rule
   winning_policy_id uuid -> registry.policy
-  matched         jsonb not null default '[]'   -- every rule that decided: [{rule_id, policy_id, effect, on_behalf_of}] (ADR-031)
+  matched         jsonb not null default '[]'   -- every rule that decided, once per in-scope policy holding it, so count distinct rule_ids: [{rule_id, policy_id, effect, on_behalf_of}] (ADR-031, ADR-037)
   apply_id        uuid -> registry.apply        -- the ruleset in force
   failure         boolean not null default false -- true when a named failure rule decided because Auro was slow or down
   approval_id     uuid -> approvals.approval    -- the approval this decision opened, or the one its retry consumed

@@ -5,50 +5,26 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/cedar-policy/cedar-go"
 
 	"github.com/Type-B-Digital/auro/internal/policy"
+	"github.com/Type-B-Digital/auro/internal/policy/repo"
 )
 
-// packFiles are the packs as files, by registry.policy key, relative to the
-// repository root.
-var packFiles = map[string]string{
-	"privacy-act-starter": "packs/privacy-act-starter/privacy-act-starter.cedar",
-	"approved-models":     "packs/approved-models/approved-models.cedar",
-	"northwind-access":    "demo/northwind/northwind-access.cedar",
-}
-
-// packRules reads the packs as the seed holds them: one rule per policy, its key
-// the @id and its source the policy's text, from its first annotation to the
-// next policy, less the comment lines before that one.
-func packRules(t testing.TB) []policy.RuleRow {
+// packRepo reads Auro's repo and Northwind's, as the seed holds them.
+func packRepo(t testing.TB) repo.Repo {
 	t.Helper()
-	var rules []policy.RuleRow
-	for _, pack := range slices.Sorted(maps.Keys(packFiles)) {
-		src, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(packFiles[pack])))
-		if err != nil {
-			t.Fatal(err)
-		}
-		list, err := cedar.NewPolicyListFromBytes(packFiles[pack], src)
-		if err != nil {
-			t.Fatalf("%s: %v", pack, err)
-		}
-		for i, p := range list {
-			end := len(src)
-			if i+1 < len(list) {
-				end = list[i+1].Position().Offset
-			}
-			lines := strings.Split(strings.TrimSpace(string(src[p.Position().Offset:end])), "\n")
-			for strings.HasPrefix(lines[len(lines)-1], "//") || strings.TrimSpace(lines[len(lines)-1]) == "" {
-				lines = lines[:len(lines)-1]
-			}
-			rules = append(rules, policy.RuleRow{Key: string(p.Annotations()["id"]), Policy: pack, Source: strings.Join(lines, "\n")})
-		}
+	r, warnings, err := repo.Load(os.DirFS(filepath.Join("..", "..", "packs")),
+		os.DirFS(filepath.Join("..", "..", "demo", "northwind", "policy")))
+	if err != nil {
+		t.Fatal(err)
 	}
-	return rules
+	if len(warnings) != 0 {
+		t.Fatalf("warnings %q, want none from the packs", warnings)
+	}
+	return r
 }
 
 // northwindPacks is the fixture's registry with the packs as its rules, plus a
@@ -68,7 +44,8 @@ func northwindPacks(t testing.TB) policy.Source {
 		policy.ResourceRow{Type: policy.ResourceModel, Key: "model-u", Residency: &us, HasCoverage: true, Approval: "approved",
 			AllowedDataClasses: []policy.DataClass{"internal", "pii", "public"}},
 	)
-	src.Rules = packRules(t)
+	r := packRepo(t)
+	src.Policies, src.Rules, src.Scopes = r.PolicyRows(), r.RuleRows(), r.ScopeRows()
 	return src
 }
 

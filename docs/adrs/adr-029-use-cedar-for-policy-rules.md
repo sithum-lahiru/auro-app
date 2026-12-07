@@ -50,6 +50,7 @@ Both engines gave the same answer in all 38 cases. 37 are right. Both allow pers
 - The YAML policy ADR compiles rules to Cedar.
 - Still open: what a model call's purpose is checked against, since models have no purpose list. The options are the calling agent's registered purposes, purposes carried from the source data, or one list of purposes allowed with models. It's a product rule, not an engine question.
 - In the spike, residency sits in the Approved models baseline and ownership in its own pack. Ownership probably belongs in a base pack every client gets, and residency may later cover tools and storage too.
+- ADR-037 amends "one file per pack": a rule is its own file, a policy lists rules by key, and a rule can sit in several policies. Stricter wins doesn't change.
 
 ## Alternatives Considered
 

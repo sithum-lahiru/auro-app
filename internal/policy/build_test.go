@@ -2,6 +2,7 @@ package policy_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -147,10 +148,41 @@ func TestBuild(t *testing.T) {
 		{"an @id that isn't the row's key", "no-pii-export-by-vendor-agents", "want its key", func(t *testing.T, src *policy.Source) {
 			editRule(t, src, "no-pii-export-by-vendor-agents", `@id("no-pii-export-by-vendor-agents")`, `@id("case-writes-need-approval")`)
 		}},
-		{"a rule in two policies repeats its @id", "model-approval", "repeats @id", func(t *testing.T, src *policy.Source) {
-			again := src.Rules[1]
-			again.Policy = "approved-models"
-			src.Rules = append(src.Rules, again)
+		// The spec's "a shared rule with two texts is refused".
+		{"a shared rule with two texts", "case-files-stay-in-the-agency", "different text in policies northwind-access and northwind-records", func(t *testing.T, src *policy.Source) {
+			const files = `@id("case-files-stay-in-the-agency") @rule(%q)
+forbid (principal, action == Action::"call", resource == tool::"case-system.send-case-file");`
+			src.Rules = append(src.Rules,
+				policy.RuleRow{Key: "case-files-stay-in-the-agency", Policy: "northwind-access", Source: fmt.Sprintf(files, "A case file is never sent outside the agency.")},
+				policy.RuleRow{Key: "case-files-stay-in-the-agency", Policy: "northwind-records", Source: fmt.Sprintf(files, "Case files stay in the agency.")})
+		}},
+		{"a principal_type scope that isn't one", "privacy-act-starter", `principal_type scope of "robot"`, func(t *testing.T, src *policy.Source) {
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: "principal_type", Value: "robot"})
+		}},
+		{"a data_class scope the schema doesn't hold", "privacy-act-starter", `data_class scope of "pi"`, func(t *testing.T, src *policy.Source) {
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: "data_class", Value: "pi"})
+		}},
+		{"a group scope not registered", "privacy-act-starter", `group scope of "old-team"`, func(t *testing.T, src *policy.Source) {
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: "group", Value: "old-team"})
+		}},
+		{"a principal scope not registered", "privacy-act-starter", `principal scope of "agent:old-agent"`, func(t *testing.T, src *policy.Source) {
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: "principal", Value: "agent:old-agent"})
+		}},
+		{"a principal scope naming a group", "privacy-act-starter", `principal scope of "group:auditors"`, func(t *testing.T, src *policy.Source) {
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: "principal", Value: "group:auditors"})
+		}},
+		{"a resource scope not registered", "privacy-act-starter", `resource scope of "model:model-q"`, func(t *testing.T, src *policy.Source) {
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: "resource", Value: "model:model-q"})
+		}},
+		{"a resource scope naming a principal", "privacy-act-starter", `resource scope of "agent:intake-agent"`, func(t *testing.T, src *policy.Source) {
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: "resource", Value: "agent:intake-agent"})
+		}},
+		{"a scope row that names nothing", "privacy-act-starter", `group scope of ""`, func(t *testing.T, src *policy.Source) {
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: "group"})
+		}},
+		// The spec's "an unknown scope kind is refused".
+		{"a scope of an unknown kind", "privacy-act-starter", `team scope of "finance-leads"`, func(t *testing.T, src *policy.Source) {
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: "team", Value: "finance-leads"})
 		}},
 		{"a condition holds two policies", "model-approval", "want exactly one", func(t *testing.T, src *policy.Source) {
 			src.Rules[1].Source += "\n" + `@id("second-policy") @rule("A second.") permit (principal, action, resource);`
@@ -190,6 +222,21 @@ func TestBuild(t *testing.T) {
 		})
 	}
 
+	// A scope can outlive its person: the row is retired, or fails the schema.
+	// The refusal names the policy and never the person: it's logged on every
+	// rebuild.
+	t.Run("a refused scope on a person doesn't name them", func(t *testing.T) {
+		for _, kind := range []string{"principal", "resource"} {
+			src := northwind()
+			src.Scopes = append(src.Scopes, policy.ScopeRow{Policy: "privacy-act-starter", Kind: kind, Value: "person:sam.lee"})
+			_, err := policy.Build(src)
+			if !errors.Is(err, policy.ErrRefused) || !strings.Contains(err.Error(), "privacy-act-starter has a "+kind+" scope") ||
+				strings.Contains(err.Error(), "sam.lee") {
+				t.Errorf("err = %v, want a refusal naming privacy-act-starter's %s scope and not the person", err, kind)
+			}
+		}
+	})
+
 	// The schema gives a person no owner, and nothing stops registry.principal
 	// setting one (Thahsan, #266). The refusal says it's a person row and never
 	// whose: it's logged on every rebuild.
@@ -204,6 +251,56 @@ func TestBuild(t *testing.T) {
 		if !errors.Is(err, policy.ErrRefused) || !strings.Contains(err.Error(), "a person row fails the schema") ||
 			strings.Contains(err.Error(), "maya.chen") || strings.Contains(err.Error(), "priya.nair") {
 			t.Errorf("err = %v, want a refusal of a person row naming neither person", err)
+		}
+	})
+
+	// A rule in two policies is one rule: parsed once, holding both, sorted.
+	t.Run("a shared rule is merged", func(t *testing.T) {
+		src := northwind()
+		for i := range src.Rules {
+			src.Rules[i].Version = "0.1.0"
+		}
+		again := src.Rules[1]
+		again.Policy, again.Version = "approved-models", "0.2.0"
+		src.Rules = append(src.Rules, again)
+		s, err := policy.Build(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := policy.RulePolicies(s, "model-approval"); !slices.Equal(got, []string{"approved-models", "privacy-act-starter"}) {
+			t.Errorf("model-approval is in %q, want approved-models and privacy-act-starter", got)
+		}
+		if got := policy.RulePolicies(s, "case-writes-need-approval"); !slices.Equal(got, []string{"privacy-act-starter"}) {
+			t.Errorf("case-writes-need-approval is in %q, want privacy-act-starter alone", got)
+		}
+		if v, _ := policy.PolicyState(s, "approved-models"); v != "0.2.0" {
+			t.Errorf("approved-models is at %q, want 0.2.0", v)
+		}
+	})
+
+	t.Run("each scope value is kept on its policy", func(t *testing.T) {
+		src := northwind()
+		for _, sc := range []policy.ScopeRow{
+			{Kind: "data_class", Value: "pii"}, {Kind: "group", Value: "auditors"}, {Kind: "principal", Value: "agent:intake-agent"},
+			{Kind: "principal_type", Value: "agent"}, {Kind: "principal_type", Value: "vendor_agent"}, {Kind: "resource", Value: "model:model-y"},
+		} {
+			sc.Policy = "privacy-act-starter"
+			src.Scopes = append(src.Scopes, sc)
+		}
+		s, err := policy.Build(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, got := policy.PolicyState(s, "privacy-act-starter")
+		want := policy.Scope{"data_class": {"pii"}, "group": {"auditors"}, "principal": {"agent:intake-agent"},
+			"principal_type": {"agent", "vendor_agent"}, "resource": {"model:model-y"}}
+		if len(got) != len(want) {
+			t.Fatalf("scope = %v, want %v", got, want)
+		}
+		for k, v := range want {
+			if !slices.Equal(got[k], v) {
+				t.Errorf("scope[%s] = %q, want %q", k, got[k], v)
+			}
 		}
 	})
 

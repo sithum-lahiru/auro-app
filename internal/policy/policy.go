@@ -171,7 +171,7 @@ type Decision struct {
 // Match is one rule that decided a pass.
 type Match struct {
 	Rule       string // registry.rule.key, the Cedar policy's @id
-	Policy     string // registry.policy.key, the pack the rule was loaded from
+	Policy     string // registry.policy.key, an in-scope policy holding the rule (ADR-037)
 	Effect     Effect
 	OnBehalfOf bool // matched as the person the actor acts for
 }

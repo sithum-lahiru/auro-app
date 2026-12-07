@@ -193,3 +193,125 @@ func TestReadinessReadsTheRulesInForce(t *testing.T) {
 		stillDecides(t, in)
 	}
 }
+
+// The snapshot log lists each policy with its version, rule count and scope,
+// a person in a scope by type only, and the replaced snapshot's cached sets.
+func TestTheSnapshotLogListsPolicies(t *testing.T) {
+	ca := "CA"
+	src := policy.Source{
+		Resources:  []policy.ResourceRow{{Type: policy.ResourceModel, Key: "model-y", Residency: &ca, HasCoverage: true, Approval: "approved"}},
+		Principals: []policy.PrincipalRow{{Type: policy.PrincipalPerson, Key: "maya.chen"}, {Type: policy.PrincipalAgent, Key: "intake-agent"}},
+		Policies: []policy.PolicyRow{
+			{Key: "northwind-access", Version: "0.1.0", Origin: "custom"},
+			{Key: "northwind-empty", Version: "0.2.0", Origin: "custom"},
+		},
+		Rules: []policy.RuleRow{{Key: "staff-use-models", Policy: "northwind-access", Source: `@id("staff-use-models") @rule("Staff may call any model.") permit (principal is person, action == Action::"invoke", resource is model);`}},
+		Scopes: []policy.ScopeRow{
+			{Policy: "northwind-empty", Kind: "principal_type", Value: "agent"},
+			{Policy: "northwind-empty", Kind: "principal", Value: "person:maya.chen"},
+		},
+	}
+	snap := func() *policy.Snapshot {
+		s, err := policy.Build(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	first := snap()
+	builds, fire := make(chan *policy.Snapshot), make(chan time.Time)
+	waited := make(chan struct{})
+	var h policy.Holder
+	log := &output{}
+	f := freshness[*policy.Snapshot]{
+		build:   func(context.Context) (*policy.Snapshot, error) { return <-builds, nil },
+		swap:    h.Swap,
+		inForce: func() bool { return true },
+		log:     slog.New(slog.NewJSONHandler(log, nil)),
+		wait:    func(time.Duration) <-chan time.Time { waited <- struct{}{}; return fire },
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { f.run(ctx); close(done) }()
+	builds <- first
+	<-waited
+	if d := first.Evaluate(policy.Call{Actor: policy.Ref{Type: "person", Key: "maya.chen"}, Action: "invoke", Resource: policy.Ref{Type: "model", Key: "model-y"}}); d.Winning.Rule != "staff-use-models" {
+		t.Fatalf("setup: Evaluate = %s %s, want allowed by staff-use-models", d.Result, d.Reason)
+	}
+	fire <- time.Now()
+	builds <- snap()
+	<-waited
+	cancel()
+	<-done
+
+	out := log.String()
+	for _, want := range []string{
+		`"msg":"authorizer.policy_loaded","policy":"northwind-access","version":"0.1.0","rules":1,"scope":""`,
+		`"msg":"authorizer.policy_loaded","policy":"northwind-empty","version":"0.2.0","rules":0,"scope":"principal=person,principal_type=agent"`,
+		`"policies":2,"shared_rules":0`,
+		`"previous_cached_sets":1`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("the log has no %s:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "maya.chen") {
+		t.Errorf("the log names a person:\n%s", out)
+	}
+	if n := strings.Count(out, "previous_cached_sets"); n != 1 {
+		t.Errorf("previous_cached_sets logged %d times, want once, on the rebuild:\n%s", n, out)
+	}
+}
+
+// After a gap with nothing applied, the next build replaced no rules, so it
+// logs no previous_cached_sets (Piyal's review of #551).
+func TestTheSnapshotLogForgetsRulesAfterAGap(t *testing.T) {
+	ca := "CA"
+	src := policy.Source{
+		Resources:  []policy.ResourceRow{{Type: policy.ResourceModel, Key: "model-y", Residency: &ca, HasCoverage: true, Approval: "approved"}},
+		Principals: []policy.PrincipalRow{{Type: policy.PrincipalPerson, Key: "maya.chen"}},
+		Policies:   []policy.PolicyRow{{Key: "northwind-access", Version: "0.1.0", Origin: "custom"}},
+		Rules: []policy.RuleRow{{Key: "staff-use-models", Policy: "northwind-access",
+			Source: `@id("staff-use-models") @rule("Staff may call any model.") permit (principal is person, action == Action::"invoke", resource is model);`}},
+	}
+	snap := func() *policy.Snapshot {
+		s, err := policy.Build(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	type result struct {
+		s   *policy.Snapshot
+		err error
+	}
+	builds, fire, waited := make(chan result), make(chan time.Time), make(chan struct{})
+	var h policy.Holder
+	log := &output{}
+	f := freshness[*policy.Snapshot]{
+		build:   func(context.Context) (*policy.Snapshot, error) { r := <-builds; return r.s, r.err },
+		swap:    h.Swap,
+		inForce: func() bool { return true },
+		log:     slog.New(slog.NewJSONHandler(log, nil)),
+		wait:    func(time.Duration) <-chan time.Time { waited <- struct{}{}; return fire },
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { f.run(ctx); close(done) }()
+	first := snap()
+	builds <- result{s: first}
+	<-waited
+	first.Evaluate(policy.Call{Actor: policy.Ref{Type: "person", Key: "maya.chen"}, Action: "invoke", Resource: policy.Ref{Type: "model", Key: "model-y"}})
+	fire <- time.Now()
+	builds <- result{err: fmt.Errorf("registry: find the latest apply: %w", registry.ErrNoApply)}
+	<-waited
+	fire <- time.Now()
+	builds <- result{s: snap()}
+	<-waited
+	cancel()
+	<-done
+
+	if out := log.String(); strings.Count(out, `"msg":"authorizer.rules_loaded"`) != 2 || strings.Contains(out, "previous_cached_sets") {
+		t.Errorf("want two rules_loaded lines and no previous_cached_sets after the gap:\n%s", out)
+	}
+}

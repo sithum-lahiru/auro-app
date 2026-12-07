@@ -277,11 +277,11 @@ BEGIN
 END
 $$;
 
--- Three packs: the Privacy Act starter and Approved models, Auro's defaults, and
--- Northwind's own access rules. Each condition is one Cedar policy, copied
--- exactly from packs/privacy-act-starter/, packs/approved-models/ and
--- demo/northwind/northwind-access.cedar, its @id the rule's key and its @rule the
--- description. A unit test fails if a copy differs from its file.
+-- Three policies: the Privacy Act starter and Approved models, Auro's defaults,
+-- and Northwind's own access rules. Each condition is one rule file, copied from
+-- packs/rules/ or demo/northwind/policy/rules/ less its comment lines, its @id the
+-- rule's key and its @rule the description. A unit test fails if a copy differs
+-- from its file.
 INSERT INTO registry.rule (id, key, origin, action, effect, condition, description, content_hash, status, created_at, updated_at)
 SELECT id::uuid, key, origin, action::vocab.action, effect::vocab.effect, condition, description,
        encode(sha256(convert_to(condition, 'UTF8')), 'hex'), 'active', pg_temp.seed_now(), pg_temp.seed_now()
@@ -433,7 +433,7 @@ VALUES
   ('5eed0800-0000-4000-8000-000000000003', 'northwind-access', 'Northwind access', 'custom', NULL, '0.1.0',
    '{}', 'active', encode(sha256(convert_to('northwind-access 0.1.0', 'UTF8')), 'hex'), pg_temp.seed_now(), pg_temp.seed_now());
 
--- Each pack's rules in its file's order.
+-- Each policy's rules in its policies/<key>.yaml order.
 INSERT INTO registry.policy_rule (policy_id, rule_id, position)
 VALUES
   ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000006', 1),

@@ -1,0 +1,56 @@
+## ADDED Requirements
+
+### Requirement: A policy repo holds rules and policies apart
+
+A policy repo SHALL hold `rules/<key>.cedar`, each one Cedar policy, and `policies/<key>.yaml`, each a policy's `key`, `name`, `version`, optional `base_version` and `maps_to`, optional `scope`, and its ordered `rules`. Auro's defaults SHALL be the repo at `packs/`, origin `auro_default`. A client repo's policies SHALL be origin `custom`, and MAY reference an Auro rule by key.
+
+#### Scenario: today's packs load as the seed holds them (unit test)
+
+- **WHEN** `repo.Load` reads `packs/` and `demo/northwind/policy/`
+- **THEN** its rules and policies equal `seed.sql`'s 19 rules, three policies, their positions and the starter's scope, row for row
+
+### Requirement: The repo loader refuses a bad repo whole
+
+The loader SHALL refuse the whole set, naming the file, on: a policy file that fails `PolicyFile.json` (an unknown field or scope kind, a bad `principal_type`, a rule named twice, a version that isn't semver); a file name that isn't its `key`; a rule file that isn't exactly one policy, or whose `@id` isn't its name; a key in two repos; a policy naming a rule no repo holds. A rule no policy holds SHALL be a warning.
+
+#### Scenario: each refusal names its file (unit test)
+
+- **GIVEN** the two repos, changed in turn so that: a rule file holds two policies; a rule file's `@id` differs from its name; `northwind-access.yaml` names `no-such-rule`; it names `case-files-stay-in-the-agency` twice; a client rule takes the key `model-approval`; the starter's scope says `principal_type: robot`; a policy has a field `owner`; its version is `one`; `defaults.yaml` pins `no-such-default`, or `privacy-act-starter: 0.2.0`
+- **WHEN** `repo.Load` reads them
+- **THEN** each is an error wrapping `policy.ErrRefused` that names the file
+
+#### Scenario: a rule in no policy (unit test)
+
+- **GIVEN** the two repos, plus `rules/unused.cedar` that no policy names
+- **WHEN** `repo.Load` reads them
+- **THEN** it succeeds with a warning naming `unused`
+
+### Requirement: A client repo pins the Auro defaults it applies
+
+A client repo's `defaults.yaml` SHALL name each Auro default it applies and its version. A pinned default SHALL be `active` and every other default `not_applied`. The loader SHALL refuse a pin naming no Auro default, or a version `packs/` doesn't ship, and SHALL warn when a client repo has no `defaults.yaml`, applying none. Auro's repo loaded alone SHALL treat every default as `active`.
+
+#### Scenario: Northwind pins both defaults (unit test)
+
+- **WHEN** `repo.Load` reads `packs/` and `demo/northwind/policy/`, whose `defaults.yaml` pins `privacy-act-starter` and `approved-models` at `0.1.0`
+- **THEN** all three policies are `active`, as in `seed.sql`
+
+#### Scenario: an unpinned default (unit test)
+
+- **GIVEN** Northwind's `defaults.yaml` pins only `privacy-act-starter`
+- **WHEN** `repo.Load` reads the two repos
+- **THEN** `approved-models` is `not_applied`, and `Rules` holds none of its rules
+
+### Requirement: The loader gives apply each rule's registry fields
+
+Each loaded rule SHALL carry `registry.rule`'s `action`, `effect`, `description` and `content_hash`, read from its Cedar: the action from `action == Action::"x"`, else none; `permit` as allow, `forbid` as deny, `require_approval` or `route` by `@outcome`; the description from `@rule`; the hash as the hex sha256 of its text from the first annotation, less comment lines. It SHALL read only `rules/*.cedar`, `policies/*.yaml` and `defaults.yaml`.
+
+#### Scenario: the fields match the seed (unit test)
+
+- **WHEN** `repo.Load` reads `packs/` and `demo/northwind/policy/`
+- **THEN** each of the 19 rules' action, effect, description and content hash equals its row in `seed.sql`
+
+#### Scenario: other files are ignored (unit test)
+
+- **GIVEN** Northwind's repo also holds `cases.yaml`, `resources/models.yaml` and `rules/README.md`
+- **WHEN** `repo.Load` reads it
+- **THEN** it loads as without them, with no warning

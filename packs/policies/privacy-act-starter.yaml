@@ -1,0 +1,17 @@
+# The Privacy Act starter: Auro's default rules for agents and vendor agents.
+# Each rule names agents or vendor agents itself, as the scope does.
+schema_version: 1
+key: privacy-act-starter
+name: Privacy Act starter
+version: 0.1.0
+base_version: 0.1.0
+maps_to: [Privacy Act]
+scope:
+  principal_type: [agent, vendor_agent]
+rules:
+  - vendor-agents-act-for-a-person
+  - no-pii-export-by-vendor-agents
+  - no-pii-reads-by-vendor-agents
+  - reads-only-for-a-held-purpose
+  - case-writes-need-approval
+  - case-updates-need-approval

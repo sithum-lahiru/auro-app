@@ -42,7 +42,7 @@ This amends ADR-009, which said adapters map a vendor field such as a label ID o
 ## Consequences
 
 - Pack authors need to know a route rule isn't checked against the original model's forbids, only the target's, and that on the hook and Connect it blocks.
-- A rule belongs to exactly one pack.
+- A rule belongs to exactly one pack. ADR-037 amends this: a rule can sit in several policies, and each runs only for the requests in its scope. Stricter wins doesn't change.
 - A replica can serve an older ruleset for up to 30 seconds if its notification is lost, and its records say so. One that can't rebuild keeps enforcing its last good rules, so a newly applied rule may not bite there for up to 24 hours, with an alert after 15 minutes. After that it stops serving.
 - Every pending rule needs a group of approvers, declared in the same apply or an earlier one.
 - A client must map every label its tenant uses, or requests carrying it are denied.

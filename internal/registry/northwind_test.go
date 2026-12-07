@@ -3,24 +3,25 @@ package registry_test
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/cedar-policy/cedar-go"
-	xast "github.com/cedar-policy/cedar-go/x/exp/ast"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"go.yaml.in/yaml/v3"
 
 	"github.com/Type-B-Digital/auro/internal/db/dbtest"
 	"github.com/Type-B-Digital/auro/internal/policy"
+	"github.com/Type-B-Digital/auro/internal/policy/repo"
 )
 
-// seedRule is one registry.rule as its pack file and the seed both say it.
+// seedRule is one registry.rule as its rule and policy files and the seed all say it.
 type seedRule struct {
 	Policy, PolicyOrigin string // registry.policy's key and origin
 	Position             int
@@ -28,57 +29,36 @@ type seedRule struct {
 	Action, Effect       string // the scope's one action, or ""
 	Description          string
 	Condition            string
+	Hash                 string // registry.rule.content_hash
 }
 
-// packFiles are the packs as files, in policy key order, relative to the
-// repository root.
-var packFiles = []struct{ policy, origin, file string }{
-	{"approved-models", "auro_default", "packs/approved-models/approved-models.cedar"},
-	{"northwind-access", "custom", "demo/northwind/northwind-access.cedar"},
-	{"privacy-act-starter", "auro_default", "packs/privacy-act-starter/privacy-act-starter.cedar"},
+// packRepo is Auro's repo and Northwind's, loaded as apply would load them.
+func packRepo(t *testing.T) repo.Repo {
+	t.Helper()
+	r, warnings, err := repo.Load(os.DirFS(filepath.Join("..", "..", "packs")),
+		os.DirFS(filepath.Join("..", "..", "demo", "northwind", "policy")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warnings) != 0 {
+		t.Fatalf("warnings %q, want none from the packs", warnings)
+	}
+	return r
 }
 
-// packRules reads each pack file as the seed should copy it: one rule per
-// policy, its condition the policy's text from its first annotation to the next
-// policy, less the comment lines before that one.
+// packRules is each policy's rules as the seed should copy them, in policy key
+// order and then each policy's order.
 func packRules(t *testing.T) []seedRule {
 	t.Helper()
+	r := packRepo(t)
 	var rules []seedRule
-	for _, f := range packFiles {
-		src, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(f.file)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		list, err := cedar.NewPolicyListFromBytes(f.file, src)
-		if err != nil {
-			t.Fatalf("%s: %v", f.file, err)
-		}
-		for i, p := range list {
-			end := len(src)
-			if i+1 < len(list) {
-				end = list[i+1].Position().Offset
-			}
-			lines := strings.Split(strings.TrimSpace(string(src[p.Position().Offset:end])), "\n")
-			for strings.HasPrefix(lines[len(lines)-1], "//") || strings.TrimSpace(lines[len(lines)-1]) == "" {
-				lines = lines[:len(lines)-1]
-			}
-			a := p.Annotations()
-			effect := "deny"
-			switch {
-			case p.Effect() == cedar.Permit:
-				effect = "allow"
-			case a["outcome"] == "pending":
-				effect = "require_approval"
-			case a["outcome"] == "route":
-				effect = "route"
-			}
-			action := ""
-			if scope, ok := (*xast.Policy)(p.AST()).Action.(xast.ScopeTypeEq); ok {
-				action = string(scope.Entity.ID)
-			}
+	for _, key := range slices.Sorted(maps.Keys(r.Policies)) {
+		p := r.Policies[key]
+		for i, k := range p.Rules {
+			ru := r.Rules[k]
 			rules = append(rules, seedRule{
-				Policy: f.policy, PolicyOrigin: f.origin, Position: i + 1, Key: string(a["id"]), Origin: f.origin,
-				Action: action, Effect: effect, Description: string(a["rule"]), Condition: strings.Join(lines, "\n"),
+				Policy: p.Key, PolicyOrigin: p.Origin, Position: i + 1, Key: ru.Key, Origin: ru.Origin,
+				Action: ru.Action, Effect: ru.Effect, Description: ru.Description, Condition: ru.Source, Hash: ru.Hash,
 			})
 		}
 	}
@@ -175,7 +155,7 @@ func TestNorthwind(t *testing.T) {
 		rows, err := d.Pool.Query(t.Context(), `
 			SELECT coalesce(p.key, ''), coalesce(p.origin, ''), coalesce(pr.position, 0), r.key, r.origin,
 			       coalesce(r.action::text, ''), coalesce(r.effect::text, ''), coalesce(r.description, ''),
-			       coalesce(r.condition, '')
+			       coalesce(r.condition, ''), r.content_hash
 			FROM registry.rule r
 			LEFT JOIN registry.policy_rule pr ON pr.rule_id = r.id
 			LEFT JOIN registry.policy p ON p.id = pr.policy_id
@@ -199,6 +179,48 @@ func TestNorthwind(t *testing.T) {
 			if s != p {
 				t.Errorf("rule %d differs:\n seed %+v\n pack %+v", i+1, s, p)
 			}
+		}
+	})
+
+	t.Run("the policies and scopes match the seed", func(t *testing.T) {
+		type seedPolicy struct {
+			Key, Name, Origin, BaseVersion, Version string
+			MapsTo                                  []string
+			Status                                  string
+		}
+		rows, err := d.Pool.Query(t.Context(), `
+			SELECT key, name, origin, coalesce(base_version, ''), version, maps_to, status
+			FROM registry.policy ORDER BY key`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seed, err := pgx.CollectRows(rows, pgx.RowToStructByPos[seedPolicy])
+		if err != nil {
+			t.Fatal(err)
+		}
+		r := packRepo(t)
+		var packs []seedPolicy
+		for _, key := range slices.Sorted(maps.Keys(r.Policies)) {
+			p := r.Policies[key]
+			packs = append(packs, seedPolicy{p.Key, p.Name, p.Origin, p.BaseVersion, p.Version, append([]string{}, p.MapsTo...), p.Status})
+		}
+		if !reflect.DeepEqual(seed, packs) {
+			t.Errorf("policies differ:\n seed %+v\n pack %+v", seed, packs)
+		}
+
+		rows, err = d.Pool.Query(t.Context(), `
+			SELECT p.key, s.target_kind::text, s.target_value
+			FROM registry.policy_scope s JOIN registry.policy p ON p.id = s.policy_id
+			ORDER BY 1, 2, 3`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		scopes, err := pgx.CollectRows(rows, pgx.RowToStructByPos[policy.ScopeRow])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := r.ScopeRows(); !reflect.DeepEqual(scopes, want) {
+			t.Errorf("scopes differ:\n seed %+v\n pack %+v", scopes, want)
 		}
 	})
 

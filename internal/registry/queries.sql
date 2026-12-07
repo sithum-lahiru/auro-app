@@ -190,9 +190,9 @@ ORDER BY vendor, account_ref, external_id;
 
 -- name: RulesetRules :many
 -- Active rules in active policies, so a not_applied policy's rules never load.
--- A rule in two policies comes back twice, and Build refuses the repeated @id
--- (AURO-89 decision 3). content_hash isn't read: the condition is the source.
-SELECT ru.key AS rule_key, p.key AS policy_key, ru.condition
+-- A rule in two policies comes back once per policy, and Build merges them.
+-- content_hash isn't read: the condition is the source.
+SELECT ru.key AS rule_key, p.key AS policy_key, p.version AS policy_version, ru.condition
 FROM registry.rule ru
 JOIN registry.policy_rule pr ON pr.rule_id = ru.id
 JOIN registry.policy p ON p.id = pr.policy_id
@@ -261,3 +261,32 @@ FROM registry.policy_rule pr
 JOIN registry.rule ru ON ru.id = pr.rule_id
 WHERE pr.policy_id = @policy_id
 ORDER BY pr.position NULLS LAST, ru.key;
+
+-- name: RulesetPolicies :many
+-- Active policies, with or without active rules, so the snapshot lists each.
+SELECT key, version, origin::text AS origin
+FROM registry.policy
+WHERE status = 'active'
+ORDER BY key;
+
+-- name: RulesetScopes :many
+-- Active policies' scope rows. principal_type and data_class carry target_value;
+-- group, principal and resource carry the key of the row target_id names, whatever
+-- its state, as "<type>:<key>" for a principal or a resource. A row with the wrong
+-- column filled, or a target_id that names nothing, comes back with an empty value,
+-- so Build refuses it rather than drop it.
+SELECT p.key AS policy_key, s.target_kind::text AS kind,
+  coalesce(CASE
+    WHEN s.target_kind IN ('principal_type', 'data_class') AND s.target_id IS NULL THEN s.target_value
+    WHEN s.target_value IS NOT NULL THEN NULL
+    WHEN s.target_kind = 'group' THEN g.key
+    WHEN s.target_kind = 'principal' AND pr.key IS NOT NULL THEN pr.type::text || ':' || pr.key
+    WHEN s.target_kind = 'resource' AND r.key IS NOT NULL THEN r.type::text || ':' || r.key
+  END, '')::text AS value
+FROM registry.policy_scope s
+JOIN registry.policy p ON p.id = s.policy_id
+LEFT JOIN registry."group" g ON s.target_kind = 'group' AND g.id = s.target_id
+LEFT JOIN registry.principal pr ON s.target_kind = 'principal' AND pr.id = s.target_id
+LEFT JOIN registry.resource r ON s.target_kind = 'resource' AND r.id = s.target_id
+WHERE p.status = 'active'
+ORDER BY p.key, s.target_kind, value;

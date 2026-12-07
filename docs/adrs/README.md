@@ -42,6 +42,7 @@ The rules for these records are in [ADR-000](adr-000-record-architecture-decisio
 | [033](adr-033-allow-a-summary-singletons-and-plural-filters-in-the-api.md) | Allow a Summary, Singletons and Plural Filters in the API | None | None |
 | [034](adr-034-agents-keep-tickets-current-in-plane.md) | Agents Keep Tickets Current in Plane | None | None |
 | [036](adr-036-serve-a-us-model-for-internal-and-public-data-on-the-demo.md) | Serve a US Model for Internal and Public Data on the Demo | None | None |
+| [037](adr-037-share-rules-across-policies-and-scope-each-side.md) | Share Rules Across Policies, and Scope Each Side | None | Pack ADR 15, in part |
 
 ## Planned
 

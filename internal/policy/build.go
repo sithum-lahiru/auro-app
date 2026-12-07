@@ -1,10 +1,13 @@
 package policy
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,16 +22,20 @@ import (
 )
 
 // Snapshot is one apply's ruleset, compiled. It is safe for concurrent use:
-// nothing changes it once Build returns it.
+// nothing changes it once Build returns it, except its cache of policy sets,
+// which only grows.
 type Snapshot struct {
-	applyID  uuid.UUID
-	builtAt  time.Time
-	warnings []string
-	entities types.EntityMap
-	known    map[Ref]bool // every registered principal, group and resource
-	// The three sets of AURO-89 decision 2, each policy keyed by its @id.
-	routes, deciding, gates *cedar.PolicySet
-	rules                   map[string]rule // by @id
+	applyID    uuid.UUID
+	builtAt    time.Time
+	warnings   []string
+	entities   types.EntityMap
+	known      map[Ref]bool           // every registered principal, group and resource
+	rules      map[string]rule        // by @id
+	policies   map[string]policyState // by registry.policy.key
+	policyKeys []string               // the policies' keys, sorted
+	// The three sets of AURO-89 decision 2 for each combination of in-scope
+	// policies a request has met, by their keys joined: a *sets, built on first use.
+	cache sync.Map
 	// What Resolve maps a request's names through.
 	identities map[identity]Ref      // issuer and subject to a registered principal
 	claims     map[identity][]string // issuer and group claim value to group keys
@@ -39,10 +46,20 @@ type Snapshot struct {
 // identity is an issuer and a value under it: a subject, or a group claim value.
 type identity struct{ issuer, value string }
 
+// policyState is an active policy's version, origin and scope, as the rows
+// gave them, and how many rules it holds.
+type policyState struct {
+	version, origin string
+	scope           Scope
+	rules           int
+}
+
 // rule is what a decision names about a rule, beside its key, and what an
 // approval opens with.
 type rule struct {
-	policy    string        // its pack, registry.policy.key
+	policy    *cedar.Policy
+	set       ruleSet
+	policies  []string      // the policies holding it, registry.policy.key: custom ones first, then by key
 	sentence  string        // its @rule
 	routeTo   string        // its @route_to, on a route
 	approvers string        // its @approvers, on a gate
@@ -94,14 +111,18 @@ func Build(src Source) (*Snapshot, error) {
 	}
 	b := builder{src: src, v: k.v, members: k.members, s: &Snapshot{
 		applyID: src.ApplyID, entities: types.EntityMap{}, known: map[Ref]bool{},
-		routes: cedar.NewPolicySet(), deciding: cedar.NewPolicySet(), gates: cedar.NewPolicySet(),
-		rules: map[string]rule{}, identities: map[identity]Ref{}, claims: map[identity][]string{},
+		rules: map[string]rule{}, policies: map[string]policyState{}, identities: map[identity]Ref{}, claims: map[identity][]string{},
 		tools: map[Tool]string{}, labels: map[Label]DataClass{},
 	}}
+	for _, p := range src.Policies {
+		b.s.policies[p.Key] = policyState{version: p.Version, origin: p.Origin}
+	}
 	b.index()
 	b.entities()
 	b.rules()
+	b.scopes()
 	b.names()
+	b.s.policyKeys = slices.Sorted(maps.Keys(b.s.policies))
 	if len(b.refusals) > 0 {
 		return nil, errors.Join(b.refusals...)
 	}
@@ -290,10 +311,31 @@ func stringSet(ss []string) types.Set {
 }
 
 // rules parses each rule's condition as exactly one policy, and checks it
-// against the pack conventions and the schema.
+// against the pack conventions and the schema. Rows with the same key are one
+// rule held by several policies: it's parsed and checked once, and refused
+// when their text differs.
 func (b *builder) rules() {
-	seen := map[string]bool{}
+	held, text, differs := map[string][]string{}, map[string]string{}, map[string]bool{}
+	var first []RuleRow // each key's first row, in the rows' order
 	for _, r := range b.src.Rules {
+		p, ok := b.s.policies[r.Policy]
+		if !ok { // a hand-built Source with no PolicyRow for it
+			p.version = r.Version
+		}
+		p.rules++
+		b.s.policies[r.Policy] = p
+		t, ok := text[r.Key]
+		switch {
+		case !ok:
+			text[r.Key] = r.Source
+			first = append(first, r)
+		case t != r.Source && !differs[r.Key]:
+			differs[r.Key] = true
+			b.refuse("rule %s has different text in policies %s and %s", r.Key, held[r.Key][0], r.Policy)
+		}
+		held[r.Key] = append(held[r.Key], r.Policy)
+	}
+	for _, r := range first {
 		row := fmt.Sprintf("rule %s in policy %s", r.Key, r.Policy)
 		if r.Source == "" {
 			b.refuse("%s has no condition", row)
@@ -318,11 +360,7 @@ func (b *builder) rules() {
 		case string(id) != r.Key:
 			b.refuse("%s has @id(%q), want its key", row, id)
 			continue
-		case seen[r.Key]:
-			b.refuse("%s repeats @id(%q)", row, id)
-			continue
 		}
-		seen[r.Key] = true
 		if _, ok := a["rule"]; !ok {
 			b.refuse("%s has no @rule", row)
 		}
@@ -331,17 +369,66 @@ func (b *builder) rules() {
 		if err := b.v.Policy(r.Key, (*xast.Policy)(p.AST())); err != nil {
 			b.refuse("%s fails the schema: %v", row, err)
 		}
-		set := b.s.deciding
+		set := decidingSet
 		switch a["outcome"] {
 		case "route":
-			set = b.s.routes
+			set = routeSet
 		case "pending":
-			set = b.s.gates
+			set = gateSet
 		}
-		set.Add(cedar.PolicyID(r.Key), p)
-		b.s.rules[r.Key] = rule{policy: r.Policy, sentence: string(a["rule"]), routeTo: string(a["route_to"]),
+		// policy_rule's key makes each (rule, policy) one row. A client's own
+		// policy comes first, so it's the one a decision's reason names.
+		policies := held[r.Key]
+		slices.SortFunc(policies, func(x, y string) int {
+			return cmp.Or(cmp.Compare(b.s.policies[x].rank(), b.s.policies[y].rank()), cmp.Compare(x, y))
+		})
+		b.s.rules[r.Key] = rule{policy: p, set: set, policies: policies, sentence: string(a["rule"]), routeTo: string(a["route_to"]),
 			approvers: approvers, expires: expires}
 	}
+}
+
+// scopes checks each scope row names something the snapshot holds, and keeps
+// it on its policy. A row is refused, never dropped, because a policy that
+// loses a scope row is in scope for more requests than it says.
+func (b *builder) scopes() {
+	for _, r := range b.src.Scopes {
+		if !b.scopeHolds(r.Kind, r.Value) {
+			// A person's key comes from their name, so the refusal names the
+			// policy and the kind only (ADR-022), as entities does for a person row.
+			what := fmt.Sprintf("of %q, which names nothing registered", r.Value)
+			if strings.HasPrefix(r.Value, string(PrincipalPerson)+":") {
+				what = "on a person who isn't registered"
+			}
+			b.refuse("policy %s has a %s scope %s", r.Policy, r.Kind, what)
+			continue
+		}
+		p := b.s.policies[r.Policy]
+		if p.scope == nil {
+			p.scope = Scope{}
+		}
+		p.scope[r.Kind] = append(p.scope[r.Kind], r.Value)
+		b.s.policies[r.Policy] = p
+	}
+}
+
+// scopeHolds says whether value is one the snapshot holds for a scope of kind.
+// An empty value, the registry row naming nothing, never is: no type, key or
+// data class is "".
+func (b *builder) scopeHolds(kind, value string) bool {
+	typ, key, _ := strings.Cut(value, ":")
+	switch kind {
+	case "principal_type":
+		return PrincipalType(value).valid()
+	case "data_class":
+		return b.members[types.NewEntityUID(dataClassType, types.String(value))]
+	case "group":
+		return b.s.known[Ref{Type: "group", Key: value}]
+	case "principal":
+		return PrincipalType(typ).valid() && b.s.known[Ref{Type: typ, Key: key}]
+	case "resource":
+		return ResourceType(typ).valid() && b.s.known[Ref{Type: typ, Key: key}]
+	}
+	return false
 }
 
 // outcome checks @outcome, @route_to, @approvers and @expires (AURO-89's pack

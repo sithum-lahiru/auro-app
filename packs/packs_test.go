@@ -1,6 +1,8 @@
 package packs_test
 
 import (
+	"os"
+	"reflect"
 	"testing"
 
 	"github.com/cedar-policy/cedar-go"
@@ -9,6 +11,7 @@ import (
 	"github.com/cedar-policy/cedar-go/x/exp/schema"
 	"github.com/cedar-policy/cedar-go/x/exp/schema/validate"
 
+	"github.com/Type-B-Digital/auro/internal/policy/repo"
 	"github.com/Type-B-Digital/auro/packs"
 )
 
@@ -192,4 +195,24 @@ forbid (principal is vendor_agent, action, resource) unless { context.delegated 
 			t.Error("without delegated validates, want it refused")
 		}
 	})
+}
+
+func TestRepo(t *testing.T) {
+	embedded, warnings, err := repo.Load(packs.Repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(warnings) != 0 {
+		t.Errorf("warnings %q, want none from Auro's defaults", warnings)
+	}
+	disk, _, err := repo.Load(os.DirFS("."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(embedded, disk) {
+		t.Errorf("packs.Repo loads differently from packs/ on disk:\n embedded %+v\n disk %+v", embedded, disk)
+	}
+	if len(embedded.Policies) != 2 || len(embedded.Rules) != 8 {
+		t.Errorf("%d policies and %d rules, want Auro's 2 and 8", len(embedded.Policies), len(embedded.Rules))
+	}
 }

@@ -1,7 +1,7 @@
 # Northwind's demo cases, for `auro test-policy` (ADR-026), in the shape of
 # api/jsonschema/PolicyCaseFile.json. Names are registry keys from seed.sql.
-# The packs they run against are packs/privacy-act-starter/,
-# packs/approved-models/ and northwind-access.cedar beside this file. Every
+# The policies they run against are Auro's defaults in packs/ and Northwind's
+# own in policy/ beside this file. Every
 # case names its reason code, and its rule wherever one decides.
 schema_version: 1
 cases:

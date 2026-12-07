@@ -1,0 +1,11 @@
+schema_version: 1
+key: starter
+name: Starter
+version: 0.1.0
+base_version: 0.1.0
+maps_to: [Privacy Act]
+scope:
+  principal_type: [agent, vendor_agent]
+rules:
+  - no-export-by-vendor-agents
+  - case-writes-need-approval

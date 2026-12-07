@@ -69,16 +69,18 @@ func (s *Snapshot) evaluate(c Call) Decision {
 	}
 	ents := s.entityGetter(c)
 
-	// 1. Routes, as each principal. A route is never followed twice.
+	// 1. Routes, as each principal, from the policies in scope on the requested
+	// resource. A route is never followed twice.
 	var routes []Match
 	targets := map[string]bool{}
 	for i, p := range principals {
-		_, ids, ok := s.authorize(s.routes, ents, c, p, c.Resource)
+		keys := s.inScope(ents, c, p, c.Resource)
+		_, ids, ok := s.authorize(s.setsFor(keys)[routeSet], ents, c, p, c.Resource)
 		if !ok {
 			return evaluationError()
 		}
 		for _, id := range ids {
-			routes = append(routes, s.match(id, EffectRoute, i == 1))
+			routes = append(routes, s.matches(id, EffectRoute, i == 1, keys)...)
 			targets[s.rules[id].routeTo] = true
 		}
 	}
@@ -106,19 +108,22 @@ func (s *Snapshot) evaluate(c Call) Decision {
 		resource = Ref{Type: string(ResourceModel), Key: routedTo}
 	}
 
-	// 2 and 3. The deciding set, then the gates, as each principal.
+	// 2 and 3. The deciding set, then the gates, as each principal, from the
+	// policies in scope on the resource after any route.
 	sides := make([]side, len(principals))
+	keys := make([][]string, len(principals))
 	for i, p := range principals {
-		decision, ids, ok := s.authorize(s.deciding, ents, c, p, resource)
+		keys[i] = s.inScope(ents, c, p, resource)
+		decision, ids, ok := s.authorize(s.setsFor(keys[i])[decidingSet], ents, c, p, resource)
 		if !ok {
 			return movedError(routedTo)
 		}
 		sd := &sides[i]
 		for _, id := range ids {
 			if decision == cedar.Allow {
-				sd.permits = append(sd.permits, s.match(id, EffectAllow, i == 1))
+				sd.permits = append(sd.permits, s.matches(id, EffectAllow, i == 1, keys[i])...)
 			} else {
-				sd.forbids = append(sd.forbids, s.match(id, EffectDeny, i == 1))
+				sd.forbids = append(sd.forbids, s.matches(id, EffectDeny, i == 1, keys[i])...)
 			}
 		}
 		switch {
@@ -132,12 +137,12 @@ func (s *Snapshot) evaluate(c Call) Decision {
 	}
 	if sides[0].result == ResultAllow && sides[len(sides)-1].result == ResultAllow {
 		for i, p := range principals {
-			_, ids, ok := s.authorize(s.gates, ents, c, p, resource)
+			_, ids, ok := s.authorize(s.setsFor(keys[i])[gateSet], ents, c, p, resource)
 			if !ok {
 				return movedError(routedTo)
 			}
 			for _, id := range ids {
-				sides[i].gates = append(sides[i].gates, s.match(id, EffectRequireApproval, i == 1))
+				sides[i].gates = append(sides[i].gates, s.matches(id, EffectRequireApproval, i == 1, keys[i])...)
 			}
 			if len(ids) > 0 {
 				sides[i].result, sides[i].code = ResultPending, ReasonApprovalRequired
@@ -238,11 +243,19 @@ func (w withActor) Get(id types.EntityUID) (types.Entity, bool) {
 	return w.EntityMap.Get(id)
 }
 
-func (s *Snapshot) match(id string, effect Effect, onBehalfOf bool) Match {
-	return Match{Rule: id, Policy: s.rules[id].policy, Effect: effect, OnBehalfOf: onBehalfOf}
+// matches is one Match for each in-scope policy holding rule id, a client's
+// own policies first, then by key, so a decision names the first.
+func (s *Snapshot) matches(id string, effect Effect, onBehalfOf bool, inScope []string) []Match {
+	var ms []Match
+	for _, p := range s.rules[id].policies {
+		if slices.Contains(inScope, p) {
+			ms = append(ms, Match{Rule: id, Policy: p, Effect: effect, OnBehalfOf: onBehalfOf})
+		}
+	}
+	return ms
 }
 
-// ruleDecision is a decision won by m, its reason naming the rule, its pack and
+// ruleDecision is a decision won by m, its reason naming the rule, its policy and
 // its @rule sentence.
 func (s *Snapshot) ruleDecision(result Result, code, verb string, m Match) Decision {
 	return Decision{
