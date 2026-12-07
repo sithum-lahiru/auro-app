@@ -1,0 +1,6 @@
+742f970e0353d710d113edd16341fc0a24a3d996f68f781698caf4c00e437e88  tests/acceptance/auro-238-can-decide/approver_group_test.go
+5f84477bfd7108dc7454c9d30f2daea026896cdca8e9861aae068cf566ecb0f6  tests/acceptance/auro-238-can-decide/can_decide_test.go
+1ba750801c9e8b0b53c8979e1af209c9b2edfa91339813930b47ee1548256e04  tests/acceptance/auro-238-can-decide/contract_test.go
+48ddbb73dd176a70942c43fdec356d80855693bc5549024c71286bbe589fa6ff  tests/acceptance/auro-238-can-decide/datamodel/approver_group_id_test.go
+326b02a78788319771db7ef23fd4da7ed81a1e712404fac145bdd9955bda6d2d  tests/acceptance/auro-238-can-decide/db_test.go
+3cc09ea68edf78162c464176cea5720e51950da9d6c0fa5ea015a5c438e7f62b  tests/acceptance/auro-238-can-decide/harness_test.go

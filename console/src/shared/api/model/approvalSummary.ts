@@ -9,6 +9,7 @@
  */
 import type { Action } from './action.ts';
 import type { ApprovalStatus } from './approvalStatus.ts';
+import type { GroupRef } from './groupRef.ts';
 import type { PolicyRef } from './policyRef.ts';
 import type { PrincipalRef } from './principalRef.ts';
 import type { ResourceRef } from './resourceRef.ts';
@@ -29,4 +30,13 @@ export interface ApprovalSummary {
   rule?: RuleRef;
   policy?: PolicyRef;
   pendingDecisionId?: Uuid;
+  /** The gate's */
+  approverGroup?: GroupRef;
+  /**
+     * Whether the person who asked can decide it now: it's pending, expiresAt
+     * is after now, and they're an active person in its pool. A hint for
+     * what to show. Approve and deny still check, and answer 403
+     * not-an-approver or 409 if it no longer holds.
+     */
+  canDecide: boolean;
 }

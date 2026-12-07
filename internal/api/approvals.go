@@ -47,7 +47,11 @@ func (s *Server) ApprovalsList(ctx context.Context, req generated.ApprovalsListR
 			statuses = append(statuses, string(st))
 		}
 	}
-	list, next, err := s.Approvals.List(ctx, statuses, after, limit)
+	v, err := s.viewer(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, next, err := s.Approvals.List(ctx, v, statuses, after, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +77,21 @@ func approvalSummary(a approvals.Summary) generated.ApprovalSummary {
 		Rule:              ruleRef(a.Rule),
 		Policy:            policyRef(a.Policy),
 		PendingDecisionId: a.PendingDecisionID,
+		ApproverGroup:     groupRef(a.ApproverGroup),
+		CanDecide:         a.CanDecide,
 	}
+}
+
+// viewer is the session's principal at the server's time, whom an approval is
+// read for, so its canDecide is theirs (AURO-238).
+func (s *Server) viewer(ctx context.Context) (approvals.Viewer, error) {
+	session, ok := sessionFrom(ctx)
+	if !ok {
+		// requireSession comes first on every console route, so this is a wiring
+		// mistake, not a caller's: it fails closed.
+		return approvals.Viewer{}, errors.New("api: an approval was read with no session")
+	}
+	return approvals.Viewer{PrincipalID: session.PrincipalID, At: s.clock()}, nil
 }
 
 // ApprovalsApprove approves for the signed-in person, and issues the token the

@@ -82,6 +82,7 @@ const pendingApproval = {
   },
   rule: { id: "8192a3b4-c5d6-47e8-f90a-1b2c3d4e5f67", key: "case-updates-need-approval" },
   policy,
+  canDecide: false,
 } satisfies ApprovalSummary;
 
 const packs = [

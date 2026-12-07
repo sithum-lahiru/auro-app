@@ -27,6 +27,13 @@ type RuleRef struct {
 	Description *string
 }
 
+// GroupRef names a group, by its key and display name.
+type GroupRef struct {
+	ID          uuid.UUID
+	Key         string
+	DisplayName *string
+}
+
 // PolicyRef names a policy.
 type PolicyRef struct {
 	ID      uuid.UUID
@@ -66,4 +73,12 @@ func NewPolicyRef(id *uuid.UUID, key, name, version *string) *PolicyRef {
 		return nil
 	}
 	return &PolicyRef{ID: *id, Key: *key, Name: name, Version: version}
+}
+
+// NewGroupRef is nil when id or key is.
+func NewGroupRef(id *uuid.UUID, key, displayName *string) *GroupRef {
+	if id == nil || key == nil {
+		return nil
+	}
+	return &GroupRef{ID: *id, Key: *key, DisplayName: displayName}
 }

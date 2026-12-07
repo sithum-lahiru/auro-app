@@ -128,6 +128,7 @@ SUMMARY: dict[str, Any] = {
     "decidedBy": {**CARD["onBehalfOf"], "displayName": "[Jordan](https://evil.example)"},
     "actor": CARD["actor"],
     "action": "write",
+    "canDecide": False,
 }
 
 

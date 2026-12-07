@@ -129,8 +129,9 @@ func (s *Service) Decide(ctx context.Context, d Decision) (Summary, error) {
 		return Summary{}, fmt.Errorf("approvals: decide %s: %w", d.ApprovalID, err)
 	}
 
-	// 6. The approval as it now stands.
-	return s.reader.Get(done, d.ApprovalID)
+	// 6. The approval as it now stands, for the person who decided it, so
+	// CanDecide is false: it's no longer pending.
+	return s.reader.Get(done, d.ApprovalID, Viewer{PrincipalID: d.By, At: now})
 }
 
 // finishWithin is how long Decide's commit and read-back have, once the

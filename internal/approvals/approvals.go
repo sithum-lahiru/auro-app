@@ -35,6 +35,15 @@ type Summary struct {
 	Rule              *registry.RuleRef
 	Policy            *registry.PolicyRef
 	PendingDecisionID *uuid.UUID
+	ApproverGroup     *registry.GroupRef // nil on an approval opened before AURO-238
+	CanDecide         bool               // pending, unexpired at Viewer.At, and Viewer in the pool
+}
+
+// Viewer is who an approval is read for, and when, so a Summary can say
+// whether they can decide it (AURO-238).
+type Viewer struct {
+	PrincipalID uuid.UUID
+	At          time.Time
 }
 
 // Reader reads approvals and the registry columns their references need.
@@ -48,11 +57,13 @@ func NewReader(pool *pgxpool.Pool) *Reader {
 
 // List is up to limit approvals with any of statuses, older than after, newest
 // first by requestedAt, and the cursor for the next page, which is nil on the
-// last one. statuses and limit are already checked by the API, which never
-// sends an empty list.
-func (r *Reader) List(ctx context.Context, statuses []string, after *page.Cursor, limit int) ([]Summary, *page.Cursor, error) {
+// last one, each read for v. statuses and limit are already checked by the
+// API, which never sends an empty list.
+func (r *Reader) List(ctx context.Context, v Viewer, statuses []string, after *page.Cursor, limit int) ([]Summary, *page.Cursor, error) {
 	// One more than limit, to know whether there's a next page.
-	params := queries.ListApprovalsParams{Statuses: statuses, RowLimit: int32(limit + 1)}
+	params := queries.ListApprovalsParams{
+		At: v.At, ViewerID: v.PrincipalID, Statuses: statuses, RowLimit: int32(limit + 1),
+	}
 	if after != nil {
 		params.Paged, params.AfterAt, params.AfterID = true, after.At, after.ID
 	}
@@ -83,9 +94,9 @@ func (r *Reader) CountPending(ctx context.Context) (int32, error) {
 	return n, nil
 }
 
-// Get is one approval, or ErrNotFound.
-func (r *Reader) Get(ctx context.Context, id uuid.UUID) (Summary, error) {
-	row, err := r.q.GetApproval(ctx, id)
+// Get is one approval, read for v, or ErrNotFound.
+func (r *Reader) Get(ctx context.Context, id uuid.UUID, v Viewer) (Summary, error) {
+	row, err := r.q.GetApproval(ctx, queries.GetApprovalParams{At: v.At, ViewerID: v.PrincipalID, ID: id})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return Summary{}, ErrNotFound
@@ -110,5 +121,7 @@ func summaryFrom(row queries.ListApprovalsRow) Summary {
 		Rule:              registry.NewRuleRef(row.RuleID, row.RuleKey, row.RuleDescription),
 		Policy:            registry.NewPolicyRef(row.PolicyID, row.PolicyKey, row.PolicyName, row.PolicyVersion),
 		PendingDecisionID: row.PendingDecisionID,
+		ApproverGroup:     registry.NewGroupRef(row.ApproverGroupID, row.ApproverGroupKey, row.ApproverGroupName),
+		CanDecide:         row.CanDecide,
 	}
 }

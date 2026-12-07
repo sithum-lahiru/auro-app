@@ -748,6 +748,7 @@ components:
         - expiresAt
         - actor
         - action
+        - canDecide
       properties:
         id:
           $ref: '#/components/schemas/uuid'
@@ -778,6 +779,17 @@ components:
           $ref: '#/components/schemas/PolicyRef'
         pendingDecisionId:
           $ref: '#/components/schemas/uuid'
+        approverGroup:
+          allOf:
+            - $ref: '#/components/schemas/GroupRef'
+          description: The gate's
+        canDecide:
+          type: boolean
+          description: |-
+            Whether the person who asked can decide it now: it's pending, expiresAt
+            is after now, and they're an active person in its pool. A hint for
+            what to show. Approve and deny still check, and answer 403
+            not-an-approver or 409 if it no longer holds.
     ApprovalSummaryPage:
       type: object
       required:
@@ -1399,6 +1411,19 @@ components:
         - ready
         - failed
       description: evidence.pack.status
+    GroupRef:
+      type: object
+      required:
+        - id
+        - key
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        displayName:
+          type: string
+      description: A registry group, by its key and display name.
     Health:
       type: object
       required:

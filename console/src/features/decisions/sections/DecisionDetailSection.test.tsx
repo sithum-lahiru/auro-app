@@ -41,6 +41,7 @@ describe("DecisionDetailSection", () => {
             expiresAt: "2026-11-10T10:00:00Z",
             actor: { id: "a1", type: "agent" },
             action: "invoke",
+            canDecide: false,
           },
         }),
       ),

@@ -66,6 +66,7 @@ func Open(ctx context.Context, tx pgx.Tx, o Opening) error {
 		ApplyID:           &o.ApplyID,
 		Reason:            o.Reason,
 		PendingDecisionID: &o.PendingDecisionID,
+		GroupKey:          o.Approvers,
 	})
 	if err != nil {
 		return fmt.Errorf("approvals: open %s: %w", o.ID, err)

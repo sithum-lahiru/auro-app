@@ -43,6 +43,13 @@ model RuleRef {
   description?: string;
 }
 
+/** A registry group, by its key and display name. */
+model GroupRef {
+  id: uuid;
+  key: string;
+  displayName?: string;
+}
+
 model PolicyRef {
   id: uuid;
   key: string;
@@ -102,6 +109,21 @@ model ApprovalSummary {
   rule?: RuleRef;
   policy?: PolicyRef;
   pendingDecisionId?: uuid;
+
+  /**
+   * The gate's @approvers group, whose active people, less the actor and the
+   * person acted for, made up the pool when the approval opened. Absent on an
+   * approval opened before AURO-238.
+   */
+  approverGroup?: GroupRef;
+
+  /**
+   * Whether the person who asked can decide it now: it's pending, expiresAt
+   * is after now, and they're an active person in its pool. A hint for
+   * what to show. Approve and deny still check, and answer 403
+   * not-an-approver or 409 if it no longer holds.
+   */
+  canDecide: boolean;
 }
 
 model ApprovalSummaryPage is Page<ApprovalSummary>;

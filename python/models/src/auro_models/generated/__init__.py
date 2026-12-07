@@ -368,6 +368,12 @@ class EvidencePackPage(BaseModel):
     )
 
 
+class GroupRef(BaseModel):
+    id: Uuid
+    key: str
+    displayName: str | None = None
+
+
 class Me(BaseModel):
     displayName: str
     roles: list[Role]
@@ -487,6 +493,11 @@ class ApprovalSummary(BaseModel):
     rule: RuleRef | None = None
     policy: PolicyRef | None = None
     pendingDecisionId: Uuid | None = None
+    approverGroup: GroupRef | None = Field(None, description="The gate's")
+    canDecide: bool = Field(
+        ...,
+        description="Whether the person who asked can decide it now: it's pending, expiresAt\nis after now, and they're an active person in its pool. A hint for\nwhat to show. Approve and deny still check, and answer 403\nnot-an-approver or 409 if it no longer holds.",
+    )
 
 
 class ApprovalSummaryPage(BaseModel):

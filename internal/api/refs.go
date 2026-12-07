@@ -34,6 +34,13 @@ func ruleRef(r *registry.RuleRef) *generated.RuleRef {
 	return &generated.RuleRef{Id: r.ID, Key: r.Key, Description: r.Description}
 }
 
+func groupRef(r *registry.GroupRef) *generated.GroupRef {
+	if r == nil {
+		return nil
+	}
+	return &generated.GroupRef{Id: r.ID, Key: r.Key, DisplayName: r.DisplayName}
+}
+
 func policyRef(r *registry.PolicyRef) *generated.PolicyRef {
 	if r == nil {
 		return nil

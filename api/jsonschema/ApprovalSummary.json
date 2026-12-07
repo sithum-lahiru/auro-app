@@ -44,6 +44,14 @@
         },
         "pendingDecisionId": {
             "$ref": "uuid.json"
+        },
+        "approverGroup": {
+            "$ref": "GroupRef.json",
+            "description": "The gate's"
+        },
+        "canDecide": {
+            "type": "boolean",
+            "description": "Whether the person who asked can decide it now: it's pending, expiresAt\nis after now, and they're an active person in its pool. A hint for\nwhat to show. Approve and deny still check, and answer 403\nnot-an-approver or 409 if it no longer holds."
         }
     },
     "required": [
@@ -52,6 +60,7 @@
         "requestedAt",
         "expiresAt",
         "actor",
-        "action"
+        "action",
+        "canDecide"
     ]
 }

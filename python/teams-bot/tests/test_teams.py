@@ -324,6 +324,7 @@ SUMMARY = ApprovalSummary.model_validate(
             "displayName": "Applicant helper",
         },
         "action": "write",
+        "canDecide": False,
     }
 )
 

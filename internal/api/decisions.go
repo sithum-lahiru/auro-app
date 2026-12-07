@@ -61,7 +61,11 @@ func (s *Server) DecisionsGet(ctx context.Context, req generated.DecisionsGetReq
 		History:        decisionSummaries(d.History),
 	}
 	if d.ApprovalID != nil {
-		a, err := s.Approvals.Get(ctx, *d.ApprovalID)
+		v, err := s.viewer(ctx)
+		if err != nil {
+			return nil, err
+		}
+		a, err := s.Approvals.Get(ctx, *d.ApprovalID, v)
 		if err != nil {
 			return nil, err
 		}

@@ -479,12 +479,13 @@ WHERE key IN ('privacy-act-starter', 'approved-models', 'northwind-access');
 
 -- Scene 4: the intake agent's write to the case system waits for a Finance lead.
 INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, action, resource_id, rule_id, policy_id,
-                                apply_id, pending_decision_id, created_at, updated_at)
+                                apply_id, pending_decision_id, approver_group_id, created_at, updated_at)
 VALUES
   ('5eed0c00-0000-4000-8000-000000000001', 'pending', pg_temp.seed_now(), pg_temp.seed_now() + interval '1 day',
    '5eed0100-0000-4000-8000-000000000004', 'write', '5eed0400-0000-4000-8000-000000000004',
    '5eed0700-0000-4000-8000-000000000005', '5eed0800-0000-4000-8000-000000000001',
-   '5eed0b00-0000-4000-8000-000000000001', '5eed0e00-0000-4000-8000-000000000005', pg_temp.seed_now(), pg_temp.seed_now());
+   '5eed0b00-0000-4000-8000-000000000001', '5eed0e00-0000-4000-8000-000000000005', '5eed0300-0000-4000-8000-000000000002',
+   pg_temp.seed_now(), pg_temp.seed_now());
 
 INSERT INTO approvals.approver (approval_id, principal_id, added_at)
 VALUES ('5eed0c00-0000-4000-8000-000000000001', '5eed0100-0000-4000-8000-000000000002', pg_temp.seed_now());
@@ -537,14 +538,15 @@ $$;
 -- are its hold's: the card goes 1 minute after it, Jordan answers at 10 and the
 -- retry comes at 15, so the answer always falls between the hold and the retry.
 INSERT INTO approvals.approval (id, status, requested_at, expires_at, decided_at, decided_by_id, actor_id, action,
-                                resource_id, rule_id, policy_id, apply_id, pending_decision_id, created_at, updated_at)
+                                resource_id, rule_id, policy_id, apply_id, pending_decision_id, approver_group_id,
+                                created_at, updated_at)
 SELECT pg_temp.week_id('5eed0c00', 1000 + w * 100 + 4), CASE w WHEN 3 THEN 'denied' ELSE 'approved' END,
        pg_temp.week_at(w, 4, 120), pg_temp.week_at(w, 4, 120) + interval '1 day',
        pg_temp.week_at(w, 4, 120) + interval '10 minutes',
        '5eed0100-0000-4000-8000-000000000002', '5eed0100-0000-4000-8000-000000000004', 'call',
        '5eed0400-0000-4000-8000-00000000000a', '5eed0700-0000-4000-8000-00000000000f',
        '5eed0800-0000-4000-8000-000000000001', '5eed0b00-0000-4000-8000-000000000001',
-       pg_temp.week_id('5eed0e00', 1000 + w * 100 + 4), pg_temp.week_at(w, 4, 120),
+       pg_temp.week_id('5eed0e00', 1000 + w * 100 + 4), '5eed0300-0000-4000-8000-000000000002', pg_temp.week_at(w, 4, 120),
        pg_temp.week_at(w, 4, 120) + interval '10 minutes'
 FROM generate_series(1, 5) AS w;
 
@@ -569,7 +571,7 @@ FROM generate_series(1, 5) AS w;
 -- it can't let the demo's own update through without Jordan.
 INSERT INTO approvals.approval (id, status, requested_at, expires_at, decided_at, decided_by_id, actor_id, on_behalf_of_id,
                                 action, resource_id, rule_id, policy_id, apply_id, context, pending_decision_id,
-                                created_at, updated_at)
+                                approver_group_id, created_at, updated_at)
 VALUES (pg_temp.week_id('5eed0c00', 1408), 'approved',
         pg_temp.week_at(4, 8, 230), pg_temp.week_at(4, 8, 230) + interval '1 day',
         pg_temp.week_at(4, 8, 230) + interval '10 minutes',
@@ -578,7 +580,7 @@ VALUES (pg_temp.week_id('5eed0c00', 1408), 'approved',
         '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000001',
         '5eed0b00-0000-4000-8000-000000000001',
         jsonb_build_object('reason', 'Waiting for approval under case-updates-need-approval in the Privacy Act starter: updating a case needs a Finance lead.'),
-        pg_temp.week_id('5eed0e00', 1408), pg_temp.week_at(4, 8, 230),
+        pg_temp.week_id('5eed0e00', 1408), '5eed0300-0000-4000-8000-000000000002', pg_temp.week_at(4, 8, 230),
         pg_temp.week_at(4, 8, 230) + interval '10 minutes');
 
 INSERT INTO approvals.approver (approval_id, principal_id, added_at)

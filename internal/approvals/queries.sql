@@ -8,13 +8,22 @@
 -- Newest first, with any of statuses (AURO-162), so the Decided and All tabs
 -- page across several. paged is false on the first page, and the after values
 -- are then ignored.
+-- can_decide is IsApprover's rule for viewer_id, on a pending approval unexpired
+-- at at (AURO-238), so a page is still one query.
 SELECT a.id, a.status, a.requested_at, a.expires_at, a.decided_at, a.action::text AS action, a.pending_decision_id,
        actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
        obo.id AS on_behalf_of_id, coalesce(obo.type::text, '')::text AS on_behalf_of_type, obo.display_name AS on_behalf_of_name,
        decider.id AS decided_by_id, coalesce(decider.type::text, '')::text AS decided_by_type, decider.display_name AS decided_by_name,
        res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name,
        rule.id AS rule_id, rule.key AS rule_key, rule.description AS rule_description,
-       pol.id AS policy_id, pol.key AS policy_key, pol.name AS policy_name, pol.version AS policy_version
+       pol.id AS policy_id, pol.key AS policy_key, pol.name AS policy_name, pol.version AS policy_version,
+       grp.id AS approver_group_id, grp.key AS approver_group_key, grp.display_name AS approver_group_name,
+       (a.status = 'pending' AND a.expires_at > @at::timestamptz AND EXISTS (
+          SELECT 1 FROM approvals.approver ap
+          JOIN registry.principal p ON p.id = ap.principal_id
+          WHERE ap.approval_id = a.id AND ap.principal_id = @viewer_id::uuid
+            AND p.type = 'person' AND p.status = 'active'
+       ))::boolean AS can_decide
 FROM approvals.approval a
 JOIN registry.principal actor ON actor.id = a.actor_id
 LEFT JOIN registry.principal obo ON obo.id = a.on_behalf_of_id
@@ -22,6 +31,7 @@ LEFT JOIN registry.principal decider ON decider.id = a.decided_by_id
 LEFT JOIN registry.resource res ON res.id = a.resource_id
 LEFT JOIN registry.rule rule ON rule.id = a.rule_id
 LEFT JOIN registry.policy pol ON pol.id = a.policy_id
+LEFT JOIN registry."group" grp ON grp.id = a.approver_group_id
 WHERE a.status = ANY(@statuses::text[]) AND (NOT @paged::boolean OR (a.requested_at, a.id) < (@after_at::timestamptz, @after_id::uuid))
 ORDER BY a.requested_at DESC, a.id DESC
 LIMIT @row_limit;
@@ -32,13 +42,21 @@ LIMIT @row_limit;
 SELECT count(*)::int AS pending FROM approvals.approval WHERE status = 'pending';
 
 -- name: GetApproval :one
+-- ListApprovals' columns, so its row converts to one.
 SELECT a.id, a.status, a.requested_at, a.expires_at, a.decided_at, a.action::text AS action, a.pending_decision_id,
        actor.id AS actor_id, actor.type::text AS actor_type, actor.display_name AS actor_name,
        obo.id AS on_behalf_of_id, coalesce(obo.type::text, '')::text AS on_behalf_of_type, obo.display_name AS on_behalf_of_name,
        decider.id AS decided_by_id, coalesce(decider.type::text, '')::text AS decided_by_type, decider.display_name AS decided_by_name,
        res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name,
        rule.id AS rule_id, rule.key AS rule_key, rule.description AS rule_description,
-       pol.id AS policy_id, pol.key AS policy_key, pol.name AS policy_name, pol.version AS policy_version
+       pol.id AS policy_id, pol.key AS policy_key, pol.name AS policy_name, pol.version AS policy_version,
+       grp.id AS approver_group_id, grp.key AS approver_group_key, grp.display_name AS approver_group_name,
+       (a.status = 'pending' AND a.expires_at > @at::timestamptz AND EXISTS (
+          SELECT 1 FROM approvals.approver ap
+          JOIN registry.principal p ON p.id = ap.principal_id
+          WHERE ap.approval_id = a.id AND ap.principal_id = @viewer_id::uuid
+            AND p.type = 'person' AND p.status = 'active'
+       ))::boolean AS can_decide
 FROM approvals.approval a
 JOIN registry.principal actor ON actor.id = a.actor_id
 LEFT JOIN registry.principal obo ON obo.id = a.on_behalf_of_id
@@ -46,16 +64,20 @@ LEFT JOIN registry.principal decider ON decider.id = a.decided_by_id
 LEFT JOIN registry.resource res ON res.id = a.resource_id
 LEFT JOIN registry.rule rule ON rule.id = a.rule_id
 LEFT JOIN registry.policy pol ON pol.id = a.policy_id
+LEFT JOIN registry."group" grp ON grp.id = a.approver_group_id
 WHERE a.id = @id;
 
 -- name: InsertApproval :exec
 -- Opens an approval as auro_authorizer, in the pending decision's transaction
--- (ADR-032). The context holds only the decision's reason, for the card.
+-- (ADR-032). The context holds only the decision's reason, for the card. The
+-- approver group is the gate's active @approvers group, or null with none.
 INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, on_behalf_of_id, action, resource_id,
-                                rule_id, policy_id, apply_id, context, pending_decision_id, created_at, updated_at)
+                                rule_id, policy_id, apply_id, context, pending_decision_id, approver_group_id,
+                                created_at, updated_at)
 VALUES (@id, 'pending', @requested_at, @expires_at, @actor_id, sqlc.narg('on_behalf_of_id'), CAST(@action::text AS vocab.action),
         sqlc.narg('resource_id'), @rule_id, @policy_id, @apply_id, jsonb_build_object('reason', @reason::text),
-        @pending_decision_id, @requested_at, @requested_at);
+        @pending_decision_id, (SELECT id FROM registry."group" WHERE key = @group_key::text AND status = 'active'),
+        @requested_at, @requested_at);
 
 -- name: InsertPool :execrows
 -- The approval's pool, in the same transaction: every active person in the

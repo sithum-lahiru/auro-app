@@ -128,6 +128,7 @@ describe("DecisionDetailView", () => {
         expiresAt: "2026-11-10T10:00:00Z",
         actor: { id: "a1", type: "agent" },
         action: "invoke",
+        canDecide: false,
       },
     });
     render(<DecisionDetailView decision={decision} />);
@@ -152,6 +153,7 @@ describe("DecisionDetailView", () => {
         decidedBy: { id: "p2", type: "person", displayName: "Jordan Blake" },
         actor: { id: "a1", type: "agent" },
         action: "invoke",
+        canDecide: false,
       },
     });
     render(<DecisionDetailView decision={decision} />);

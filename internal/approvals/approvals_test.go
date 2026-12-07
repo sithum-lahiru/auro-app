@@ -20,6 +20,8 @@ var (
 	resource = uuid.MustParse("5eed0400-0000-4000-8000-000000000004")
 	rule     = uuid.MustParse("5eed0700-0000-4000-8000-000000000005")
 	policy   = uuid.MustParse("5eed0800-0000-4000-8000-000000000001")
+
+	financeLeads = uuid.MustParse("5eed0300-0000-4000-8000-000000000002")
 )
 
 // insert adds an approval by the seed's agent as the database owner. decidedBy
@@ -46,9 +48,10 @@ func TestReader(t *testing.T) {
 	d := dbtest.New(t)
 	d.Seed(t)
 	r := approvals.NewReader(d.PoolAs(t, "auro_registry"))
+	jordan := approvals.Viewer{PrincipalID: approver, At: time.Now()}
 
 	t.Run("an approval's references", func(t *testing.T) {
-		a, err := r.Get(t.Context(), seeded)
+		a, err := r.Get(t.Context(), seeded, jordan)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,11 +70,18 @@ func TestReader(t *testing.T) {
 		if a.OnBehalfOf != nil || a.DecidedBy != nil || a.DecidedAt != nil {
 			t.Errorf("an undecided approval for no one has onBehalfOf %+v, decidedBy %+v, decidedAt %v", a.OnBehalfOf, a.DecidedBy, a.DecidedAt)
 		}
+		if a.ApproverGroup == nil || a.ApproverGroup.ID != financeLeads || a.ApproverGroup.Key != "finance-leads" ||
+			a.ApproverGroup.DisplayName == nil || *a.ApproverGroup.DisplayName != "Finance leads" {
+			t.Errorf("approverGroup is %+v, want finance-leads", a.ApproverGroup)
+		}
+		if !a.CanDecide {
+			t.Error("canDecide is false for Jordan, who is in its pool")
+		}
 	})
 
 	t.Run("a decided approval", func(t *testing.T) {
 		id := insert(t, d, "approved", time.Now().UTC(), &approver)
-		a, err := r.Get(t.Context(), id)
+		a, err := r.Get(t.Context(), id, jordan)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -81,13 +91,17 @@ func TestReader(t *testing.T) {
 		if a.OnBehalfOf == nil || a.OnBehalfOf.ID != approver {
 			t.Errorf("onBehalfOf is %+v, want %s", a.OnBehalfOf, approver)
 		}
-		if a.Resource != nil || a.Rule != nil || a.Policy != nil {
-			t.Errorf("an approval with none has resource %+v, rule %+v, policy %+v", a.Resource, a.Rule, a.Policy)
+		if a.Resource != nil || a.Rule != nil || a.Policy != nil || a.ApproverGroup != nil {
+			t.Errorf("an approval with none has resource %+v, rule %+v, policy %+v, approverGroup %+v",
+				a.Resource, a.Rule, a.Policy, a.ApproverGroup)
+		}
+		if a.CanDecide {
+			t.Error("canDecide is true on a decided approval")
 		}
 	})
 
 	t.Run("an unknown approval", func(t *testing.T) {
-		if _, err := r.Get(t.Context(), uuid.Must(uuid.NewV7())); !errors.Is(err, approvals.ErrNotFound) {
+		if _, err := r.Get(t.Context(), uuid.Must(uuid.NewV7()), jordan); !errors.Is(err, approvals.ErrNotFound) {
 			t.Errorf("err = %v, want ErrNotFound", err)
 		}
 	})
@@ -106,17 +120,63 @@ func TestReader(t *testing.T) {
 		}
 		insert(t, d, "expired", at.Add(2*time.Hour), nil)
 
-		first, next, err := r.List(t.Context(), []string{"cancelled"}, nil, 2)
+		first, next, err := r.List(t.Context(), jordan, []string{"cancelled"}, nil, 2)
 		if err != nil || len(first) != 2 || first[0].ID != ids[0] || first[1].ID != ids[1] || next == nil {
 			t.Fatalf("the first page is %v, next %v, %v", first, next, err)
 		}
-		second, last, err := r.List(t.Context(), []string{"cancelled"}, next, 2)
+		second, last, err := r.List(t.Context(), jordan, []string{"cancelled"}, next, 2)
 		if err != nil || len(second) != 1 || second[0].ID != ids[2] || last != nil {
 			t.Fatalf("the second page is %v, next %v, %v", second, last, err)
 		}
-		pending, _, err := r.List(t.Context(), []string{"pending"}, nil, 200)
+		pending, _, err := r.List(t.Context(), jordan, []string{"pending"}, nil, 200)
 		if err != nil || len(pending) != 1 || pending[0].ID != seeded {
 			t.Errorf("the pending list is %v, %v, want only the seeded approval", pending, err)
+		}
+	})
+}
+
+// The pool is frozen when an approval opens, but canDecide reads who in it is
+// still an active person, and the group's name as it is now (AURO-238).
+func TestReaderReadsThePoolAndGroupAsTheyAreNow(t *testing.T) {
+	d := dbtest.New(t)
+	d.Seed(t)
+	r := approvals.NewReader(d.PoolAs(t, "auro_registry"))
+	jordan := approvals.Viewer{PrincipalID: approver, At: time.Now()}
+	scene4 := func(t *testing.T) approvals.Summary {
+		t.Helper()
+		list, _, err := r.List(t.Context(), jordan, []string{"pending"}, nil, 200)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, a := range list {
+			if a.ID == seeded {
+				return a
+			}
+		}
+		t.Fatalf("scene 4's approval isn't in the pending list %v", list)
+		return approvals.Summary{}
+	}
+
+	t.Run("a renamed group", func(t *testing.T) {
+		if _, err := d.Pool.Exec(t.Context(),
+			`UPDATE registry."group" SET display_name = 'Finance team' WHERE id = $1`, financeLeads); err != nil {
+			t.Fatal(err)
+		}
+		if g := scene4(t).ApproverGroup; g == nil || g.DisplayName == nil || *g.DisplayName != "Finance team" {
+			t.Errorf("approverGroup is %+v, want the display name Finance team", g)
+		}
+	})
+
+	t.Run("a pool member since retired", func(t *testing.T) {
+		if !scene4(t).CanDecide {
+			t.Fatal("setup: canDecide is false for Jordan before retiring him")
+		}
+		if _, err := d.Pool.Exec(t.Context(),
+			`UPDATE registry.principal SET status = 'retired' WHERE id = $1`, approver); err != nil {
+			t.Fatal(err)
+		}
+		if scene4(t).CanDecide {
+			t.Error("canDecide is true for a retired pool member")
 		}
 	})
 }

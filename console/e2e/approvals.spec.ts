@@ -33,6 +33,7 @@ const scene4: ApprovalSummary = {
     type: "tool",
     displayName: "Update a case",
   },
+  canDecide: false,
 };
 
 test("an approver approves in the panel, and the row leaves the pending list", async ({ page }) => {

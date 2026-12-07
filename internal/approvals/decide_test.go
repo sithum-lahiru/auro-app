@@ -46,6 +46,10 @@ func TestDecide(t *testing.T) {
 		if s.Status != "approved" || s.DecidedBy == nil || s.DecidedBy.ID != approver || s.DecidedAt == nil || !s.DecidedAt.Equal(at) {
 			t.Errorf("the summary is %+v, want approved by Jordan Blake at %s", s, at)
 		}
+		// Read back for Jordan, who was in its pool: it's no longer pending.
+		if s.CanDecide || s.ApproverGroup == nil || s.ApproverGroup.Key != "finance-leads" {
+			t.Errorf("the summary has canDecide %t and approverGroup %+v, want false and finance-leads", s.CanDecide, s.ApproverGroup)
+		}
 		var (
 			hash            []byte
 			issued, expires time.Time

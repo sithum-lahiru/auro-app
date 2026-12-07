@@ -47,6 +47,7 @@ SUMMARY: dict[str, Any] = {
         "displayName": "Applicant helper",
     },
     "action": "write",
+    "canDecide": False,
 }
 
 

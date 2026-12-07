@@ -40,7 +40,7 @@ func TestCountPending(t *testing.T) {
 	}
 
 	// The same rows as the Pending tab.
-	pending, _, err := r.List(t.Context(), []string{"pending"}, nil, 200)
+	pending, _, err := r.List(t.Context(), approvals.Viewer{PrincipalID: approver, At: time.Now()}, []string{"pending"}, nil, 200)
 	if err != nil {
 		t.Fatal(err)
 	}

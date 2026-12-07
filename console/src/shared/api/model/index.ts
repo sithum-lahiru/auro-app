@@ -55,6 +55,7 @@ export * from './evidencePackPage.ts';
 export * from './evidencePacksListParams.ts';
 export * from './evidencePackStatus.ts';
 export * from './getSummaryParams.ts';
+export * from './groupRef.ts';
 export * from './health.ts';
 export * from './healthStatus.ts';
 export * from './identification.ts';

@@ -329,6 +329,7 @@ approvals.approval
   apply_id        uuid -> registry.apply
   context         jsonb not null default '{}'   -- what the card shows: the reason and a summary of the change; no content
   pending_decision_id uuid          -- the decision that opened it; no constraint
+  approver_group_id uuid -> registry."group"   -- the gate's @approvers group the pool came from; null before AURO-238
   created_at, updated_at
 
 approvals.approver                  -- the pool: everyone allowed to decide this approval

@@ -1,0 +1,21 @@
+# Deviations: AURO-238 canDecide and the approver group on ApprovalSummary
+
+## Task 1.5: which fixtures changed
+
+- **Low.** The plan names `ApprovalInboxSection.test.tsx` and `ApprovalTable.test.tsx`. Both build their approvals from Orval's generated mock, which now carries `canDecide`, so neither needed an edit. The fixtures that build an `ApprovalSummary` by hand did: `DecisionDetailSection.test.tsx`, `DecisionDetailView.test.tsx`, `e2e/approvals.spec.ts` and `e2e/direct-loads.spec.ts` in the console, and `test_card.py`, `test_registry.py` and `test_teams.py` in the Teams bot. Each gains `canDecide: false` and nothing else. `e2e/direct-loads.spec.ts` is still the one file this shares with AURO-191's feature branch.
+
+## Task 2.3: the list's query plan
+
+- **High, amended by #542.** Measured with `EXPLAIN (ANALYZE, BUFFERS)` of `ListApprovals` for Jordan, in a dbtest database on Postgres 16.15, the stack's version, rather than through `make up`. With the seed and 200 pending approvals alone, 307 rows in `approvals.approver`, the planner hashes the `EXISTS` into one subplan that reads all of `approvals.approver` once, in about 1 ms: cheaper than 200 probes on a table that small. With 50,000 decided approvals added, 100,000 rows in `approvals.approver`, it probed `approver_pkey` once per row, an index-only scan on `(approval_id, principal_id)` with 201 loops, in about 5 ms. Where the planner switches depends on the data: in the review of #540 it still scanned at 100,312 rows, in up to 18 ms, and probed at 200,313 rows, in 5 ms. So it scans only while scanning is cheaper, and it probes by 200,000 rows, which is the plan design.md's non-functional requirements ask for. The 200 pending approvals did meet task 2.3's stop line, a sequential scan on `approvals.approver`, so the plan is amended by #542: the check is at 200,000 rows in `approvals.approver`, analysed first, since the independent check on #540 found the planner probed the 307 rows straight after loading and scanned them after `ANALYZE`. A `LEFT JOIN` on the same key gave the same plan and time, so the query stays as designed. The 5 ms is mostly a sequential scan of `approvals.approval` by status, which `ListApprovals` did before this change.
+
+## Rollout: the Teams bot and an older registry
+
+- **Low.** design.md's Rollout covers the console and not the Teams bot. `canDecide` is required, so the bot's regenerated model refuses an approve or deny answer without it (`python/teams-bot/src/auro_teams_bot/registry.py`), and the press shows `bad-answer` though the registry recorded the decision. Only a registry older than this change answers that way. So deploy the registry before the Teams bot, and roll the two back together. An older bot ignores the new fields.
+
+## Task 2.5: one AURO-30 locked test fails, on `develop` too
+
+- **Medium.** Run locally on 4 Dec, the AURO-28 suite and every Docker-backed package in `make check` pass. AURO-30's suite has one failure: `TestACallHeldAgainReusesTheApprovalStillWaiting/asked_again_before_anyone_answers` reports "2 approvals bind scene 4's request, want exactly one". The behaviour it checks holds: the second call is pending on the first call's approval, and `authorizer.approval_reused` is logged once. The count is wrong because AURO-158 (#412) seeded approval `5eed0c00-…1408`, approved, for scene 4's exact binding: the Applicant helper, for Maya, calling `case-system.update-case`. The test's `bindingCount` counts approvals of every status. The same subtest fails the same way on `origin/develop` at 0e0e4db2, so this change didn't cause it. Its only edit to that seed row adds `approver_group_id`, which the count doesn't read. CI runs only a PR's own locked suite, which is why nobody has seen it since 25 Nov. The test is locked (ADR-008) and the seed is outside this plan, so neither changes here. The fix is AURO-257.
+
+## Task 2.5: two of the named suites don't exist
+
+- **Low.** Task 2.5 names locked suites for AURO-132 and AURO-162, but neither has one under `tests/acceptance/`, so there was nothing to run for them. The suites that exist for the tickets it names are AURO-28, AURO-30, AURO-161 and AURO-163. AURO-161's wasn't run locally before the PR. The tech lead ran it in the review of #549, and it passes.

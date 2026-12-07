@@ -357,7 +357,14 @@ SELECT a.id, a.status, a.requested_at, a.expires_at, a.decided_at, a.action::tex
        decider.id AS decided_by_id, coalesce(decider.type::text, '')::text AS decided_by_type, decider.display_name AS decided_by_name,
        res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name,
        rule.id AS rule_id, rule.key AS rule_key, rule.description AS rule_description,
-       pol.id AS policy_id, pol.key AS policy_key, pol.name AS policy_name, pol.version AS policy_version
+       pol.id AS policy_id, pol.key AS policy_key, pol.name AS policy_name, pol.version AS policy_version,
+       grp.id AS approver_group_id, grp.key AS approver_group_key, grp.display_name AS approver_group_name,
+       (a.status = 'pending' AND a.expires_at > $1::timestamptz AND EXISTS (
+          SELECT 1 FROM approvals.approver ap
+          JOIN registry.principal p ON p.id = ap.principal_id
+          WHERE ap.approval_id = a.id AND ap.principal_id = $2::uuid
+            AND p.type = 'person' AND p.status = 'active'
+       ))::boolean AS can_decide
 FROM approvals.approval a
 JOIN registry.principal actor ON actor.id = a.actor_id
 LEFT JOIN registry.principal obo ON obo.id = a.on_behalf_of_id
@@ -365,8 +372,15 @@ LEFT JOIN registry.principal decider ON decider.id = a.decided_by_id
 LEFT JOIN registry.resource res ON res.id = a.resource_id
 LEFT JOIN registry.rule rule ON rule.id = a.rule_id
 LEFT JOIN registry.policy pol ON pol.id = a.policy_id
-WHERE a.id = $1
+LEFT JOIN registry."group" grp ON grp.id = a.approver_group_id
+WHERE a.id = $3
 `
+
+type GetApprovalParams struct {
+	At       time.Time
+	ViewerID uuid.UUID
+	ID       uuid.UUID
+}
 
 type GetApprovalRow struct {
 	ID                uuid.UUID
@@ -395,10 +409,15 @@ type GetApprovalRow struct {
 	PolicyKey         *string
 	PolicyName        *string
 	PolicyVersion     *string
+	ApproverGroupID   *uuid.UUID
+	ApproverGroupKey  *string
+	ApproverGroupName *string
+	CanDecide         bool
 }
 
-func (q *Queries) GetApproval(ctx context.Context, id uuid.UUID) (GetApprovalRow, error) {
-	row := q.db.QueryRow(ctx, getApproval, id)
+// ListApprovals' columns, so its row converts to one.
+func (q *Queries) GetApproval(ctx context.Context, arg GetApprovalParams) (GetApprovalRow, error) {
+	row := q.db.QueryRow(ctx, getApproval, arg.At, arg.ViewerID, arg.ID)
 	var i GetApprovalRow
 	err := row.Scan(
 		&i.ID,
@@ -427,6 +446,10 @@ func (q *Queries) GetApproval(ctx context.Context, id uuid.UUID) (GetApprovalRow
 		&i.PolicyKey,
 		&i.PolicyName,
 		&i.PolicyVersion,
+		&i.ApproverGroupID,
+		&i.ApproverGroupKey,
+		&i.ApproverGroupName,
+		&i.CanDecide,
 	)
 	return i, err
 }
@@ -483,10 +506,12 @@ func (q *Queries) IdentitiesOf(ctx context.Context, principalIds []uuid.UUID) ([
 
 const insertApproval = `-- name: InsertApproval :exec
 INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, on_behalf_of_id, action, resource_id,
-                                rule_id, policy_id, apply_id, context, pending_decision_id, created_at, updated_at)
+                                rule_id, policy_id, apply_id, context, pending_decision_id, approver_group_id,
+                                created_at, updated_at)
 VALUES ($1, 'pending', $2, $3, $4, $5, CAST($6::text AS vocab.action),
         $7, $8, $9, $10, jsonb_build_object('reason', $11::text),
-        $12, $2, $2)
+        $12, (SELECT id FROM registry."group" WHERE key = $13::text AND status = 'active'),
+        $2, $2)
 `
 
 type InsertApprovalParams struct {
@@ -502,10 +527,12 @@ type InsertApprovalParams struct {
 	ApplyID           *uuid.UUID
 	Reason            string
 	PendingDecisionID *uuid.UUID
+	GroupKey          string
 }
 
 // Opens an approval as auro_authorizer, in the pending decision's transaction
-// (ADR-032). The context holds only the decision's reason, for the card.
+// (ADR-032). The context holds only the decision's reason, for the card. The
+// approver group is the gate's active @approvers group, or null with none.
 func (q *Queries) InsertApproval(ctx context.Context, arg InsertApprovalParams) error {
 	_, err := q.db.Exec(ctx, insertApproval,
 		arg.ID,
@@ -520,6 +547,7 @@ func (q *Queries) InsertApproval(ctx context.Context, arg InsertApprovalParams) 
 		arg.ApplyID,
 		arg.Reason,
 		arg.PendingDecisionID,
+		arg.GroupKey,
 	)
 	return err
 }
@@ -688,7 +716,14 @@ SELECT a.id, a.status, a.requested_at, a.expires_at, a.decided_at, a.action::tex
        decider.id AS decided_by_id, coalesce(decider.type::text, '')::text AS decided_by_type, decider.display_name AS decided_by_name,
        res.id AS resource_id, coalesce(res.type::text, '')::text AS resource_type, res.display_name AS resource_name,
        rule.id AS rule_id, rule.key AS rule_key, rule.description AS rule_description,
-       pol.id AS policy_id, pol.key AS policy_key, pol.name AS policy_name, pol.version AS policy_version
+       pol.id AS policy_id, pol.key AS policy_key, pol.name AS policy_name, pol.version AS policy_version,
+       grp.id AS approver_group_id, grp.key AS approver_group_key, grp.display_name AS approver_group_name,
+       (a.status = 'pending' AND a.expires_at > $1::timestamptz AND EXISTS (
+          SELECT 1 FROM approvals.approver ap
+          JOIN registry.principal p ON p.id = ap.principal_id
+          WHERE ap.approval_id = a.id AND ap.principal_id = $2::uuid
+            AND p.type = 'person' AND p.status = 'active'
+       ))::boolean AS can_decide
 FROM approvals.approval a
 JOIN registry.principal actor ON actor.id = a.actor_id
 LEFT JOIN registry.principal obo ON obo.id = a.on_behalf_of_id
@@ -696,12 +731,15 @@ LEFT JOIN registry.principal decider ON decider.id = a.decided_by_id
 LEFT JOIN registry.resource res ON res.id = a.resource_id
 LEFT JOIN registry.rule rule ON rule.id = a.rule_id
 LEFT JOIN registry.policy pol ON pol.id = a.policy_id
-WHERE a.status = ANY($1::text[]) AND (NOT $2::boolean OR (a.requested_at, a.id) < ($3::timestamptz, $4::uuid))
+LEFT JOIN registry."group" grp ON grp.id = a.approver_group_id
+WHERE a.status = ANY($3::text[]) AND (NOT $4::boolean OR (a.requested_at, a.id) < ($5::timestamptz, $6::uuid))
 ORDER BY a.requested_at DESC, a.id DESC
-LIMIT $5
+LIMIT $7
 `
 
 type ListApprovalsParams struct {
+	At       time.Time
+	ViewerID uuid.UUID
 	Statuses []string
 	Paged    bool
 	AfterAt  time.Time
@@ -736,6 +774,10 @@ type ListApprovalsRow struct {
 	PolicyKey         *string
 	PolicyName        *string
 	PolicyVersion     *string
+	ApproverGroupID   *uuid.UUID
+	ApproverGroupKey  *string
+	ApproverGroupName *string
+	CanDecide         bool
 }
 
 // The approvals inbox (ADR-028). `make generate` turns these into internal/queries,
@@ -746,8 +788,12 @@ type ListApprovalsRow struct {
 // Newest first, with any of statuses (AURO-162), so the Decided and All tabs
 // page across several. paged is false on the first page, and the after values
 // are then ignored.
+// can_decide is IsApprover's rule for viewer_id, on a pending approval unexpired
+// at at (AURO-238), so a page is still one query.
 func (q *Queries) ListApprovals(ctx context.Context, arg ListApprovalsParams) ([]ListApprovalsRow, error) {
 	rows, err := q.db.Query(ctx, listApprovals,
+		arg.At,
+		arg.ViewerID,
 		arg.Statuses,
 		arg.Paged,
 		arg.AfterAt,
@@ -788,6 +834,10 @@ func (q *Queries) ListApprovals(ctx context.Context, arg ListApprovalsParams) ([
 			&i.PolicyKey,
 			&i.PolicyName,
 			&i.PolicyVersion,
+			&i.ApproverGroupID,
+			&i.ApproverGroupKey,
+			&i.ApproverGroupName,
+			&i.CanDecide,
 		); err != nil {
 			return nil, err
 		}
