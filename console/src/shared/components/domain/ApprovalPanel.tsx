@@ -42,9 +42,17 @@ export function ApprovalPanel({ approval, onClose, onDecided }: ApprovalPanelPro
   // as a decision would, so it moves focus (design.md, decision 6).
   const refused = decide.isError ? statusOf(decide.error) : undefined;
   const stale = refused === 409 || refused === 404;
-  // Hiding the buttons enforces nothing: the API refuses anyone else.
+  // Hiding the buttons enforces nothing: the API refuses anyone else. It checks
+  // the role before the pool, and canDecide is only the pool, so both count. The
+  // clock covers a panel left open past the expiry, since canDecide is from the
+  // last poll (decision 1). A decision in flight keeps its buttons, whatever the
+  // clock says, so the pressed one keeps focus (decision 4).
   const canDecide =
-    approval.status === "pending" && roles.some((role) => role === "admin" || role === "approver");
+    decide.isPending ||
+    (approval.status === "pending" &&
+      roles.some((role) => role === "admin" || role === "approver") &&
+      approval.canDecide &&
+      Date.parse(approval.expiresAt) > now);
 
   const close = () => {
     // Held open while a decision is in flight, so its answer has somewhere to show.

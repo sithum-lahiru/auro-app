@@ -30,6 +30,9 @@ function pending(id: string, displayName: string) {
       onBehalfOf: undefined,
       action: "export" as const,
       resource: { id: "r1", type: "data_source" as const, displayName: "Tenant arrears" },
+      // In the viewer's pool, an hour before it expires, so the panel offers the buttons.
+      expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+      canDecide: true,
     }));
 }
 // Newest first, as the contract lists them. An approve takes its row out.

@@ -97,7 +97,19 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
     Then, still as the admin, open `/decisions`, filter Result to "Sent for approval", and open the newest row, scene 4's (AURO-64). The older rows are the seeded week's case updates, each already answered (AURO-63). Pass: the detail panel lists Approval as "Needs approval", and Expires with a time a day after the last reset. The seeded approval expires a day after the seed, so run this within a day of a reset.
 
-    Then open `/approvals`, select the seeded row, and select Approve in its panel (AURO-132, AURO-40). Pass: the panel's Decision chain starts with "Identity verified · signed token", Approve shows "Only someone this approval asked can decide it.", and after Close the row is still pending. The admin isn't in its pool.
+    Then open `/approvals` and select the seeded row (AURO-132, AURO-40, AURO-197). Pass: the panel's Decision chain starts with "Identity verified · signed token", its Approver reads Finance leads, and it has no reason field and no buttons. The admin isn't in its pool. With the panel still open, run this in the browser's DevTools console, in the same window, so it sends the admin's session. If the console asks before the first paste, type `allow pasting` first:
+
+    ```js
+    const id = new URLSearchParams(location.search).get("approval");
+    const res = await fetch(`/api/v1/approvals/${id}/approve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    });
+    console.log(res.status, (await res.json()).type);
+    ```
+
+    Pass: it logs `403 not-an-approver`, and after Close and a reload the row is still pending.
 12. **The seed's groups apply.** Sign in as the Northwind approver account. Pass: the query shows `jordan.blake`, `seeded` and `{approver}`, and this one prints `finance-leads`:
 
     ```sql
@@ -126,7 +138,7 @@ SELECT p.key, p.source, s.roles FROM auth.session s JOIN registry.principal p ON
 
     Then sign in as Jordan Blake's account. Pass: Entra asks for Jordan's credentials, and the sidebar's footer shows Jordan Blake, not Maya Chen. Rehearse this on the demo laptop itself: a device that holds a Primary Refresh Token for an account can show a picker whatever Auro sends.
 
-15. **Priya reads without approving.** Sign in as Priya Nair's account, the auditor. Pass: `/api/v1/me` answers `{"displayName":"Priya Nair","roles":["auditor"]}`, the query shows `priya.nair`, `seeded` and `{auditor}`, `/decisions` lists the decisions, `/approvals` shows the inbox, the seeded row's panel shows the approval with its identity check but no reason field and no buttons, and the evidence pack downloads from `/evidence`. A Priya who doesn't match the seed gets the same `/api/v1/me` answer, so only the query shows that she is the seeded principal.
+15. **Priya reads without approving.** Sign in as Priya Nair's account, the auditor. Pass: `/api/v1/me` answers `{"displayName":"Priya Nair","roles":["auditor"]}`, the query shows `priya.nair`, `seeded` and `{auditor}`, `/decisions` lists the decisions, `/approvals` shows the inbox, the seeded row's panel shows the approval with its identity check and its Approver as Finance leads, but no reason field and no buttons, and the evidence pack downloads from `/evidence`. A Priya who doesn't match the seed gets the same `/api/v1/me` answer, so only the query shows that she is the seeded principal.
 
     Then, still as Priya, make one pass through `/decisions`, `/approvals` and `/evidence` with the keyboard only (AURO-64). Pass: every filter and row, the detail panel and its Close button, and the Download link can each be reached with Tab and used with Enter or Space. Focus is visible at every step, opening a decision moves focus to the panel's "Decision" heading, opening an approval moves focus to its panel's heading, which names the request, and Escape closes either panel.
 

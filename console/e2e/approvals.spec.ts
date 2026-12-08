@@ -16,7 +16,8 @@ const scene4: ApprovalSummary = {
   id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
   status: "pending",
   requestedAt: "2026-11-12T09:00:00Z",
-  expiresAt: "2026-11-13T09:00:00Z",
+  // Far ahead, since the panel hides the buttons once the clock passes it.
+  expiresAt: "2099-11-13T09:00:00Z",
   actor: {
     id: "3c4d5e6f-7081-4293-a4b5-c6d7e8f90a12",
     type: "agent",
@@ -33,7 +34,13 @@ const scene4: ApprovalSummary = {
     type: "tool",
     displayName: "Update a case",
   },
-  canDecide: false,
+  approverGroup: {
+    id: "5e6f7081-92a3-44b5-c6d7-e8f90a1b2c34",
+    key: "finance-leads",
+    displayName: "Finance leads",
+  },
+  // Jordan is in Finance leads, so the panel offers the buttons.
+  canDecide: true,
 };
 
 test("an approver approves in the panel, and the row leaves the pending list", async ({ page }) => {

@@ -192,6 +192,9 @@ function pending(id: string, displayName: string): ApprovalSummary {
     actor: { id: `actor-${id}`, type: "agent", displayName },
     onBehalfOf: undefined,
     pendingDecisionId: undefined,
+    // In the viewer's pool, an hour before it expires, so the panel offers the buttons.
+    expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+    canDecide: true,
   };
 }
 

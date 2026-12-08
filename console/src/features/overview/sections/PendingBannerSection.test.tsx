@@ -36,6 +36,9 @@ function pending(id: string, hour: number, displayName = "Case update assistant"
     onBehalfOf: { id: "u1", type: "person", displayName: "D. Patel" },
     action: "export",
     resource: { id: "r1", type: "data_source", displayName: "Tenant arrears" },
+    // In the viewer's pool, an hour before it expires, so only the role can hide the buttons.
+    expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+    canDecide: true,
   };
 }
 

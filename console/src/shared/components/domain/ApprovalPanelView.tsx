@@ -31,6 +31,12 @@ function items(approval: ApprovalSummary): DescriptionItem[] {
       list.push({ label: "Resource", value: refName(approval.resource) });
     }
   }
+  // Who decides, as the mockup's Approver row, though a group where it names a
+  // person (AURO-238, decision 5). An approval from before the group was kept has none.
+  if (approval.approverGroup) {
+    const { displayName, key } = approval.approverGroup;
+    list.push({ label: "Approver", value: displayName ?? key });
+  }
   // A closed approval says how it closed. An expired one has no one who decided.
   if (approval.status === "expired") {
     list.push({ label: "Expired", value: <Time at={approval.expiresAt} /> });
@@ -59,6 +65,9 @@ function items(approval: ApprovalSummary): DescriptionItem[] {
 export function ApprovalPanelView({ approval, identification, now }: ApprovalPanelViewProps) {
   const chainId = useId();
   const { rule } = approval;
+  // Still pending past its expiry, until the registry's next poll says otherwise
+  // (decision 3). The chip follows the registry, and the box follows the clock.
+  const pastExpiry = Date.parse(approval.expiresAt) <= (now ?? Date.now());
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -69,15 +78,25 @@ export function ApprovalPanelView({ approval, identification, now }: ApprovalPan
           <span className="text-warn-text">
             <Icon name="clock" className="mt-0.5" />
           </span>
-          <p className="flex flex-col gap-0.5">
-            <span className="font-semibold text-ink">
-              {formatExpiresIn(approval.expiresAt, now)}
-            </span>
-            <Text variant="muted">
-              <Time at={approval.expiresAt} />. If nobody decides by then, it expires, and the next
-              try opens a new approval.
-            </Text>
-          </p>
+          {pastExpiry ? (
+            <p className="flex flex-col gap-0.5">
+              <span className="font-semibold text-ink">Expired</span>
+              <Text variant="muted">
+                <Time at={approval.expiresAt} />. Nobody can decide it now. The next try opens a new
+                approval.
+              </Text>
+            </p>
+          ) : (
+            <p className="flex flex-col gap-0.5">
+              <span className="font-semibold text-ink">
+                {formatExpiresIn(approval.expiresAt, now)}
+              </span>
+              <Text variant="muted">
+                <Time at={approval.expiresAt} />. If nobody decides by then, it expires, and the
+                next try opens a new approval.
+              </Text>
+            </p>
+          )}
         </div>
       ) : null}
       <DescriptionList items={items(approval)} />

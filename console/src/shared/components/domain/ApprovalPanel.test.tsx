@@ -40,6 +40,10 @@ function scene4(overrides: Partial<ApprovalSummary> = {}): ApprovalSummary {
     action: "call",
     resource: { id: "r1", type: "tool", displayName: "Update a case" },
     pendingDecisionId,
+    // Jordan's view of it: in the pool, an hour before it expires.
+    expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+    approverGroup: { id: "g1", key: "finance-leads", displayName: "Finance leads" },
+    canDecide: true,
     ...overrides,
   };
 }
@@ -95,6 +99,10 @@ function hold(choice: "approve" | "deny", respond: () => Response) {
 
 const note = () => screen.getByRole("textbox", { name: "Reason (optional)" });
 
+/** The value beside the panel's Approver label. */
+const approver = () =>
+  screen.getByText("Approver", { selector: "dt" }).nextElementSibling?.textContent;
+
 describe("ApprovalPanel", () => {
   it("is headed by the request, and takes focus there when it opens", async () => {
     await renderPanel(["approver"]);
@@ -146,24 +154,34 @@ describe("ApprovalPanel", () => {
 });
 
 describe("ApprovalPanel: deciding", () => {
-  // "an approver reads the inbox" and "an admin reads the inbox", in the panel.
+  // "the pool member sees the buttons", and "an approver reads the inbox".
   it.each([["approver"], ["admin"]] as const)(
-    "gives an %s the note, Deny with reason and Approve",
+    "gives an %s in the pool the note, Deny with reason and Approve",
     async (role) => {
       await renderPanel([role]);
 
       expect(note()).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Deny with reason" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Approve" })).toBeInTheDocument();
+      expect(approver()).toBe("Finance leads");
     },
   );
 
-  // "an auditor reads the inbox".
-  it("gives an auditor no note and no buttons", async () => {
+  // "a pool member without a deciding role": the API checks the role before the pool.
+  it("gives an auditor no note and no buttons, even in the pool", async () => {
     await renderPanel(["auditor"]);
 
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+  });
+
+  // "a deciding role outside the pool", and "an admin reads the inbox".
+  it("gives an admin and approver outside the pool no buttons, and says who decides", async () => {
+    await renderPanel(["admin", "approver"], { approval: scene4({ canDecide: false }) });
+
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+    expect(approver()).toBe("Finance leads");
   });
 
   // "no buttons on other statuses".
@@ -400,5 +418,35 @@ describe("ApprovalPanel: time", () => {
     await act(() => vi.advanceTimersByTimeAsync(30_000));
 
     expect(screen.getByText("Expires in 1 minute")).toBeInTheDocument();
+  });
+
+  // "past its expiry, still pending".
+  it("offers nothing to decide past the expiry, though the last poll said it could", async () => {
+    const expiresAt = new Date(Date.now() - 60_000).toISOString();
+    await renderPanel(["approver"], { approval: scene4({ expiresAt }) });
+
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(screen.getByText(/Nobody can decide it now\./)).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
+  });
+
+  // "the clock passes the expiry mid-save".
+  it("keeps the buttons, and focus on Approve, when the expiry passes while it saves", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date("2026-11-25T14:00:30Z"));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const held = hold("approve", () => HttpResponse.json(scene4({ status: "approved" })));
+    await renderPanel(["approver"], { approval: scene4({ expiresAt: "2026-11-25T14:00:50Z" }) });
+
+    const approve = screen.getByRole("button", { name: "Approve" });
+    await user.click(approve);
+    await waitFor(() => expect(approve).toHaveAttribute("data-pending"));
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(approve).toBeInTheDocument();
+    expect(approve).toHaveFocus();
+    held.release();
   });
 });

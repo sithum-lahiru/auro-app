@@ -138,22 +138,22 @@ Selecting a row SHALL open a detail panel. Its title SHALL be the decision's sho
 
 ### Requirement: Approvals inbox
 
-`/approvals` SHALL list approvals in a table with the columns Who, Request, Status and Waiting, under the tabs of "The approval tabs". Who SHALL show the actor and, when present, "for" the on-behalf-of person. Request SHALL read as an order: a call to a resource with a name SHALL read as that name, and any other action as its verb, the word between when it has one, and its resource, such as "Write to Case system". Status SHALL read Needs approval, Approved, Denied, Expired or Cancelled, in text. Waiting SHALL show how long the approval waited: for a pending one, from its request to now; for an approved or denied one, to its decision; for an expired one, to its expiry; and with no end, as for a cancelled one or a decided one with no `decidedAt`, "—". Waiting's title SHALL give when the approval was asked, and when it was decided or expired. The `admin`, `approver` and `auditor` roles SHALL see it. Selecting a row SHALL open the approval's panel beside the table. For a pending approval, a session with the `admin` or `approver` role SHALL see an optional note of up to 500 characters, "Deny with reason" and Approve in the panel. On success the panel SHALL close and the inbox SHALL refresh. On a refusal the panel SHALL stay open, keep the note, and show the API Problem's `title`. A 409 or 404 SHALL refresh the inbox too, because the row is stale. An `auditor` with no other role SHALL see no note and no buttons. The API enforces who may decide; the console only hides the buttons (AURO-132).
+`/approvals` SHALL list approvals in a table with the columns Who, Request, Status and Waiting, under the tabs of "The approval tabs". Who SHALL show the actor and, when present, "for" the on-behalf-of person. Request SHALL read as an order: a call to a resource with a name SHALL read as that name, and any other action as its verb, the word between when it has one, and its resource, such as "Write to Case system". Status SHALL read Needs approval, Approved, Denied, Expired or Cancelled, in text. Waiting SHALL show how long the approval waited: for a pending one, from its request to now; for an approved or denied one, to its decision; for an expired one, to its expiry; and with no end, as for a cancelled one or a decided one with no `decidedAt`, "—". Waiting's title SHALL give when the approval was asked, and when it was decided or expired. The `admin`, `approver` and `auditor` roles SHALL see it. Selecting a row SHALL open the approval's panel beside the table. When the session has the `admin` or `approver` role, the approval's `canDecide` is true, and its `expiresAt` hasn't passed by the panel's clock, the panel SHALL show an optional note of up to 500 characters, "Deny with reason" and Approve. On success the panel SHALL close and the inbox SHALL refresh. On a refusal the panel SHALL stay open, keep the note, and show the API Problem's `title`. A 409 or 404 SHALL refresh the inbox too, because the row is stale. Anyone else SHALL see no note and no buttons. The API enforces who may decide; the console only hides the buttons (AURO-132).
 
 #### Scenario: an approver reads the inbox
 
-- **WHEN** a signed-in approver opens `/approvals` and selects a pending approval
+- **WHEN** a signed-in approver opens `/approvals` and selects a pending approval whose `canDecide` is true
 - **THEN** the pending approvals are listed, and the panel has the note, "Deny with reason" and Approve
 
 #### Scenario: an admin reads the inbox
 
-- **WHEN** a signed-in admin with only that role opens `/approvals` and selects a pending approval
-- **THEN** the pending approvals are listed, and the panel has the note, "Deny with reason" and Approve
+- **WHEN** `maya.chen`, an admin outside Finance leads, opens `/approvals` and selects scene 4's pending approval, whose `canDecide` is false for her
+- **THEN** the pending approvals are listed, and the panel shows the approval with no note and no buttons, and its Approver reads Finance leads
 
 #### Scenario: an auditor reads the inbox
 
-- **WHEN** a signed-in auditor with only that role opens `/approvals` and selects a pending approval
-- **THEN** the pending approvals are listed, and the panel shows the approval with no note and no buttons
+- **WHEN** a signed-in auditor with only that role opens `/approvals` and selects a pending approval whose `canDecide` is false and `approverGroup` Finance leads
+- **THEN** the pending approvals are listed, and the panel shows the approval with no note and no buttons, and its Approver reads Finance leads
 
 #### Scenario: Jordan approves scene 4's approval
 
@@ -190,6 +190,21 @@ Selecting a row SHALL open a detail panel. Its title SHALL be the decision's sho
 
 - **WHEN** an approver opens the Decided tab and selects an approval
 - **THEN** the panel has no note and no buttons
+
+#### Scenario: the pool member sees the buttons (unit test)
+
+- **WHEN** Jordan Blake, with the `approver` role, selects scene 4's approval, with `canDecide` true and `approverGroup` Finance leads
+- **THEN** the panel has the note, "Deny with reason" and Approve, and its Approver reads Finance leads
+
+#### Scenario: a pool member without a deciding role (unit test)
+
+- **WHEN** a session whose only role is `auditor` selects a pending approval whose `canDecide` is true
+- **THEN** the panel has no note and no buttons
+
+#### Scenario: a deciding role outside the pool (unit test)
+
+- **WHEN** a session with the `admin` and `approver` roles selects a pending approval whose `canDecide` is false and `approverGroup` Finance leads
+- **THEN** the panel has no note and no buttons, and its Approver reads Finance leads
 
 #### Scenario: the table's columns (unit test)
 
@@ -889,3 +904,37 @@ While a decision saves, the pressed answer SHALL be pending: it keeps focus, pos
 
 - **WHEN** Jordan Blake approves scene 4's approval on `make up`, with the network throttled to Slow 4G
 - **THEN** Approve shows a spinner, the note and Close are held until the panel closes, and focus lands on the first row
+
+### Requirement: The approval panel's approver
+
+The approval panel's list SHALL have an Approver row after Action and Resource, reading the `approverGroup`'s display name, or its key when it has none. Everyone who opens the panel SHALL see it, on every status. With no `approverGroup`, the row SHALL be left out.
+
+#### Scenario: a group with no display name (unit test)
+
+- **WHEN** someone selects an approval whose `approverGroup` has the key `finance-leads` and no display name
+- **THEN** its Approver reads finance-leads
+
+#### Scenario: an approval from before the group was kept (unit test)
+
+- **WHEN** someone selects an approval with no `approverGroup`
+- **THEN** the panel has no Approver row
+
+#### Scenario: Maya on scene 4 (walkthrough)
+
+- **WHEN** Maya Chen opens scene 4's approval on UAT, and runs step 11's `fetch` to its `approve` from the same window
+- **THEN** the panel has no buttons and its Approver reads Finance leads, and the `fetch` logs `403 not-an-approver`
+
+### Requirement: A pending approval past its expiry
+
+A pending approval whose `expiresAt` has passed by the panel's clock SHALL show "Expired" with the time in place of when it expires, and no note or buttons, until the registry reports its status. A decision already saving SHALL keep its buttons, whatever the clock says.
+
+#### Scenario: past its expiry, still pending (unit test)
+
+- **WHEN** someone selects an approval whose status is pending and whose `expiresAt` passed a minute ago, with `canDecide` true from the last poll
+- **THEN** the panel shows "Expired" with the time, "Nobody can decide it now.", and no note or buttons
+
+#### Scenario: the clock passes the expiry mid-save (unit test)
+
+- **GIVEN** an approver has selected Approve, and the decision is saving
+- **WHEN** the panel's clock passes the approval's `expiresAt`
+- **THEN** the buttons stay, and focus stays on Approve

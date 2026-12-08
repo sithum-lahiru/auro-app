@@ -34,6 +34,9 @@ const server = setupServer(
         resource: { id: "r1", type: "tool" as const, displayName: "Update a case" },
         onBehalfOf: undefined,
         actor: { ...item.actor, displayName: "First actor" },
+        // In Jordan's pool, an hour before it expires, so the panel offers the buttons.
+        expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+        canDecide: true,
       }));
     return HttpResponse.json({ items });
   }),

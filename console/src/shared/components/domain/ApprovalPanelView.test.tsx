@@ -17,6 +17,7 @@ function approval(overrides: Partial<ApprovalSummary>): ApprovalSummary {
     rule: undefined,
     decidedAt: undefined,
     decidedBy: undefined,
+    approverGroup: undefined,
     ...overrides,
   };
 }
@@ -48,6 +49,7 @@ describe("ApprovalPanelView", () => {
       action: "call",
       resource: { id: "r1", type: "tool", displayName: "Update a case" },
       rule: { id: "u1", key: "case-updates-need-approval" },
+      approverGroup: { id: "g1", key: "finance-leads", displayName: "Finance leads" },
     });
     render(<ApprovalPanelView approval={scene4} />);
 
@@ -59,6 +61,7 @@ describe("ApprovalPanelView", () => {
     expect(listed()).toEqual({
       "Acting for": "Maya Chen",
       Action: "Call · Update a case",
+      Approver: "Finance leads",
     });
     expect(chain()).toEqual(["Rule case-updates-need-approval requires a person"]);
   });
@@ -137,5 +140,63 @@ describe("ApprovalPanelView", () => {
 
     expect(listed().Expired).toBeDefined();
     expect(listed().Decided).toBeUndefined();
+  });
+
+  it("puts the Approver after Action and Resource, before how it closed", () => {
+    render(
+      <ApprovalPanelView
+        approval={approval({
+          status: "approved",
+          action: "write",
+          resource: { id: "r2", type: "system", displayName: "Case system" },
+          approverGroup: { id: "g1", key: "finance-leads", displayName: "Finance leads" },
+          decidedAt: "2026-11-26T09:30:00Z",
+        })}
+      />,
+    );
+
+    expect(Object.keys(listed())).toEqual(["Action", "Resource", "Approver", "Decided"]);
+  });
+
+  // "a group with no display name".
+  it("names a group with no display name by its key", () => {
+    render(
+      <ApprovalPanelView
+        approval={approval({
+          status: "pending",
+          action: "call",
+          approverGroup: { id: "g1", key: "finance-leads" },
+        })}
+      />,
+    );
+
+    expect(listed().Approver).toBe("finance-leads");
+  });
+
+  // "an approval from before the group was kept".
+  it("has no Approver row with no approver group", () => {
+    render(<ApprovalPanelView approval={approval({ status: "pending", action: "call" })} />);
+
+    expect(listed().Approver).toBeUndefined();
+  });
+
+  // "past its expiry, still pending", in the View.
+  it("says a pending one past its expiry has expired, and nobody can decide it", () => {
+    const now = Date.parse("2026-11-25T14:01:00Z");
+    render(
+      <ApprovalPanelView
+        approval={approval({
+          status: "pending",
+          action: "call",
+          expiresAt: "2026-11-25T14:00:00Z",
+        })}
+        now={now}
+      />,
+    );
+
+    expect(screen.getByText("Needs approval")).toBeInTheDocument();
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(screen.getByText(/Nobody can decide it now\./)).toBeInTheDocument();
+    expect(screen.queryByText(/^Expires in|^Past its expiry/)).not.toBeInTheDocument();
   });
 });
