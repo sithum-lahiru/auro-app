@@ -1,0 +1,4 @@
+c1532f20fdfc65436a61cc1cf21e8f7fab19e9e280a265843dcd2e0ad1857a4c  tests/acceptance/auro-262-approvals-status-index/explain_test.go
+94642c7dc5ad831eb477c15ba4bca00836f710833920a4ccc51c0851d71750fe  tests/acceptance/auro-262-approvals-status-index/harness_test.go
+178abe030b284aebefdbce7b3ba62953279041e708b4cbf4f07487edaaaa1bf7  tests/acceptance/auro-262-approvals-status-index/index_test.go
+b366498592e2496ef18489a3c960872a99a40fac019eb50a9d1e74d1571152ab  tests/acceptance/auro-262-approvals-status-index/plans_test.go

@@ -331,6 +331,7 @@ approvals.approval
   pending_decision_id uuid          -- the decision that opened it; no constraint
   approver_group_id uuid -> registry."group"   -- the gate's @approvers group the pool came from; null before AURO-238
   created_at, updated_at
+  index (requested_at desc, id desc) where status = 'pending'   -- the Pending tab's order (AURO-262)
 
 approvals.approver                  -- the pool: everyone allowed to decide this approval
   approval_id     uuid -> approval
