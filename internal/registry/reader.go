@@ -81,9 +81,9 @@ func (r *Reader) PolicyCounts(ctx context.Context) (PolicyCounts, error) {
 	return PolicyCounts(row), nil
 }
 
-// Apply is the apply that last wrote a row: which commit of which repository,
+// ApplyRecord is the apply that last wrote a row: which commit of which repository,
 // and when it finished, nil while it runs.
-type Apply struct {
+type ApplyRecord struct {
 	ID         uuid.UUID
 	Repo       *string
 	Ref        *string
@@ -104,7 +104,7 @@ type PolicySummary struct {
 	MapsTo      []string
 	Status      string
 	RuleCount   int32
-	LastApply   *Apply
+	LastApply   *ApplyRecord
 }
 
 // PolicyRule is one rule as a policy holds it. Effect and Action are "" when the
@@ -191,7 +191,7 @@ func policySummary(row queries.ListPoliciesRow) PolicySummary {
 		BaseVersion: row.BaseVersion, MapsTo: row.MapsTo, Status: row.Status, RuleCount: row.RuleCount,
 	}
 	if row.ApplyID != nil {
-		p.LastApply = &Apply{
+		p.LastApply = &ApplyRecord{
 			ID: *row.ApplyID, Repo: row.ApplyRepo, Ref: row.ApplyRef,
 			CommitSHA: deref(row.ApplyCommitSha), FinishedAt: row.ApplyFinishedAt,
 		}

@@ -142,8 +142,12 @@ VALUES
 
 -- Model X is approved for internal data only, and Model Y, hosted in Canada East,
 -- for personal information too. Model C is Claude, in the US, approved for
--- internal data only, like Model X (ADR-036, AURO-210). The applicant files are
--- the data source scene 1 reads, and the case system is what scene 4 writes to.
+-- internal data only, like Model X (ADR-036, AURO-210). Model E, in the US, is
+-- approved for personal information, so pii-stays-in-canada has a case to deny:
+-- the route moves every other model's personal information to Model Y first
+-- (AURO-44). The gateway has no target for Model E, so nothing calls it.
+-- The applicant files are the data source scene 1 reads, and the case system is
+-- what scene 4 writes to.
 -- The applicant files sit in the case system, held only for assessing
 -- applications, and so do its three tools, with the system's data classes, so
 -- `resource in system::"case-system"` covers them. The case decisions sit there
@@ -159,6 +163,8 @@ VALUES
   ('5eed0400-0000-4000-8000-000000000002', 'model', 'model-y', 'Model Y', 'seeded', 'active', NULL, '{}', 'CA', '{}',
    '{}', '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now(), pg_temp.seed_now()),
   ('5eed0400-0000-4000-8000-00000000000f', 'model', 'model-c', 'Model C', 'seeded', 'active', NULL, '{}', 'US', '{}',
+   '{}', '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now(), pg_temp.seed_now()),
+  ('5eed0400-0000-4000-8000-000000000010', 'model', 'model-e', 'Model E', 'seeded', 'active', NULL, '{}', 'US', '{}',
    '{}', '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now(), pg_temp.seed_now()),
   ('5eed0400-0000-4000-8000-000000000003', 'data_source', 'applicant-files', 'Applicant files', 'seeded', 'active',
    '5eed0400-0000-4000-8000-000000000004', '{pii}', 'CA', '{}',
@@ -215,7 +221,8 @@ VALUES
 INSERT INTO registry.model (resource_id, family, provider, kind, deployment_kind, region)
 VALUES
   ('5eed0400-0000-4000-8000-000000000001', 'gpt-4o', 'openai', 'frontier_api', 'api', 'us'),
-  ('5eed0400-0000-4000-8000-000000000002', 'gpt-4o', 'azure-openai', 'frontier_api', 'azure', 'canadaeast');
+  ('5eed0400-0000-4000-8000-000000000002', 'gpt-4o', 'azure-openai', 'frontier_api', 'azure', 'canadaeast'),
+  ('5eed0400-0000-4000-8000-000000000010', 'gpt-4o', 'openai', 'frontier_api', 'api', 'us');
 
 -- Model C names its version: the id the gateway sends Anthropic.
 INSERT INTO registry.model (resource_id, family, provider, version, kind, deployment_kind, region)
@@ -229,6 +236,8 @@ VALUES
   ('5eed0500-0000-4000-8000-000000000002', '5eed0400-0000-4000-8000-000000000002', 'approved', '{internal,public,pii}',
    '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now()::date + 180, pg_temp.seed_now()),
   ('5eed0500-0000-4000-8000-000000000003', '5eed0400-0000-4000-8000-00000000000f', 'approved', '{internal,public}',
+   '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now()::date + 180, pg_temp.seed_now()),
+  ('5eed0500-0000-4000-8000-000000000004', '5eed0400-0000-4000-8000-000000000010', 'approved', '{internal,public,pii}',
    '5eed0100-0000-4000-8000-000000000001', pg_temp.seed_now()::date + 180, pg_temp.seed_now());
 
 -- The tenant and label ids are made up. The demo tenant's own go in its policy repo.

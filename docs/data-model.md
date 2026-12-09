@@ -499,7 +499,7 @@ evidence.access_review
 
 Three database roles, all `NOLOGIN`, created by the bootstrap. `auro_migrate` owns every schema and is used only by goose. Each environment creates login users that hold one role. The two service roles get exactly what the table below says, with default privileges set per schema so a new table inherits the rule. Neither has `TRUNCATE`. Python services have no database role at all.
 
-| Schema | `auro_registry` (registry binary: API, console, approvals, jobs, apply) | `auro_authorizer` |
+| Schema | `auro_registry` (registry binary: API, console, approvals, jobs; and `auro apply`) | `auro_authorizer` |
 |---|---|---|
 | `vocab` | use | use |
 | `registry` | select, insert, update; delete on `group_mapping`, `group_member`, `label_mapping`, `policy_rule` and `policy_scope` | select; insert of observed rows on `principal` and `principal_identity`, limited by a row-level policy |
@@ -524,7 +524,9 @@ Seven walks through the tables: the five demo scenes and the two setup flows eve
 
 ![Apply: the policy repo becomes the registry](images/flow-apply.svg)
 
-One `registry.apply` row opens as running. Declared objects are upserted by key in one transaction, the engine's working set is generated, every Authorizer replica reloads, and the row closes as applied with the counts. Observed rows are never touched.
+`auro apply` reads the commit with `git`, not the working tree, and writes Postgres itself, as a login holding `auro_registry` (AURO-44). It takes the apply lock, so applies run one at a time, and one `registry.apply` row opens as running. It builds the ruleset as the Authorizer would before it writes. Then, in one transaction, declared objects are upserted by key, read back and built again, and the row closes as applied with the counts. `auro_apply` is notified on commit, and every Authorizer replica reloads. Observed rows are never touched. F1 (AURO-246) moves apply into the registry binary, behind an endpoint.
+
+For now, apply writes rules and policies only: `rule`, `policy`, `policy_rule` and `policy_scope`, beside its own row. Declared principals, groups, resources, models and label mappings have no repo layout yet, so they come from the seed, and a scope or a route can only name a row that's already there. Until AURO-144 listens on `auro_apply`, each replica picks an apply up at its five-minute rebuild.
 
 ### Sign-in
 

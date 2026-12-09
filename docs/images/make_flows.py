@@ -219,38 +219,39 @@ class Flow:
 # =====================================================================================
 def flow_apply():
     f = Flow("Apply: the policy repo becomes the registry",
-             "Setup flow. A person runs the CLI after a merge. Every write here is the registry binary under the auro_registry role.\n"
+             "Setup flow. A person runs the CLI after a merge. The CLI reads the commit with git, and makes every write itself, as a login holding auro_registry (AURO-44).\n"
              "Declared rows are upserted by key; observed rows are never touched; objects are retired, not deleted, and only their link rows are rebuilt.",
              [("person", "Person", "runs the CLI after a merge", "person"),
-              ("cli", "auro CLI", "Go", "go"),
-              ("repo", "Policy repo", "the client's Git", "vendor"),
-              ("reg", "registry binary", "auro_registry", "go"),
+              ("cli", "auro CLI", "auro_registry", "go"),
+              ("repo", "Policy repo", "a Git checkout", "vendor"),
               ("authz", "Authorizer", "registry in memory", "go"),
               ("db", "Postgres", "registry schema", "db")])
-    f.msg("person", "cli", "auro apply --ref main")
-    f.msg("cli", "reg", "apply {ref}")
-    f.write("reg", [("registry.apply", ["id = UUIDv7 minted in Go", "ref = main, repo", "commit_sha = resolved from the ref",
-                                        "applied_by_id → the person", "started_at, status = running"])])
-    f.msg("reg", "repo", "fetch the ref, resolve the commit,\nread the YAML folders")
-    f.ret("repo", "reg", "principals, resources, rules,\npolicies, packs, label mappings")
-    f.write("reg", [("registry.principal / group / resource / rule / policy",
-                     ["upsert by key; source = declared", "changed ⇔ content_hash differs",
-                      "declared before, missing now → status = retired", "last_apply_id = this apply"]),
-                    ("registry.model / registry.tool", ["extension rows; one model row per pinned deployment"]),
-                    ("registry.model_approval", ["current row: effective_to = now()",
-                                                 "new row: status, allowed_data_classes,", "  apply_id, effective_from"]),
-                    ("registry.policy_rule / policy_scope / group_mapping / label_mapping",
-                     ["rebuilt from the YAML"])],
+    f.msg("person", "cli", "auro apply --ref main --by person:<key>")
+    f.msg("cli", "repo", "git rev-parse, ls-tree, cat-file:\nresolve the ref, read that commit's files")
+    f.ret("repo", "cli", "rules/*.cedar, policies/*.yaml,\ndefaults.yaml")
+    f.selfstep("cli", "take the apply lock: one apply at a time,\nrows started in the order they write")
+    f.write("cli", [("registry.apply", ["id = UUIDv7 minted in Go", "ref = main, repo", "commit_sha = resolved from the ref",
+                                        "applied_by_id → the person", "started_at = now(), status = running"])])
+    f.selfstep("cli", "build the ruleset as the Authorizer would;\na refusal fails the apply before it writes")
+    f.write("cli", [("registry.rule / policy",
+                     ["insert or update by key", "changed ⇔ content_hash differs, or a rule's origin",
+                      "held before, missing now → status = retired", "last_apply_id = this apply, when changed"]),
+                    ("registry.policy_rule / policy_scope",
+                     ["rebuilt for each policy the repo holds;", "scope keys → active rows' ids"]),
+                    ("later: principal / group / resource / model / tool / model_approval / group_mapping / label_mapping",
+                     ["no repo layout yet, so they come from the seed"])],
             header="one transaction: a failed apply changes nothing")
-    f.selfstep("reg", "project the registry into Cedar's\npolicies and entities (ADR-029)")
-    f.msg("reg", "authz", "reload {apply_id}")
+    f.selfstep("cli", "read the rows back and build again\nbefore committing (ADR-029)")
+    f.write("cli", [("registry.apply", ["status = applied, finished_at", "summary = {added, changed, retired} per kind",
+                                        "  and the CLI's version"])], op="update")
+    f.msg("cli", "authz", "NOTIFY auro_apply {apply_id}, on commit")
     f.write("authz", [("registry.*", ["read into memory: principals, identities,", "groups, resources, models, approvals,",
                                       "rules, policies, scopes, label mappings"])], op="select")
-    f.write("reg", [("registry.apply", ["status = applied, finished_at", "summary = {added, changed, retired} per kind"])], op="update")
-    f.ret("reg", "cli", "summary")
     f.ret("cli", "person", "added / changed / retired per kind")
+    f.note("For now, apply writes rules and policies only: rule, policy, policy_rule and policy_scope. Declared principals, groups, resources, models and label mappings have no repo layout yet, so they come from the seed, and a scope or a route can only name a row that's already there.")
     f.note("Every decision from now on carries this apply id. The registry holds the state after the apply; what a rule said before is in Git at commit_sha.")
-    f.note("A declared principal whose issuer and subject already exist as an observed identity is claimed, not duplicated: the unique key on principal_identity finds the row, which gets its key and source = declared.")
+    f.note("Until AURO-144, nothing listens on auro_apply, so each Authorizer picks the apply up at its five-minute rebuild. F1 (AURO-246) moves apply into the registry binary, where who applied comes from the session, not --by.")
+    f.note("Once apply writes declared principals, one whose issuer and subject already exist as an observed identity is claimed, not duplicated: the unique key on principal_identity finds the row, which gets its key and source = declared.")
     f.note("The default library is projected too: a pack the client has not adopted is a policy with status = not_applied. There is no draft status; an unapplied change exists only in Git.")
     f.render(HERE / "flow-apply.svg")
 

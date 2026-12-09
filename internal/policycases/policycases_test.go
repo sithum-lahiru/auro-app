@@ -65,6 +65,89 @@ cases:
 	}
 }
 
+// Cases keeps what each case expects beside its call, routed_to as a model key.
+func TestCases(t *testing.T) {
+	cases, err := policycases.Cases([]byte(`schema_version: 1
+cases:
+  - name: personal information meant for Model X goes to Model Y
+    principal: agent:intake-agent
+    action: invoke
+    resource: model:model-x
+    data_classes: [pii]
+    expect: allow
+    reason_code: routed
+    routed_to: model:model-y
+    rule: pii-to-approved-model
+    known_failure: fixed by AURO-0
+` + minimal))
+	if err != nil {
+		t.Fatal(err)
+	}
+	invoke := func(dc ...policy.DataClass) policy.Call {
+		return policy.Call{EntryPoint: policy.EntryPointGateway, Actor: policy.Ref{Type: "agent", Key: "intake-agent"},
+			Action: policy.ActionInvoke, Resource: policy.Ref{Type: "model", Key: "model-x"}, DataClasses: dc}
+	}
+	want := []policycases.Case{
+		{Name: "personal information meant for Model X goes to Model Y", Call: invoke(policy.DataClassPII),
+			Expect: policy.ResultAllow, Rule: "pii-to-approved-model", ReasonCode: "routed", RoutedTo: "model-y",
+			KnownFailure: "fixed by AURO-0"},
+		{Name: "the intake agent invokes Model X", Call: invoke(), Expect: policy.ResultAllow},
+	}
+	if !reflect.DeepEqual(cases, want) {
+		t.Errorf("Cases = %+v, want %+v", cases, want)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	routed := policycases.Case{Name: "routed", Expect: policy.ResultAllow, Rule: "pii-to-approved-model",
+		ReasonCode: "routed", RoutedTo: "model-y"}
+	answer := policy.Decision{Result: policy.ResultAllow, ReasonCode: "routed", RoutedTo: "model-y",
+		Winning: policy.Match{Rule: "pii-to-approved-model", Policy: "approved-models", Effect: policy.EffectRoute}}
+	with := func(change func(*policy.Decision)) policy.Decision {
+		d := answer
+		change(&d)
+		return d
+	}
+	tests := []struct {
+		name string
+		c    policycases.Case
+		d    policy.Decision
+		want []string
+	}{
+		{"every field matches", routed, answer, nil},
+		{"the result", routed, with(func(d *policy.Decision) { d.Result = policy.ResultDeny }),
+			[]string{`expect: want "allow", got "deny"`}},
+		{"the winning rule", routed, with(func(d *policy.Decision) { d.Winning.Rule = "model-approval" }),
+			[]string{`rule: want "pii-to-approved-model", got "model-approval"`}},
+		{"no rule decided", routed, with(func(d *policy.Decision) { d.Winning = policy.Match{} }),
+			[]string{`rule: want "pii-to-approved-model", got ""`}},
+		{"the reason code", routed, with(func(d *policy.Decision) { d.ReasonCode = "allowed" }),
+			[]string{`reason_code: want "routed", got "allowed"`}},
+		{"the routed-to model", routed, with(func(d *policy.Decision) { d.RoutedTo = "model-x" }),
+			[]string{`routed_to: want "model:model-y", got "model:model-x"`}},
+		{"not routed", routed, with(func(d *policy.Decision) { d.RoutedTo = "" }),
+			[]string{`routed_to: want "model:model-y", got ""`}},
+		{"every field, in order", routed, policy.Decision{Result: policy.ResultDeny, ReasonCode: "no_permit"}, []string{
+			`expect: want "allow", got "deny"`, `rule: want "pii-to-approved-model", got ""`,
+			`reason_code: want "routed", got "no_permit"`, `routed_to: want "model:model-y", got ""`,
+		}},
+		// A field the case leaves out isn't compared: only the result is.
+		{"a case that names only its result", policycases.Case{Name: "bare", Expect: policy.ResultAllow}, answer, nil},
+		{"a case that names only its result, answered wrongly", policycases.Case{Name: "bare", Expect: policy.ResultPending}, answer,
+			[]string{`expect: want "pending", got "allow"`}},
+		// Check leaves the mark to the caller, so a marked case is compared as any other.
+		{"a known failure", policycases.Case{Name: "marked", Expect: policy.ResultDeny, KnownFailure: "fixed by AURO-0"}, answer,
+			[]string{`expect: want "deny", got "allow"`}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := policycases.Check(tc.c, tc.d); !slices.Equal(got, tc.want) {
+				t.Errorf("Check = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 // The doc says YAML or JSON, so a JSON file is held to the same reading.
 func TestParseJSON(t *testing.T) {
 	calls, err := policycases.Parse([]byte(`{"schema_version": 1, "cases": [{"name": "an approved write", "principal": "agent:intake-agent",
@@ -123,6 +206,10 @@ func TestParseRefuses(t *testing.T) {
 			calls, err := policycases.Parse([]byte(tc.file))
 			if err == nil || !strings.Contains(err.Error(), tc.want) || calls != nil {
 				t.Errorf("Parse = %v, %v; want no calls and an error holding %q\n%s", calls, err, tc.want, tc.file)
+			}
+			cases, err := policycases.Cases([]byte(tc.file))
+			if err == nil || !strings.Contains(err.Error(), tc.want) || cases != nil {
+				t.Errorf("Cases = %v, %v; want no cases and an error holding %q\n%s", cases, err, tc.want, tc.file)
 			}
 		})
 	}

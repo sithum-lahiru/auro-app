@@ -290,3 +290,120 @@ LEFT JOIN registry.principal pr ON s.target_kind = 'principal' AND pr.id = s.tar
 LEFT JOIN registry.resource r ON s.target_kind = 'resource' AND r.id = s.target_id
 WHERE p.status = 'active'
 ORDER BY p.key, s.target_kind, value;
+
+-- Apply (AURO-44): one policy repo's rules and policies, written as one
+-- registry.apply (design.md, decisions 4 to 7). Nothing else writes rule,
+-- policy, policy_rule or policy_scope.
+
+-- name: StartApply :exec
+-- started_at is the server's clock, never the CLI's, which can be minutes off
+-- another person's (decision 6).
+INSERT INTO registry.apply (id, ref, commit_sha, repo, applied_by_id, started_at, status)
+VALUES (@id, nullif(@ref::text, ''), @commit_sha, nullif(@repo::text, ''), sqlc.narg(applied_by_id), now(), 'running');
+
+-- name: FinishApply :exec
+UPDATE registry.apply SET status = 'applied', finished_at = clock_timestamp(), summary = @summary WHERE id = @id;
+
+-- name: FailApply :exec
+UPDATE registry.apply SET status = 'failed', finished_at = clock_timestamp(), error = @error
+WHERE id = @id AND status = 'running';
+
+-- name: NotifyApply :exec
+SELECT pg_notify(@channel::text, @payload::text);
+
+-- name: ApplyRules :many
+SELECT id, key, origin, content_hash, status FROM registry.rule;
+
+-- name: UpsertRule :one
+-- A new rule, a changed one, or a retired one the repo holds again. A rule
+-- that's there keeps its id.
+INSERT INTO registry.rule (id, key, origin, action, effect, condition, description, content_hash, status,
+                           last_apply_id, created_at, updated_at)
+VALUES (@id, @key, @origin, nullif(@action::text, '')::vocab.action, (@effect::text)::vocab.effect, @condition,
+        @description, @content_hash, 'active', @apply_id, now(), now())
+ON CONFLICT (key) DO UPDATE
+SET origin = excluded.origin, action = excluded.action, effect = excluded.effect, condition = excluded.condition,
+    description = excluded.description, content_hash = excluded.content_hash, status = 'active', retired_at = NULL,
+    updated_at = now(), last_apply_id = excluded.last_apply_id
+RETURNING id;
+
+-- name: RetireRules :execrows
+UPDATE registry.rule SET status = 'retired', retired_at = now(), updated_at = now(), last_apply_id = @apply_id
+WHERE status = 'active' AND NOT (key = ANY(@keep::text[]));
+
+-- name: ApplyPolicies :many
+SELECT id, key, content_hash, status FROM registry.policy;
+
+-- name: UpsertPolicy :one
+-- As UpsertRule, for a policy.
+INSERT INTO registry.policy (id, key, name, origin, base_version, version, maps_to, status, content_hash,
+                             last_apply_id, created_at, updated_at)
+VALUES (@id, @key, @name, @origin, nullif(@base_version::text, ''), nullif(@version::text, ''), @maps_to::text[],
+        @status, @content_hash, @apply_id, now(), now())
+ON CONFLICT (key) DO UPDATE
+SET name = excluded.name, origin = excluded.origin, base_version = excluded.base_version, version = excluded.version,
+    maps_to = excluded.maps_to, status = excluded.status, content_hash = excluded.content_hash, retired_at = NULL,
+    updated_at = now(), last_apply_id = excluded.last_apply_id
+RETURNING id;
+
+-- name: RetirePolicies :execrows
+UPDATE registry.policy SET status = 'retired', retired_at = now(), updated_at = now(), last_apply_id = @apply_id
+WHERE status <> 'retired' AND NOT (key = ANY(@keep::text[]));
+
+-- name: DeletePolicyRules :exec
+-- Every policy is now held by the repo or retired, so every link row goes, and
+-- the held policies' come back.
+DELETE FROM registry.policy_rule;
+
+-- name: DeletePolicyScopes :exec
+DELETE FROM registry.policy_scope;
+
+-- name: InsertPolicyRule :exec
+INSERT INTO registry.policy_rule (policy_id, rule_id, position) VALUES (@policy_id, @rule_id, @position);
+
+-- name: InsertScopeValue :exec
+INSERT INTO registry.policy_scope (id, policy_id, target_kind, target_value)
+VALUES (@id, @policy_id, @target_kind::text, @target_value::text);
+
+-- name: InsertScopeTarget :execrows
+-- A group, principal or resource scope, by the active row that holds its key.
+-- No row means the key names nothing active, and nothing is inserted.
+INSERT INTO registry.policy_scope (id, policy_id, target_kind, target_id)
+SELECT v.id, v.policy_id, v.kind, coalesce(g.id, p.id, r.id)
+FROM (VALUES (@id::uuid, @policy_id::uuid, @target_kind::text, @target_type::text, @target_key::text))
+  AS v (id, policy_id, kind, type, key)
+LEFT JOIN registry."group" g ON v.kind = 'group' AND g.key = v.key AND g.status = 'active'
+LEFT JOIN registry.principal p ON v.kind = 'principal' AND p.type::text = v.type AND p.key = v.key AND p.status = 'active'
+LEFT JOIN registry.resource r ON v.kind = 'resource' AND r.type::text = v.type AND r.key = v.key AND r.status = 'active'
+WHERE coalesce(g.id, p.id, r.id) IS NOT NULL;
+
+-- Who applied, the version that last applied, and the lock that makes applies
+-- write one at a time (decision 1, Interfaces and decision 6).
+
+-- name: AppliedByCheck :one
+-- Whether the registry holds a registered person, and whether person_id is one.
+SELECT count(*) > 0 AS any_registered, coalesce(bool_or(p.id = sqlc.narg(person_id)::uuid), false)::boolean AS registered
+FROM registry.principal p
+WHERE p.type = 'person' AND p.status = 'active' AND p.source IN ('declared', 'seeded') AND p.key IS NOT NULL;
+
+-- name: RegisteredPerson :one
+SELECT id FROM registry.principal
+WHERE type = 'person' AND status = 'active' AND source IN ('declared', 'seeded') AND key = @key::text;
+
+-- name: TryLockApply :one
+SELECT pg_try_advisory_lock(hashtextextended('registry.apply', 0));
+
+-- name: LockApply :exec
+SELECT pg_advisory_lock(hashtextextended('registry.apply', 0));
+
+-- name: UnlockApply :one
+SELECT pg_advisory_unlock(hashtextextended('registry.apply', 0));
+
+-- name: RunningApply :one
+SELECT id FROM registry.apply WHERE status = 'running' ORDER BY started_at DESC, id DESC LIMIT 1;
+
+-- name: PreviousVersion :one
+-- The auro_version the latest applied apply recorded, "" when it recorded none.
+SELECT coalesce(summary ->> 'auro_version', '')::text AS auro_version
+FROM registry.apply WHERE status = 'applied'
+ORDER BY started_at DESC, id DESC LIMIT 1;

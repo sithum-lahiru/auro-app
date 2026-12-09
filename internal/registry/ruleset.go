@@ -21,27 +21,64 @@ import (
 // strings, is an error wrapping policy.ErrRefused that names the row.
 func Ruleset(ctx context.Context, tx pgx.Tx) (policy.Source, error) {
 	q := queries.New(tx)
-	mode, err := q.TransactionMode(ctx)
-	if err != nil {
-		return policy.Source{}, fmt.Errorf("registry: read the transaction mode: %w", err)
-	}
-	if mode.Isolation != "repeatable read" || !mode.ReadOnly {
-		return policy.Source{}, fmt.Errorf("registry: the ruleset needs a repeatable read, read-only transaction, not %s, read-only %t", mode.Isolation, mode.ReadOnly)
-	}
-
-	var src policy.Source
-	if src.ApplyID, err = LatestApply(ctx, tx); err != nil {
+	if err := snapshotOnly(ctx, q, "the ruleset"); err != nil {
 		return policy.Source{}, err
 	}
-	for _, read := range []func(context.Context, *queries.Queries, *policy.Source) error{
+	id, err := LatestApply(ctx, tx)
+	if err != nil {
+		return policy.Source{}, err
+	}
+	src, err := readSource(ctx, q, true)
+	if err != nil {
+		return policy.Source{}, err
+	}
+	src.ApplyID = id
+	return src, nil
+}
+
+// Entities reads everything Ruleset reads but the policies, their rules and
+// their scopes, in the same kind of transaction, so test-policy and apply can
+// build a repo's rules against them (AURO-44). It needs no applied apply, so a
+// first apply can build too, and it leaves ApplyID zero.
+func Entities(ctx context.Context, tx pgx.Tx) (policy.Source, error) {
+	q := queries.New(tx)
+	if err := snapshotOnly(ctx, q, "the entities"); err != nil {
+		return policy.Source{}, err
+	}
+	return readSource(ctx, q, false)
+}
+
+// readSource holds Ruleset's reads, without its check of the transaction's
+// mode. With rules, it reads the active policies, their rules and their scopes
+// too. Apply's read-back calls it inside its own read-write transaction.
+func readSource(ctx context.Context, q *queries.Queries, rules bool) (policy.Source, error) {
+	reads := []func(context.Context, *queries.Queries, *policy.Source) error{
 		readPrincipals, readIdentities, readGroups, readMembers, readClaimMaps,
-		readResources, readTools, readLabels, readPolicies, readRules, readScopes,
-	} {
+		readResources, readTools, readLabels,
+	}
+	if rules {
+		reads = append(reads, readPolicies, readRules, readScopes)
+	}
+	var src policy.Source
+	for _, read := range reads {
 		if err := read(ctx, q, &src); err != nil {
 			return policy.Source{}, err
 		}
 	}
 	return src, nil
+}
+
+// snapshotOnly refuses any transaction but a REPEATABLE READ, read-only one, so
+// every row comes from the same moment. what names the read in the error.
+func snapshotOnly(ctx context.Context, q *queries.Queries, what string) error {
+	mode, err := q.TransactionMode(ctx)
+	if err != nil {
+		return fmt.Errorf("registry: read the transaction mode: %w", err)
+	}
+	if mode.Isolation != "repeatable read" || !mode.ReadOnly {
+		return fmt.Errorf("registry: reading %s needs a repeatable read, read-only transaction, not %s, read-only %t", what, mode.Isolation, mode.ReadOnly)
+	}
+	return nil
 }
 
 // ErrNoApply is wrapped by LatestApply's error, and so by Ruleset's, when the

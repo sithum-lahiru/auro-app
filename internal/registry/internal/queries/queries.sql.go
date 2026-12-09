@@ -50,6 +50,102 @@ func (q *Queries) AIInUse(ctx context.Context) ([]AIInUseRow, error) {
 	return items, nil
 }
 
+const appliedByCheck = `-- name: AppliedByCheck :one
+
+SELECT count(*) > 0 AS any_registered, coalesce(bool_or(p.id = $1::uuid), false)::boolean AS registered
+FROM registry.principal p
+WHERE p.type = 'person' AND p.status = 'active' AND p.source IN ('declared', 'seeded') AND p.key IS NOT NULL
+`
+
+type AppliedByCheckRow struct {
+	AnyRegistered bool
+	Registered    bool
+}
+
+// Who applied, the version that last applied, and the lock that makes applies
+// write one at a time (decision 1, Interfaces and decision 6).
+// Whether the registry holds a registered person, and whether person_id is one.
+func (q *Queries) AppliedByCheck(ctx context.Context, personID *uuid.UUID) (AppliedByCheckRow, error) {
+	row := q.db.QueryRow(ctx, appliedByCheck, personID)
+	var i AppliedByCheckRow
+	err := row.Scan(&i.AnyRegistered, &i.Registered)
+	return i, err
+}
+
+const applyPolicies = `-- name: ApplyPolicies :many
+SELECT id, key, content_hash, status FROM registry.policy
+`
+
+type ApplyPoliciesRow struct {
+	ID          uuid.UUID
+	Key         string
+	ContentHash string
+	Status      string
+}
+
+func (q *Queries) ApplyPolicies(ctx context.Context) ([]ApplyPoliciesRow, error) {
+	rows, err := q.db.Query(ctx, applyPolicies)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApplyPoliciesRow
+	for rows.Next() {
+		var i ApplyPoliciesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.ContentHash,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const applyRules = `-- name: ApplyRules :many
+SELECT id, key, origin, content_hash, status FROM registry.rule
+`
+
+type ApplyRulesRow struct {
+	ID          uuid.UUID
+	Key         string
+	Origin      string
+	ContentHash string
+	Status      string
+}
+
+func (q *Queries) ApplyRules(ctx context.Context) ([]ApplyRulesRow, error) {
+	rows, err := q.db.Query(ctx, applyRules)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ApplyRulesRow
+	for rows.Next() {
+		var i ApplyRulesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.Origin,
+			&i.ContentHash,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const connectIsActive = `-- name: ConnectIsActive :one
 SELECT EXISTS (
   SELECT 1 FROM registry.principal
@@ -77,6 +173,55 @@ type DeleteObservedGroupsParams struct {
 
 func (q *Queries) DeleteObservedGroups(ctx context.Context, arg DeleteObservedGroupsParams) error {
 	_, err := q.db.Exec(ctx, deleteObservedGroups, arg.PrincipalID, arg.Issuer)
+	return err
+}
+
+const deletePolicyRules = `-- name: DeletePolicyRules :exec
+DELETE FROM registry.policy_rule
+`
+
+// Every policy is now held by the repo or retired, so every link row goes, and
+// the held policies' come back.
+func (q *Queries) DeletePolicyRules(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deletePolicyRules)
+	return err
+}
+
+const deletePolicyScopes = `-- name: DeletePolicyScopes :exec
+DELETE FROM registry.policy_scope
+`
+
+func (q *Queries) DeletePolicyScopes(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deletePolicyScopes)
+	return err
+}
+
+const failApply = `-- name: FailApply :exec
+UPDATE registry.apply SET status = 'failed', finished_at = clock_timestamp(), error = $1
+WHERE id = $2 AND status = 'running'
+`
+
+type FailApplyParams struct {
+	Error *string
+	ID    uuid.UUID
+}
+
+func (q *Queries) FailApply(ctx context.Context, arg FailApplyParams) error {
+	_, err := q.db.Exec(ctx, failApply, arg.Error, arg.ID)
+	return err
+}
+
+const finishApply = `-- name: FinishApply :exec
+UPDATE registry.apply SET status = 'applied', finished_at = clock_timestamp(), summary = $1 WHERE id = $2
+`
+
+type FinishApplyParams struct {
+	Summary []byte
+	ID      uuid.UUID
+}
+
+func (q *Queries) FinishApply(ctx context.Context, arg FinishApplyParams) error {
+	_, err := q.db.Exec(ctx, finishApply, arg.Summary, arg.ID)
 	return err
 }
 
@@ -279,6 +424,78 @@ func (q *Queries) InsertObservedPrincipal(ctx context.Context, arg InsertObserve
 	return err
 }
 
+const insertPolicyRule = `-- name: InsertPolicyRule :exec
+INSERT INTO registry.policy_rule (policy_id, rule_id, position) VALUES ($1, $2, $3)
+`
+
+type InsertPolicyRuleParams struct {
+	PolicyID uuid.UUID
+	RuleID   uuid.UUID
+	Position *int32
+}
+
+func (q *Queries) InsertPolicyRule(ctx context.Context, arg InsertPolicyRuleParams) error {
+	_, err := q.db.Exec(ctx, insertPolicyRule, arg.PolicyID, arg.RuleID, arg.Position)
+	return err
+}
+
+const insertScopeTarget = `-- name: InsertScopeTarget :execrows
+INSERT INTO registry.policy_scope (id, policy_id, target_kind, target_id)
+SELECT v.id, v.policy_id, v.kind, coalesce(g.id, p.id, r.id)
+FROM (VALUES ($1::uuid, $2::uuid, $3::text, $4::text, $5::text))
+  AS v (id, policy_id, kind, type, key)
+LEFT JOIN registry."group" g ON v.kind = 'group' AND g.key = v.key AND g.status = 'active'
+LEFT JOIN registry.principal p ON v.kind = 'principal' AND p.type::text = v.type AND p.key = v.key AND p.status = 'active'
+LEFT JOIN registry.resource r ON v.kind = 'resource' AND r.type::text = v.type AND r.key = v.key AND r.status = 'active'
+WHERE coalesce(g.id, p.id, r.id) IS NOT NULL
+`
+
+type InsertScopeTargetParams struct {
+	ID         uuid.UUID
+	PolicyID   uuid.UUID
+	TargetKind string
+	TargetType string
+	TargetKey  string
+}
+
+// A group, principal or resource scope, by the active row that holds its key.
+// No row means the key names nothing active, and nothing is inserted.
+func (q *Queries) InsertScopeTarget(ctx context.Context, arg InsertScopeTargetParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertScopeTarget,
+		arg.ID,
+		arg.PolicyID,
+		arg.TargetKind,
+		arg.TargetType,
+		arg.TargetKey,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertScopeValue = `-- name: InsertScopeValue :exec
+INSERT INTO registry.policy_scope (id, policy_id, target_kind, target_value)
+VALUES ($1, $2, $3::text, $4::text)
+`
+
+type InsertScopeValueParams struct {
+	ID          uuid.UUID
+	PolicyID    uuid.UUID
+	TargetKind  string
+	TargetValue string
+}
+
+func (q *Queries) InsertScopeValue(ctx context.Context, arg InsertScopeValueParams) error {
+	_, err := q.db.Exec(ctx, insertScopeValue,
+		arg.ID,
+		arg.PolicyID,
+		arg.TargetKind,
+		arg.TargetValue,
+	)
+	return err
+}
+
 const insertTeamsBot = `-- name: InsertTeamsBot :exec
 INSERT INTO registry.principal (id, type, key, display_name, source, status, created_at, updated_at)
 VALUES ($1, 'app', 'teams-bot', 'Auro Teams bot', 'seeded', 'active', now(), now())
@@ -398,6 +615,15 @@ func (q *Queries) ListPolicies(ctx context.Context, arg ListPoliciesParams) ([]L
 	return items, nil
 }
 
+const lockApply = `-- name: LockApply :exec
+SELECT pg_advisory_lock(hashtextextended('registry.apply', 0))
+`
+
+func (q *Queries) LockApply(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockApply)
+	return err
+}
+
 const lockSubject = `-- name: LockSubject :exec
 
 SELECT pg_advisory_xact_lock(hashtextextended($1::text || ' ' || $2::text, 0))
@@ -415,6 +641,20 @@ type LockSubjectParams struct {
 // first's identity instead of adding a second principal.
 func (q *Queries) LockSubject(ctx context.Context, arg LockSubjectParams) error {
 	_, err := q.db.Exec(ctx, lockSubject, arg.Issuer, arg.Subject)
+	return err
+}
+
+const notifyApply = `-- name: NotifyApply :exec
+SELECT pg_notify($1::text, $2::text)
+`
+
+type NotifyApplyParams struct {
+	Channel string
+	Payload string
+}
+
+func (q *Queries) NotifyApply(ctx context.Context, arg NotifyApplyParams) error {
+	_, err := q.db.Exec(ctx, notifyApply, arg.Channel, arg.Payload)
 	return err
 }
 
@@ -513,6 +753,20 @@ func (q *Queries) PolicyRules(ctx context.Context, policyID uuid.UUID) ([]Policy
 	return items, nil
 }
 
+const previousVersion = `-- name: PreviousVersion :one
+SELECT coalesce(summary ->> 'auro_version', '')::text AS auro_version
+FROM registry.apply WHERE status = 'applied'
+ORDER BY started_at DESC, id DESC LIMIT 1
+`
+
+// The auro_version the latest applied apply recorded, "" when it recorded none.
+func (q *Queries) PreviousVersion(ctx context.Context) (string, error) {
+	row := q.db.QueryRow(ctx, previousVersion)
+	var auro_version string
+	err := row.Scan(&auro_version)
+	return auro_version, err
+}
+
 const principalByIdentity = `-- name: PrincipalByIdentity :one
 SELECT principal_id
 FROM registry.principal_identity
@@ -531,6 +785,18 @@ func (q *Queries) PrincipalByIdentity(ctx context.Context, arg PrincipalByIdenti
 	var principal_id uuid.UUID
 	err := row.Scan(&principal_id)
 	return principal_id, err
+}
+
+const registeredPerson = `-- name: RegisteredPerson :one
+SELECT id FROM registry.principal
+WHERE type = 'person' AND status = 'active' AND source IN ('declared', 'seeded') AND key = $1::text
+`
+
+func (q *Queries) RegisteredPerson(ctx context.Context, key string) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, registeredPerson, key)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const renameObservedPerson = `-- name: RenameObservedPerson :exec
@@ -577,6 +843,42 @@ func (q *Queries) ResourceIDsByKey(ctx context.Context, keys []string) ([]Resour
 		return nil, err
 	}
 	return items, nil
+}
+
+const retirePolicies = `-- name: RetirePolicies :execrows
+UPDATE registry.policy SET status = 'retired', retired_at = now(), updated_at = now(), last_apply_id = $1
+WHERE status <> 'retired' AND NOT (key = ANY($2::text[]))
+`
+
+type RetirePoliciesParams struct {
+	ApplyID *uuid.UUID
+	Keep    []string
+}
+
+func (q *Queries) RetirePolicies(ctx context.Context, arg RetirePoliciesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, retirePolicies, arg.ApplyID, arg.Keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const retireRules = `-- name: RetireRules :execrows
+UPDATE registry.rule SET status = 'retired', retired_at = now(), updated_at = now(), last_apply_id = $1
+WHERE status = 'active' AND NOT (key = ANY($2::text[]))
+`
+
+type RetireRulesParams struct {
+	ApplyID *uuid.UUID
+	Keep    []string
+}
+
+func (q *Queries) RetireRules(ctx context.Context, arg RetireRulesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, retireRules, arg.ApplyID, arg.Keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const rulesetClaimMaps = `-- name: RulesetClaimMaps :many
@@ -1023,6 +1325,47 @@ func (q *Queries) RulesetTools(ctx context.Context) ([]RulesetToolsRow, error) {
 	return items, nil
 }
 
+const runningApply = `-- name: RunningApply :one
+SELECT id FROM registry.apply WHERE status = 'running' ORDER BY started_at DESC, id DESC LIMIT 1
+`
+
+func (q *Queries) RunningApply(ctx context.Context) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, runningApply)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const startApply = `-- name: StartApply :exec
+
+INSERT INTO registry.apply (id, ref, commit_sha, repo, applied_by_id, started_at, status)
+VALUES ($1, nullif($2::text, ''), $3, nullif($4::text, ''), $5, now(), 'running')
+`
+
+type StartApplyParams struct {
+	ID          uuid.UUID
+	Ref         string
+	CommitSha   string
+	Repo        string
+	AppliedByID *uuid.UUID
+}
+
+// Apply (AURO-44): one policy repo's rules and policies, written as one
+// registry.apply (design.md, decisions 4 to 7). Nothing else writes rule,
+// policy, policy_rule or policy_scope.
+// started_at is the server's clock, never the CLI's, which can be minutes off
+// another person's (decision 6).
+func (q *Queries) StartApply(ctx context.Context, arg StartApplyParams) error {
+	_, err := q.db.Exec(ctx, startApply,
+		arg.ID,
+		arg.Ref,
+		arg.CommitSha,
+		arg.Repo,
+		arg.AppliedByID,
+	)
+	return err
+}
+
 const touchIdentity = `-- name: TouchIdentity :one
 UPDATE registry.principal_identity i
 SET last_seen_at = now()
@@ -1070,4 +1413,113 @@ func (q *Queries) TransactionMode(ctx context.Context) (TransactionModeRow, erro
 	var i TransactionModeRow
 	err := row.Scan(&i.Isolation, &i.ReadOnly)
 	return i, err
+}
+
+const tryLockApply = `-- name: TryLockApply :one
+SELECT pg_try_advisory_lock(hashtextextended('registry.apply', 0))
+`
+
+func (q *Queries) TryLockApply(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, tryLockApply)
+	var pg_try_advisory_lock bool
+	err := row.Scan(&pg_try_advisory_lock)
+	return pg_try_advisory_lock, err
+}
+
+const unlockApply = `-- name: UnlockApply :one
+SELECT pg_advisory_unlock(hashtextextended('registry.apply', 0))
+`
+
+func (q *Queries) UnlockApply(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, unlockApply)
+	var pg_advisory_unlock bool
+	err := row.Scan(&pg_advisory_unlock)
+	return pg_advisory_unlock, err
+}
+
+const upsertPolicy = `-- name: UpsertPolicy :one
+INSERT INTO registry.policy (id, key, name, origin, base_version, version, maps_to, status, content_hash,
+                             last_apply_id, created_at, updated_at)
+VALUES ($1, $2, $3, $4, nullif($5::text, ''), nullif($6::text, ''), $7::text[],
+        $8, $9, $10, now(), now())
+ON CONFLICT (key) DO UPDATE
+SET name = excluded.name, origin = excluded.origin, base_version = excluded.base_version, version = excluded.version,
+    maps_to = excluded.maps_to, status = excluded.status, content_hash = excluded.content_hash, retired_at = NULL,
+    updated_at = now(), last_apply_id = excluded.last_apply_id
+RETURNING id
+`
+
+type UpsertPolicyParams struct {
+	ID          uuid.UUID
+	Key         string
+	Name        *string
+	Origin      string
+	BaseVersion string
+	Version     string
+	MapsTo      []string
+	Status      string
+	ContentHash string
+	ApplyID     *uuid.UUID
+}
+
+// As UpsertRule, for a policy.
+func (q *Queries) UpsertPolicy(ctx context.Context, arg UpsertPolicyParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, upsertPolicy,
+		arg.ID,
+		arg.Key,
+		arg.Name,
+		arg.Origin,
+		arg.BaseVersion,
+		arg.Version,
+		arg.MapsTo,
+		arg.Status,
+		arg.ContentHash,
+		arg.ApplyID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const upsertRule = `-- name: UpsertRule :one
+INSERT INTO registry.rule (id, key, origin, action, effect, condition, description, content_hash, status,
+                           last_apply_id, created_at, updated_at)
+VALUES ($1, $2, $3, nullif($4::text, '')::vocab.action, ($5::text)::vocab.effect, $6,
+        $7, $8, 'active', $9, now(), now())
+ON CONFLICT (key) DO UPDATE
+SET origin = excluded.origin, action = excluded.action, effect = excluded.effect, condition = excluded.condition,
+    description = excluded.description, content_hash = excluded.content_hash, status = 'active', retired_at = NULL,
+    updated_at = now(), last_apply_id = excluded.last_apply_id
+RETURNING id
+`
+
+type UpsertRuleParams struct {
+	ID          uuid.UUID
+	Key         string
+	Origin      string
+	Action      string
+	Effect      string
+	Condition   *string
+	Description *string
+	ContentHash string
+	ApplyID     *uuid.UUID
+}
+
+// A new rule, a changed one, or a retired one the repo holds again. A rule
+// that's there keeps its id.
+func (q *Queries) UpsertRule(ctx context.Context, arg UpsertRuleParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, upsertRule,
+		arg.ID,
+		arg.Key,
+		arg.Origin,
+		arg.Action,
+		arg.Effect,
+		arg.Condition,
+		arg.Description,
+		arg.ContentHash,
+		arg.ApplyID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }

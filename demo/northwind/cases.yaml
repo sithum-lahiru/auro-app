@@ -322,3 +322,45 @@ cases:
     expect: deny
     reason_code: forbidden
     rule: no-pii-reads-by-vendor-agents
+
+  # One case for each of Northwind's rules that no case above matches, so
+  # `auro test-policy` finds every rule matched (ADR-029, AURO-44).
+  - name: Jordan, a Finance lead, may read HR payroll
+    principal: person:jordan.blake
+    action: read
+    resource: data_source:payroll
+    expect: allow
+    reason_code: allowed
+    rule: finance-reads
+
+  - name: Maya reading the staff policies library is allowed
+    entry_point: connect
+    principal: person:maya.chen
+    action: read
+    resource: data_source:policy-library
+    data_classes: [internal]
+    expect: allow
+    reason_code: allowed
+    rule: staff-read-public-and-internal
+
+  - name: Copilot reading the staff policies library for Maya is allowed
+    entry_point: connect
+    principal: vendor_agent:m365-copilot
+    on_behalf_of: person:maya.chen
+    action: read
+    resource: data_source:policy-library
+    data_classes: [internal]
+    expect: allow
+    reason_code: allowed
+    rule: vendor-agents-read-for-a-person
+
+  # Model E is approved for personal information but hosted in the US, so the
+  # route leaves the call alone and the residency rule denies it.
+  - name: personal information meant for Model E, hosted in the US, is denied
+    principal: agent:intake-agent
+    action: invoke
+    resource: model:model-e
+    data_classes: [pii]
+    expect: deny
+    reason_code: forbidden
+    rule: pii-stays-in-canada

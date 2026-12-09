@@ -1,8 +1,10 @@
 package registry_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -30,6 +32,12 @@ var seedTools = []policy.ToolRow{
 // access, set after setup's writes, in one transaction that rolls back to the seed.
 func readRuleset(t *testing.T, d *dbtest.DB, iso pgx.TxIsoLevel, access pgx.TxAccessMode, setup ...string) (policy.Source, error) {
 	t.Helper()
+	return readAs(t, d, registry.Ruleset, iso, access, setup...)
+}
+
+// readAs is readRuleset with the read to run, Ruleset or Entities.
+func readAs(t *testing.T, d *dbtest.DB, read func(context.Context, pgx.Tx) (policy.Source, error), iso pgx.TxIsoLevel, access pgx.TxAccessMode, setup ...string) (policy.Source, error) {
+	t.Helper()
 	ctx := t.Context()
 	tx, err := d.Pool.BeginTx(ctx, pgx.TxOptions{IsoLevel: iso})
 	if err != nil {
@@ -47,7 +55,7 @@ func readRuleset(t *testing.T, d *dbtest.DB, iso pgx.TxIsoLevel, access pgx.TxAc
 	if _, err := tx.Exec(ctx, "SET LOCAL ROLE auro_authorizer"); err != nil {
 		t.Fatalf("set role: %v", err)
 	}
-	return registry.Ruleset(ctx, tx)
+	return read(ctx, tx)
 }
 
 func mustReadRuleset(t *testing.T, d *dbtest.DB, setup ...string) policy.Source {
@@ -387,6 +395,81 @@ func TestRuleset(t *testing.T) {
 			_, err := readRuleset(t, d, mode.IsoLevel, mode.AccessMode)
 			if err == nil || errors.Is(err, policy.ErrRefused) {
 				t.Errorf("err = %v, want a refusal of the transaction, not of the ruleset", err)
+			}
+		})
+	}
+}
+
+func TestEntities(t *testing.T) {
+	d := dbtest.New(t)
+	d.Seed(t)
+
+	readEntities := func(t *testing.T, setup ...string) policy.Source {
+		t.Helper()
+		src, err := readAs(t, d, registry.Entities, pgx.RepeatableRead, pgx.ReadOnly, setup...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return src
+	}
+
+	// test-policy and apply put a repo's policies, rules and scopes beside the
+	// entities. With the registry's own, the build is the Authorizer's.
+	t.Run("with the registry's own rules, it builds what Ruleset builds", func(t *testing.T) {
+		want := mustReadRuleset(t, d)
+		got := readEntities(t)
+		if got.ApplyID != uuid.Nil || got.Policies != nil || got.Rules != nil || got.Scopes != nil {
+			t.Fatalf("Entities = apply %s, %d policies, %d rules and %d scopes, want none of them",
+				got.ApplyID, len(got.Policies), len(got.Rules), len(got.Scopes))
+		}
+		got.ApplyID, got.Policies, got.Rules, got.Scopes = want.ApplyID, want.Policies, want.Rules, want.Scopes
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("Entities with Ruleset's policies, rules and scopes differs from Ruleset:\n got %+v\nwant %+v", got, want)
+		}
+
+		gs, err := policy.Build(got)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ws, err := policy.Build(want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(gs.Warnings(), ws.Warnings()) {
+			t.Errorf("warnings = %q, want Ruleset's %q", gs.Warnings(), ws.Warnings())
+		}
+		_, cases := northwindCases(t)
+		for _, c := range cases {
+			g, w := gs.Evaluate(c.call(t)), ws.Evaluate(c.call(t))
+			g.ID, w.ID = uuid.Nil, uuid.Nil // each answer gets its own
+			if !reflect.DeepEqual(g, w) {
+				t.Errorf("%q: Evaluate = %+v, want Ruleset's %+v", c.Name, g, w)
+			}
+		}
+	})
+
+	// A first apply builds before any apply is applied.
+	t.Run("a registry with no applied apply", func(t *testing.T) {
+		src := readEntities(t, `UPDATE registry.apply SET status = 'failed'`)
+		if got := principalKeys(src); len(got) != 6 {
+			t.Errorf("principals = %q, want the seed's six", got)
+		}
+		if _, ok := resource(t, src, "model-x"); !ok || !slices.Equal(src.Tools, seedTools) {
+			t.Errorf("resources = %v and tools = %v, want the seed's", src.Resources, src.Tools)
+		}
+		if src.ApplyID != uuid.Nil {
+			t.Errorf("ApplyID = %s, want none", src.ApplyID)
+		}
+	})
+
+	for name, mode := range map[string]pgx.TxOptions{
+		"another isolation level":  {IsoLevel: pgx.ReadCommitted, AccessMode: pgx.ReadOnly},
+		"a read-write transaction": {IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadWrite},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := readAs(t, d, registry.Entities, mode.IsoLevel, mode.AccessMode)
+			if err == nil || !strings.Contains(err.Error(), "reading the entities needs a repeatable read") {
+				t.Errorf("err = %v, want a refusal of the transaction", err)
 			}
 		})
 	}

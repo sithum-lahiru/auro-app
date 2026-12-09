@@ -1,8 +1,9 @@
 // Package policycases reads a PolicyCaseFile, api/jsonschema/PolicyCaseFile.json,
-// into the Calls that `authorizer -cases` evaluates, and writes each answer as
-// the contract's DecideResponse (ADR-026). It builds each Call by key, with no
-// lookup of its own, so Evaluate's name check is the one that denies an
-// unknown name, as it does for Decide. It compares nothing: the caller does.
+// into the cases that `auro test-policy` checks and the Calls that
+// `authorizer -cases` evaluates, and writes each answer as the contract's
+// DecideResponse (ADR-026). It builds each Call by key, with no lookup of its
+// own, so Evaluate's name check is the one that denies an unknown name, as it
+// does for Decide. Check compares an answer with its case.
 package policycases
 
 import (
@@ -87,11 +88,35 @@ var (
 	results     = []policy.Result{policy.ResultAllow, policy.ResultDeny, policy.ResultPending}
 )
 
-// Parse reads one case file, YAML or JSON, into one Call per case, in file
+// Case is one PolicyCase: the call, and what the rules should answer.
+type Case struct {
+	Name         string
+	Call         policy.Call
+	Expect       policy.Result
+	Rule         string // "" when the case names none
+	ReasonCode   string
+	RoutedTo     string // a model key, "" when none
+	KnownFailure string
+}
+
+// Parse reads a case file as Cases does, into each case's Call.
+func Parse(b []byte) ([]policy.Call, error) {
+	cases, err := Cases(b)
+	if err != nil {
+		return nil, err
+	}
+	calls := make([]policy.Call, len(cases))
+	for i, c := range cases {
+		calls[i] = c.Call
+	}
+	return calls, nil
+}
+
+// Cases reads one case file, YAML or JSON, into one Case per case, in file
 // order. It refuses what PolicyCaseFile.json refuses, except that it reads any
 // scalar as a string where the schema wants one. Any problem fails the whole
 // file, naming the case by its position.
-func Parse(b []byte) ([]policy.Call, error) {
+func Cases(b []byte) ([]Case, error) {
 	if len(b) > MaxSize {
 		return nil, fmt.Errorf("the case file is %d bytes, over the 1 MiB limit", len(b))
 	}
@@ -119,15 +144,49 @@ func Parse(b []byte) ([]policy.Call, error) {
 	if len(f.Cases) == 0 {
 		return nil, errors.New("the case file holds no cases")
 	}
-	calls := make([]policy.Call, len(f.Cases))
+	cases := make([]Case, len(f.Cases))
 	for i, c := range f.Cases {
 		call, err := c.call()
 		if err != nil {
 			return nil, fmt.Errorf("case %d: %w", i+1, err)
 		}
-		calls[i] = call
+		cases[i] = Case{Name: c.Name, Call: call, Expect: policy.Result(c.Expect), Rule: c.Rule,
+			ReasonCode: c.ReasonCode, KnownFailure: c.KnownFailure}
+		if c.RoutedTo != nil {
+			cases[i].RoutedTo = strings.TrimPrefix(*c.RoutedTo, "model:")
+		}
 	}
-	return calls, nil
+	return cases, nil
+}
+
+// Check compares d with what c expects: the result always, and the winning
+// rule, the reason code and the routed-to model when c names them. It returns
+// one line for each field that differs, in that order, as
+// `<field>: want "<x>", got "<y>"` with the case file's field name and
+// spelling, so "" is a value that's missing. Empty means d passes. It leaves
+// KnownFailure to the caller.
+func Check(c Case, d policy.Decision) []string {
+	var diffs []string
+	compare := func(field, want, got string) {
+		if want != got {
+			diffs = append(diffs, fmt.Sprintf("%s: want %q, got %q", field, want, got))
+		}
+	}
+	compare("expect", string(c.Expect), string(d.Result))
+	if c.Rule != "" {
+		compare("rule", c.Rule, d.Winning.Rule)
+	}
+	if c.ReasonCode != "" {
+		compare("reason_code", c.ReasonCode, d.ReasonCode)
+	}
+	if c.RoutedTo != "" {
+		got := ""
+		if d.RoutedTo != "" {
+			got = "model:" + d.RoutedTo
+		}
+		compare("routed_to", "model:"+c.RoutedTo, got)
+	}
+	return diffs
 }
 
 // null returns the line of the first null in n, or 0. The schema has no

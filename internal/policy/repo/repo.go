@@ -42,9 +42,9 @@ const (
 	StatusNotApplied = "not_applied"
 )
 
-// maxFile is the largest file Load reads. With yaml.v3's alias limits it stops
+// MaxFile is the largest file Load reads. With yaml.v3's alias limits it stops
 // expansion bombs.
-const maxFile = 1 << 20
+const MaxFile = 1 << 20
 
 // Rule is one rules/<key>.cedar file, with the registry.rule fields apply
 // writes.
@@ -347,12 +347,12 @@ func (l *loader) read(root fs.FS, name, file string) ([]byte, bool) {
 	}
 	defer func() { _ = f.Close() }() // read-only, so a close error loses nothing
 	var buf bytes.Buffer
-	if _, err := buf.ReadFrom(io.LimitReader(f, maxFile+1)); err != nil {
+	if _, err := buf.ReadFrom(io.LimitReader(f, MaxFile+1)); err != nil {
 		l.refuse("%s %v", file, err)
 		return nil, false
 	}
-	if buf.Len() > maxFile {
-		l.refuse("%s is over %d bytes", file, maxFile)
+	if buf.Len() > MaxFile {
+		l.refuse("%s is over %d bytes", file, MaxFile)
 		return nil, false
 	}
 	return buf.Bytes(), true

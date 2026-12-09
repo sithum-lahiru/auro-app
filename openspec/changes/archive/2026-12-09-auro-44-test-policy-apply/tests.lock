@@ -1,0 +1,7 @@
+60a94b5aad9074f312599aecc508ae22040e9e322dc386c65ab73c17425d979b  tests/acceptance/auro-44-test-policy-apply/apply_failed_test.go
+12e5648aee2ad95175847466d8f6975148a254de5f4320fc01053d43b12831dd  tests/acceptance/auro-44-test-policy-apply/apply_test.go
+0e659d808ec4e2c6d7a2f67fce1009f3c862906279dc0a1d34b45f5895795b20  tests/acceptance/auro-44-test-policy-apply/cases_test.go
+dbf74c29283bbfb1c5e29e430d1e5dfa66d5432c348eb869b8ac9695976d047a  tests/acceptance/auro-44-test-policy-apply/harness_test.go
+850c719a073edfff81d24c68bf8de475d6bf71fee592c9a2ae3c8d2e6de95c69  tests/acceptance/auro-44-test-policy-apply/main_test.go
+58a98b35209dc16481b1e4320b0d355adb064704b90940b92d6c6a016068f63b  tests/acceptance/auro-44-test-policy-apply/repo_test.go
+eea0241590a62c4d0260baab1b27c455c6b1050b5c5d26a044916163e469b85e  tests/acceptance/auro-44-test-policy-apply/test_policy_test.go
