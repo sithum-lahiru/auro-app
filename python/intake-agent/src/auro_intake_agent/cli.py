@@ -95,6 +95,11 @@ def report(name: str, o: Outcome) -> tuple[int, str]:
     return 2, f"Expected {wanted}, got: {WORDS[type(o)]}: {_said(o)}"
 
 
+def _say(line: str) -> None:
+    """A sign-in prompt, on standard error, so standard output keeps only the beat's words."""
+    print(line, file=sys.stderr, flush=True)
+
+
 def run(
     name: str,
     env: Mapping[str, str],
@@ -112,7 +117,7 @@ def run(
         return 2, BAD_APPROVAL_ID
     with httpx.Client(transport=transport) as client:
         try:
-            token = source(settings.source, client).token()
+            token = source(settings, client, _say).token()
         except TokenError as e:
             return 2, str(e)
         beat = BEATS[name]

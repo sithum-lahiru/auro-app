@@ -41,6 +41,7 @@ The rules for these records are in [ADR-000](adr-000-record-architecture-decisio
 | [032](adr-032-open-approvals-in-the-authorizer-and-retry-by-approval.md) | Open Approvals in the Authorizer, and Retry by Approval | None | None |
 | [033](adr-033-allow-a-summary-singletons-and-plural-filters-in-the-api.md) | Allow a Summary, Singletons and Plural Filters in the API | None | None |
 | [034](adr-034-agents-keep-tickets-current-in-plane.md) | Agents Keep Tickets Current in Plane | None | None |
+| [035](adr-035-identity-for-agents.md) | Identity for Agents | Pack ADR 16 | None |
 | [036](adr-036-serve-a-us-model-for-internal-and-public-data-on-the-demo.md) | Serve a US Model for Internal and Public Data on the Demo | None | None |
 | [037](adr-037-share-rules-across-policies-and-scope-each-side.md) | Share Rules Across Policies, and Scope Each Side | None | Pack ADR 15, in part |
 
@@ -53,7 +54,7 @@ These are in planned order. Each number is taken when its pull request opens.
 1. Write Policies in YAML, Compiled to Cedar (A-007)
 2. Behaviour When Auro Is Down (product owner's call, hook stall test)
 
-**Later, by 30 Nov:** agent identity, how default policies ship, open source vs ours, labels consumed but never produced, whether we check model responses.
+**Later, by 30 Nov:** how default policies ship, open source vs ours, labels consumed but never produced, whether we check model responses.
 
 **Later, by 29 Jan:** client upgrades, evidence retention, monitoring Auro itself.
 
@@ -78,7 +79,7 @@ Pack numbers are not our numbers. This table shows where each one is answered.
 | 13 | Model provider keys | [ADR-020](adr-020-use-keyless-access-for-azure-models.md) (overrides) |
 | 14 | How policies are written | Planned: Write Policies in YAML, Compiled to Cedar |
 | 15 | How default policies ship | Later, by 30 Nov |
-| 16 | Identity for agents | Later, by 30 Nov |
+| 16 | Identity for agents | [ADR-035](adr-035-identity-for-agents.md) |
 | 17 | Tenancy | [ADR-011](adr-011-run-one-deployment-per-client.md) |
 | 18 | Open source vs ours | Later, by 30 Nov |
 | 19 | Upgrades | Later, by 29 Jan |

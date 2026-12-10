@@ -1,6 +1,6 @@
 # Northwind walkthrough
 
-The checks on UAT that a machine doesn't run, in the order they're first run. Each step has a pass mark. AURO-123 runs every section, from standing UAT up to the acceptance run. Record each run's results on AURO-123, never here, and never with the demo tenant's IDs.
+The checks on UAT that a machine doesn't run, in the order they're first run. Each step has a pass mark. AURO-123 runs every section from standing UAT up to the acceptance run, and AURO-20 runs the last. Record each run's results on the section's ticket, never here, and never with the demo tenant's IDs.
 
 | Section | Runs |
 |---|---|
@@ -8,6 +8,7 @@ The checks on UAT that a machine doesn't run, in the order they're first run. Ea
 | [Sign-in](#sign-in) and [The reset](#the-reset) | After UAT's first deploy, and again before Thu 26 Nov |
 | [The public addresses](#the-public-addresses) | Thu 26 Nov, once the Teams app is in |
 | [The acceptance run](#the-acceptance-run), with [the script](#the-script) | Fri 27 Nov, and the recorded rehearsal on Mon 30 Nov |
+| [The intake agent, for a person](#the-intake-agent-for-a-person) | AURO-20's tasks 3.3 on a laptop stack and 3.4 from a laptop against UAT, once each |
 
 ## Azure
 
@@ -290,3 +291,30 @@ WHERE d.at >= :'since' ORDER BY d.seq;
   ```
 
   `/decisions` shows both rows on Model C. Record the result on AURO-210 with the rows' times, then delete the walk's certificate.
+
+## The intake agent, for a person
+
+AURO-20's walkthroughs. The intake agent runs the script's three gateway beats for Maya, who signs in to it at each command, rather than as itself ([python/intake-agent/README.md](../../python/intake-agent/README.md#acting-for-a-person), ADR-035). Run it once on a laptop stack (task 3.3) and once from a laptop against UAT (task 3.4), and record each run's result on AURO-20, not AURO-123. Run each command from the repo root as `uv --directory python run --all-packages auro-intake-agent <command>`, with `~/.config/auro/intake-agent.env` loaded as the README says, and these settings in it as well:
+
+| | Laptop stack | UAT |
+|---|---|---|
+| `AURO_ACT_FOR` | `person` | `person` |
+| `AURO_TOKEN_SOURCE` | `keycloak` | `entra` |
+| `KEYCLOAK_DEVICE_URL` | `http://127.0.0.1:8081/realms/auro/protocol/openid-connect/auth/device` | |
+| `AURO_GATEWAY_PERSON_SCOPE` | | `api://<Auro gateway's client ID>/Gateway.CallForUser` |
+| Maya signs in | At the URL the client prints, with its code, as `maya.chen` | In the browser window that opens on the laptop, with her demo-tenant account |
+
+At the start, run `SELECT now() AS since \gset` in the psql session, so [the script](#the-script)'s query lists the run's rows.
+
+25. **Ready.** On a laptop: `make up`, then `make db-reset`, with Keycloak's realm imported from `config/keycloak/auro-realm.json`, so `intake-agent` has the device grant. On UAT: after a reset, with the intake agent app set up as [deploy/entra/README.md](../../deploy/entra/README.md#northwind-intake-agent) says. Then, on UAT only, from the laptop:
+
+    ```bash
+    az ad app show --id "$INTAKE_AGENT_CLIENT_ID" --query "{passwords: passwordCredentials, publicClientFlows: isFallbackPublicClient}"
+    ```
+
+    Pass: `passwords` is an empty list, and `publicClientFlows` isn't `true`.
+26. **Allow.** Run `search`, and sign Maya in at the prompt. Pass: the case's summary and exit 0, and a `gateway` `decision` by `intake-agent` for `maya.chen`, `call` on `case-system.search-cases`, `allow`.
+27. **Deny.** Run `send`, and sign Maya in. Pass: "Auro refused this call:" naming `case-files-stay-in-the-agency` and exit 1, and a `gateway` `decision` by `intake-agent` for `maya.chen`, `call` on `case-system.send-case-file`, `deny` by `case-files-stay-in-the-agency`.
+28. **Pending.** Run `update`, and sign Maya in. Pass: the reason naming `case-updates-need-approval`, an approval ID and exit 1, and a `gateway` `decision` by `intake-agent` for `maya.chen`, `call` on `case-system.update-case`, `pending`, with `approval` true.
+29. **Approve, then retry.** Jordan approves the intake agent's "Update a case" request in the console's inbox. Within 15 minutes, run `retry`, and sign Maya in again. Pass: the case system's answer and exit 0, and an `allow` by `intake-agent` for `maya.chen` on `case-system.update-case`, with `approval` true.
+30. **In the console.** `/decisions`, signed in as Priya. Pass: the four rows show actor `intake-agent` acting for Maya Chen, with the same results as the intake agent's beats acting alone.

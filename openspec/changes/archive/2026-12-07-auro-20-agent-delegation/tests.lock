@@ -1,0 +1,7 @@
+8c0a8011ae471bb97e7424d912a1fb67d610a656f2624bfbeb93ca1819396215 *tests/acceptance/auro-20-agent-delegation/calls_test.go
+ed784874fd57f3227c18adfa3074658c78a53053b36aa8709a7122b6d8f0eed2 *tests/acceptance/auro-20-agent-delegation/delegation_test.go
+12b27a3759900e1d968ec41c50389739066966245851e84f1fbfe0019e7b1ce8 *tests/acceptance/auro-20-agent-delegation/harness_test.go
+96ceb90c70c2728a2f366cc409572a63c034b0bd1e5c99327f7266e3588e38ac *tests/acceptance/auro-20-agent-delegation/keycloak_test.go
+86589584b1cb9edc628bca76866efd2b3d31b477b6a47ce94280cfdb46cf856a *tests/acceptance/auro-20-agent-delegation/main_test.go
+e59917ab5830ae0cc0debbd4895a55ca56c9561c1f675abcc82b4f62c48547d9 *tests/acceptance/auro-20-agent-delegation/stack_test.go
+d793010e0183434fcf01687412269002b1959ede51697e1b8b2ccffbcf91f91d *tests/acceptance/auro-20-agent-delegation/stub/main.go

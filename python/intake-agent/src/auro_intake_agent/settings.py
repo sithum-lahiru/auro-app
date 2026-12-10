@@ -3,7 +3,8 @@
 Nothing is typed on the command line, so no ID or secret lands in shell
 history. A missing or empty setting, a URL that isn't one or a certificate that
 isn't a file stops the client before any request, and the error names the
-setting, never a value.
+setting, never a value. AURO_ACT_FOR=person reads a person's sign-in settings
+in place of the agent's own credential (AURO-20, design.md decision 5).
 """
 
 import os
@@ -20,19 +21,21 @@ class SettingError(Exception):
 
 @dataclass(frozen=True)
 class Keycloak:
-    """Client credentials for the intake-agent client, on DAE and laptops."""
+    """The intake-agent client, on DAE and laptops: client credentials, or the device grant."""
 
     token_url: str
     secret: str = field(repr=False)
+    device_url: str | None = None  # KEYCLOAK_DEVICE_URL, set only when acting for a person
 
 
 @dataclass(frozen=True)
 class Entra:
-    """The intake agent app's certificate, on UAT (AURO-122 task 1.6)."""
+    """The intake agent app, on UAT: its certificate (AURO-122 task 1.6), or a browser sign-in."""
 
     tenant_id: str = field(repr=False)
     client_id: str = field(repr=False)
-    certificate: Path = field(repr=False)
+    certificate: Path | None = field(repr=False)  # None when acting for a person
+    # AURO_GATEWAY_SCOPE when acting alone, AURO_GATEWAY_PERSON_SCOPE for a person
     scope: str = field(repr=False)
 
 
@@ -40,6 +43,7 @@ class Entra:
 class Settings:
     mcp_url: str
     source: Keycloak | Entra
+    for_person: bool = False  # AURO_ACT_FOR is person
 
 
 def _required(env: Mapping[str, str], name: str) -> str:
@@ -61,26 +65,50 @@ def _url(env: Mapping[str, str], name: str) -> str:
     return value
 
 
+def _for_person(env: Mapping[str, str]) -> bool:
+    """AURO_ACT_FOR: unset or empty acts alone, and person acts for whoever signs in."""
+    match env.get("AURO_ACT_FOR", "").strip():
+        case "":
+            return False
+        case "person":
+            return True
+        case _:
+            # Never quoted, because a mistaken value could be a person's name. And never
+            # read as acting alone, so a typo can't quietly drop the person.
+            raise SettingError("AURO_ACT_FOR must be unset or person.")
+
+
 def load(env: Mapping[str, str] | None = None) -> Settings:
     """The settings in env, os.environ by default."""
     env = os.environ if env is None else env
     mcp_url = _url(env, "AURO_MCP_URL")
+    for_person = _for_person(env)
     match _required(env, "AURO_TOKEN_SOURCE"):
         case "keycloak":
             source: Keycloak | Entra = Keycloak(
                 token_url=_url(env, "KEYCLOAK_TOKEN_URL"),
                 secret=_required(env, "KEYCLOAK_INTAKE_AGENT_SECRET"),
+                device_url=_url(env, "KEYCLOAK_DEVICE_URL") if for_person else None,
             )
-        case "entra":
+        case "entra" if for_person:
+            # A browser sign-in needs no certificate, so its path is never read.
             source = Entra(
                 tenant_id=_required(env, "ENTRA_TENANT_ID"),
                 client_id=_required(env, "INTAKE_AGENT_CLIENT_ID"),
-                certificate=Path(_required(env, "INTAKE_AGENT_CERTIFICATE")).expanduser(),
+                certificate=None,
+                scope=_required(env, "AURO_GATEWAY_PERSON_SCOPE"),
+            )
+        case "entra":
+            certificate = Path(_required(env, "INTAKE_AGENT_CERTIFICATE")).expanduser()
+            source = Entra(
+                tenant_id=_required(env, "ENTRA_TENANT_ID"),
+                client_id=_required(env, "INTAKE_AGENT_CLIENT_ID"),
+                certificate=certificate,
                 scope=_required(env, "AURO_GATEWAY_SCOPE"),
             )
             # Else azure-identity fails to read it, and that's blamed on Entra (Piyal, #382).
-            if not source.certificate.is_file():
+            if not certificate.is_file():
                 raise SettingError("INTAKE_AGENT_CERTIFICATE isn't a file.")
         case _:
             raise SettingError("AURO_TOKEN_SOURCE must be keycloak or entra.")
-    return Settings(mcp_url=mcp_url, source=source)
+    return Settings(mcp_url=mcp_url, source=source, for_person=for_person)

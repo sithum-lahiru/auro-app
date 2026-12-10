@@ -393,6 +393,23 @@ From AURO-62 on, `deploy.yml` checks the issuer from the GitHub variable `ISSUER
 
 Delete this section once DAE has deployed with it.
 
+## Adding the device grant to the running DAE
+
+From AURO-20 on, the `intake-agent` client can use the OAuth 2.0 Device Authorization Grant, so a person can sign in to the intake agent and it acts for them (ADR-035). `config/keycloak/auro-realm.dae.json` has the grant, but DAE imported its realm before that (see [Keycloak's realm](#keycloaks-realm)), so it's turned on by hand. Whoever holds DAE's Keycloak admin login does this once. Nothing else changes, and the intake agent acting alone works the same before and after.
+
+1. In Keycloak's admin console, in realm `auro`, open **Clients**, `intake-agent`, **Settings**. Under **Capability config**, turn on **OAuth 2.0 Device Authorization Grant**, leave everything else as it is, and **Save**.
+2. From a laptop, ask DAE's device endpoint for a code as `intake-agent`. The secret is `KEYCLOAK_INTAKE_AGENT_SECRET` from Vaultwarden, read without echo and passed on standard input. The last line must print `user code: yes`. "Invalid client credentials" means the secret is wrong, and any other `unauthorized_client` means step 1 didn't save. Nobody signs in, and the code expires unused after 10 minutes.
+
+   ```bash
+   read -rs KEYCLOAK_INTAKE_AGENT_SECRET
+   printf %s "$KEYCLOAK_INTAKE_AGENT_SECRET" | curl -sS -X POST https://auro-dae-auth.typeb-lab.online/realms/auro/protocol/openid-connect/auth/device \
+     --data-urlencode client_id=intake-agent --data-urlencode client_secret@- \
+     | jq -r 'if .user_code then "user code: yes" else "refused: \(.error), \(.error_description)" end'
+   unset KEYCLOAK_INTAKE_AGENT_SECRET
+   ```
+
+Delete this section once DAE has the grant.
+
 ## Releasing
 
 The first release that carries `migrate` needs [Adding Auro's database to the running DAE](#adding-auros-database-to-the-running-dae) done first, the first that carries sign-in needs [Adding sign-in to the running DAE](#adding-sign-in-to-the-running-dae), the first that carries `agentgateway` needs [Adding the gateway to the running DAE](#adding-the-gateway-to-the-running-dae), the first that carries the Authorizer needs [Adding the Authorizer to the running DAE](#adding-the-authorizer-to-the-running-dae), and the first that reads `ISSUER_URL` needs [Adding ISSUER_URL to the running DAE](#adding-issuer_url-to-the-running-dae).

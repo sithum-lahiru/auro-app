@@ -9,7 +9,7 @@ ADR-013 gives each client's tenant its own set of single-tenant Entra apps. They
 | Copilot Studio hook | Not made. It needs a public URL for `cmd/hooks` first |
 | Teams bot | Not made here. AURO-29 made it in the demo tenant on 17 Nov 2026, below |
 | Auro gateway | Not made here. AURO-122 made it in the demo tenant on 19 Nov 2026, below |
-| Northwind intake agent | Not made here. The demo client's own agent, not an Auro app. AURO-122 made it in the demo tenant on 19 Nov 2026, below. Its walkthrough secret was deleted the same day, and its fallback certificate expires on 7 Dec 2026. AURO-210's UAT walk adds a certificate of its own, expiring within a day, and deletes it after the walk |
+| Northwind intake agent | Not made here. The demo client's own agent, not an Auro app. AURO-122 made it in the demo tenant on 19 Nov 2026, below. Its walkthrough secret was deleted the same day, and its fallback certificate expires on 7 Dec 2026. AURO-210's UAT walk adds a certificate of its own, expiring within a day, and deletes it after the walk. For a person's sign-in, AURO-20's task 0.2 added the delegated `Gateway.CallForUser` with admin consent on 3 Dec 2026, and `http://localhost` under Mobile and desktop applications on 4 Dec, with public client flows off. It still has no secret |
 | Applicant helper's connector app | Not made here. The demo client's app for Copilot Studio's MCP connection, not an Auro app. AURO-122 made it in the demo tenant on 19 Nov 2026, below. Its walkthrough secret and `http://localhost` were deleted the same day |
 
 Every app is "this tenant only", with the app instance property lock on for all properties. New apps had the lock on by default, but the script sets it rather than relying on that.
@@ -128,11 +128,15 @@ The gateway's three values are the tenant's v2.0 issuer, its key set at `https:/
 
 ## Northwind intake agent
 
-The demo client's own agent, made here so the demo has a real one. The script won't make it, because it isn't Auro's.
+The demo client's own agent, made here so the demo has a real one. The script won't make it, because it isn't Auro's. It acts alone with its certificate, or for a person who signs in to it in a browser (AURO-20, ADR-035).
 
-- **API permissions:** `Gateway.Call` on Auro gateway, as an application permission, with admin consent. Nothing else, so the portal's delegated `User.Read` comes off.
-- **Credential:** in the demo tenant, a self-signed certificate that expires within a week after the 1 Dec demo, for the gate's fallback to the intake agent (AURO-122, decision 5). Its private key is in Vaultwarden, and under `~/.config/auro/`, mode 600, on the machine that would drive the fallback, and nowhere else. For the laptop test it also gets a client secret that expires within a day, deleted after the test, as ADR-013 allowed for the console's. The fallback certificate expires on 7 Dec 2026, so AURO-210's UAT walk of Model C ([WALKTHROUGH.md](../../demo/northwind/WALKTHROUGH.md#the-script)) adds a certificate of its own. It's self-signed, expires within a day and is added as step 9 below adds the fallback's, with only its public part, and its private key kept as the fallback's is. It's deleted from the app, Vaultwarden and `~/.config/auro/` after the walk.
-- **Its token:** client credentials, with `scope=api://<Auro gateway's client ID>/.default`. The token's `azp` is this app's client ID, its `roles` hold `Gateway.Call`, and its `idtyp` is `app`. It carries no `scp`, so it names no person. UAT's seed names the intake agent by that client ID, through `auro.seed_intake_agent_client_id`.
+- **API permissions:** `Gateway.Call` on Auro gateway, as an application permission, and the delegated `Gateway.CallForUser` on Auro gateway, both with admin consent. Nothing else, so the portal's delegated `User.Read` comes off.
+- **Redirect URIs (Mobile and desktop applications):** `http://localhost`, for a person's browser sign-in. The client listens on a free port, and Entra ignores a localhost URI's port. It's a Mobile and desktop redirect, not a Web one, because that's what lets the sign-in go through with no secret.
+- **Allow public client flows:** No, under Authentication. With it off, Entra treats a device code or a password grant for the app as a confidential client's request and refuses it without a credential: a password-grant request as Maya got `AADSTS7000218` on 4 Dec 2026 (AURO-20, task 0.2). With it on, the password grant gets a token. The intake agent never uses the device code, which the demo tenant's security defaults block anyway (`AADSTS530035`).
+- **Credential:** in the demo tenant, a self-signed certificate that expires within a week after the 1 Dec demo, for the gate's fallback to the intake agent (AURO-122, decision 5). Its private key is in Vaultwarden, and under `~/.config/auro/`, mode 600, on the machine that would drive the fallback, and nowhere else. For the laptop test it also gets a client secret that expires within a day, deleted after the test, as ADR-013 allowed for the console's. The fallback certificate expires on 7 Dec 2026, so AURO-210's UAT walk of Model C ([WALKTHROUGH.md](../../demo/northwind/WALKTHROUGH.md#the-script)) adds a certificate of its own. It's self-signed, expires within a day and is added as step 9 below adds the fallback's, with only its public part, and its private key kept as the fallback's is. It's deleted from the app, Vaultwarden and `~/.config/auro/` after the walk. A person's sign-in needs no credential, and the app holds no secret.
+- **Its own token:** client credentials, with `scope=api://<Auro gateway's client ID>/.default`. The token's `azp` is this app's client ID, its `roles` hold `Gateway.Call`, and its `idtyp` is `app`. It carries no `scp`, so it names no person. UAT's seed names the intake agent by that client ID, through `auro.seed_intake_agent_client_id`.
+- **A person's token:** a browser sign-in, the authorization code flow with PKCE, through azure-identity's `InteractiveBrowserCredential`, with `scope=api://<Auro gateway's client ID>/Gateway.CallForUser`. Its `azp` is this app's client ID, its `scp` holds `Gateway.CallForUser`, its `oid` is the person's object ID, and it has no `idtyp`, so the gateway names the person by `oid`. It also carries `sid`, and `roles` with `Gateway.Call` from the person's own assignment. The app's own token carries `oid` and `sub` too, so only `scp` and `idtyp` tell the two apart, which is what the gateway checks. Each lasted about an hour on 4 Dec 2026.
+- **What a person's token doesn't prove:** the sign-in is a public client's, so any program on the person's machine that knows the tenant and this app's client ID gets the same token, which the gateway records as the intake agent ([ADR-035](../../docs/adrs/adr-035-identity-for-agents.md#consequences), AURO-256).
 
 ## Applicant helper's connector app
 
@@ -146,7 +150,7 @@ The client that Copilot Studio's MCP connection signs people in with, for the Ap
 
 ## Maya
 
-Maya Chen is the person the Applicant helper acts for in Demo 1. She's assigned `Gateway.Call` on Auro gateway's Enterprise application, under Users and groups, and her tokens come from the connector app.
+Maya Chen is the person the Applicant helper acts for in Demo 1, and the one the intake agent acts for when she signs in to it (AURO-20). She's assigned `Gateway.Call` on Auro gateway's Enterprise application, under Users and groups, and her tokens come from the connector app.
 
 ## Making them in the demo tenant
 
@@ -161,5 +165,6 @@ AURO-122 ran these steps on 19 Nov 2026, with `az` signed in to the demo tenant 
 7. Assign Maya `Gateway.Call`, then sign in as her and run the rest of the section. With `az`, it's the same `appRoleAssignedTo` call as step 4, with Maya's user object ID as the `principalId`.
 8. Delete the intake agent's secret, and the connector app's day-long secret and `http://localhost` redirect URI. Record the dates in the table above.
 9. Add the intake agent's fallback certificate: self-signed, expiring within a week after the demo, and only its public part. `az ad app credential reset --cert @<file> --append` sets the credential's end date to the certificate's. Check: the app lists that certificate and no secret.
+10. For a person's sign-in to the intake agent (AURO-20): add the delegated `Gateway.CallForUser` with admin consent, an `oauth2PermissionGrant` as in step 5, and `http://localhost` under Mobile and desktop applications. Leave Allow public client flows at No. Check: a password-grant request for the app as Maya is refused with `AADSTS7000218`, and a browser sign-in as her gets a token with `scp`. AURO-20's task 0.2 did this on 3 and 4 Dec 2026.
 
 Copilot Studio's callback URL and the connection's own secret come later, with AURO-114's connection.

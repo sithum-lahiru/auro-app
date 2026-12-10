@@ -1,6 +1,6 @@
 # Northwind intake agent
 
-Demo 1's fallback (AURO-150). If the Applicant helper can't call the case system's tools through the gateway, the presenter runs the three beats with this client, as the Northwind intake agent, with no person acted for. Each command is one MCP tool call through the gateway's `/mcp` route, and it says in plain words what Auro did. The plan is AURO-150's, in `openspec/`, and the rules are in [python/CLAUDE.md](../CLAUDE.md).
+A command-line client that runs Demo 1's three beats from a terminal, as the Northwind intake agent, alone or [for a person who signs in to it](#acting-for-a-person), for walkthroughs and checks on a laptop stack or UAT. It was Demo 1's fallback (AURO-150) until the Applicant helper called the case system's tools through the gateway on UAT, on 23 Nov. Each command is one MCP tool call through the gateway's `/mcp` route, and it says in plain words what Auro did. The plans are AURO-150's and AURO-20's, in `openspec/`, and the rules are in [python/CLAUDE.md](../CLAUDE.md).
 
 ## Settings
 
@@ -30,9 +30,30 @@ A missing setting, a URL that isn't one or a certificate path that isn't a file 
 
 On a laptop, start the stack first: `make up`, then `make db-reset`, which also clears any approvals left from earlier runs.
 
+## Acting for a person
+
+By default the client acts alone, as the intake agent. With `AURO_ACT_FOR=person`, it acts for whoever signs in to it ([ADR-035](../../docs/adrs/adr-035-identity-for-agents.md)). The gateway takes the person from the token and decides each call as the intake agent and as that person, and the stricter answer wins. No setting names the person.
+
+| Variable | Laptop | UAT |
+|---|---|---|
+| `AURO_ACT_FOR` | `person`. Unset or empty acts alone, and any other value stops the client | `person` |
+| `KEYCLOAK_DEVICE_URL` | `http://127.0.0.1:8081/realms/auro/protocol/openid-connect/auth/device` | |
+| `AURO_GATEWAY_PERSON_SCOPE` | | `api://<Auro gateway's client ID>/Gateway.CallForUser` |
+
+The other settings stay as above, except that on UAT a person's sign-in needs neither `INTAKE_AGENT_CERTIFICATE` nor `AURO_GATEWAY_SCOPE`.
+
+Each command asks for a sign-in, because the token is kept in memory for that one command and written nowhere. The prompt goes to standard error, and the beat's words to standard output as before. After the first sign-in, the IdP's browser session makes each one a confirmation.
+
+- **On a laptop,** the client prints "To act for a person, sign in at `<URL>` with the code `<code>`." Open the URL, enter the code and sign in as `maya.chen`, with the laptop password the repo's [README](../../README.md) gives. The code lasts 10 minutes. If the stack started before the realm file had the device grant, run `make down` and `make up`, so Keycloak imports the realm again.
+- **On UAT,** a browser window opens on the machine running the client, at Entra's sign-in page. Sign in with Maya's demo-tenant account, choosing "Use another account" if the browser offers a different one. The client waits up to 2 minutes. Over SSH, in a container or anywhere else without a browser, it can only act alone.
+
+Only enter a code that your own run has just printed. Whoever enters a code gives the sign-in to whoever started it, so a code from a message or a page could hand someone else Maya's token.
+
+In the console's decisions, each beat's row shows actor `intake-agent` acting for Maya Chen, with the same results as acting alone.
+
 ## The beats
 
-Run each from the repo root with `uv run --directory python auro-intake-agent <command>`.
+Run each from the repo root with `uv --directory python run --all-packages auro-intake-agent <command>`. Without `--all-packages`, uv installs only the workspace root's tools, so on a fresh checkout it can't find the command.
 
 | Command | The call | It prints | Exit |
 |---|---|---|---|
@@ -47,6 +68,7 @@ Anything else is exit 2, with words for what went wrong:
 - **"The gateway refused the intake agent's token."**, **"Keycloak didn't issue a token."** or **"Entra didn't issue a token."**: check the settings and the certificate.
 - **"Auro's check couldn't run: …"**: the gateway or the Authorizer is down. After `update` or `retry`, it can also mean Auro allowed the call and then its reply was lost or the case system failed, which is rare. So check the console's decisions before running it again: an `allow` on "Update a case" means the approval is used, and the next `update` opens a new request.
 - **"AURO_APPROVAL_ID isn't an approval ID."**: nothing was sent. Copy the ID from the terminal again, with `read -r`.
+- **"The sign-in for a person didn't finish."**: nothing was sent. The sign-in was refused or cancelled, its code or the 2 minutes ran out, or no browser could open, so run the command again. If it comes at once, with no sign-in prompt before it, Keycloak refused the intake agent's client: check `KEYCLOAK_DEVICE_URL` and the secret, and that the realm has the device grant. DAE gets it by hand, as [Adding the device grant to the running DAE](../../docs/DEPLOYMENT.md#adding-the-device-grant-to-the-running-dae) says.
 
 ## Beat 3, step by step
 
@@ -60,7 +82,7 @@ Anything else is exit 2, with words for what went wrong:
 ```bash
 read -r AURO_APPROVAL_ID   # paste the ID retry printed
 export AURO_APPROVAL_ID
-uv run --directory python auro-intake-agent retry
+uv --directory python run --all-packages auro-intake-agent retry
 unset AURO_APPROVAL_ID
 ```
 
@@ -77,7 +99,7 @@ Leftover approvals change what beat 3 shows, and there are two kinds:
 - **One nobody answered** lasts a day. Until then, `update` reuses it: no new card, and the inbox shows the rehearsal's request and time. Deny it in the console's inbox.
 - **One approved but never used** lasts 15 minutes. It doesn't show in the inbox, which lists pending approvals only, so an empty inbox doesn't rule it out. Run `retry` to use it up, or wait 15 minutes.
 
-So always finish beat 3 in a rehearsal. Before the demo, after the last rehearsal on Mon 30 Nov, which is within a day of the demo, clear both kinds, unless a UAT reset runs in between:
+So always finish beat 3 in a rehearsal. Before a demo, after the last rehearsal within a day of it, clear both kinds, unless a UAT reset runs in between:
 
 - [ ] The console's inbox has no pending request from the intake agent to call "Update a case". The seeded *write* sample stays, and doesn't affect beat 3.
 - [ ] 15 minutes have passed since the last approval, or the last `retry` went through.

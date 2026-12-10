@@ -24,6 +24,20 @@ ENTRA = {
 
 CANARIES = ("secret-canary-2e8a", "tenant-canary-8a41", "client-canary-5b3f", "cert-canary-9d4e")
 
+# Acting for a person (AURO-20): the device grant on Keycloak, a browser sign-in on Entra.
+DEVICE_URL = "http://127.0.0.1:8081/realms/auro/protocol/openid-connect/auth/device"
+PERSON_SCOPE = "api://gateway-canary/Gateway.CallForUser"
+KEYCLOAK_PERSON = {**KEYCLOAK, "AURO_ACT_FOR": "person", "KEYCLOAK_DEVICE_URL": DEVICE_URL}
+ENTRA_PERSON = {
+    **{
+        k: v
+        for k, v in ENTRA.items()
+        if k not in ("INTAKE_AGENT_CERTIFICATE", "AURO_GATEWAY_SCOPE")
+    },
+    "AURO_ACT_FOR": "person",
+    "AURO_GATEWAY_PERSON_SCOPE": PERSON_SCOPE,
+}
+
 
 def test_keycloak() -> None:
     s = load(KEYCLOAK)
@@ -52,8 +66,50 @@ def test_entra(entra: dict[str, str]) -> None:
     )
 
 
+def test_keycloak_for_a_person() -> None:
+    s = load(KEYCLOAK_PERSON)
+    assert s.for_person
+    assert s.source == Keycloak(
+        token_url=KEYCLOAK["KEYCLOAK_TOKEN_URL"],
+        secret="secret-canary-2e8a",  # noqa: S106, a canary
+        device_url=DEVICE_URL,
+    )
+
+
+# Unset, or naming a file that isn't there: a person's sign-in never reads it.
+@pytest.mark.parametrize("certificate", [None, ENTRA["INTAKE_AGENT_CERTIFICATE"]])
+def test_entra_for_a_person_needs_no_certificate(certificate: str | None) -> None:
+    env = dict(ENTRA_PERSON)
+    if certificate is not None:
+        env["INTAKE_AGENT_CERTIFICATE"] = certificate
+    s = load(env)
+    assert s.for_person
+    assert s.source == Entra(
+        tenant_id="tenant-canary-8a41",
+        client_id="client-canary-5b3f",
+        certificate=None,
+        scope=PERSON_SCOPE,
+    )
+
+
+@pytest.mark.parametrize("act_for", [None, "", "   "])
+def test_acting_alone_ignores_a_persons_settings(
+    act_for: str | None, entra: dict[str, str]
+) -> None:
+    person = {"KEYCLOAK_DEVICE_URL": DEVICE_URL, "AURO_GATEWAY_PERSON_SCOPE": PERSON_SCOPE}
+    if act_for is not None:
+        person["AURO_ACT_FOR"] = act_for
+    keycloak = load({**KEYCLOAK, **person})
+    assert not keycloak.for_person
+    assert isinstance(keycloak.source, Keycloak)
+    assert keycloak.source.device_url is None
+    alone = load({**entra, **person})
+    assert not alone.for_person
+    assert alone.source == load(entra).source
+
+
 def test_the_settings_repr_holds_no_secret_or_id(entra: dict[str, str]) -> None:
-    for env in (KEYCLOAK, entra):
+    for env in (KEYCLOAK, entra, KEYCLOAK_PERSON, ENTRA_PERSON):
         shown = repr(load(env))
         assert not [c for c in CANARIES if c in shown]
 
@@ -95,13 +151,40 @@ def test_a_missing_or_empty_setting_is_named(
     assert not [c for c in CANARIES if c in str(e.value)]
 
 
+# AURO_ACT_FOR itself is left out: without it, the client acts alone (above).
+@pytest.mark.parametrize(
+    ("env", "name"),
+    [(KEYCLOAK_PERSON, name) for name in KEYCLOAK_PERSON if name != "AURO_ACT_FOR"]
+    + [(ENTRA_PERSON, name) for name in ENTRA_PERSON if name not in KEYCLOAK_PERSON],
+)
+@pytest.mark.parametrize("value", ["", "   ", None])
+def test_a_missing_or_empty_setting_for_a_person_is_named(
+    env: dict[str, str], name: str, value: str | None
+) -> None:
+    changed = {k: v for k, v in env.items() if k != name}
+    if value is not None:
+        changed[name] = value
+    with pytest.raises(SettingError) as e:
+        load(changed)
+    assert name in str(e.value)
+    assert not [c for c in CANARIES if c in str(e.value)]
+
+
+# Anything but person is an error, never acting alone, and the value is never quoted.
+@pytest.mark.parametrize("value", ["maya.chen", "Person", "alone", "secret-canary-2e8a"])
+def test_an_unknown_act_for_is_named(value: str) -> None:
+    with pytest.raises(SettingError) as e:
+        load({**KEYCLOAK_PERSON, "AURO_ACT_FOR": value})
+    assert str(e.value) == "AURO_ACT_FOR must be unset or person."
+
+
 def test_an_unknown_token_source() -> None:
     with pytest.raises(SettingError, match="AURO_TOKEN_SOURCE must be keycloak or entra"):
         load({**KEYCLOAK, "AURO_TOKEN_SOURCE": "secret-canary-2e8a"})
 
 
 # A typo here never reaches httpx, whose InvalidURL isn't an HTTPError.
-@pytest.mark.parametrize("name", ["AURO_MCP_URL", "KEYCLOAK_TOKEN_URL"])
+@pytest.mark.parametrize("name", ["AURO_MCP_URL", "KEYCLOAK_TOKEN_URL", "KEYCLOAK_DEVICE_URL"])
 @pytest.mark.parametrize(
     "value",
     [
@@ -114,5 +197,5 @@ def test_an_unknown_token_source() -> None:
 )
 def test_a_url_that_isnt_one_is_named(name: str, value: str) -> None:
     with pytest.raises(SettingError) as e:
-        load({**KEYCLOAK, name: value})
+        load({**KEYCLOAK_PERSON, name: value})
     assert str(e.value) == f"{name} isn't an http or https URL."

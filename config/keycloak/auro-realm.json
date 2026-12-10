@@ -66,7 +66,7 @@
     {
       "clientId": "intake-agent",
       "name": "Northwind intake agent",
-      "description": "The demo client's own agent. It gets tokens for the gateway with client credentials only, and the gateway names it by the token's azp (AURO-8).",
+      "description": "The demo client's own agent. It gets tokens for the gateway with client credentials when it acts alone, and through the device grant when a person signs in to it (ADR-035). The gateway names it by the token's azp (AURO-8).",
       "protocol": "openid-connect",
       "enabled": true,
       "publicClient": false,
@@ -76,6 +76,9 @@
       "standardFlowEnabled": false,
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
+      "attributes": {
+        "oauth2.device.authorization.grant.enabled": "true"
+      },
       "protocolMappers": [
         {
           "name": "auro-gateway audience",

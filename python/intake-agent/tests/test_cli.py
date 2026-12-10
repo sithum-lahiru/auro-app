@@ -1,19 +1,38 @@
 """The four commands, each beat's expectation, and what the presenter sees (AURO-150, 2.1)."""
 
+import base64
 import json
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
+from azure.core.exceptions import ClientAuthenticationError
+from azure.identity import CredentialUnavailableError
 
+from auro_intake_agent import tokens
 from auro_intake_agent.cli import BAD_APPROVAL_ID, LEFTOVER, RETRY_NOW, main, run
 from auro_intake_agent.mcp import APPROVAL_HEADER, TOKEN_REFUSED
+from auro_intake_agent.tokens import UNFINISHED
 
 Captured = Callable[[str], httpx.Response]
 
 MCP_URL = "http://127.0.0.1:4002/mcp"
 TOKEN_URL = "http://127.0.0.1:8081/realms/auro/protocol/openid-connect/token"  # noqa: S105, a URL
+DEVICE_URL = "http://127.0.0.1:8081/realms/auro/protocol/openid-connect/auth/device"
+VERIFY_URL = "http://127.0.0.1:8081/realms/auro/device"
+PERSON = "person-canary-6e0b"
+# Keycloak's defaults. no_waits fakes the sleeps, and test_tokens.py checks the waits.
+DEVICE = {
+    "device_code": "device-canary-3a7f",
+    "user_code": "WDJB-MJHT",
+    "verification_uri": VERIFY_URL,
+    "interval": 5,
+    "expires_in": 600,
+}
+PROMPT = f"To act for a person, sign in at {VERIFY_URL} with the code WDJB-MJHT."
 TOKEN = "token-canary-7c1d"  # noqa: S105, a canary
 SECRET = "secret-canary-2e8a"  # noqa: S105, a canary
 APPROVAL = "00000000-0000-0000-0000-000000000150"
@@ -36,22 +55,46 @@ CANARIES = (TOKEN, SECRET, "tenant-canary-8a41", "client-canary-5b3f", "cert-can
 APPROVAL_CANARY = "3f6aca7a-0000-4000-8000-00000ca7a3f6"
 
 
-class World:
-    """Keycloak's token endpoint and the gateway's /mcp, answering the call with one reply."""
+@pytest.fixture(autouse=True)
+def no_waits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The device grant sleeps between polls. test_tokens.py checks how long, with a fake clock."""
+    monkeypatch.setattr(
+        tokens, "KeycloakPersonToken", partial(tokens.KeycloakPersonToken, sleep=lambda _: None)
+    )
 
-    def __init__(self, captured: Captured, call: httpx.Response) -> None:
+
+class World:
+    """Keycloak's endpoints and the gateway's /mcp, answering the call with one reply.
+
+    The device endpoint answers DEVICE, and a device-grant poll gets person.
+    """
+
+    def __init__(
+        self,
+        captured: Captured,
+        call: httpx.Response,
+        person: dict[str, str] | None = None,
+    ) -> None:
         self.replies = {
             "initialize": captured("01-initialize.http"),
             "notifications/initialized": captured("02-notifications-initialized.http"),
             "tools/call": call,
         }
+        self.person = person or {"access_token": PERSON}
         self.seen: list[httpx.Request] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.seen.append(request)
+        if str(request.url) == DEVICE_URL:
+            return httpx.Response(200, json=DEVICE)
+        if str(request.url) == TOKEN_URL and b"device_code" in request.content:
+            return httpx.Response(200 if "access_token" in self.person else 400, json=self.person)
         if str(request.url) == TOKEN_URL:
             return httpx.Response(200, json={"access_token": TOKEN})
         return self.replies[json.loads(request.content)["method"]]
+
+    def gateway(self) -> list[httpx.Request]:
+        return [r for r in self.seen if str(r.url) == MCP_URL]
 
     def calls(self) -> list[httpx.Request]:
         return [r for r in self.seen if str(r.url) != TOKEN_URL and b'"tools/call"' in r.content]
@@ -210,6 +253,51 @@ def test_a_missing_setting_sends_nothing(captured: Captured) -> None:
     assert world.seen == []
 
 
+@pytest.mark.parametrize(
+    ("env", "named"),
+    [
+        (
+            {**KEYCLOAK, "AURO_ACT_FOR": "person", "KEYCLOAK_DEVICE_URL": ""},
+            "KEYCLOAK_DEVICE_URL isn't set.",
+        ),
+        (
+            {**ENTRA, "AURO_ACT_FOR": "person", "AURO_GATEWAY_PERSON_SCOPE": ""},
+            "AURO_GATEWAY_PERSON_SCOPE isn't set.",
+        ),
+        ({**KEYCLOAK, "AURO_ACT_FOR": "maya.chen"}, "AURO_ACT_FOR must be unset or person."),
+    ],
+)
+def test_a_missing_setting_for_a_person_sends_nothing(
+    env: dict[str, str], named: str, captured: Captured
+) -> None:
+    world = World(captured, captured("03-search-allowed.http"))
+    assert run("search", env, world.transport()) == (2, named)
+    assert world.seen == []
+
+
+@pytest.mark.parametrize("act_for", [None, ""])
+def test_acting_alone_is_unchanged(
+    act_for: str | None,
+    captured: Captured,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("AURO_ACT_FOR", raising=False)
+    env = {**KEYCLOAK, "KEYCLOAK_DEVICE_URL": DEVICE_URL}
+    if act_for is not None:
+        env["AURO_ACT_FOR"] = act_for
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    world = World(captured, captured("03-search-allowed.http"))
+    assert main(["search"], world.transport()) == 0
+    tokens = [r for r in world.seen if str(r.url) == TOKEN_URL]
+    assert len(tokens) == 1
+    assert b"grant_type=client_credentials" in tokens[0].content
+    assert not [r for r in world.seen if str(r.url) == DEVICE_URL]
+    out, err = capsys.readouterr()
+    assert (out, err) == (f"{SEARCH}\n", "")  # no sign-in prompt
+
+
 def test_a_refused_token_and_a_failing_token_endpoint(captured: Captured) -> None:
     world = World(captured, httpx.Response(401))
     assert run("search", KEYCLOAK, world.transport()) == (2, TOKEN_REFUSED)
@@ -273,3 +361,165 @@ def test_words_go_to_stdout_and_failures_to_stderr(
     main(["search"], World(captured, captured("06-no-rules-search.http")).transport())
     out, err = capsys.readouterr()
     assert out == "" and err.startswith("Expected allowed")
+
+
+# Acting for a person (AURO-20): each scenario runs search through the whole client.
+KEYCLOAK_PERSON = {**KEYCLOAK, "AURO_ACT_FOR": "person", "KEYCLOAK_DEVICE_URL": DEVICE_URL}
+PERSON_SCOPE = "api://gateway-canary/Gateway.CallForUser"
+# No AURO_GATEWAY_SCOPE, and a certificate path that isn't there: neither is read.
+ENTRA_PERSON = {
+    **{k: v for k, v in ENTRA.items() if k != "AURO_GATEWAY_SCOPE"},
+    "AURO_ACT_FOR": "person",
+    "AURO_GATEWAY_PERSON_SCOPE": PERSON_SCOPE,
+}
+BROWSER = (
+    "To act for a person, sign in in the browser window that just opened. "
+    "This waits up to 2 minutes."
+)
+
+
+class Issued:
+    token = PERSON
+
+
+class Browser:
+    """Stands in for InteractiveBrowserCredential, and records what was on stderr when asked."""
+
+    def __init__(self, capsys: pytest.CaptureFixture[str], fail: Exception | None = None) -> None:
+        self.capsys = capsys
+        self.fail = fail
+        self.made: list[dict[str, object]] = []
+        self.asked: list[tuple[tuple[str, ...], str]] = []
+
+    def __call__(self, **kw: object) -> "Browser":
+        self.made.append(kw)
+        return self
+
+    def get_token(self, *scopes: str) -> Issued:
+        self.asked.append((scopes, self.capsys.readouterr().err))
+        if self.fail is not None:
+            raise self.fail
+        return Issued()
+
+
+def never(*_: object, **__: object) -> None:
+    raise AssertionError("the certificate was used")
+
+
+def test_search_for_a_person_on_keycloak(
+    captured: Captured, capsys: pytest.CaptureFixture[str]
+) -> None:
+    world = World(captured, captured("03-search-allowed.http"))
+    assert run("search", KEYCLOAK_PERSON, world.transport()) == (0, SEARCH)
+    assert [r.headers["authorization"] for r in world.gateway()] == [f"Bearer {PERSON}"] * 3
+    assert b"client_credentials" not in b"".join(r.content for r in world.seen)
+    assert capsys.readouterr().err == (f"{PROMPT}\n")
+
+
+def test_search_for_a_person_on_entra(
+    captured: Captured, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    browser = Browser(capsys)
+    monkeypatch.setattr(tokens, "InteractiveBrowserCredential", browser)
+    monkeypatch.setattr(tokens, "CertificateCredential", never)
+    world = World(captured, captured("03-search-allowed.http"))
+    assert run("search", ENTRA_PERSON, world.transport()) == (0, SEARCH)
+    assert browser.made == [
+        {
+            "tenant_id": "tenant-canary-8a41",
+            "client_id": "client-canary-5b3f",
+            "timeout": 120,
+            "connection_timeout": 30.0,
+            "read_timeout": 30.0,
+            "retry_total": 0,
+        }
+    ]
+    assert browser.asked == [((PERSON_SCOPE,), f"{BROWSER}\n")]
+    assert world.calls()[0].headers["authorization"] == f"Bearer {PERSON}"
+
+
+@pytest.mark.parametrize("error", ["expired_token", "access_denied"])
+def test_no_one_finishes_the_keycloak_sign_in(error: str, captured: Captured) -> None:
+    world = World(captured, captured("03-search-allowed.http"), {"error": error})
+    assert run("search", KEYCLOAK_PERSON, world.transport()) == (2, UNFINISHED)
+    assert world.gateway() == []
+
+
+@pytest.mark.parametrize(
+    "fail",
+    [
+        CredentialUnavailableError(message="Failed to open a browser"),
+        ClientAuthenticationError(
+            message="Timed out after waiting 120 seconds for the user to authenticate"
+        ),
+    ],
+)
+def test_no_browser_to_sign_in_with(
+    fail: Exception,
+    captured: Captured,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(tokens, "InteractiveBrowserCredential", Browser(capsys, fail))
+    world = World(captured, captured("03-search-allowed.http"))
+    assert run("search", ENTRA_PERSON, world.transport()) == (2, UNFINISHED)
+    assert world.gateway() == []
+
+
+# What a person's token carries, so a leak of the token or of its decoded claims shows up.
+CLAIMS = {"sub": "subject-canary-1f9a", "oid": "subject-canary-1f9a", "name": "Name Canary"}
+PERSON_JWT = ".".join(
+    (PERSON, base64.urlsafe_b64encode(json.dumps(CLAIMS).encode()).decode(), "signature")
+)
+PERSON_CANARIES = (
+    *CANARIES,
+    "device-canary-3a7f",
+    PERSON,
+    "subject-canary-1f9a",
+    "Name Canary",
+)
+
+
+class SignedIn:
+    """InteractiveBrowserCredential, once the person has signed in."""
+
+    def __call__(self, **_: object) -> "SignedIn":
+        return self
+
+    def get_token(self, *_: str) -> SimpleNamespace:
+        return SimpleNamespace(token=PERSON_JWT)
+
+
+@pytest.mark.parametrize("idp", ["keycloak", "entra"])
+@pytest.mark.parametrize(
+    ("beat", "reply", "code"),
+    [
+        ("search", "03-search-allowed.http", 0),
+        ("send", "04-send-denied.http", 1),
+        ("update", "05-update-pending.http", 1),
+        ("retry", "03-search-allowed.http", 0),
+    ],
+)
+def test_canaries_when_acting_for_a_person(
+    idp: str,
+    beat: str,
+    reply: str,
+    code: int,
+    captured: Captured,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    caplog.set_level("DEBUG")
+    monkeypatch.delenv("AURO_APPROVAL_ID", raising=False)
+    for name, value in (KEYCLOAK_PERSON if idp == "keycloak" else ENTRA_PERSON).items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setattr(tokens, "InteractiveBrowserCredential", SignedIn())
+    world = World(captured, captured(reply), {"access_token": PERSON_JWT})
+    assert main([beat], world.transport()) == code
+    assert world.calls()[0].headers["authorization"] == f"Bearer {PERSON_JWT}"
+    out, err = capsys.readouterr()
+    # The prompt alone, once, on standard error, and the sign-in values nowhere else.
+    assert err == f"{PROMPT if idp == 'keycloak' else BROWSER}\n"
+    assert not [v for v in (VERIFY_URL, "WDJB-MJHT") if v in out + caplog.text]
+    assert not [c for c in PERSON_CANARIES if c in out + err + caplog.text]
