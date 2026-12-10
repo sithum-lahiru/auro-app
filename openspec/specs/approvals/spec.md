@@ -142,7 +142,7 @@ Approving SHALL insert exactly one `approvals.token` row in the same transaction
 
 ### Requirement: The notifier sends each approver one card
 
-With a `Sender`, each tick of `approvals.Notifier` SHALL send each approver of a pending, unexpired approval one `ApprovalCard`, recorded in `approvals.notification` on the sender's channel. It SHALL retry a failed send on a later tick until the approval closes, and SHALL send nothing for a closed approval. `teamsbot.Client` SHALL send to `<url>/api/notify` with the notify token as its bearer token. Without a `Sender`, no notification row SHALL be written.
+With a `Sender`, each tick of `approvals.Notifier` SHALL send each approver of a pending, unexpired approval one `ApprovalCard`, recorded in `approvals.notification` on the sender's channel, until the card pass's deadline. The cards it doesn't reach SHALL be sent on a later tick, as "The card pass stops at its deadline" says. It SHALL retry a failed send on a later tick until the approval closes, and SHALL send nothing for a closed approval. `teamsbot.Client` SHALL send to `<url>/api/notify` with the notify token as its bearer token. Without a `Sender`, no notification row SHALL be written.
 
 #### Scenario: one card
 
@@ -473,3 +473,30 @@ Once 3 seconds by the Service's clock have passed since the update pass began, i
 
 - **WHEN** the same ten updates are due, and each takes no time
 - **THEN** one tick sends all ten, and logs no `approvals.updates_deferred` line
+
+### Requirement: The card pass stops at its deadline
+
+Once 20 seconds by the Service's clock have passed since the card pass began, it SHALL start no more sends in that tick, except that its first `Send` call SHALL always start. A card skipped for its backoff makes no call. The cards it doesn't reach SHALL stay due for the next tick, with no backoff and no `approvals.notify_failed` line, and the pass SHALL log one `approvals.cards_deferred` line with their count.
+
+#### Scenario: Teams is slow for cards (unit test)
+
+- **GIVEN** ten open approvals, each with one card due, and a `Sender` that takes 8 seconds of the clock for each send
+- **WHEN** the notifier runs one tick, then another
+- **THEN** each tick's card pass ends within 28 seconds of its start, the cards go out three per tick in the order their approvals were requested, and the two ticks log `approvals.cards_deferred` with `count` 7, then 4, and no `approvals.notify_failed` line
+
+#### Scenario: Teams is quick for cards (unit test)
+
+- **WHEN** the same ten cards are due, and each send takes no time
+- **THEN** one tick sends all ten, and logs no `approvals.cards_deferred` line
+
+#### Scenario: a slow claim still sends the first card (unit test)
+
+- **GIVEN** two cards due, and a `Sender` whose `Channel` takes 21 seconds of the clock, as a slow `Claim` would
+- **WHEN** the notifier runs one tick
+- **THEN** one card is sent, and the tick logs `approvals.cards_deferred` with `count` 1
+
+#### Scenario: a card skipped for its backoff isn't the first call (unit test)
+
+- **GIVEN** a card whose send has failed four times, so it's backing off for 24 seconds, a second card due, and a `Sender` whose `Channel` takes 21 seconds of the clock
+- **WHEN** the notifier runs one tick at once
+- **THEN** the first card isn't tried, and the second is sent

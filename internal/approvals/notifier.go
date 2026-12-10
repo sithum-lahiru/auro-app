@@ -40,6 +40,12 @@ const (
 	// a card looks, so a slow bot can't hold the next tick's expiry, cards and
 	// notices for long (AURO-218).
 	updatesWithin = 3 * time.Second
+	// cardsWithin is how long the card pass starts sends for, from its start,
+	// by the Service's clock. A card asks for a decision, so it gets longer
+	// than an update, but a hung bot still can't hold expiry and the notices
+	// for more than about 30 seconds a tick: this, plus one send's sendWithin
+	// (AURO-254).
+	cardsWithin = 20 * time.Second
 )
 
 // Notifier expires approvals, sends cards, and tells the people approvals
@@ -236,8 +242,14 @@ func recovered(send func() error) (err error) {
 	return send()
 }
 
-// cards claims and sends every card due on the Sender's channel.
+// cards claims and sends every card due on the Sender's channel, until
+// cardsWithin has passed since the pass began. Its first Send call always
+// starts, and a card skipped for its backoff makes no call, so a slow Claim
+// can't stop every send. The rest stay due for the next tick, oldest request
+// first, with no backoff, and one approvals.cards_deferred line counts them
+// (AURO-254).
 func (n *Notifier) cards(ctx context.Context) error {
+	deadline := passDeadline{start: n.Service.now(), within: cardsWithin}
 	stepCtx, cancel := n.step(ctx)
 	cards, err := n.Service.Claim(stepCtx, n.Sender.Channel())
 	cancel()
@@ -254,11 +266,17 @@ func (n *Notifier) cards(ctx context.Context) error {
 		}
 	}
 	n.retry = retry
-	for _, c := range cards {
+	for i, c := range cards {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		n.send(ctx, c)
+		if deadline.reached(n.Service.now()) {
+			n.log().Info("approvals.cards_deferred", "count", len(cards)-i)
+			return nil
+		}
+		if n.send(ctx, c) {
+			deadline.called = true
+		}
 	}
 	return nil
 }
@@ -301,7 +319,7 @@ func (n *Notifier) notices(ctx context.Context) error {
 // slow read can't stop every update. The rest stay due for the next tick, with
 // no backoff, and one approvals.updates_deferred line counts them (AURO-218).
 func (n *Notifier) updates(ctx context.Context) error {
-	start := n.Service.now()
+	deadline := passDeadline{start: n.Service.now(), within: updatesWithin}
 	stepCtx, cancel := n.step(ctx)
 	due, err := n.Service.DueUpdates(stepCtx, n.Updater.Channel())
 	cancel()
@@ -318,28 +336,44 @@ func (n *Notifier) updates(ctx context.Context) error {
 		}
 	}
 	n.updateRetry = retry
-	called := false
 	for i, u := range due {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if called && n.Service.now().Sub(start) >= updatesWithin {
+		if deadline.reached(n.Service.now()) {
 			n.log().Info("approvals.updates_deferred", "count", len(due)-i)
 			return nil
 		}
 		if n.update(ctx, u) {
-			called = true
+			deadline.called = true
 		}
 	}
 	return nil
 }
 
+// passDeadline is when a pass stops starting sends: once within has passed
+// since start, by the Service's clock, but only after the pass's first call.
+// A card or update skipped for its backoff makes no call, so a slow read can't
+// stop every send (AURO-184, AURO-254).
+type passDeadline struct {
+	start  time.Time
+	within time.Duration // cardsWithin or updatesWithin
+	called bool          // the pass has called its channel at least once
+}
+
+// reached reports whether the pass starts no more sends at now.
+func (d *passDeadline) reached(now time.Time) bool {
+	return d.called && now.Sub(d.start) >= d.within
+}
+
 // send sends one card if it's due, and records the answer. A failed send
-// waits longer each time, and never logs the body or the error's text.
-func (n *Notifier) send(ctx context.Context, c Card) {
+// waits longer each time, and never logs the body or the error's text. It
+// reports whether it called the Sender, as update does for the Updater: a send
+// that panics counts, and a card skipped for its backoff doesn't.
+func (n *Notifier) send(ctx context.Context, c Card) (called bool) {
 	now := n.Service.now()
 	if b, ok := n.retry[c.NotificationID]; ok && now.Before(b.next) {
-		return
+		return false
 	}
 	c.InboxURL = n.PublicURL + "/approvals"
 	sendCtx, cancel := context.WithTimeout(ctx, sendWithin)
@@ -354,7 +388,7 @@ func (n *Notifier) send(ctx context.Context, c Card) {
 		b := nextTry(n.retry, c.NotificationID, now)
 		n.retry[c.NotificationID] = b
 		n.log().Warn("approvals.notify_failed", failure("notification_id", c.NotificationID, b, now, err)...)
-		return
+		return true
 	}
 	delete(n.retry, c.NotificationID)
 	stepCtx, cancel := n.step(ctx)
@@ -362,9 +396,10 @@ func (n *Notifier) send(ctx context.Context, c Card) {
 	cancel()
 	if err != nil {
 		n.log().Error("approvals.tick_failed", "error_kind", "sent")
-		return
+		return true
 	}
 	n.log().Info("approvals.notified", "notification_id", c.NotificationID, "delivered", delivered)
+	return true
 }
 
 // tell sends one notice if it's due, and records the answer, with the same
