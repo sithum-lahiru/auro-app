@@ -1,4 +1,4 @@
-"""Builds Northwind's evidence pack, evidence/northwind/privacy-act-starter.pdf (AURO-158).
+"""Builds Northwind's evidence pack, evidence/northwind/policy-evidence-pack.pdf (AURO-158, AURO-146).
 
 The figures are the seed's, which TestNorthwindWeek pins and finds in the PDF. When the
 seed's rows change, change both, run `python3 -I demo/northwind/evidence-pack.py`, and put
@@ -11,8 +11,8 @@ import pathlib
 
 # As /decisions lists them: allowed, blocked, sent for approval.
 DECISIONS = [("Auro gateway", 24, 1, 7), ("Live hook", 5, 2, 0), ("Activity check", 3, 4, 0)]
-OUT = pathlib.Path(__file__).parent / "evidence" / "northwind" / "privacy-act-starter.pdf"
-FOOTER = "Northwind Housing Agency. Privacy Act starter. Page {} of 2."
+OUT = pathlib.Path(__file__).parent / "evidence" / "northwind" / "policy-evidence-pack.pdf"
+FOOTER = "Northwind Housing Agency. Policy evidence pack. Page {} of 2."
 COLUMNS = (72, 250, 330, 410)
 HEADER = ("Entry point", "Allowed", "Blocked", "Sent for approval")
 
@@ -25,7 +25,7 @@ def at(font: str, size: int, y: int, s: str, x: int = 72) -> str:
 
 COVER = [
     at("F2", 20, 760, "Northwind Housing Agency"),
-    at("F1", 14, 731, "Privacy Act starter: evidence pack"),
+    at("F1", 14, 731, "Policy evidence pack"),
     at("F1", 11, 688, "Period: the seeded week"),
     at("F1", 11, 668, "Prepared by: Auro, for the Northwind privacy officer"),
     at("F1", 11, 628, "Northwind Housing Agency is fictional. Its figures are the Auro demo's."),
@@ -65,7 +65,7 @@ def build() -> bytes:
             "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>"
         )
     objects.append(
-        "<< /Title (Northwind Privacy Act starter: evidence pack) /Producer (Auro demo) >>"
+        "<< /Title (Northwind Housing Agency: policy evidence pack) /Producer (Auro demo) >>"
     )
     out = bytearray(b"%PDF-1.4\n")
     offsets = []

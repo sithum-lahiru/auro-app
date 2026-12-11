@@ -280,11 +280,11 @@ func TestPolicies(t *testing.T) {
 	s := mustBuild(t, src)
 	got := s.Policies()
 	want := []policy.PolicySummary{
-		{Key: "approved-models", Version: "0.1.0", Rules: 2},
-		{Key: "northwind-access", Version: "0.1.0", Rules: 11},
+		{Key: "approved-models", Version: "0.2.0", Rules: 2},
+		{Key: "northwind-access", Version: "0.2.0", Rules: 13},
 		{Key: "northwind-empty", Version: "0.1.0", Scope: policy.Scope{"principal_type": {"agent"}}},
 		{Key: "northwind-models", Version: "0.1.0", Rules: 1},
-		{Key: "privacy-act-starter", Version: "0.1.0", Rules: 6, Scope: policy.Scope{"principal_type": {"agent", "vendor_agent"}}},
+		{Key: "privacy-act-starter", Version: "0.2.0", Rules: 4, Scope: policy.Scope{"principal_type": {"agent", "vendor_agent"}}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Policies = %+v\nwant %+v", got, want)

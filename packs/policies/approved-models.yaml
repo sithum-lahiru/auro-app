@@ -1,11 +1,11 @@
 # Approved models: Auro's default model rules, for every principal (AURO-73).
-# Routes run before every other rule, and model-approval then runs on the
-# target.
+# model-approval checks a model's status, and pii-stays-in-canada keeps
+# personal information on Canadian models. A client's own route runs first.
 schema_version: 1
 key: approved-models
 name: Approved models
-version: 0.1.0
-base_version: 0.1.0
+version: 0.2.0
+base_version: 0.2.0
 rules:
-  - pii-to-approved-model
   - model-approval
+  - pii-stays-in-canada

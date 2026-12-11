@@ -1,0 +1,7 @@
+89e2013d7d752f431018d421b281a06acdad7cb56d21d8a58a5f0ad5c10bd636  tests/acceptance/auro-146-client-neutral-packs/grants_test.go
+35e42901b8e082901268db320200f306d13e5af8fee418bf710abbdbc586b911  tests/acceptance/auro-146-client-neutral-packs/harness_test.go
+44cd27530c7fe5a021b0667d5556873e79ac75513c7774fe03843d94d67f05fe  tests/acceptance/auro-146-client-neutral-packs/main_test.go
+144f86f6e43890efdb6e146b052bee77cb92a4bdb59e2f2cfe035f75f84fbe50  tests/acceptance/auro-146-client-neutral-packs/registry_test.go
+edf4cdd1560aee9515d657896f0cb4f989ae7678883f158ffe462a26231381ed  tests/acceptance/auro-146-client-neutral-packs/residency_test.go
+2fb301d4e068f359a55eeebb1b2230aba931b6b5fbab3efa7b43250f44bdac76  tests/acceptance/auro-146-client-neutral-packs/route_test.go
+1bb23bd109117d3dac8902ddda8f9f652e94de3fd42986d35fa72ae9c806a3fc  tests/acceptance/auro-146-client-neutral-packs/scope_test.go

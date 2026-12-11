@@ -165,16 +165,16 @@ func TestRuleset(t *testing.T) {
 			}
 		}
 		wantRules := []string{
-			"approved-models pii-to-approved-model", "approved-models model-approval",
+			"approved-models model-approval", "approved-models pii-stays-in-canada",
 			"northwind-access intake-agent-uses-models", "northwind-access intake-agent-writes-cases",
 			"northwind-access staff-use-models", "northwind-access finance-reads",
 			"northwind-access vendor-agents-read-for-a-person", "northwind-access staff-read-public-and-internal",
-			"northwind-access pii-stays-in-canada",
 			"northwind-access intake-agent-uses-case-tools", "northwind-access applicant-helper-uses-case-tools",
 			"northwind-access people-call-case-tools-through-an-agent", "northwind-access case-files-stay-in-the-agency",
+			"northwind-access case-writes-need-approval", "northwind-access case-updates-need-approval",
+			"northwind-access pii-to-approved-model",
 			"privacy-act-starter vendor-agents-act-for-a-person", "privacy-act-starter no-pii-export-by-vendor-agents",
 			"privacy-act-starter no-pii-reads-by-vendor-agents", "privacy-act-starter reads-only-for-a-held-purpose",
-			"privacy-act-starter case-writes-need-approval", "privacy-act-starter case-updates-need-approval",
 		}
 		if !slices.Equal(rules, wantRules) {
 			t.Errorf("rules = %q, want %q, by policy key and position", rules, wantRules)
@@ -276,8 +276,8 @@ func TestRuleset(t *testing.T) {
 	t.Run("a policy that isn't applied loads no rules", func(t *testing.T) {
 		src := mustReadRuleset(t, d,
 			`UPDATE registry.policy SET status = 'not_applied' WHERE key = 'privacy-act-starter'`)
-		if len(src.Rules) != 13 || slices.ContainsFunc(src.Rules, func(r policy.RuleRow) bool { return r.Policy == "privacy-act-starter" }) {
-			t.Errorf("rules = %v, want the other two policies' 13, none from a not_applied policy", src.Rules)
+		if len(src.Rules) != 15 || slices.ContainsFunc(src.Rules, func(r policy.RuleRow) bool { return r.Policy == "privacy-act-starter" }) {
+			t.Errorf("rules = %v, want the other two policies' 15, none from a not_applied policy", src.Rules)
 		}
 	})
 
@@ -288,9 +288,9 @@ func TestRuleset(t *testing.T) {
 			`INSERT INTO registry.policy (id, key, origin, version, status, content_hash, created_at, updated_at) VALUES (gen_random_uuid(), 'northwind-empty', 'custom', '0.2.0', 'active', 'test', now(), now())`,
 			`UPDATE registry.policy SET status = 'not_applied' WHERE key = 'approved-models'`)
 		want := []policy.PolicyRow{
-			{Key: "northwind-access", Version: "0.1.0", Origin: "custom"},
+			{Key: "northwind-access", Version: "0.2.0", Origin: "custom"},
 			{Key: "northwind-empty", Version: "0.2.0", Origin: "custom"},
-			{Key: "privacy-act-starter", Version: "0.1.0", Origin: "auro_default"},
+			{Key: "privacy-act-starter", Version: "0.2.0", Origin: "auro_default"},
 		}
 		if !slices.Equal(src.Policies, want) {
 			t.Errorf("policies = %+v, want %+v", src.Policies, want)
@@ -298,11 +298,11 @@ func TestRuleset(t *testing.T) {
 	})
 
 	t.Run("each rule carries its policy's version", func(t *testing.T) {
-		src := mustReadRuleset(t, d, `UPDATE registry.policy SET version = '0.2.0' WHERE key = 'approved-models'`)
+		src := mustReadRuleset(t, d, `UPDATE registry.policy SET version = '0.3.0' WHERE key = 'approved-models'`)
 		for _, r := range src.Rules {
-			want := "0.1.0"
+			want := "0.2.0"
 			if r.Policy == "approved-models" {
-				want = "0.2.0"
+				want = "0.3.0"
 			}
 			if r.Version != want {
 				t.Errorf("rule %s in %s has version %q, want %q", r.Key, r.Policy, r.Version, want)

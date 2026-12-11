@@ -1,5 +1,5 @@
 # The Auro defaults Northwind applies, at the version packs/ ships.
 schema_version: 1
 defaults:
-  privacy-act-starter: 0.1.0
-  approved-models: 0.1.0
+  privacy-act-starter: 0.2.0
+  approved-models: 0.2.0

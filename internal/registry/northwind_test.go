@@ -657,7 +657,7 @@ func TestNorthwindWeek(t *testing.T) {
 			}
 		}
 		// The pack prints the same figures, so a change to the week can't leave it stale.
-		pdf, err := os.ReadFile(filepath.Join("..", "..", "demo", "northwind", "evidence", "northwind", "privacy-act-starter.pdf"))
+		pdf, err := os.ReadFile(filepath.Join("..", "..", "demo", "northwind", "evidence", "northwind", "policy-evidence-pack.pdf"))
 		if err != nil {
 			t.Fatal(err)
 		}

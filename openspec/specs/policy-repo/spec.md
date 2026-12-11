@@ -20,7 +20,7 @@ The loader SHALL refuse the whole set, naming the file, on: a policy file that f
 
 #### Scenario: each refusal names its file (unit test)
 
-- **GIVEN** the two repos, changed in turn so that: a rule file holds two policies; a rule file's `@id` differs from its name; `northwind-access.yaml` names `no-such-rule`; it names `case-files-stay-in-the-agency` twice; a client rule takes the key `model-approval`; the starter's scope says `principal_type: robot`; a policy has a field `owner`; its version is `one`; `defaults.yaml` pins `no-such-default`, or `privacy-act-starter: 0.2.0`
+- **GIVEN** the two repos, changed in turn so that: a rule file holds two policies; a rule file's `@id` differs from its name; `northwind-access.yaml` names `no-such-rule`; it names `case-files-stay-in-the-agency` twice; a client rule takes the key `model-approval`; the starter's scope says `principal_type: robot`; a policy has a field `owner`; its version is `one`; `defaults.yaml` pins `no-such-default`, or `privacy-act-starter: 0.1.0`, a version `packs/` no longer ships
 - **WHEN** `repo.Load` reads them
 - **THEN** each is an error wrapping `policy.ErrRefused` that names the file
 
@@ -36,7 +36,7 @@ A client repo's `defaults.yaml` SHALL name each Auro default it applies and its 
 
 #### Scenario: Northwind pins both defaults (unit test)
 
-- **WHEN** `repo.Load` reads `packs/` and `demo/northwind/policy/`, whose `defaults.yaml` pins `privacy-act-starter` and `approved-models` at `0.1.0`
+- **WHEN** `repo.Load` reads `packs/` and `demo/northwind/policy/`, whose `defaults.yaml` pins `privacy-act-starter` and `approved-models` at `0.2.0`
 - **THEN** all three policies are `active`, as in `seed.sql`
 
 #### Scenario: an unpinned default (unit test)
@@ -59,3 +59,17 @@ Each loaded rule SHALL carry `registry.rule`'s `action`, `effect`, `description`
 - **GIVEN** Northwind's repo also holds `cases.yaml`, `resources/models.yaml` and `rules/README.md`
 - **WHEN** `repo.Load` reads it
 - **THEN** it loads as without them, with no warning
+
+### Requirement: Auro's defaults name no client
+
+No rule in `packs/` SHALL name a client's system, tool, model or group: no `system::`, `tool::` or `model::` entity literal, no `@approvers` and no `@route_to`. A gate, route or grant on a client's own things SHALL live in that client's repo. `privacy-act-starter` and `approved-models` SHALL ship at `0.2.0`, without the three rules that named Northwind's, and `approved-models` SHALL hold `pii-stays-in-canada`.
+
+#### Scenario: the defaults are client-neutral (unit test)
+
+- **WHEN** `repo.Load` reads `packs/` alone
+- **THEN** no rule's Cedar holds `system::`, `tool::`, `model::`, `@approvers` or `@route_to`; `privacy-act-starter` holds `vendor-agents-act-for-a-person`, `no-pii-export-by-vendor-agents`, `no-pii-reads-by-vendor-agents` and `reads-only-for-a-held-purpose`, and `approved-models` holds `model-approval` and `pii-stays-in-canada`, each at `0.2.0`
+
+#### Scenario: Northwind holds its own gates and route (unit test)
+
+- **WHEN** `repo.Load` reads `packs/` and `demo/northwind/policy/`
+- **THEN** `case-writes-need-approval`, `case-updates-need-approval` and `pii-to-approved-model` have origin `custom` and are held by `northwind-access` alone, at positions 11, 12 and 13; `pii-stays-in-canada` has origin `auro_default` and is held by `approved-models` alone, at position 2; each has the same content hash as before the move

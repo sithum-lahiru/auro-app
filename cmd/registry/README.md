@@ -113,7 +113,7 @@ With the stack up and the database reset, as in [Run](#run):
           gen_random_uuid(), now(), now()
    FROM registry.principal agent, registry.resource res, registry.rule rule, registry.policy pol, registry.apply ap
    WHERE agent.key = 'intake-agent' AND res.key = 'case-system' AND rule.key = 'case-writes-need-approval'
-     AND pol.key = 'privacy-act-starter' AND ap.status = 'applied'
+     AND pol.key = 'northwind-access' AND ap.status = 'applied'
    ORDER BY ap.started_at DESC LIMIT 1;
    INSERT INTO approvals.approver (approval_id, principal_id, added_at)
    SELECT DISTINCT :'id'::uuid, p.id, now()

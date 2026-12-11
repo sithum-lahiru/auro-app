@@ -3,5 +3,5 @@
 // group exists: a Demo 1 simplification.
 @id("people-call-case-tools-through-an-agent")
 @rule("A person may call the case system's tools through an agent acting for them.")
-permit (principal is person, action == Action::"call", resource in system::"case-system")
-when { context.delegated };
+permit (principal is person, action == Action::"call", resource)
+when { context.delegated && resource in [tool::"case-system.search-cases", tool::"case-system.update-case"] };

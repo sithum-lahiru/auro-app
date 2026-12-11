@@ -3,8 +3,8 @@
 schema_version: 1
 key: privacy-act-starter
 name: Privacy Act starter
-version: 0.1.0
-base_version: 0.1.0
+version: 0.2.0
+base_version: 0.2.0
 maps_to: [Privacy Act]
 scope:
   principal_type: [agent, vendor_agent]
@@ -13,5 +13,3 @@ rules:
   - no-pii-export-by-vendor-agents
   - no-pii-reads-by-vendor-agents
   - reads-only-for-a-held-purpose
-  - case-writes-need-approval
-  - case-updates-need-approval

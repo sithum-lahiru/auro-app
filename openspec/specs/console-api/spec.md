@@ -248,7 +248,7 @@ The contract SHALL declare `GET /api/v1/deployment`, with operation id `getDeplo
 #### Scenario: the seeded policies in key order (unit test)
 
 - **WHEN** `registry.Reader.Policies` is read with no statuses on the seeded database, in `internal/registry`'s tests, where `packRules` is
-- **THEN** the keys are `approved-models`, `northwind-access` and `privacy-act-starter`, in that order, and each `ruleCount` is the number of rules in its pack file, as `northwind_test.go`'s `packRules` reads them (2, 11 and 6 on 24 Nov)
+- **THEN** the keys are `approved-models`, `northwind-access` and `privacy-act-starter`, in that order, and each `ruleCount` is the number of rules in its policy file, as `northwind_test.go`'s `packRules` reads them (2, 13 and 4 after AURO-146)
 
 #### Scenario: paging by key (unit test)
 
@@ -268,7 +268,7 @@ The contract SHALL declare `GET /api/v1/deployment`, with operation id `getDeplo
 #### Scenario: a policy's fields (unit test)
 
 - **WHEN** `registry.Reader.Policies` is read on the seeded database, in `internal/registry`'s tests
-- **THEN** `privacy-act-starter` has origin `auro_default`, `version` and `baseVersion` `0.1.0`, and `mapsTo` `["Privacy Act"]`; and `northwind-access` has origin `custom`, no `baseVersion`, and `mapsTo` `[]`, not `null`, as does a policy whose `maps_to` is NULL
+- **THEN** `privacy-act-starter` has origin `auro_default`, `version` and `baseVersion` `0.2.0`, and `mapsTo` `["Privacy Act"]`; and `northwind-access` has origin `custom`, no `baseVersion`, and `mapsTo` `[]`, not `null`, as does a policy whose `maps_to` is NULL
 
 #### Scenario: the apply that last wrote a policy (unit test)
 
@@ -282,7 +282,7 @@ The contract SHALL declare `GET /api/v1/deployment`, with operation id `getDeplo
 #### Scenario: a policy's rules in order (unit test)
 
 - **WHEN** `northwind-access` is read on the seeded database
-- **THEN** it has 11 rules with positions 1 to 11 in order, and each has `key`, `description`, `effect`, `action` and `cedar`, with `description` the rule's `@rule` sentence
+- **THEN** it has 13 rules with positions 1 to 13 in order, and each has `key`, `description`, `effect`, `action` and `cedar`, with `description` the rule's `@rule` sentence
 
 #### Scenario: a rule with no position (unit test)
 
@@ -291,8 +291,8 @@ The contract SHALL declare `GET /api/v1/deployment`, with operation id `getDeplo
 
 #### Scenario: how many active policies hold a rule (unit test)
 
-- **WHEN** the test adds an active policy, a retired one and a `not_applied` one that each hold the same rule of `approved-models`, and reads `approved-models`
-- **THEN** that rule's `activePolicyCount` is 2, the seeded holder and the added active one, and a rule only `approved-models` holds is 1
+- **WHEN** the test adds an active policy, a retired one and a `not_applied` one that each hold the same rule of `privacy-act-starter`, and reads `privacy-act-starter`
+- **THEN** that rule's `activePolicyCount` is 2, the seeded holder and the added active one, and a rule only `privacy-act-starter` holds is 1
 
 #### Scenario: a policy with no rules (unit test)
 
@@ -301,7 +301,7 @@ The contract SHALL declare `GET /api/v1/deployment`, with operation id `getDeplo
 
 #### Scenario: a retired rule in a policy (unit test)
 
-- **WHEN** the test sets one of `approved-models`' rules to `retired` and reads the list and the policy
+- **WHEN** the test sets one of `privacy-act-starter`'s rules to `retired` and reads the list and the policy
 - **THEN** `ruleCount` is unchanged, the rule is still in `rules`, because a policy's detail shows every rule it holds, whatever the rule's status, and its `activePolicyCount` is still 1, because it counts active policies whatever the rule's own status
 
 #### Scenario: an unknown key, and a retired one (unit test)

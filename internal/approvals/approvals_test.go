@@ -19,7 +19,7 @@ var (
 	approver = uuid.MustParse("5eed0100-0000-4000-8000-000000000002")
 	resource = uuid.MustParse("5eed0400-0000-4000-8000-000000000004")
 	rule     = uuid.MustParse("5eed0700-0000-4000-8000-000000000005")
-	policy   = uuid.MustParse("5eed0800-0000-4000-8000-000000000001")
+	policy   = uuid.MustParse("5eed0800-0000-4000-8000-000000000003")
 
 	financeLeads = uuid.MustParse("5eed0300-0000-4000-8000-000000000002")
 )

@@ -222,7 +222,7 @@ func TestGet(t *testing.T) {
 		if got.Rule == nil || got.Rule.Key != "no-pii-reads-by-vendor-agents" {
 			t.Errorf("rule is %+v", got.Rule)
 		}
-		if got.Policy == nil || got.Policy.Key != "privacy-act-starter" || name(got.Policy.Name) != "Privacy Act starter" || name(got.Policy.Version) != "0.1.0" {
+		if got.Policy == nil || got.Policy.Key != "privacy-act-starter" || name(got.Policy.Name) != "Privacy Act starter" || name(got.Policy.Version) != "0.2.0" {
 			t.Errorf("policy is %+v", got.Policy)
 		}
 	})

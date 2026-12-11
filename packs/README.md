@@ -11,9 +11,15 @@ A client repo adds `defaults.yaml`, pinning the Auro defaults it applies. Northw
 
 | Policy | Origin | Rules |
 |---|---|---|
-| [`privacy-act-starter`](policies/privacy-act-starter.yaml) | `auro_default` | `vendor-agents-act-for-a-person`, `no-pii-export-by-vendor-agents`, `no-pii-reads-by-vendor-agents`, `reads-only-for-a-held-purpose` and the gates `case-writes-need-approval` and `case-updates-need-approval`, scoped to agents and vendor agents. Each rule names them itself too |
-| [`approved-models`](policies/approved-models.yaml) | `auro_default` | The route `pii-to-approved-model` and `model-approval`, AURO-73's status rule, for every principal |
-| [`northwind-access`](../demo/northwind/policy/policies/northwind-access.yaml) | `custom` | The demo client's grants, `pii-stays-in-canada` and `case-files-stay-in-the-agency` |
+| [`privacy-act-starter`](policies/privacy-act-starter.yaml) | `auro_default` | `vendor-agents-act-for-a-person`, `no-pii-export-by-vendor-agents`, `no-pii-reads-by-vendor-agents` and `reads-only-for-a-held-purpose`, scoped to agents and vendor agents. Each rule names them itself too |
+| [`approved-models`](policies/approved-models.yaml) | `auro_default` | `model-approval`, AURO-73's status rule, and `pii-stays-in-canada`, which keeps personal information on models whose residency is `CA`, for every principal |
+| [`northwind-access`](../demo/northwind/policy/policies/northwind-access.yaml) | `custom` | The demo client's grants, `case-files-stay-in-the-agency`, the gates `case-writes-need-approval` and `case-updates-need-approval`, and the route `pii-to-approved-model` |
+
+## What a default may name
+
+A default is pinned by every client, so its rules name no client's system, tool, group or model: no `system::`, `tool::` or `model::` entity, no `@approvers` and no `@route_to`. They speak in principal types, data classes and attributes, such as a model's `residency`. A unit test in `internal/policy/packs_test.go` holds every rule in `rules/` to this.
+
+So a default can never hold a gate. ADR-031 gives every pending rule a group of approvers, and a group is the client's. Gates and routes live in the client's own repo.
 
 `demo/northwind/seed.sql` holds a copy of every rule and policy, and a unit test fails if a copy differs from its file.
 
@@ -51,7 +57,7 @@ It refuses too when an entity fails the schema, when a registered data source be
 
 ## Routes run first
 
-Scene 3 sends personal information meant for Model X to Model Y:
+In Northwind's repo, scene 3 sends personal information meant for Model X to Model Y:
 
 ```cedar
 @id("pii-to-approved-model")

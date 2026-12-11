@@ -70,8 +70,8 @@ func TestPolicies(t *testing.T) {
 			byKey[p.Key] = p
 		}
 		pas, nwa := byKey["privacy-act-starter"], byKey["northwind-access"]
-		if pas.Origin != "auro_default" || pas.Version == nil || *pas.Version != "0.1.0" ||
-			pas.BaseVersion == nil || *pas.BaseVersion != "0.1.0" || !slices.Equal(pas.MapsTo, []string{"Privacy Act"}) {
+		if pas.Origin != "auro_default" || pas.Version == nil || *pas.Version != "0.2.0" ||
+			pas.BaseVersion == nil || *pas.BaseVersion != "0.2.0" || !slices.Equal(pas.MapsTo, []string{"Privacy Act"}) {
 			t.Errorf("privacy-act-starter is %+v", pas)
 		}
 		// The fields no filter or count reads, each checked against the seed.

@@ -26,6 +26,9 @@ func helperForMaya(tool policy.Tool) policy.Request {
 // updateCase is the tool case-updates-need-approval gates.
 var updateCase = policy.Tool{Connector: "case-system", Name: "update_case"}
 
+// searchCases is a tool the case-tool grants name, so the helper may call it.
+var searchCases = policy.Tool{Connector: "case-system", Name: "search_cases"}
+
 // packsSnapshot is the Northwind packs with the fixture's names, update_case,
 // and tools more tools in the case system, named tool_00 and on.
 func packsSnapshot(t testing.TB, tools int) *policy.Snapshot {
@@ -35,6 +38,8 @@ func packsSnapshot(t testing.TB, tools int) *policy.Snapshot {
 	ca := "CA"
 	src.Resources = append(src.Resources, policy.ResourceRow{Type: policy.ResourceTool, Key: "case-system.update-case", System: "case-system", Residency: &ca, HasCoverage: true})
 	src.Tools = append(src.Tools, policy.ToolRow{Tool: updateCase, Key: "case-system.update-case"})
+	src.Resources = append(src.Resources, policy.ResourceRow{Type: policy.ResourceTool, Key: "case-system.search-cases", System: "case-system", Residency: &ca, HasCoverage: true})
+	src.Tools = append(src.Tools, policy.ToolRow{Tool: searchCases, Key: "case-system.search-cases"})
 	for i := range tools {
 		key := fmt.Sprintf("case-tool-%02d", i)
 		src.Resources = append(src.Resources, policy.ResourceRow{Type: policy.ResourceTool, Key: key, System: "case-system", Residency: &ca, HasCoverage: true})
@@ -58,11 +63,11 @@ func TestPreview(t *testing.T) {
 
 	t.Run("answers as Evaluate, with nothing decided", func(t *testing.T) {
 		p := policy.Previewer{Holder: held(s)} // a nil Now is time.Now
-		got, err := p.Preview(t.Context(), helperForMaya(lookup))
+		got, err := p.Preview(t.Context(), helperForMaya(searchCases))
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := s.Evaluate(policy.Call{EntryPoint: policy.EntryPointGateway, Actor: helper, OnBehalfOf: &maya, Action: policy.ActionCall, Resource: ref("tool", "case-lookup")})
+		want := s.Evaluate(policy.Call{EntryPoint: policy.EntryPointGateway, Actor: helper, OnBehalfOf: &maya, Action: policy.ActionCall, Resource: ref("tool", "case-system.search-cases")})
 		if got.Result != policy.ResultAllow || got.Result != want.Result || got.ReasonCode != want.ReasonCode || got.Winning != want.Winning {
 			t.Errorf("Preview = %s %s %+v, want Evaluate's %s %s %+v", got.Result, got.ReasonCode, got.Winning, want.Result, want.ReasonCode, want.Winning)
 		}

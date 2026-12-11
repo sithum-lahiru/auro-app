@@ -149,9 +149,10 @@ VALUES
 -- The applicant files are the data source scene 1 reads, and the case system is
 -- what scene 4 writes to.
 -- The applicant files sit in the case system, held only for assessing
--- applications, and so do its three tools, with the system's data classes, so
--- `resource in system::"case-system"` covers them. The case decisions sit there
--- too, held for no one purpose.
+-- applications, and so do its three tools, with the system's data classes. The
+-- case-tool grants name search-cases and update-case one by one, so a tool added
+-- later is closed until a grant names it. The case decisions sit there too, held
+-- for no one purpose.
 -- Northwind names no contractual requirements, so every coverage is empty, never
 -- null. 5eed0400-...0005 to 0008 are left for what Connect reads in Microsoft 365
 -- (AURO-76).
@@ -327,7 +328,7 @@ when {
   !resource.purposes.contains(context.purpose)
 };$cedar$,
    'A data source is read only for a purpose it is held for.'),
-  ('5eed0700-0000-4000-8000-000000000005', 'case-writes-need-approval', 'auro_default', 'write', 'require_approval',
+  ('5eed0700-0000-4000-8000-000000000005', 'case-writes-need-approval', 'custom', 'write', 'require_approval',
    $cedar$@id("case-writes-need-approval")
 @rule("An agent's writes to the case system need a Finance lead's approval.")
 @outcome("pending")
@@ -337,7 +338,7 @@ forbid (principal, action == Action::"write", resource == system::"case-system")
 when { principal is agent || principal is vendor_agent }
 unless { context.approved };$cedar$,
    'An agent''s writes to the case system need a Finance lead''s approval.'),
-  ('5eed0700-0000-4000-8000-00000000000f', 'case-updates-need-approval', 'auro_default', 'call', 'require_approval',
+  ('5eed0700-0000-4000-8000-00000000000f', 'case-updates-need-approval', 'custom', 'call', 'require_approval',
    $cedar$@id("case-updates-need-approval")
 @rule("Updating a case needs a Finance lead's approval.")
 @outcome("pending")
@@ -347,7 +348,7 @@ forbid (principal, action == Action::"call", resource == tool::"case-system.upda
 when { principal is agent || principal is vendor_agent }
 unless { context.approved };$cedar$,
    'Updating a case needs a Finance lead''s approval.'),
-  ('5eed0700-0000-4000-8000-000000000002', 'pii-to-approved-model', 'auro_default', 'invoke', 'route',
+  ('5eed0700-0000-4000-8000-000000000002', 'pii-to-approved-model', 'custom', 'invoke', 'route',
    $cedar$@id("pii-to-approved-model")
 @rule("Personal information goes to a model approved for it.")
 @outcome("route")
@@ -401,7 +402,7 @@ when {
   [data_class::"public", data_class::"internal"].containsAll(context.data_classes)
 };$cedar$,
    'Northwind staff may read data sources that hold only public or internal data.'),
-  ('5eed0700-0000-4000-8000-00000000000e', 'pii-stays-in-canada', 'custom', 'invoke', 'deny',
+  ('5eed0700-0000-4000-8000-00000000000e', 'pii-stays-in-canada', 'auro_default', 'invoke', 'deny',
    $cedar$@id("pii-stays-in-canada")
 @rule("Personal information goes only to models hosted in Canada.")
 forbid (principal, action == Action::"invoke", resource is model)
@@ -413,18 +414,20 @@ when {
   ('5eed0700-0000-4000-8000-000000000010', 'intake-agent-uses-case-tools', 'custom', 'call', 'allow',
    $cedar$@id("intake-agent-uses-case-tools")
 @rule("The intake agent may call the case system's tools.")
-permit (principal == agent::"intake-agent", action == Action::"call", resource in system::"case-system");$cedar$,
+permit (principal == agent::"intake-agent", action == Action::"call", resource)
+when { resource in [tool::"case-system.search-cases", tool::"case-system.update-case"] };$cedar$,
    'The intake agent may call the case system''s tools.'),
   ('5eed0700-0000-4000-8000-000000000011', 'applicant-helper-uses-case-tools', 'custom', 'call', 'allow',
    $cedar$@id("applicant-helper-uses-case-tools")
 @rule("The Applicant helper may call the case system's tools for the person it acts for.")
-permit (principal == vendor_agent::"applicant-helper", action == Action::"call", resource in system::"case-system");$cedar$,
+permit (principal == vendor_agent::"applicant-helper", action == Action::"call", resource)
+when { resource in [tool::"case-system.search-cases", tool::"case-system.update-case"] };$cedar$,
    'The Applicant helper may call the case system''s tools for the person it acts for.'),
   ('5eed0700-0000-4000-8000-000000000012', 'people-call-case-tools-through-an-agent', 'custom', 'call', 'allow',
    $cedar$@id("people-call-case-tools-through-an-agent")
 @rule("A person may call the case system's tools through an agent acting for them.")
-permit (principal is person, action == Action::"call", resource in system::"case-system")
-when { context.delegated };$cedar$,
+permit (principal is person, action == Action::"call", resource)
+when { context.delegated && resource in [tool::"case-system.search-cases", tool::"case-system.update-case"] };$cedar$,
    'A person may call the case system''s tools through an agent acting for them.'),
   ('5eed0700-0000-4000-8000-000000000013', 'case-files-stay-in-the-agency', 'custom', 'call', 'deny',
    $cedar$@id("case-files-stay-in-the-agency")
@@ -435,12 +438,12 @@ forbid (principal, action == Action::"call", resource == tool::"case-system.send
 
 INSERT INTO registry.policy (id, key, name, origin, base_version, version, maps_to, status, content_hash, created_at, updated_at)
 VALUES
-  ('5eed0800-0000-4000-8000-000000000001', 'privacy-act-starter', 'Privacy Act starter', 'auro_default', '0.1.0', '0.1.0',
-   '{Privacy Act}', 'active', encode(sha256(convert_to('privacy-act-starter 0.1.0', 'UTF8')), 'hex'), pg_temp.seed_now(), pg_temp.seed_now()),
-  ('5eed0800-0000-4000-8000-000000000002', 'approved-models', 'Approved models', 'auro_default', '0.1.0', '0.1.0',
-   '{}', 'active', encode(sha256(convert_to('approved-models 0.1.0', 'UTF8')), 'hex'), pg_temp.seed_now(), pg_temp.seed_now()),
-  ('5eed0800-0000-4000-8000-000000000003', 'northwind-access', 'Northwind access', 'custom', NULL, '0.1.0',
-   '{}', 'active', encode(sha256(convert_to('northwind-access 0.1.0', 'UTF8')), 'hex'), pg_temp.seed_now(), pg_temp.seed_now());
+  ('5eed0800-0000-4000-8000-000000000001', 'privacy-act-starter', 'Privacy Act starter', 'auro_default', '0.2.0', '0.2.0',
+   '{Privacy Act}', 'active', encode(sha256(convert_to('privacy-act-starter 0.2.0', 'UTF8')), 'hex'), pg_temp.seed_now(), pg_temp.seed_now()),
+  ('5eed0800-0000-4000-8000-000000000002', 'approved-models', 'Approved models', 'auro_default', '0.2.0', '0.2.0',
+   '{}', 'active', encode(sha256(convert_to('approved-models 0.2.0', 'UTF8')), 'hex'), pg_temp.seed_now(), pg_temp.seed_now()),
+  ('5eed0800-0000-4000-8000-000000000003', 'northwind-access', 'Northwind access', 'custom', NULL, '0.2.0',
+   '{}', 'active', encode(sha256(convert_to('northwind-access 0.2.0', 'UTF8')), 'hex'), pg_temp.seed_now(), pg_temp.seed_now());
 
 -- Each policy's rules in its policies/<key>.yaml order.
 INSERT INTO registry.policy_rule (policy_id, rule_id, position)
@@ -449,21 +452,21 @@ VALUES
   ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000003', 2),
   ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000004', 3),
   ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000007', 4),
-  ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-000000000005', 5),
-  ('5eed0800-0000-4000-8000-000000000001', '5eed0700-0000-4000-8000-00000000000f', 6),
-  ('5eed0800-0000-4000-8000-000000000002', '5eed0700-0000-4000-8000-000000000002', 1),
-  ('5eed0800-0000-4000-8000-000000000002', '5eed0700-0000-4000-8000-000000000001', 2),
+  ('5eed0800-0000-4000-8000-000000000002', '5eed0700-0000-4000-8000-000000000001', 1),
+  ('5eed0800-0000-4000-8000-000000000002', '5eed0700-0000-4000-8000-00000000000e', 2),
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000008', 1),
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000009', 2),
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000a', 3),
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000b', 4),
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000c', 5),
   ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000d', 6),
-  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000e', 7),
-  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000010', 8),
-  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000011', 9),
-  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000012', 10),
-  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000013', 11);
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000010', 7),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000011', 8),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000012', 9),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000013', 10),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000005', 11),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-00000000000f', 12),
+  ('5eed0800-0000-4000-8000-000000000003', '5eed0700-0000-4000-8000-000000000002', 13);
 
 -- The starter governs agents, Northwind's own and vendors', and each of its rules
 -- says so itself. The other two packs govern every principal.
@@ -492,7 +495,7 @@ INSERT INTO approvals.approval (id, status, requested_at, expires_at, actor_id, 
 VALUES
   ('5eed0c00-0000-4000-8000-000000000001', 'pending', pg_temp.seed_now(), pg_temp.seed_now() + interval '1 day',
    '5eed0100-0000-4000-8000-000000000004', 'write', '5eed0400-0000-4000-8000-000000000004',
-   '5eed0700-0000-4000-8000-000000000005', '5eed0800-0000-4000-8000-000000000001',
+   '5eed0700-0000-4000-8000-000000000005', '5eed0800-0000-4000-8000-000000000003',
    '5eed0b00-0000-4000-8000-000000000001', '5eed0e00-0000-4000-8000-000000000005', '5eed0300-0000-4000-8000-000000000002',
    pg_temp.seed_now(), pg_temp.seed_now());
 
@@ -554,7 +557,7 @@ SELECT pg_temp.week_id('5eed0c00', 1000 + w * 100 + 4), CASE w WHEN 3 THEN 'deni
        pg_temp.week_at(w, 4, 120) + interval '10 minutes',
        '5eed0100-0000-4000-8000-000000000002', '5eed0100-0000-4000-8000-000000000004', 'call',
        '5eed0400-0000-4000-8000-00000000000a', '5eed0700-0000-4000-8000-00000000000f',
-       '5eed0800-0000-4000-8000-000000000001', '5eed0b00-0000-4000-8000-000000000001',
+       '5eed0800-0000-4000-8000-000000000003', '5eed0b00-0000-4000-8000-000000000001',
        pg_temp.week_id('5eed0e00', 1000 + w * 100 + 4), '5eed0300-0000-4000-8000-000000000002', pg_temp.week_at(w, 4, 120),
        pg_temp.week_at(w, 4, 120) + interval '10 minutes'
 FROM generate_series(1, 5) AS w;
@@ -586,9 +589,9 @@ VALUES (pg_temp.week_id('5eed0c00', 1408), 'approved',
         pg_temp.week_at(4, 8, 230) + interval '10 minutes',
         '5eed0100-0000-4000-8000-000000000002', '5eed0100-0000-4000-8000-000000000005',
         '5eed0100-0000-4000-8000-000000000001', 'call', '5eed0400-0000-4000-8000-00000000000a',
-        '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000001',
+        '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000003',
         '5eed0b00-0000-4000-8000-000000000001',
-        jsonb_build_object('reason', 'Waiting for approval under case-updates-need-approval in the Privacy Act starter: updating a case needs a Finance lead.'),
+        jsonb_build_object('reason', 'Waiting for approval under case-updates-need-approval in Northwind access: updating a case needs a Finance lead.'),
         pg_temp.week_id('5eed0e00', 1408), '5eed0300-0000-4000-8000-000000000002', pg_temp.week_at(4, 8, 230),
         pg_temp.week_at(4, 8, 230) + interval '10 minutes');
 
@@ -670,8 +673,8 @@ WITH week (n, "at", entry_point, actor_id, on_behalf_of_id, action, resource_id,
            reason, rule_id, policy_id, effect, approval_id, supersedes_id, interaction_id, refs, findings) AS (
   SELECT 1000 + w * 100 + 1, pg_temp.week_at(w, 1, 0), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
          'invoke', '5eed0400-0000-4000-8000-000000000001', '5eed0400-0000-4000-8000-000000000002', '{pii}', 'allow',
-         'Routed by pii-to-approved-model in Approved models: personal information went to Model Y, which is approved for it.',
-         '5eed0700-0000-4000-8000-000000000002', '5eed0800-0000-4000-8000-000000000002', 'route',
+         'Routed by pii-to-approved-model in Northwind access: personal information went to Model Y, which is approved for it.',
+         '5eed0700-0000-4000-8000-000000000002', '5eed0800-0000-4000-8000-000000000003', 'route',
          NULL::uuid, NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
   FROM generate_series(1, 5) AS w
   UNION ALL
@@ -691,8 +694,8 @@ WITH week (n, "at", entry_point, actor_id, on_behalf_of_id, action, resource_id,
   UNION ALL
   SELECT 1000 + w * 100 + 4, pg_temp.week_at(w, 4, 120), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
          'call', '5eed0400-0000-4000-8000-00000000000a', NULL, '{}', 'pending',
-         'Waiting for approval under case-updates-need-approval in the Privacy Act starter: updating a case needs a Finance lead.',
-         '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000001', 'require_approval',
+         'Waiting for approval under case-updates-need-approval in Northwind access: updating a case needs a Finance lead.',
+         '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000003', 'require_approval',
          pg_temp.week_id('5eed0c00', 1000 + w * 100 + 4), NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
   FROM generate_series(1, 5) AS w
   UNION ALL
@@ -707,8 +710,8 @@ WITH week (n, "at", entry_point, actor_id, on_behalf_of_id, action, resource_id,
   UNION ALL
   SELECT 1408, pg_temp.week_at(4, 8, 230), 'gateway', '5eed0100-0000-4000-8000-000000000005',
          '5eed0100-0000-4000-8000-000000000001', 'call', '5eed0400-0000-4000-8000-00000000000a', NULL, '{}', 'pending',
-         'Waiting for approval under case-updates-need-approval in the Privacy Act starter: updating a case needs a Finance lead.',
-         '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000001', 'require_approval',
+         'Waiting for approval under case-updates-need-approval in Northwind access: updating a case needs a Finance lead.',
+         '5eed0700-0000-4000-8000-00000000000f', '5eed0800-0000-4000-8000-000000000003', 'require_approval',
          pg_temp.week_id('5eed0c00', 1408), NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
   UNION ALL
   SELECT 1409, pg_temp.week_at(4, 8, 230) + interval '15 minutes', 'gateway', '5eed0100-0000-4000-8000-000000000005',
@@ -821,9 +824,9 @@ VALUES
    pg_temp.seed_now() - interval '60 minutes',
    'gateway', 'decision', '5eed0100-0000-4000-8000-000000000004', NULL,
    'signed', 'invoke', '5eed0400-0000-4000-8000-000000000001', '5eed0400-0000-4000-8000-000000000002', '{pii}', 'allow',
-   'Routed by pii-to-approved-model in Approved models: personal information went to Model Y, which is approved for it.',
-   '5eed0700-0000-4000-8000-000000000002', '5eed0800-0000-4000-8000-000000000002',
-   '[{"rule_id": "5eed0700-0000-4000-8000-000000000002", "policy_id": "5eed0800-0000-4000-8000-000000000002", "effect": "route"}]',
+   'Routed by pii-to-approved-model in Northwind access: personal information went to Model Y, which is approved for it.',
+   '5eed0700-0000-4000-8000-000000000002', '5eed0800-0000-4000-8000-000000000003',
+   '[{"rule_id": "5eed0700-0000-4000-8000-000000000002", "policy_id": "5eed0800-0000-4000-8000-000000000003", "effect": "route"}]',
    '5eed0b00-0000-4000-8000-000000000001', NULL, NULL, NULL, '{}', '{}'),
   -- Scene 1 again: the audit record confirms the flag, superseding the first row.
   ('5eed0e00-0000-4000-8000-000000000004', nextval('decisions.decision_seq'),
@@ -842,9 +845,9 @@ VALUES
    pg_temp.seed_now() - interval '15 minutes',
    'gateway', 'decision', '5eed0100-0000-4000-8000-000000000004', NULL,
    'signed', 'write', '5eed0400-0000-4000-8000-000000000004', NULL, '{pii}', 'pending',
-   'Waiting for approval under case-writes-need-approval in the Privacy Act starter: writes to the case system need a Finance lead.',
-   '5eed0700-0000-4000-8000-000000000005', '5eed0800-0000-4000-8000-000000000001',
-   '[{"rule_id": "5eed0700-0000-4000-8000-000000000005", "policy_id": "5eed0800-0000-4000-8000-000000000001", "effect": "require_approval"}]',
+   'Waiting for approval under case-writes-need-approval in Northwind access: writes to the case system need a Finance lead.',
+   '5eed0700-0000-4000-8000-000000000005', '5eed0800-0000-4000-8000-000000000003',
+   '[{"rule_id": "5eed0700-0000-4000-8000-000000000005", "policy_id": "5eed0800-0000-4000-8000-000000000003", "effect": "require_approval"}]',
    '5eed0b00-0000-4000-8000-000000000001', '5eed0c00-0000-4000-8000-000000000001', NULL, NULL, '{}', '{}');
 
 -- Scene 5: the evidence pack to download (AURO-64). The file is in
@@ -861,5 +864,5 @@ VALUES
   ('5eed0f00-0000-4000-8000-000000000001', 'privacy-act-starter',
    (SELECT min(pg_temp.week_date(w)) FROM generate_series(1, 6) AS w),
    (pg_temp.seed_now() AT TIME ZONE 'UTC')::date,
-   'ready', 'northwind/privacy-act-starter.pdf',
-   decode('1b6c8aabbdcbd89368af5b82bb4a72464ac3ee3aeaa8579be1b522ae23a701dc', 'hex'), pg_temp.seed_now(), pg_temp.seed_now());
+   'ready', 'northwind/policy-evidence-pack.pdf',
+   decode('5cb51db2d46e5e34d18e6e9abc65cf570720a941d1803acb2970481f3669d7d6', 'hex'), pg_temp.seed_now(), pg_temp.seed_now());

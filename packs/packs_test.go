@@ -212,7 +212,7 @@ func TestRepo(t *testing.T) {
 	if !reflect.DeepEqual(embedded, disk) {
 		t.Errorf("packs.Repo loads differently from packs/ on disk:\n embedded %+v\n disk %+v", embedded, disk)
 	}
-	if len(embedded.Policies) != 2 || len(embedded.Rules) != 8 {
-		t.Errorf("%d policies and %d rules, want Auro's 2 and 8", len(embedded.Policies), len(embedded.Rules))
+	if len(embedded.Policies) != 2 || len(embedded.Rules) != 6 {
+		t.Errorf("%d policies and %d rules, want Auro's 2 and 6", len(embedded.Policies), len(embedded.Rules))
 	}
 }

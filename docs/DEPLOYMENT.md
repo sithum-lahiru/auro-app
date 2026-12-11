@@ -95,16 +95,18 @@ Do these in order, because later steps depend on earlier ones.
 
     ```sh
     # On a laptop, from the repo root
-    scp demo/northwind/evidence/northwind/privacy-act-starter.pdf <coolify-host>:/tmp/
+    scp demo/northwind/evidence/northwind/policy-evidence-pack.pdf <coolify-host>:/tmp/
 
     # On the Coolify host
     VOL=$(docker volume ls -q --filter name=evidence-packs)   # such as <resource-uuid>_evidence-packs; exactly one
-    docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter.pdf:/in.pdf:ro alpine:3.20 \
-      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/privacy-act-starter.pdf && sha256sum /evidence/northwind/*.pdf'
-    rm /tmp/privacy-act-starter.pdf
+    docker run --rm -v "$VOL":/evidence -v /tmp/policy-evidence-pack.pdf:/in.pdf:ro alpine:3.20 \
+      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/policy-evidence-pack.pdf && sha256sum /evidence/northwind/*.pdf'
+    rm /tmp/policy-evidence-pack.pdf
     ```
 
-    The file must be `northwind/privacy-act-starter.pdf`, the seed's `storage_key`. AURO-158 renamed it from `privacy-act-starter-sample.pdf`, so a volume holding only the old name needs this copy before the next reset, or a download answers 500. Leave the old file there: an earlier build's seed still names it, so a rollback finds it. The printed SHA-256 is `1b6c8aabbdcbd89368af5b82bb4a72464ac3ee3aeaa8579be1b522ae23a701dc`, the seed's `evidence.pack` row. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again. The copy is mode 644, so the registry's `nonroot` user can read it. Until the file is there, a download answers 500 and the registry logs `evidence.file_failed`, and the rest of the console works.
+
+    After deploying the first build with AURO-146 to a database seeded before it, upgrade its packs to `0.2.0`: open `psql -U postgres -d auro` in the Postgres resource's terminal, paste in `demo/northwind/upgrade-0.2.0.sql`, which sets its own role to `auro_migrate`, then quit with `\q`. It refuses, changing nothing, unless the rows are the old seed's, so a second run is harmless. Within 5 minutes the Authorizer's `authorizer.policy_loaded` log names `privacy-act-starter`, `approved-models` and `northwind-access` at `0.2.0`, with 4, 2 and 13 rules. A reset skips this, because the new seed is already at `0.2.0`. `demo/northwind/downgrade-0.1.0.sql` reverses it for a rollback.
+    The file must be `northwind/policy-evidence-pack.pdf`, the seed's `storage_key`. AURO-146 retitled the pack under this new name, as AURO-158 renamed `privacy-act-starter-sample.pdf` to `privacy-act-starter.pdf`, so a volume holding only an older name needs this copy before the next reset, or a download answers 500. Leave the older files there: an earlier build's seed still names them, so a rollback finds its own. The printed SHA-256 is `5cb51db2d46e5e34d18e6e9abc65cf570720a941d1803acb2970481f3669d7d6`, the seed's `evidence.pack` row. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again. The copy is mode 644, so the registry's `nonroot` user can read it. Until the file is there, a download answers 500 and the registry logs `evidence.file_failed`, and the rest of the console works.
 
 ## UAT's first-time setup
 
@@ -165,16 +167,18 @@ UAT is a second server in the same Coolify: an Azure VM in Canada Central, with 
 
     ```sh
     # On a laptop, from the repo root
-    scp demo/northwind/evidence/northwind/privacy-act-starter.pdf auro@<vm-ip>:/tmp/
+    scp demo/northwind/evidence/northwind/policy-evidence-pack.pdf auro@<vm-ip>:/tmp/
 
     # On the VM, as auro
     VOL=$(sudo docker volume ls -q --filter name=evidence-packs)   # such as <resource-uuid>_evidence-packs; exactly one
-    sudo docker run --rm -v "$VOL":/evidence -v /tmp/privacy-act-starter.pdf:/in.pdf:ro alpine:3.20 \
-      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/privacy-act-starter.pdf && sha256sum /evidence/northwind/*.pdf'
-    rm /tmp/privacy-act-starter.pdf
+    sudo docker run --rm -v "$VOL":/evidence -v /tmp/policy-evidence-pack.pdf:/in.pdf:ro alpine:3.20 \
+      sh -c 'mkdir -p /evidence/northwind && cp /in.pdf /evidence/northwind/policy-evidence-pack.pdf && sha256sum /evidence/northwind/*.pdf'
+    rm /tmp/policy-evidence-pack.pdf
     ```
 
-    The printed SHA-256 must be the `sha256` of the seed's `evidence.pack` row for `privacy-act-starter`. AURO-158 renamed the file from `privacy-act-starter-sample.pdf`. Leave the old file in the volume, so a rollback to an earlier build still finds it. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again.
+
+    After deploying the first build with AURO-146 to a database seeded before it, upgrade its packs to `0.2.0`: open `psql -U postgres -d auro` in the Postgres resource's terminal, paste in `demo/northwind/upgrade-0.2.0.sql`, which sets its own role to `auro_migrate`, then quit with `\q`. It refuses, changing nothing, unless the rows are the old seed's, so a second run is harmless. Within 5 minutes the Authorizer's `authorizer.policy_loaded` log names `privacy-act-starter`, `approved-models` and `northwind-access` at `0.2.0`, with 4, 2 and 13 rules. A reset skips this, because the new seed is already at `0.2.0`. `demo/northwind/downgrade-0.1.0.sql` reverses it for a rollback.
+    The printed SHA-256 must be the `sha256` of the seed's `evidence.pack` row for `privacy-act-starter`. AURO-146 renamed the file from `privacy-act-starter.pdf`, as AURO-158 did from `privacy-act-starter-sample.pdf`, so the first release carrying AURO-146 needs this copy before its first reset. Leave the older files in the volume, so a rollback to an earlier build still finds its own. If it differs, the laptop's checkout converted the file's line endings: run `git checkout -- demo/northwind/evidence` and copy it again.
 
 ## Starting and stopping UAT
 
@@ -222,22 +226,22 @@ The console lists and downloads evidence packs from AURO-64 on. DAE was seeded b
      ('5eed0f00-0000-4000-8000-000000000001', 'privacy-act-starter',
       date_trunc('month', now() AT TIME ZONE 'UTC')::date,
       (date_trunc('month', now() AT TIME ZONE 'UTC') + interval '1 month' - interval '1 day')::date,
-      'ready', 'northwind/privacy-act-starter.pdf',
-      decode('1b6c8aabbdcbd89368af5b82bb4a72464ac3ee3aeaa8579be1b522ae23a701dc', 'hex'), now(), now())
+      'ready', 'northwind/policy-evidence-pack.pdf',
+      decode('5cb51db2d46e5e34d18e6e9abc65cf570720a941d1803acb2970481f3669d7d6', 'hex'), now(), now())
    ON CONFLICT (id) DO NOTHING;
    ```
 
-3. A row added before AURO-158 still names the sample. Once step 1 has copied the new file in, point the row at it. Running it twice changes nothing.
+3. A row added before AURO-146 still names an older file. Once step 1 has copied the new file in, point the row at it. Running it twice changes nothing.
 
    ```sql
    SET ROLE auro_migrate;
    UPDATE evidence.pack
-   SET storage_key = 'northwind/privacy-act-starter.pdf',
-       sha256 = decode('1b6c8aabbdcbd89368af5b82bb4a72464ac3ee3aeaa8579be1b522ae23a701dc', 'hex')
+   SET storage_key = 'northwind/policy-evidence-pack.pdf',
+       sha256 = decode('5cb51db2d46e5e34d18e6e9abc65cf570720a941d1803acb2970481f3669d7d6', 'hex')
    WHERE id = '5eed0f00-0000-4000-8000-000000000001';
    ```
 
-   To roll back, set them back to `northwind/privacy-act-starter-sample.pdf` and `2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436`.
+   To roll back, set them back to `northwind/privacy-act-starter.pdf` and `1b6c8aabbdcbd89368af5b82bb4a72464ac3ee3aeaa8579be1b522ae23a701dc`, or before AURO-158, to `northwind/privacy-act-starter-sample.pdf` and `2d0137329987dade61144009636b0e2f70ae189f6938a8656ae56610621bc436`.
 
 Delete this section once DAE has the row.
 

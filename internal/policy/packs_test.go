@@ -1,11 +1,16 @@
 package policy_test
 
 import (
+	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/cedar-policy/cedar-go"
 
@@ -65,13 +70,13 @@ func TestNorthwindPacks(t *testing.T) {
 		}
 		want := map[string][]string{
 			"privacy-act-starter": {"vendor-agents-act-for-a-person", "no-pii-export-by-vendor-agents",
-				"no-pii-reads-by-vendor-agents", "reads-only-for-a-held-purpose", "case-writes-need-approval",
-				"case-updates-need-approval"},
-			"approved-models": {"pii-to-approved-model", "model-approval"},
+				"no-pii-reads-by-vendor-agents", "reads-only-for-a-held-purpose"},
+			"approved-models": {"model-approval", "pii-stays-in-canada"},
 			"northwind-access": {"intake-agent-uses-models", "intake-agent-writes-cases", "staff-use-models", "finance-reads",
-				"vendor-agents-read-for-a-person", "staff-read-public-and-internal", "pii-stays-in-canada",
+				"vendor-agents-read-for-a-person", "staff-read-public-and-internal",
 				"intake-agent-uses-case-tools", "applicant-helper-uses-case-tools",
-				"people-call-case-tools-through-an-agent", "case-files-stay-in-the-agency"},
+				"people-call-case-tools-through-an-agent", "case-files-stay-in-the-agency",
+				"case-writes-need-approval", "case-updates-need-approval", "pii-to-approved-model"},
 		}
 		if !maps.EqualFunc(got, want, slices.Equal) {
 			t.Errorf("rules = %q, want %q", got, want)
@@ -246,5 +251,78 @@ func TestNorthwindPacks(t *testing.T) {
 				t.Errorf("Evaluate = %+v, want %+v\nreason: %s", got, tc.want, d.Reason)
 			}
 		})
+	}
+}
+
+// Auro's defaults name no client: no system, tool, group or model entity, and no
+// approvers or route target, so any client can pin them (AURO-146).
+func TestDefaultsAreClientNeutral(t *testing.T) {
+	names := regexp.MustCompile(`\b(system|tool|group|model)::|@approvers|@route_to`)
+	files, err := filepath.Glob(filepath.Join("..", "..", "packs", "rules", "*.cedar"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("found %d rules in packs/rules (%v), want some", len(files), err)
+	}
+	for _, f := range files {
+		src, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(src), "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "//") {
+				continue
+			}
+			if m := names.FindString(line); m != "" {
+				t.Errorf("%s:%d names %q, which a default may not", filepath.Base(f), i+1, m)
+			}
+		}
+	}
+}
+
+// The three case-tool grants name the case system's tools one by one, so a
+// tool registered there later is no_permit until a grant names it (AURO-146).
+func TestCaseToolGrantsNameTheirTools(t *testing.T) {
+	src := northwindPacks(t)
+	if _, err := policy.Build(src); err != nil {
+		t.Fatal(err)
+	}
+	grants := []string{"intake-agent-uses-case-tools", "applicant-helper-uses-case-tools", "people-call-case-tools-through-an-agent"}
+	for _, key := range grants {
+		i := slices.IndexFunc(src.Rules, func(r policy.RuleRow) bool { return r.Key == key })
+		if i < 0 {
+			t.Fatalf("%s isn't in the packs", key)
+		}
+		body := src.Rules[i].Source
+		if strings.Contains(body, `system::"case-system"`) ||
+			!strings.Contains(body, `tool::"case-system.search-cases"`) || !strings.Contains(body, `tool::"case-system.update-case"`) {
+			t.Errorf("%s = %q, want it to name search-cases and update-case, not the whole case system", key, body)
+		}
+	}
+}
+
+// packs/ ships only 0.2.0 of each default, so Northwind's repo pinning 0.1.0
+// is refused, naming defaults.yaml (policy-repo, AURO-146).
+func TestAPinOfTheOldVersionIsRefused(t *testing.T) {
+	northwind := fstest.MapFS{}
+	root := filepath.Join("..", "..", "demo", "northwind", "policy")
+	err := fs.WalkDir(os.DirFS(root), ".", func(path string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(filepath.Join(root, path))
+		northwind[path] = &fstest.MapFile{Data: data}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pins := string(northwind["defaults.yaml"].Data)
+	if !strings.Contains(pins, "privacy-act-starter: 0.2.0") {
+		t.Fatalf("defaults.yaml is %q, want the starter pinned at 0.2.0", pins)
+	}
+	northwind["defaults.yaml"].Data = []byte(strings.Replace(pins, "privacy-act-starter: 0.2.0", "privacy-act-starter: 0.1.0", 1))
+
+	_, _, err = repo.Load(os.DirFS(filepath.Join("..", "..", "packs")), northwind)
+	if !errors.Is(err, policy.ErrRefused) || !strings.Contains(err.Error(), "defaults.yaml") {
+		t.Errorf("err = %v, want a refusal naming defaults.yaml", err)
 	}
 }
