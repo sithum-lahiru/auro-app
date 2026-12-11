@@ -1,4 +1,4 @@
-"""Builds Northwind's evidence pack, evidence/northwind/policy-evidence-pack.pdf (AURO-158, AURO-146).
+"""Builds Northwind's evidence pack, evidence/northwind/policy-evidence-pack-2.pdf (AURO-158, AURO-146, AURO-185).
 
 The figures are the seed's, which TestNorthwindWeek pins and finds in the PDF. When the
 seed's rows change, change both, run `python3 -I demo/northwind/evidence-pack.py`, and put
@@ -10,8 +10,8 @@ import hashlib
 import pathlib
 
 # As /decisions lists them: allowed, blocked, sent for approval.
-DECISIONS = [("Auro gateway", 24, 1, 7), ("Live hook", 5, 2, 0), ("Activity check", 3, 4, 0)]
-OUT = pathlib.Path(__file__).parent / "evidence" / "northwind" / "policy-evidence-pack.pdf"
+DECISIONS = [("Auro gateway", 24, 2, 7), ("Live hook", 5, 2, 0), ("Activity check", 3, 4, 0)]
+OUT = pathlib.Path(__file__).parent / "evidence" / "northwind" / "policy-evidence-pack-2.pdf"
 FOOTER = "Northwind Housing Agency. Policy evidence pack. Page {} of 2."
 COLUMNS = (72, 250, 330, 410)
 HEADER = ("Entry point", "Allowed", "Blocked", "Sent for approval")

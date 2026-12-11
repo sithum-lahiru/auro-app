@@ -19,7 +19,8 @@ CREATE FUNCTION pg_temp.seed_now() RETURNS timestamptz LANGUAGE sql STABLE AS $$
   SELECT coalesce(nullif(current_setting('auro.seed_now', true), '')::timestamptz, now())
 $$;
 
--- People are the realm's three users. The agents are Northwind's intake agent and
+-- People are the realm's six users. Sam, Lena and Arjun have no role and no group,
+-- so they approve nothing (AURO-185). The agents are Northwind's intake agent and
 -- the two vendor agents the hook and Connect scenes meet.
 INSERT INTO registry.principal (id, type, key, display_name, source, status, owner_id, created_at, updated_at)
 VALUES
@@ -31,7 +32,10 @@ VALUES
   ('5eed0100-0000-4000-8000-000000000005', 'vendor_agent', 'applicant-helper', 'Applicant helper', 'seeded', 'active',
    '5eed0100-0000-4000-8000-000000000002', pg_temp.seed_now(), pg_temp.seed_now()),
   ('5eed0100-0000-4000-8000-000000000006', 'vendor_agent', 'm365-copilot', 'Microsoft 365 Copilot', 'seeded', 'active',
-   NULL, pg_temp.seed_now(), pg_temp.seed_now());
+   NULL, pg_temp.seed_now(), pg_temp.seed_now()),
+  ('5eed0100-0000-4000-8000-000000000008', 'person', 'sam.okafor', 'Sam Okafor', 'seeded', 'active', NULL, pg_temp.seed_now(), pg_temp.seed_now()),
+  ('5eed0100-0000-4000-8000-000000000009', 'person', 'lena.ortiz', 'Lena Ortiz', 'seeded', 'active', NULL, pg_temp.seed_now(), pg_temp.seed_now()),
+  ('5eed0100-0000-4000-8000-00000000000a', 'person', 'arjun.mehta', 'Arjun Mehta', 'seeded', 'active', NULL, pg_temp.seed_now(), pg_temp.seed_now());
 
 -- The subjects are the fixed user ids in config/keycloak/auro-realm.json, which the
 -- DAE realm keeps. The issuer is the environment's: DAE and tests set
@@ -43,7 +47,10 @@ SELECT id::uuid, principal_id::uuid,
 FROM (VALUES
   ('5eed0200-0000-4000-8000-000000000001', '5eed0100-0000-4000-8000-000000000001', 'a0000000-0000-4000-8000-000000000001'),
   ('5eed0200-0000-4000-8000-000000000002', '5eed0100-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002'),
-  ('5eed0200-0000-4000-8000-000000000003', '5eed0100-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003')
+  ('5eed0200-0000-4000-8000-000000000003', '5eed0100-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000003'),
+  ('5eed0200-0000-4000-8000-000000000008', '5eed0100-0000-4000-8000-000000000008', 'a0000000-0000-4000-8000-000000000004'),
+  ('5eed0200-0000-4000-8000-000000000009', '5eed0100-0000-4000-8000-000000000009', 'a0000000-0000-4000-8000-000000000005'),
+  ('5eed0200-0000-4000-8000-00000000000a', '5eed0100-0000-4000-8000-00000000000a', 'a0000000-0000-4000-8000-000000000006')
 ) AS people (id, principal_id, subject);
 
 -- Microsoft 365 Copilot as Connect names it (AURO-76). It's a vendor's identity,
@@ -606,22 +613,36 @@ VALUES (pg_temp.week_id('5eed0c10', 1408), pg_temp.week_id('5eed0c00', 1408), '5
         '{"verb": "approve", "answer_ref": "answer-1408", "conversation_ref": "conversation-1408"}',
         pg_temp.week_at(4, 8, 230));
 
--- Every working day Copilot reads something, confirmed by its audit record 90
--- minutes on: an applicant file for Maya on Monday, Wednesday and Friday, the
--- policy library for Jordan on Tuesday, Thursday and Saturday.
+-- Every working day Copilot reads something for a different person, confirmed by
+-- its audit record 90 minutes on (AURO-185). Monday, Wednesday and Friday's file
+-- is labelled applicant-confidential, so it's flagged. Tuesday, Thursday and
+-- Saturday's is labelled general, so it's allowed:
+--   Monday     Maya   applicant files       Thursday  Jordan  OneDrive
+--   Tuesday    Sam    the policy library    Friday    Arjun   OneDrive
+--   Wednesday  Lena   SharePoint            Saturday  Priya   SharePoint
+CREATE FUNCTION pg_temp.copilot_person(weekday int) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$
+  SELECT (ARRAY['5eed0100-0000-4000-8000-000000000001', '5eed0100-0000-4000-8000-000000000008',
+                '5eed0100-0000-4000-8000-000000000009', '5eed0100-0000-4000-8000-000000000002',
+                '5eed0100-0000-4000-8000-00000000000a', '5eed0100-0000-4000-8000-000000000003']::uuid[])[weekday]
+$$;
+CREATE FUNCTION pg_temp.copilot_resource(weekday int) RETURNS uuid LANGUAGE sql IMMUTABLE AS $$
+  SELECT (ARRAY['5eed0400-0000-4000-8000-000000000003', '5eed0400-0000-4000-8000-000000000006',
+                '5eed0400-0000-4000-8000-000000000007', '5eed0400-0000-4000-8000-000000000008',
+                '5eed0400-0000-4000-8000-000000000008', '5eed0400-0000-4000-8000-000000000007']::uuid[])[weekday]
+$$;
+
 INSERT INTO connect.interaction (id, vendor, account_ref, thread_ref, message_ref, agent_id, person_id, occurred_at,
                                  status, match_method, items, provisional_decision_id, confirmed_decision_id,
                                  first_seen_at, confirmed_at, updated_at)
 SELECT pg_temp.week_id('5eed0d00', 1000 + w * 100 + 6), 'microsoft', 'northwind-tenant',
        'thread-' || (1000 + w * 100 + 6), 'message-' || (1000 + w * 100 + 6),
-       '5eed0100-0000-4000-8000-000000000006',
-       CASE w % 2 WHEN 1 THEN '5eed0100-0000-4000-8000-000000000001' ELSE '5eed0100-0000-4000-8000-000000000002' END::uuid,
+       '5eed0100-0000-4000-8000-000000000006', pg_temp.copilot_person(w),
        pg_temp.week_at(w, 6, 180), 'confirmed', 'ids',
        CASE w % 2
          WHEN 1 THEN jsonb_build_array(jsonb_build_object('ref', 'applicant-file-' || (1000 + w * 100 + 6),
-           'resource_id', '5eed0400-0000-4000-8000-000000000003', 'label_at_check', 'label-applicant-confidential'))
+           'resource_id', pg_temp.copilot_resource(w), 'label_at_check', 'label-applicant-confidential'))
          ELSE jsonb_build_array(jsonb_build_object('ref', 'policy-file-' || (1000 + w * 100 + 6),
-           'resource_id', '5eed0400-0000-4000-8000-000000000006', 'label_at_check', 'label-general'))
+           'resource_id', pg_temp.copilot_resource(w), 'label_at_check', 'label-general'))
        END,
        pg_temp.week_id('5eed0e00', 1000 + w * 100 + 6), pg_temp.week_id('5eed0e00', 1000 + w * 100 + 7),
        pg_temp.week_at(w, 6, 180), pg_temp.week_at(w, 6, 180) + interval '90 minutes',
@@ -664,7 +685,10 @@ $$;
 -- search for Maya through the gateway. Monday and Tuesday add Model X for
 -- internal data, Thursday the helper's update for Maya, held and then retried,
 -- and the helper stopped from sending her case file, as the demo's live deny is,
--- and Friday the helper stopped from exporting one through the hook. Neither the
+-- and Friday the helper stopped from exporting one through the hook. Wednesday
+-- adds the intake agent stopped from sending personal information to Model E,
+-- hosted in the US (AURO-185). The Authorizer decides before the gateway picks a
+-- target, so a live call makes that row, in the Authorizer's words. Neither the
 -- hook nor Connect is live in this deployment, so every hook and Copilot row's
 -- reason starts "Illustrative:", the scenes' too. Metadata only (ADR-022).
 -- They're numbered in time order, so seq follows at and the scene rows below
@@ -722,10 +746,8 @@ WITH week (n, "at", entry_point, actor_id, on_behalf_of_id, action, resource_id,
   UNION ALL
   SELECT 1000 + w * 100 + slot,
          pg_temp.week_at(w, 6, 180) + CASE slot WHEN 7 THEN interval '90 minutes' ELSE interval '0' END, 'connect',
-         '5eed0100-0000-4000-8000-000000000006',
-         CASE w % 2 WHEN 1 THEN '5eed0100-0000-4000-8000-000000000001' ELSE '5eed0100-0000-4000-8000-000000000002' END,
-         'read',
-         CASE w % 2 WHEN 1 THEN '5eed0400-0000-4000-8000-000000000003' ELSE '5eed0400-0000-4000-8000-000000000006' END,
+         '5eed0100-0000-4000-8000-000000000006', pg_temp.copilot_person(w)::text,
+         'read', pg_temp.copilot_resource(w)::text,
          NULL, CASE w % 2 WHEN 1 THEN '{pii}' ELSE '{internal}' END, CASE w % 2 WHEN 1 THEN 'deny' ELSE 'allow' END,
          'Illustrative: ' || CASE
            WHEN w % 2 = 1 AND slot = 6 THEN 'Flagged by no-pii-reads-by-vendor-agents in the Privacy Act starter: a vendor agent read a data source that holds personal information. Provisional until the audit record arrives.'
@@ -759,6 +781,12 @@ WITH week (n, "at", entry_point, actor_id, on_behalf_of_id, action, resource_id,
          '5eed0700-0000-4000-8000-000000000008', '5eed0800-0000-4000-8000-000000000003', 'allow',
          NULL::uuid, NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
   FROM generate_series(1, 2) AS w
+  UNION ALL
+  SELECT 1314, pg_temp.week_at(3, 14, 270), 'gateway', '5eed0100-0000-4000-8000-000000000004', NULL,
+         'invoke', '5eed0400-0000-4000-8000-000000000010', NULL, '{pii}', 'deny',
+         'Blocked by pii-stays-in-canada in approved-models: Personal information goes only to models hosted in Canada.',
+         '5eed0700-0000-4000-8000-00000000000e', '5eed0800-0000-4000-8000-000000000002', 'deny',
+         NULL::uuid, NULL::uuid, NULL::uuid, '{}'::jsonb, '{}'::jsonb
   UNION ALL
   SELECT 1412, pg_temp.week_at(4, 12, 390), 'gateway', '5eed0100-0000-4000-8000-000000000005',
          '5eed0100-0000-4000-8000-000000000001',
@@ -854,6 +882,8 @@ VALUES
 -- demo/northwind/evidence, read through AURO_EVIDENCE_DIR, and sha256 is its hash.
 -- demo/northwind/evidence-pack.py builds it from the week's figures (AURO-158), so a
 -- change to the week's rows means running it again and changing this hash.
+-- Each rebuild takes a new name, as AURO-185's -2 does. The old file stays in
+-- each volume, so a rolled-back seed still finds its own.
 -- TestNorthwindWeek reads the PDF and fails until its figures match the week's.
 -- V-003's generator replaces it. On a database seeded before this row,
 -- docs/DEPLOYMENT.md inserts it on its own, and that insert keeps the current
@@ -864,5 +894,5 @@ VALUES
   ('5eed0f00-0000-4000-8000-000000000001', 'privacy-act-starter',
    (SELECT min(pg_temp.week_date(w)) FROM generate_series(1, 6) AS w),
    (pg_temp.seed_now() AT TIME ZONE 'UTC')::date,
-   'ready', 'northwind/policy-evidence-pack.pdf',
-   decode('5cb51db2d46e5e34d18e6e9abc65cf570720a941d1803acb2970481f3669d7d6', 'hex'), pg_temp.seed_now(), pg_temp.seed_now());
+   'ready', 'northwind/policy-evidence-pack-2.pdf',
+   decode('512a304cdb68b0f35617ae084d8ada295134a5e5b2f68a10835371a99b6b3a19', 'hex'), pg_temp.seed_now(), pg_temp.seed_now());

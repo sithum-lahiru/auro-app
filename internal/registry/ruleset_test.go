@@ -96,8 +96,9 @@ func TestRuleset(t *testing.T) {
 			t.Errorf("ApplyID = %s, want the seed's apply %s", src.ApplyID, seedApply)
 		}
 		wantPrincipals := []string{
-			"vendor_agent:applicant-helper", "agent:intake-agent", "person:jordan.blake",
-			"vendor_agent:m365-copilot", "person:maya.chen", "person:priya.nair",
+			"vendor_agent:applicant-helper", "person:arjun.mehta", "agent:intake-agent", "person:jordan.blake",
+			"person:lena.ortiz", "vendor_agent:m365-copilot", "person:maya.chen", "person:priya.nair",
+			"person:sam.okafor",
 		}
 		if got := principalKeys(src); !slices.Equal(got, wantPrincipals) {
 			t.Errorf("principals = %q, want %q, in key order", got, wantPrincipals)
@@ -110,13 +111,16 @@ func TestRuleset(t *testing.T) {
 				t.Errorf("m365-copilot's owner = %v, want none", p.Owner)
 			}
 		}
-		// The seed's three people, not a count: other tickets' seeds add the
+		// The seed's six people, not a count: other tickets' seeds add the
 		// agents' and Copilot's identities (AURO-8, AURO-76).
 		const issuer = "http://127.0.0.1:8081/realms/auro"
 		for subject, person := range map[string]string{
 			"a0000000-0000-4000-8000-000000000001": "maya.chen",
 			"a0000000-0000-4000-8000-000000000002": "jordan.blake",
 			"a0000000-0000-4000-8000-000000000003": "priya.nair",
+			"a0000000-0000-4000-8000-000000000004": "sam.okafor",
+			"a0000000-0000-4000-8000-000000000005": "lena.ortiz",
+			"a0000000-0000-4000-8000-000000000006": "arjun.mehta",
 		} {
 			want := policy.IdentityRow{Issuer: issuer, Subject: subject, Principal: policy.Ref{Type: "person", Key: person}}
 			if !slices.Contains(src.Identities, want) {
@@ -208,7 +212,7 @@ func TestRuleset(t *testing.T) {
 		if slices.ContainsFunc(src.ClaimMaps, func(m policy.ClaimMapRow) bool { return m.Group == "auditors" }) {
 			t.Errorf("claim maps = %v, want none to retired auditors", src.ClaimMaps)
 		}
-		if keys := principalKeys(src); slices.Contains(keys, "person:priya.nair") || len(keys) != 5 {
+		if keys := principalKeys(src); slices.Contains(keys, "person:priya.nair") || len(keys) != 8 {
 			t.Errorf("principals = %q, want the seed's without priya.nair or the observed person", keys)
 		}
 		for _, i := range src.Identities {
@@ -451,8 +455,8 @@ func TestEntities(t *testing.T) {
 	// A first apply builds before any apply is applied.
 	t.Run("a registry with no applied apply", func(t *testing.T) {
 		src := readEntities(t, `UPDATE registry.apply SET status = 'failed'`)
-		if got := principalKeys(src); len(got) != 6 {
-			t.Errorf("principals = %q, want the seed's six", got)
+		if got := principalKeys(src); len(got) != 9 {
+			t.Errorf("principals = %q, want the seed's nine", got)
 		}
 		if _, ok := resource(t, src, "model-x"); !ok || !slices.Equal(src.Tools, seedTools) {
 			t.Errorf("resources = %v and tools = %v, want the seed's", src.Resources, src.Tools)

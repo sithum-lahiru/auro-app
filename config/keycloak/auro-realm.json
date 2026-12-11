@@ -127,6 +127,36 @@
       "emailVerified": true,
       "credentials": [{ "type": "password", "value": "northwind-dev", "temporary": false }],
       "realmRoles": ["auditor"]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000004",
+      "username": "sam.okafor",
+      "email": "sam.okafor@northwind.example",
+      "firstName": "Sam",
+      "lastName": "Okafor",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "northwind-dev", "temporary": false }]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000005",
+      "username": "lena.ortiz",
+      "email": "lena.ortiz@northwind.example",
+      "firstName": "Lena",
+      "lastName": "Ortiz",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "northwind-dev", "temporary": false }]
+    },
+    {
+      "id": "a0000000-0000-4000-8000-000000000006",
+      "username": "arjun.mehta",
+      "email": "arjun.mehta@northwind.example",
+      "firstName": "Arjun",
+      "lastName": "Mehta",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "northwind-dev", "temporary": false }]
     }
   ]
 }

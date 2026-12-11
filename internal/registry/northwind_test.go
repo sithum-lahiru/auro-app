@@ -2,6 +2,7 @@ package registry_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -118,6 +119,35 @@ func queryStrings(t *testing.T, d *dbtest.DB, sql string, args ...any) []string 
 		t.Fatal(err)
 	}
 	return got
+}
+
+// realmUser is a user in one of config/keycloak's realm files.
+type realmUser struct {
+	ID         string   `json:"id"`
+	Username   string   `json:"username"`
+	RealmRoles []string `json:"realmRoles"`
+}
+
+// staff are Northwind's six people, in key order (AURO-185).
+var staff = []string{"arjun.mehta", "jordan.blake", "lena.ortiz", "maya.chen", "priya.nair", "sam.okafor"}
+
+// realmFiles are the laptop's realm and DAE's, which hold the same users.
+var realmFiles = []string{"auro-realm.json", "auro-realm.dae.json"}
+
+// realmUsers reads one realm file's users, in the file's order.
+func realmUsers(t *testing.T, file string) []realmUser {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "config", "keycloak", file))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var realm struct {
+		Users []realmUser `json:"users"`
+	}
+	if err := json.Unmarshal(data, &realm); err != nil {
+		t.Fatalf("%s doesn't decode: %v", file, err)
+	}
+	return realm.Users
 }
 
 // call builds a case's Call as -cases will: names as they are, no lookup.
@@ -489,6 +519,62 @@ func TestNorthwind(t *testing.T) {
 			}
 		}
 	})
+
+	// The three staff AURO-185 added, who have no role.
+	newStaff := []string{"sam.okafor", "lena.ortiz", "arjun.mehta"}
+
+	t.Run("the seed and the realms name the same people", func(t *testing.T) {
+		if got := queryStrings(t, d, `SELECT key FROM registry.principal
+			WHERE type = 'person' AND status = 'active' ORDER BY key`); !slices.Equal(got, staff) {
+			t.Fatalf("active people = %q, want %q", got, staff)
+		}
+		// The seed's issuer is the laptop's fallback, because dbtest sets no
+		// auro.seed_issuer.
+		const issuer = "http://127.0.0.1:8081/realms/auro"
+		identities := queryStrings(t, d, `SELECT p.key || ' ' || i.issuer || ' ' || i.subject
+			FROM registry.principal p JOIN registry.principal_identity i ON i.principal_id = p.id
+			WHERE p.type = 'person' AND i.kind = 'oidc' ORDER BY p.key, i.subject`)
+		for _, file := range realmFiles {
+			ids := map[string]string{}
+			var names []string
+			for _, u := range realmUsers(t, file) {
+				ids[u.Username] = u.ID
+				names = append(names, u.Username)
+			}
+			slices.Sort(names)
+			if !slices.Equal(names, staff) {
+				t.Errorf("%s's users = %q, want exactly %q", file, names, staff)
+			}
+			var want []string
+			for _, key := range staff {
+				want = append(want, key+" "+issuer+" "+ids[key])
+			}
+			if !slices.Equal(identities, want) {
+				t.Errorf("people's oidc identities = %q, want one each, with %s's user ids %q", identities, file, want)
+			}
+		}
+	})
+
+	t.Run("the new staff approve nothing", func(t *testing.T) {
+		if got := queryStrings(t, d, `SELECT p.key || ' in ' || g.key FROM registry.group_member m
+			JOIN registry.principal p ON p.id = m.principal_id
+			JOIN registry."group" g ON g.id = m.group_id
+			WHERE p.key = ANY($1)`, newStaff); len(got) != 0 {
+			t.Errorf("group members %q, want none of %q", got, newStaff)
+		}
+		for _, file := range realmFiles {
+			users := realmUsers(t, file)
+			for _, key := range newStaff {
+				i := slices.IndexFunc(users, func(u realmUser) bool { return u.Username == key })
+				switch {
+				case i < 0:
+					t.Errorf("%s has no user %s", file, key)
+				case len(users[i].RealmRoles) != 0:
+					t.Errorf("%s gives %s the realm roles %q, want none", file, key, users[i].RealmRoles)
+				}
+			}
+		}
+	})
 }
 
 // seedOn seeds a new database with auro.seed_now set to clock, an RFC 3339 time.
@@ -644,7 +730,7 @@ func TestNorthwindWeek(t *testing.T) {
 		want := []string{
 			"approval approved 5", "approval denied 1", "approval pending 1",
 			"connect allow 3", "connect deny 4",
-			"gateway allow 24", "gateway deny 1", "gateway pending 7",
+			"gateway allow 24", "gateway deny 2", "gateway pending 7",
 			"hook allow 5", "hook deny 2",
 		}
 		for clock, d := range map[string]*dbtest.DB{
@@ -657,7 +743,7 @@ func TestNorthwindWeek(t *testing.T) {
 			}
 		}
 		// The pack prints the same figures, so a change to the week can't leave it stale.
-		pdf, err := os.ReadFile(filepath.Join("..", "..", "demo", "northwind", "evidence", "northwind", "policy-evidence-pack.pdf"))
+		pdf, err := os.ReadFile(filepath.Join("..", "..", "demo", "northwind", "evidence", "northwind", "policy-evidence-pack-2.pdf"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -684,6 +770,68 @@ func TestNorthwindWeek(t *testing.T) {
 		const rows = `SELECT id::text || ' ' || at::text FROM decisions.decision ORDER BY id`
 		if a, b := queryStrings(t, demo, rows), queryStrings(t, seedOn(t, demoClock), rows); !slices.Equal(a, b) {
 			t.Errorf("two seeds on one clock differ: %d and %d decisions", len(a), len(b))
+		}
+	})
+
+	t.Run("Copilot reads for six people", func(t *testing.T) {
+		// Each read's last word, as /decisions lists it: the confirmed row, not
+		// the provisional one it supersedes.
+		reads := queryStrings(t, demo, `
+			SELECT concat_ws(' ', p.key, r.key, d.result, d.data_classes::text)
+			FROM decisions.decision d
+			JOIN registry.principal p ON p.id = d.on_behalf_of_id
+			JOIN registry.resource r ON r.id = d.resource_id
+			WHERE d.entry_point = 'connect' AND d.at < $1::timestamptz - interval '1 day'
+			  AND NOT EXISTS (SELECT FROM decisions.decision s WHERE s.supersedes_id = d.id)
+			ORDER BY p.key`, demoClock)
+		var people []string
+		resources := map[string]bool{}
+		var flagged, allowed int
+		for _, read := range reads {
+			f := strings.Fields(read) // person, resource, result, data classes
+			people = append(people, f[0])
+			resources[f[1]] = true
+			switch {
+			case f[2] == "deny" && slices.Contains(strings.Split(strings.Trim(f[3], "{}"), ","), "pii"):
+				flagged++
+			case f[2] == "allow" && f[3] == "{internal}":
+				allowed++
+			}
+		}
+		if !slices.Equal(people, staff) || len(resources) < 3 || flagged != 3 || allowed != 3 {
+			t.Errorf("Copilot's reads older than a day are %q; want one for each of %q, on at least 3 resources, 3 denied with pii and 3 allowed with only internal",
+				reads, staff)
+		}
+	})
+
+	t.Run("a residency deny", func(t *testing.T) {
+		const reason = "Blocked by pii-stays-in-canada in approved-models: Personal information goes only to models hosted in Canada."
+		stored := queryStrings(t, demo, `
+			SELECT concat_ws(' | ', d.action, r.key, d.data_classes::text, d.on_behalf_of_id IS NULL, d.routed_to_id IS NULL,
+			                 w.key, d.reason)
+			FROM decisions.decision d
+			JOIN registry.principal a ON a.id = d.actor_id
+			JOIN registry.resource r ON r.id = d.resource_id
+			LEFT JOIN registry.rule w ON w.id = d.winning_rule_id
+			WHERE d.entry_point = 'gateway' AND d.result = 'deny' AND a.key = 'intake-agent'`)
+		if want := "invoke | model-e | {pii} | t | t | pii-stays-in-canada | " + reason; len(stored) != 1 || stored[0] != want {
+			t.Errorf("the intake agent's gateway denies are %q, want exactly %q", stored, want)
+		}
+
+		// The seeded rules decide the same call the same way, so a live call
+		// would make the same row.
+		s, err := policy.Build(mustReadRuleset(t, demo))
+		if err != nil {
+			t.Fatal(err)
+		}
+		dec := s.Evaluate(policy.Call{
+			EntryPoint: policy.EntryPointGateway, Actor: policy.Ref{Type: "agent", Key: "intake-agent"},
+			Action: "invoke", Resource: policy.Ref{Type: "model", Key: "model-e"}, DataClasses: []policy.DataClass{"pii"},
+		})
+		if dec.Result != policy.ResultDeny || dec.ReasonCode != policy.ReasonForbidden ||
+			dec.Winning.Rule != "pii-stays-in-canada" || dec.Reason != reason {
+			t.Errorf("Evaluate = %s %s, winning %q, reason %q; want deny forbidden, winning pii-stays-in-canada, reason %q",
+				dec.Result, dec.ReasonCode, dec.Winning.Rule, dec.Reason, reason)
 		}
 	})
 }

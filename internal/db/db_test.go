@@ -133,6 +133,8 @@ func TestDB(t *testing.T) {
 
 		// Every seeded decision and approval names the policy that holds its
 		// rule, by id and in the reason, and the apply counts what it applied.
+		// The reason names it by its name, or by its key as the Authorizer does
+		// (AURO-185's residency deny).
 		wantStrings(t, d, `
 			SELECT d.id::text FROM decisions.decision d, jsonb_array_elements(d.matched) m
 			WHERE NOT EXISTS (SELECT FROM registry.policy_rule pr
@@ -141,7 +143,8 @@ func TestDB(t *testing.T) {
 			SELECT d.id::text FROM decisions.decision d
 			WHERE d.winning_rule_id IS NOT NULL AND NOT EXISTS (
 			  SELECT FROM registry.policy_rule pr JOIN registry.policy p ON p.id = pr.policy_id
-			  WHERE pr.rule_id = d.winning_rule_id AND p.id = d.winning_policy_id AND d.reason LIKE '% in %' || p.name || '%')
+			  WHERE pr.rule_id = d.winning_rule_id AND p.id = d.winning_policy_id
+				    AND (d.reason LIKE '% in %' || p.name || '%' OR d.reason LIKE '% in %' || p.key || '%'))
 			UNION
 			SELECT a.id::text FROM approvals.approval a
 			WHERE NOT EXISTS (SELECT FROM registry.policy_rule pr WHERE pr.rule_id = a.rule_id AND pr.policy_id = a.policy_id)`)
