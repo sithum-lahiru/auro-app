@@ -1371,7 +1371,7 @@ UPDATE registry.principal_identity i
 SET last_seen_at = now()
 FROM registry.principal p
 WHERE i.issuer = $1 AND i.subject = $2 AND p.id = i.principal_id
-RETURNING i.id AS identity_id, p.id AS principal_id, p.source, p.status
+RETURNING i.id AS identity_id, p.id AS principal_id, p.type, p.source, p.status
 `
 
 type TouchIdentityParams struct {
@@ -1382,6 +1382,7 @@ type TouchIdentityParams struct {
 type TouchIdentityRow struct {
 	IdentityID  uuid.UUID
 	PrincipalID uuid.UUID
+	Type        VocabPrincipalType
 	Source      VocabObjectSource
 	Status      string
 }
@@ -1392,6 +1393,7 @@ func (q *Queries) TouchIdentity(ctx context.Context, arg TouchIdentityParams) (T
 	err := row.Scan(
 		&i.IdentityID,
 		&i.PrincipalID,
+		&i.Type,
 		&i.Source,
 		&i.Status,
 	)

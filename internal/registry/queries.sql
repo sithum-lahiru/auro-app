@@ -12,7 +12,7 @@ UPDATE registry.principal_identity i
 SET last_seen_at = now()
 FROM registry.principal p
 WHERE i.issuer = @issuer AND i.subject = @subject AND p.id = i.principal_id
-RETURNING i.id AS identity_id, p.id AS principal_id, p.source, p.status;
+RETURNING i.id AS identity_id, p.id AS principal_id, p.type, p.source, p.status;
 
 -- name: InsertObservedPerson :exec
 INSERT INTO registry.principal (id, type, source, status, display_name, first_seen_at, created_at, updated_at)

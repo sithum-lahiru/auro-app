@@ -28,12 +28,15 @@ var (
 	ErrNoSession = errors.New("auth: no session")
 	// ErrRetired is what Store.SignIn returns for a retired principal.
 	ErrRetired = errors.New("auth: principal retired")
+	// ErrNotAPerson is what Store.SignIn returns for a principal that isn't a person.
+	ErrNotAPerson = errors.New("auth: principal isn't a person")
 )
 
 // Store keeps sessions. Postgres meets it, and authtest has a fake for tests.
 type Store interface {
 	// SignIn resolves the claims to a principal and inserts the session, in one
-	// transaction. It returns ErrRetired for a retired principal.
+	// transaction. It returns ErrRetired for a retired principal, and
+	// ErrNotAPerson for an active one that isn't a person.
 	SignIn(ctx context.Context, c identity.Claims, s NewSession) (principalID uuid.UUID, err error)
 	// Session reads a session joined to its principal and identity, or returns
 	// ErrNoSession when there is no row.
@@ -111,6 +114,7 @@ const (
 	ReasonExchangeFailed    = "exchange_failed"
 	ReasonInvalidToken      = "invalid_token"
 	ReasonRetired           = "retired"
+	ReasonNotAPerson        = "not_a_person"
 	ReasonDatabase          = "database"
 )
 
@@ -187,6 +191,8 @@ func (s *Service) Complete(ctx context.Context, login, gotState, code string) (S
 	switch {
 	case errors.Is(err, ErrRetired):
 		return SignedIn{}, refuse(ReasonRetired, err)
+	case errors.Is(err, ErrNotAPerson):
+		return SignedIn{}, refuse(ReasonNotAPerson, err)
 	case err != nil:
 		return SignedIn{}, refuse(ReasonDatabase, err)
 	}

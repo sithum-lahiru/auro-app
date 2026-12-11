@@ -21,6 +21,10 @@ import (
 // ErrRetired is what EnsurePrincipal returns for a retired principal.
 var ErrRetired = errors.New("registry: principal retired")
 
+// ErrNotAPerson is what EnsurePrincipal returns for an active principal that
+// isn't a person: an agent, a vendor agent or an app.
+var ErrNotAPerson = errors.New("registry: principal isn't a person")
+
 // ErrConnectUnusable is what EnsureConnect returns when the connect principal
 // exists but isn't an active app.
 var ErrConnectUnusable = errors.New("registry: the connect principal isn't an active app")
@@ -96,7 +100,8 @@ func ConnectActive(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
 // email. A subject seen for the first time becomes an observed person with one
 // identity. A known one has its identity's last_seen_at set and, if the principal
 // is observed and the claims carry a name, its display name refreshed; seeded and
-// declared names stay. It returns ErrRetired for a retired principal.
+// declared names stay. It returns ErrRetired for a retired principal, and
+// ErrNotAPerson for an active one that isn't a person.
 func EnsurePrincipal(ctx context.Context, tx pgx.Tx, c identity.Claims) (principalID, identityID uuid.UUID, err error) {
 	q := queries.New(tx)
 	if err := q.LockSubject(ctx, queries.LockSubjectParams{Issuer: c.Issuer, Subject: c.Subject}); err != nil {
@@ -111,6 +116,8 @@ func EnsurePrincipal(ctx context.Context, tx pgx.Tx, c identity.Claims) (princip
 		return uuid.Nil, uuid.Nil, fmt.Errorf("registry: find the identity: %w", err)
 	case known.Status == "retired":
 		return uuid.Nil, uuid.Nil, ErrRetired
+	case known.Type != queries.VocabPrincipalTypePerson:
+		return uuid.Nil, uuid.Nil, ErrNotAPerson
 	}
 	if known.Source == queries.VocabObjectSourceObserved && c.HasName {
 		err := q.RenameObservedPerson(ctx, queries.RenameObservedPersonParams{ID: known.PrincipalID, DisplayName: &c.Name})

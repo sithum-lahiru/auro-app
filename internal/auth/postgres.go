@@ -33,10 +33,12 @@ func (p *Postgres) SignIn(ctx context.Context, c identity.Claims, s NewSession) 
 	var principalID uuid.UUID
 	err := pgx.BeginFunc(ctx, p.pool, func(tx pgx.Tx) error {
 		pid, identityID, err := registry.EnsurePrincipal(ctx, tx, c)
-		if errors.Is(err, registry.ErrRetired) {
+		switch {
+		case errors.Is(err, registry.ErrRetired):
 			return ErrRetired
-		}
-		if err != nil {
+		case errors.Is(err, registry.ErrNotAPerson):
+			return ErrNotAPerson
+		case err != nil:
 			return err
 		}
 		if c.HasGroups {

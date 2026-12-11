@@ -1,0 +1,5 @@
+b9f8f25df69f958f15619ad8a1308d27a934d80c0d1a1a998ba19ebb223e6aed  tests/acceptance/auro-236-person-sign-in/db_test.go
+3f9e71fc9c607bd10f097f1d017dd06f4353b3de7c68eb7e98176165b808f6e3  tests/acceptance/auro-236-person-sign-in/harness_test.go
+b23e9926f5e0903193c706afe295a63c8ca6a805891f57efed358d737d2555a8  tests/acceptance/auro-236-person-sign-in/issuer_test.go
+fe809f8d20305444eba60c27a04ed3400cce09ef8b174ced8a05dedf17cfca7a  tests/acceptance/auro-236-person-sign-in/main_test.go
+e9b7c4e64146ac2a3274abd69a1d9f3f4f24cfab042c9614d5610900914bc641  tests/acceptance/auro-236-person-sign-in/person_test.go

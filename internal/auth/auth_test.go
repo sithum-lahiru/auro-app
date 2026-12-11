@@ -149,6 +149,7 @@ func TestCompleteRefusals(t *testing.T) {
 				return tamper(l, "nonce", other), l.State, code
 			}},
 		{"a retired principal", auth.ReasonRetired, func(f fixture) { f.store.Retire(maya.Subject) }, nil},
+		{"a principal that isn't a person", auth.ReasonNotAPerson, func(f fixture) { f.store.NotAPerson(maya.Subject) }, nil},
 		{"the database fails", auth.ReasonDatabase, func(f fixture) { f.store.Fail(errors.New("permission denied")) }, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {

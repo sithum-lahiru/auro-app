@@ -21,6 +21,7 @@ type Store struct {
 	now        time.Time
 	err        error
 	retired    map[string]bool
+	notPeople  map[string]bool
 	principals map[string]uuid.UUID
 	sessions   map[string]auth.StoredSession
 	hints      map[string]identity.LogoutHints
@@ -33,6 +34,7 @@ func NewStore() *Store {
 	return &Store{
 		now:        time.Date(2026, 11, 4, 9, 0, 0, 0, time.UTC),
 		retired:    map[string]bool{},
+		notPeople:  map[string]bool{},
 		principals: map[string]uuid.UUID{},
 		sessions:   map[string]auth.StoredSession{},
 		hints:      map[string]identity.LogoutHints{},
@@ -47,6 +49,9 @@ func (s *Store) Fail(err error) { s.mu.Lock(); s.err = err; s.mu.Unlock() }
 
 // Retire retires the principal with this subject.
 func (s *Store) Retire(subject string) { s.mu.Lock(); s.retired[subject] = true; s.mu.Unlock() }
+
+// NotAPerson makes the principal with this subject an agent, a vendor agent or an app.
+func (s *Store) NotAPerson(subject string) { s.mu.Lock(); s.notPeople[subject] = true; s.mu.Unlock() }
 
 // Sessions is how many sessions are stored.
 func (s *Store) Sessions() int { s.mu.Lock(); defer s.mu.Unlock(); return len(s.sessions) }
@@ -77,6 +82,9 @@ func (s *Store) SignIn(_ context.Context, c identity.Claims, n auth.NewSession) 
 	}
 	if s.retired[c.Subject] {
 		return uuid.Nil, auth.ErrRetired
+	}
+	if s.notPeople[c.Subject] {
+		return uuid.Nil, auth.ErrNotAPerson
 	}
 	key := c.Issuer + " " + c.Subject
 	id, ok := s.principals[key]

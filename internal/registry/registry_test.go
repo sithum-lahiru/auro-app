@@ -142,6 +142,44 @@ func TestEnsurePrincipal(t *testing.T) {
 		}
 	})
 
+	t.Run("a principal that isn't a person", func(t *testing.T) {
+		// No seeded app has an identity, so this one is the test's own.
+		app := uuid.Must(uuid.NewV7())
+		_, err := d.Pool.Exec(t.Context(), `
+			INSERT INTO registry.principal (id, type, key, source, status, created_at, updated_at)
+			VALUES ($1, 'app', 'northwind-test-app', 'seeded', 'active', now(), now())`, app)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = d.Pool.Exec(t.Context(), `
+			INSERT INTO registry.principal_identity (id, principal_id, issuer, subject, kind, source, created_at)
+			VALUES ($1, $2, $3, 'northwind-test-app', 'oidc', 'seeded', now())`, uuid.Must(uuid.NewV7()), app, issuer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := func() string {
+			t.Helper()
+			var s string
+			err := d.Pool.QueryRow(t.Context(), `
+				SELECT (SELECT md5(string_agg(p::text, ',' ORDER BY p.id)) FROM registry.principal p) ||
+				       (SELECT md5(string_agg(i::text, ',' ORDER BY i.id)) FROM registry.principal_identity i)`).Scan(&s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return s
+		}
+
+		for _, subject := range []string{"intake-agent", "applicant-helper", "northwind-test-app"} {
+			before := rows()
+			if _, _, err := ensure(t, pool, person(subject, "Northwind Impostor")); !errors.Is(err, registry.ErrNotAPerson) {
+				t.Errorf("%s: got %v, want ErrNotAPerson", subject, err)
+			}
+			if rows() != before {
+				t.Errorf("%s: registry.principal or registry.principal_identity changed", subject)
+			}
+		}
+	})
+
 	t.Run("two tabs racing", func(t *testing.T) {
 		// A lost race would leave a second principal with no identity, so each
 		// round's unique name finds it.

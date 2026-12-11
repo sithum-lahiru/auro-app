@@ -1,0 +1,4 @@
+# Deviations: AURO-236 console sign-in admits only a person
+
+- **Low.** Task 1.4 expected AURO-71's locked suite to pass, and on this branch it doesn't, for reasons that predate this change. Three of its tests fail: `/api/me` answers 404 because AURO-161 moved it to `/api/v1/me`, and a sign-in with no roles answers 403 `no-role`. Nothing here touches either. CI runs only the current change's suite (ADR-008), so this doesn't block. AURO-134's suite and this change's suite pass.
+- **Low.** Group 1 is one sub PR, `AURO-236/kishon/PersonSignIn-Refusal`, rather than direct commits on the feature branch. The plan's estimate counted code only. With the locked tests (about 1,180 lines) and the plan's files, a final PR with no sub PRs comes to about 1,500 lines, over ADR-007's cap. The sub PR holds this change's code, about 75 lines.
