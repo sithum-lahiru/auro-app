@@ -33,14 +33,17 @@ import {
   EntryPoint,
   EvidencePackStatus,
   Identification,
+  ObjectSource,
   PolicyOrigin,
   PolicyStatus,
   PrincipalType,
   ResourceType,
   Result,
-  Role
+  Role,
+  RuleStatus
 } from '../model';
 import type {
+  AgentSummaryPage,
   ApprovalDecision,
   ApprovalSummary,
   ApprovalSummaryPage,
@@ -57,12 +60,17 @@ import type {
   DecisionSummaryPage,
   Deployment,
   EvidencePackPage,
+  McpServerSummaryPage,
   Me,
   PolicyDetail,
   PolicySummaryPage,
+  RuleDetail,
+  RuleSummaryPage,
   Summary
 } from '../model';
 
+
+export const getAgentsListResponseMock = (overrideResponse: Partial<Extract<AgentSummaryPage, object>> = {}): AgentSummaryPage => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), key: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), externalId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), owner: faker.helpers.arrayElement([{...{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])},}, undefined]), source: faker.helpers.arrayElement(Object.values(ObjectSource)), firstSeenAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
 
 export const getApprovalNotificationsApproveResponseMock = (overrideResponse: Partial<Extract<ApprovalSummary, object>> = {}): ApprovalSummary => ({id: faker.string.uuid(), status: faker.helpers.arrayElement(Object.values(ApprovalStatus)), requestedAt: faker.date.past().toISOString().slice(0, 19) + 'Z', expiresAt: faker.date.past().toISOString().slice(0, 19) + 'Z', decidedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), decidedBy: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), actor: {id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, onBehalfOf: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), action: faker.helpers.arrayElement(Object.values(Action)), resource: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ResourceType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), rule: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), policy: faker.helpers.arrayElement([{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), pendingDecisionId: faker.helpers.arrayElement([faker.string.uuid(), undefined]), approverGroup: faker.helpers.arrayElement([{...{id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])},}, undefined]), canDecide: faker.datatype.boolean(), ...overrideResponse})
 
@@ -94,14 +102,32 @@ export const getEvidencePacksListResponseMock = (overrideResponse: Partial<Extra
 
 export const getEvidencePacksDownloadResponseMock = (): Blob => (new Blob([new Uint8Array(faker.number.int({ min: 1, max: 64 }))]))
 
+export const getMcpServersListResponseMock = (overrideResponse: Partial<Extract<McpServerSummaryPage, object>> = {}): McpServerSummaryPage => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), owner: faker.helpers.arrayElement([{id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(PrincipalType)), displayName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), source: faker.helpers.arrayElement(Object.values(ObjectSource)), toolCount: faker.number.int()})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
 export const getGetMeResponseMock = (overrideResponse: Partial<Extract<Me, object>> = {}): Me => ({displayName: faker.string.alpha({length: {min: 10, max: 20}}), roles: faker.helpers.arrayElements(Object.values(Role)), ...overrideResponse})
 
 export const getPoliciesListResponseMock = (overrideResponse: Partial<Extract<PolicySummaryPage, object>> = {}): PolicySummaryPage => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), origin: faker.helpers.arrayElement(Object.values(PolicyOrigin)), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), baseVersion: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), mapsTo: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), status: faker.helpers.arrayElement(Object.values(PolicyStatus)), ruleCount: faker.number.int(), lastApply: faker.helpers.arrayElement([{...{id: faker.string.uuid(), repo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ref: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), commitSha: faker.string.alpha({length: {min: 10, max: 20}}), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])},}, undefined])})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
 
 export const getPoliciesGetResponseMock = (overrideResponse: Partial<Extract<PolicyDetail, object>> = {}): PolicyDetail => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), origin: faker.helpers.arrayElement(Object.values(PolicyOrigin)), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), baseVersion: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), mapsTo: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), status: faker.helpers.arrayElement(Object.values(PolicyStatus)), ruleCount: faker.number.int(), lastApply: faker.helpers.arrayElement([{...{id: faker.string.uuid(), repo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ref: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), commitSha: faker.string.alpha({length: {min: 10, max: 20}}), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])},}, undefined]), rules: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), position: faker.helpers.arrayElement([faker.number.int(), undefined]), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), effect: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Effect)), undefined]), action: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Action)), undefined]), cedar: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), activePolicyCount: faker.number.int()})), ...overrideResponse})
 
+export const getRulesListResponseMock = (overrideResponse: Partial<Extract<RuleSummaryPage, object>> = {}): RuleSummaryPage => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), origin: faker.helpers.arrayElement(Object.values(PolicyOrigin)), effect: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Effect)), undefined]), action: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Action)), undefined]), status: faker.helpers.arrayElement(Object.values(RuleStatus)), policies: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), origin: faker.helpers.arrayElement(Object.values(PolicyOrigin)), status: faker.helpers.arrayElement(Object.values(PolicyStatus))}))})), nextCursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
+export const getRulesGetResponseMock = (overrideResponse: Partial<Extract<RuleDetail, object>> = {}): RuleDetail => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), origin: faker.helpers.arrayElement(Object.values(PolicyOrigin)), effect: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Effect)), undefined]), action: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(Action)), undefined]), status: faker.helpers.arrayElement(Object.values(RuleStatus)), policies: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), key: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), version: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), origin: faker.helpers.arrayElement(Object.values(PolicyOrigin)), status: faker.helpers.arrayElement(Object.values(PolicyStatus))})), cedar: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), lastApply: faker.helpers.arrayElement([{...{id: faker.string.uuid(), repo: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ref: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), commitSha: faker.string.alpha({length: {min: 10, max: 20}}), finishedAt: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])},}, undefined]), ...overrideResponse})
+
 export const getGetSummaryResponseMock = (overrideResponse: Partial<Extract<Summary, object>> = {}): Summary => ({decisions: {all: faker.number.int(), blocked: faker.number.int(), rerouted: faker.number.int(), flagged: faker.number.int(), pending: faker.number.int()}, approvalsWaiting: faker.number.int(), aiInUse: {apps: faker.number.int(), agents: faker.number.int(), vendorAgents: faker.number.int()}, policies: {activeAuroDefault: faker.number.int(), activeCustom: faker.number.int(), notApplied: faker.number.int(), rulesInUse: faker.number.int(), rulesShared: faker.number.int()}, ...overrideResponse})
 
+
+export const getAgentsListMockHandler = (overrideResponse?: AgentSummaryPage | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AgentSummaryPage> | AgentSummaryPage), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/agents', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAgentsListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 
 export const getApprovalNotificationsApproveMockHandler = (overrideResponse?: ApprovalSummary | ((info: Parameters<HttpResponseResolver<{ id: string }, CardResponse>>[0]) => Promise<ApprovalSummary> | ApprovalSummary), options?: RequestHandlerOptions) => {
   return http.post<{ id: string }, CardResponse>('*/api/v1/approval-notifications/:id/approve', async (info: Parameters<HttpResponseResolver<{ id: string }, CardResponse>>[0]) => {
@@ -284,6 +310,18 @@ export const getEvidencePacksDownloadMockHandler = (overrideResponse?: Blob | ((
   }, options)
 }
 
+export const getMcpServersListMockHandler = (overrideResponse?: McpServerSummaryPage | ((info: Parameters<HttpResponseResolver>[0]) => Promise<McpServerSummaryPage> | McpServerSummaryPage), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/mcp-servers', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getMcpServersListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getGetMeMockHandler = (overrideResponse?: Me | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Me> | Me), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/me', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -320,6 +358,30 @@ export const getPoliciesGetMockHandler = (overrideResponse?: PolicyDetail | ((in
   }, options)
 }
 
+export const getRulesListMockHandler = (overrideResponse?: RuleSummaryPage | ((info: Parameters<HttpResponseResolver>[0]) => Promise<RuleSummaryPage> | RuleSummaryPage), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/rules', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRulesListResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRulesGetMockHandler = (overrideResponse?: RuleDetail | ((info: Parameters<HttpResponseResolver<{ key: string }>>[0]) => Promise<RuleDetail> | RuleDetail), options?: RequestHandlerOptions) => {
+  return http.get<{ key: string }>('*/api/v1/rules/:key', async (info: Parameters<HttpResponseResolver<{ key: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRulesGetResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getGetSummaryMockHandler = (overrideResponse?: Summary | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Summary> | Summary), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/summary', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -332,6 +394,7 @@ export const getGetSummaryMockHandler = (overrideResponse?: Summary | ((info: Pa
   }, options)
 }
 export const getAuroAPIMock = () => [
+  getAgentsListMockHandler(),
   getApprovalNotificationsApproveMockHandler(),
   getApprovalNotificationsDenyMockHandler(),
   getApprovalsListMockHandler(),
@@ -347,8 +410,11 @@ export const getAuroAPIMock = () => [
   getGetDeploymentMockHandler(),
   getEvidencePacksListMockHandler(),
   getEvidencePacksDownloadMockHandler(),
+  getMcpServersListMockHandler(),
   getGetMeMockHandler(),
   getPoliciesListMockHandler(),
   getPoliciesGetMockHandler(),
+  getRulesListMockHandler(),
+  getRulesGetMockHandler(),
   getGetSummaryMockHandler()
 ]

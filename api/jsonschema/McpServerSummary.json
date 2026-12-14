@@ -1,0 +1,34 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "McpServerSummary.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "key": {
+            "type": "string"
+        },
+        "displayName": {
+            "type": "string"
+        },
+        "owner": {
+            "$ref": "PrincipalRef.json"
+        },
+        "source": {
+            "$ref": "ObjectSource.json"
+        },
+        "toolCount": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "description": "How many of its active tools have a gateway route (a registry.tool row)."
+        }
+    },
+    "required": [
+        "id",
+        "source",
+        "toolCount"
+    ],
+    "description": "A system a gateway route exposes as MCP tools (registry.resource of type system, with registry.tool rows)."
+}

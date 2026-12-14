@@ -11,9 +11,43 @@ tags:
   - name: Approvals
   - name: Evidence
   - name: Policies
+  - name: Rules
+  - name: Agents
+  - name: McpServers
   - name: ApprovalNotifications
   - name: Connect
 paths:
+  /api/v1/agents:
+    get:
+      operationId: Agents_list
+      description: |-
+        Active agents and vendor agents, ordered by key, then id, with an agent that
+        has no key last. Every source, unless source names some.
+      parameters:
+        - $ref: '#/components/parameters/AuroHttp.PageParams.cursor'
+        - $ref: '#/components/parameters/AuroHttp.PageParams.limit'
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/ObjectSource'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentSummaryPage'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Agents
   /api/v1/approval-notifications/{id}/approve:
     post:
       operationId: ApprovalNotifications_approve
@@ -494,6 +528,30 @@ paths:
                 $ref: '#/components/schemas/Problem'
       tags:
         - Evidence
+  /api/v1/mcp-servers:
+    get:
+      operationId: McpServers_list
+      description: |-
+        Active systems with at least one active tool that has a gateway route (a
+        registry.tool row), ordered by key, then id, with one that has no key last.
+      parameters:
+        - $ref: '#/components/parameters/AuroHttp.PageParams.cursor'
+        - $ref: '#/components/parameters/AuroHttp.PageParams.limit'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpServerSummaryPage'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - McpServers
   /api/v1/me:
     get:
       operationId: getMe
@@ -567,6 +625,78 @@ paths:
                 $ref: '#/components/schemas/Problem'
       tags:
         - Policies
+  /api/v1/rules:
+    get:
+      operationId: Rules_list
+      description: |-
+        Ordered by key. Every origin and status, unless origin or status names some.
+        policy keeps the rules that at least one of the named policies holds.
+      parameters:
+        - $ref: '#/components/parameters/AuroHttp.PageParams.cursor'
+        - $ref: '#/components/parameters/AuroHttp.PageParams.limit'
+        - name: origin
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/PolicyOrigin'
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/RuleStatus'
+        - name: policy
+          in: query
+          required: false
+          schema:
+            type: array
+            items:
+              type: string
+            maxItems: 50
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleSummaryPage'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Rules
+  /api/v1/rules/{key}:
+    get:
+      operationId: Rules_get
+      description: 404 not-found when no rule has the key, whatever its status.
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            maxLength: 128
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RuleDetail'
+        default:
+          description: A Problem, as application/problem+json with any status.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+      tags:
+        - Rules
   /api/v1/summary:
     get:
       operationId: getSummary
@@ -633,6 +763,56 @@ components:
         - call
         - export
       description: vocab.action
+    AgentSummary:
+      type: object
+      required:
+        - id
+        - type
+        - source
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        type:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalType'
+          description: agent or vendor_agent.
+        key:
+          type: string
+          description: Absent for an observed agent with none.
+        displayName:
+          type: string
+        externalId:
+          type: string
+          description: |-
+            The subject of its earliest identity (registry.principal_identity), the client
+            id a way in names it by. Absent for one with no identity. It names an observed
+            agent, which has no key or name.
+        owner:
+          allOf:
+            - $ref: '#/components/schemas/PrincipalRef'
+          description: Absent when the registry names no owner.
+        source:
+          allOf:
+            - $ref: '#/components/schemas/ObjectSource'
+          description: observed is an agent Auro has seen that nobody declared.
+        firstSeenAt:
+          type: string
+          format: date-time
+          description: When Auro first saw it. Absent for one it has never seen.
+      description: An agent or vendor agent in the registry (registry.principal).
+    AgentSummaryPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentSummary'
+        nextCursor:
+          type: string
+          description: Opaque. Pass it back as cursor for the next page.
+      description: One page of a list. items is never null; nextCursor is absent on the last page.
     AiInUse:
       type: object
       required:
@@ -1463,6 +1643,41 @@ components:
           type: string
           maxLength: 256
       description: 'An identity as its issuer names it (ADR-012): the issuer URL, and the value of its subject claim.'
+    McpServerSummary:
+      type: object
+      required:
+        - id
+        - source
+        - toolCount
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        displayName:
+          type: string
+        owner:
+          $ref: '#/components/schemas/PrincipalRef'
+        source:
+          $ref: '#/components/schemas/ObjectSource'
+        toolCount:
+          type: integer
+          format: int32
+          description: How many of its active tools have a gateway route (a registry.tool row).
+      description: A system a gateway route exposes as MCP tools (registry.resource of type system, with registry.tool rows).
+    McpServerSummaryPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/McpServerSummary'
+        nextCursor:
+          type: string
+          description: Opaque. Pass it back as cursor for the next page.
+      description: One page of a list. items is never null; nextCursor is absent on the last page.
     Me:
       type: object
       required:
@@ -1561,7 +1776,7 @@ components:
       enum:
         - auro_default
         - custom
-      description: "registry.policy.origin: Auro's library, or the client's own. Not an object_source."
+      description: "registry.policy.origin and registry.rule.origin: Auro's library, or the client's own. Not an object_source."
     PolicyRef:
       type: object
       required:
@@ -1792,6 +2007,63 @@ components:
         - approver
         - auditor
       description: 'What a signed-in person may do in Auro. A closed set: anything else an issuer sends is dropped.'
+    RuleDetail:
+      type: object
+      required:
+        - id
+        - key
+        - origin
+        - status
+        - policies
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        description:
+          type: string
+          description: The rule's plain sentence, its `@rule` annotation, which reasons and evidence use.
+        origin:
+          $ref: '#/components/schemas/PolicyOrigin'
+        effect:
+          $ref: '#/components/schemas/Effect'
+        action:
+          $ref: '#/components/schemas/Action'
+        status:
+          $ref: '#/components/schemas/RuleStatus'
+        policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/RulePolicy'
+          description: Every policy that holds the rule, whatever the policy's status, ordered by key. Empty when none does.
+        cedar:
+          type: string
+          description: The rule's Cedar source, annotations included (ADR-031).
+        lastApply:
+          allOf:
+            - $ref: '#/components/schemas/ApplyRef'
+          description: Absent when no apply has written the rule.
+    RulePolicy:
+      type: object
+      required:
+        - id
+        - key
+        - origin
+        - status
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+        origin:
+          $ref: '#/components/schemas/PolicyOrigin'
+        status:
+          $ref: '#/components/schemas/PolicyStatus'
+      description: A policy that holds a rule, with the policy's own origin and status.
     RuleRef:
       type: object
       required:
@@ -1805,6 +2077,55 @@ components:
         description:
           type: string
       description: The winning rule. description is the plain-language line from the policy repo.
+    RuleStatus:
+      type: string
+      enum:
+        - active
+        - retired
+      description: registry.rule.status.
+    RuleSummary:
+      type: object
+      required:
+        - id
+        - key
+        - origin
+        - status
+        - policies
+      properties:
+        id:
+          $ref: '#/components/schemas/uuid'
+        key:
+          type: string
+        description:
+          type: string
+          description: The rule's plain sentence, its `@rule` annotation, which reasons and evidence use.
+        origin:
+          $ref: '#/components/schemas/PolicyOrigin'
+        effect:
+          $ref: '#/components/schemas/Effect'
+        action:
+          $ref: '#/components/schemas/Action'
+        status:
+          $ref: '#/components/schemas/RuleStatus'
+        policies:
+          type: array
+          items:
+            $ref: '#/components/schemas/RulePolicy'
+          description: Every policy that holds the rule, whatever the policy's status, ordered by key. Empty when none does.
+      description: One rule, as a list shows it (registry.rule).
+    RuleSummaryPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RuleSummary'
+        nextCursor:
+          type: string
+          description: Opaque. Pass it back as cursor for the next page.
+      description: One page of a list. items is never null; nextCursor is absent on the last page.
     Summary:
       type: object
       required:

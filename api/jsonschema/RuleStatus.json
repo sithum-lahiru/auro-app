@@ -1,0 +1,10 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "RuleStatus.json",
+    "type": "string",
+    "enum": [
+        "active",
+        "retired"
+    ],
+    "description": "registry.rule.status."
+}

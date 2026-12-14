@@ -9,6 +9,9 @@
  */
 
 export * from './action.ts';
+export * from './agentsListParams.ts';
+export * from './agentSummary.ts';
+export * from './agentSummaryPage.ts';
 export * from './aiInUse.ts';
 export * from './applyRef.ts';
 export * from './approvalCard.ts';
@@ -60,6 +63,9 @@ export * from './health.ts';
 export * from './healthStatus.ts';
 export * from './identification.ts';
 export * from './identityRef.ts';
+export * from './mcpServersListParams.ts';
+export * from './mcpServerSummary.ts';
+export * from './mcpServerSummaryPage.ts';
 export * from './me.ts';
 export * from './objectSource.ts';
 export * from './policiesListParams.ts';
@@ -79,6 +85,12 @@ export * from './resourceRef.ts';
 export * from './resourceType.ts';
 export * from './result.ts';
 export * from './role.ts';
+export * from './ruleDetail.ts';
+export * from './rulePolicy.ts';
 export * from './ruleRef.ts';
+export * from './rulesListParams.ts';
+export * from './ruleStatus.ts';
+export * from './ruleSummary.ts';
+export * from './ruleSummaryPage.ts';
 export * from './summary.ts';
 export * from './uuid.ts';

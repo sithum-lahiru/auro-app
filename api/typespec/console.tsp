@@ -17,11 +17,14 @@ enum ApprovalStatus { pending, approved, denied, expired, cancelled }
 /** evidence.pack.status */
 enum EvidencePackStatus { queued, generating, ready, failed }
 
-/** registry.policy.origin: Auro's library, or the client's own. Not an object_source. */
+/** registry.policy.origin and registry.rule.origin: Auro's library, or the client's own. Not an object_source. */
 enum PolicyOrigin { auro_default, custom }
 
 /** registry.policy.status. not_applied is an Auro default the client hasn't adopted. */
 enum PolicyStatus { active, not_applied, retired }
+
+/** registry.rule.status. */
+enum RuleStatus { active, retired }
 
 /** A principal as the console names it. displayName is absent for an observed principal with no name. */
 model PrincipalRef {
@@ -367,3 +370,125 @@ op getSummary(@query from?: utcDateTime, @query to?: utcDateTime): Summary | Pro
 @route("deployment")
 @get
 op getDeployment(): Deployment | ProblemResponse;
+
+/** A policy that holds a rule, with the policy's own origin and status. */
+model RulePolicy {
+  ...PolicyRef;
+  origin: PolicyOrigin;
+  status: PolicyStatus;
+}
+
+/** One rule, as a list shows it (registry.rule). */
+model RuleSummary {
+  id: uuid;
+  key: string;
+
+  /** The rule's plain sentence, its `@rule` annotation, which reasons and evidence use. */
+  description?: string;
+
+  origin: PolicyOrigin;
+  effect?: Effect;
+  action?: Action;
+  status: RuleStatus;
+
+  /** Every policy that holds the rule, whatever the policy's status, ordered by key. Empty when none does. */
+  policies: RulePolicy[];
+}
+
+model RuleSummaryPage is Page<RuleSummary>;
+
+model RuleDetail {
+  ...RuleSummary;
+
+  /** The rule's Cedar source, annotations included (ADR-031). */
+  cedar?: string;
+
+  /** Absent when no apply has written the rule. */
+  lastApply?: ApplyRef;
+}
+
+/** An agent or vendor agent in the registry (registry.principal). */
+model AgentSummary {
+  id: uuid;
+
+  /** agent or vendor_agent. */
+  type: PrincipalType;
+
+  /** Absent for an observed agent with none. */
+  key?: string;
+
+  displayName?: string;
+
+  /**
+   * The subject of its earliest identity (registry.principal_identity), the client
+   * id a way in names it by. Absent for one with no identity. It names an observed
+   * agent, which has no key or name.
+   */
+  externalId?: string;
+
+  /** Absent when the registry names no owner. */
+  owner?: PrincipalRef;
+
+  /** observed is an agent Auro has seen that nobody declared. */
+  source: ObjectSource;
+
+  /** When Auro first saw it. Absent for one it has never seen. */
+  firstSeenAt?: utcDateTime;
+}
+
+model AgentSummaryPage is Page<AgentSummary>;
+
+/** A system a gateway route exposes as MCP tools (registry.resource of type system, with registry.tool rows). */
+model McpServerSummary {
+  id: uuid;
+  key?: string;
+  displayName?: string;
+  owner?: PrincipalRef;
+  source: ObjectSource;
+
+  /** How many of its active tools have a gateway route (a registry.tool row). */
+  toolCount: int32;
+}
+
+model McpServerSummaryPage is Page<McpServerSummary>;
+
+@route("rules")
+@tag("Rules")
+interface Rules {
+  /**
+   * Ordered by key. Every origin and status, unless origin or status names some.
+   * policy keeps the rules that at least one of the named policies holds.
+   */
+  @get list(
+    ...PageParams,
+    @query(#{ explode: true }) origin?: PolicyOrigin[],
+    @query(#{ explode: true }) status?: RuleStatus[],
+    @query(#{ explode: true }) @maxItems(50) policy?: string[],
+  ): RuleSummaryPage | ProblemResponse;
+
+  /** 404 not-found when no rule has the key, whatever its status. */
+  @get @route("{key}") get(@path @maxLength(128) key: string): RuleDetail | ProblemResponse;
+}
+
+@route("agents")
+@tag("Agents")
+interface Agents {
+  /**
+   * Active agents and vendor agents, ordered by key, then id, with an agent that
+   * has no key last. Every source, unless source names some.
+   */
+  @get list(
+    ...PageParams,
+    @query(#{ explode: true }) source?: ObjectSource[],
+  ): AgentSummaryPage | ProblemResponse;
+}
+
+@route("mcp-servers")
+@tag("McpServers")
+interface McpServers {
+  /**
+   * Active systems with at least one active tool that has a gateway route (a
+   * registry.tool row), ordered by key, then id, with one that has no key last.
+   */
+  @get list(...PageParams): McpServerSummaryPage | ProblemResponse;
+}

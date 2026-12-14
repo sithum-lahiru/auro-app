@@ -30,7 +30,8 @@ func TestEveryOperationHasARole(t *testing.T) {
 			}
 		}
 		// An empty roles slice is a roles entry that lets nobody in, which only
-		// AURO-161's closed operations used until AURO-162 served them.
+		// AURO-161's closed operations used until AURO-162 served them. AURO-208's
+		// unbuilt operations name the readers instead.
 		if a.roles != nil && len(a.roles) == 0 {
 			t.Errorf("%s names no role, so nobody may use it", name)
 		}

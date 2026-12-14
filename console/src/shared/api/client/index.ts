@@ -32,6 +32,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AgentSummaryPage,
+  AgentsListParams,
   ApprovalDecision,
   ApprovalSummary,
   ApprovalSummaryPage,
@@ -52,11 +54,16 @@ import type {
   EvidencePackPage,
   EvidencePacksListParams,
   GetSummaryParams,
+  McpServerSummaryPage,
+  McpServersListParams,
   Me,
   PoliciesListParams,
   PolicyDetail,
   PolicySummaryPage,
   Problem,
+  RuleDetail,
+  RuleSummaryPage,
+  RulesListParams,
   Summary,
   Uuid
 } from '../model';
@@ -85,6 +92,251 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export type agentsListResponse200 = {
+  data: AgentSummaryPage
+  status: 200
+}
+
+export type agentsListResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type agentsListResponseSuccess = (agentsListResponse200) & {
+  headers: Headers;
+};
+export type agentsListResponseError = (agentsListResponseDefault) & {
+  headers: Headers;
+};
+
+export const getAgentsListUrl = (params?: AgentsListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["source"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/agents?${stringifiedParams}` : `/api/v1/agents`
+}
+
+/**
+ * Active agents and vendor agents, ordered by key, then id, with an agent that
+ * has no key last. Every source, unless source names some.
+ */
+export const agentsList = async (params?: AgentsListParams, options?: RequestInit): Promise<agentsListResponseSuccess> => {
+
+  const res = await fetch(getAgentsListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: agentsListResponseError['data'], status?: number} = new globalThis.Error();
+    const data : agentsListResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: agentsListResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as agentsListResponseSuccess
+}
+
+
+
+
+
+export const getAgentsListInfiniteQueryKey = (params?: AgentsListParams,) => {
+    return [
+    'infinite', `/api/v1/agents`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getAgentsListQueryKey = (params?: AgentsListParams,) => {
+    return [
+    `/api/v1/agents`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getAgentsListInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof agentsList>>, AgentsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: AgentsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData, QueryKey, AgentsListParams['cursor']>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAgentsListInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof agentsList>>, QueryKey, AgentsListParams['cursor']> = ({ signal, pageParam }) => agentsList({...params, 'cursor': pageParam ?? params?.['cursor']}, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData, QueryKey, AgentsListParams['cursor']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AgentsListInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof agentsList>>>
+export type AgentsListInfiniteQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/**
+ * Active agents and vendor agents, ordered by key, then id, with an agent that
+ * has no key last. Every source, unless source names some.
+ */
+export function useAgentsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof agentsList>>, AgentsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  AgentsListParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData, QueryKey, AgentsListParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof agentsList>>,
+          TError,
+          Awaited<ReturnType<typeof agentsList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active agents and vendor agents, ordered by key, then id, with an agent that
+ * has no key last. Every source, unless source names some.
+ */
+export function useAgentsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof agentsList>>, AgentsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: AgentsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData, QueryKey, AgentsListParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof agentsList>>,
+          TError,
+          Awaited<ReturnType<typeof agentsList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active agents and vendor agents, ordered by key, then id, with an agent that
+ * has no key last. Every source, unless source names some.
+ */
+export function useAgentsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof agentsList>>, AgentsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: AgentsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData, QueryKey, AgentsListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active agents and vendor agents, ordered by key, then id, with an agent that
+ * has no key last. Every source, unless source names some.
+ */
+export function useAgentsListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof agentsList>>, AgentsListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: AgentsListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData, QueryKey, AgentsListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAgentsListInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getAgentsListQueryOptions = <TData = Awaited<ReturnType<typeof agentsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: AgentsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getAgentsListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof agentsList>>> = ({ signal }) => agentsList(params, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type AgentsListQueryResult = NonNullable<Awaited<ReturnType<typeof agentsList>>>
+export type AgentsListQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/**
+ * Active agents and vendor agents, ordered by key, then id, with an agent that
+ * has no key last. Every source, unless source names some.
+ */
+export function useAgentsList<TData = Awaited<ReturnType<typeof agentsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  AgentsListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof agentsList>>,
+          TError,
+          Awaited<ReturnType<typeof agentsList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active agents and vendor agents, ordered by key, then id, with an agent that
+ * has no key last. Every source, unless source names some.
+ */
+export function useAgentsList<TData = Awaited<ReturnType<typeof agentsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: AgentsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof agentsList>>,
+          TError,
+          Awaited<ReturnType<typeof agentsList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active agents and vendor agents, ordered by key, then id, with an agent that
+ * has no key last. Every source, unless source names some.
+ */
+export function useAgentsList<TData = Awaited<ReturnType<typeof agentsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: AgentsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active agents and vendor agents, ordered by key, then id, with an agent that
+ * has no key last. Every source, unless source names some.
+ */
+export function useAgentsList<TData = Awaited<ReturnType<typeof agentsList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: AgentsListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof agentsList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getAgentsListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export type approvalNotificationsApproveResponse200 = {
   data: ApprovalSummary
@@ -2260,6 +2512,243 @@ export function useEvidencePacksDownload<TData = Awaited<ReturnType<typeof evide
 
 
 
+export type mcpServersListResponse200 = {
+  data: McpServerSummaryPage
+  status: 200
+}
+
+export type mcpServersListResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type mcpServersListResponseSuccess = (mcpServersListResponse200) & {
+  headers: Headers;
+};
+export type mcpServersListResponseError = (mcpServersListResponseDefault) & {
+  headers: Headers;
+};
+
+export const getMcpServersListUrl = (params?: McpServersListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/mcp-servers?${stringifiedParams}` : `/api/v1/mcp-servers`
+}
+
+/**
+ * Active systems with at least one active tool that has a gateway route (a
+ * registry.tool row), ordered by key, then id, with one that has no key last.
+ */
+export const mcpServersList = async (params?: McpServersListParams, options?: RequestInit): Promise<mcpServersListResponseSuccess> => {
+
+  const res = await fetch(getMcpServersListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: mcpServersListResponseError['data'], status?: number} = new globalThis.Error();
+    const data : mcpServersListResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: mcpServersListResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as mcpServersListResponseSuccess
+}
+
+
+
+
+
+export const getMcpServersListInfiniteQueryKey = (params?: McpServersListParams,) => {
+    return [
+    'infinite', `/api/v1/mcp-servers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getMcpServersListQueryKey = (params?: McpServersListParams,) => {
+    return [
+    `/api/v1/mcp-servers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getMcpServersListInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof mcpServersList>>, McpServersListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: McpServersListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData, QueryKey, McpServersListParams['cursor']>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMcpServersListInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof mcpServersList>>, QueryKey, McpServersListParams['cursor']> = ({ signal, pageParam }) => mcpServersList({...params, 'cursor': pageParam ?? params?.['cursor']}, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData, QueryKey, McpServersListParams['cursor']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type McpServersListInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof mcpServersList>>>
+export type McpServersListInfiniteQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/**
+ * Active systems with at least one active tool that has a gateway route (a
+ * registry.tool row), ordered by key, then id, with one that has no key last.
+ */
+export function useMcpServersListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof mcpServersList>>, McpServersListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  McpServersListParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData, QueryKey, McpServersListParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mcpServersList>>,
+          TError,
+          Awaited<ReturnType<typeof mcpServersList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active systems with at least one active tool that has a gateway route (a
+ * registry.tool row), ordered by key, then id, with one that has no key last.
+ */
+export function useMcpServersListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof mcpServersList>>, McpServersListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: McpServersListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData, QueryKey, McpServersListParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mcpServersList>>,
+          TError,
+          Awaited<ReturnType<typeof mcpServersList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active systems with at least one active tool that has a gateway route (a
+ * registry.tool row), ordered by key, then id, with one that has no key last.
+ */
+export function useMcpServersListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof mcpServersList>>, McpServersListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: McpServersListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData, QueryKey, McpServersListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active systems with at least one active tool that has a gateway route (a
+ * registry.tool row), ordered by key, then id, with one that has no key last.
+ */
+export function useMcpServersListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof mcpServersList>>, McpServersListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: McpServersListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData, QueryKey, McpServersListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMcpServersListInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getMcpServersListQueryOptions = <TData = Awaited<ReturnType<typeof mcpServersList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: McpServersListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getMcpServersListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof mcpServersList>>> = ({ signal }) => mcpServersList(params, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type McpServersListQueryResult = NonNullable<Awaited<ReturnType<typeof mcpServersList>>>
+export type McpServersListQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/**
+ * Active systems with at least one active tool that has a gateway route (a
+ * registry.tool row), ordered by key, then id, with one that has no key last.
+ */
+export function useMcpServersList<TData = Awaited<ReturnType<typeof mcpServersList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  McpServersListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mcpServersList>>,
+          TError,
+          Awaited<ReturnType<typeof mcpServersList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active systems with at least one active tool that has a gateway route (a
+ * registry.tool row), ordered by key, then id, with one that has no key last.
+ */
+export function useMcpServersList<TData = Awaited<ReturnType<typeof mcpServersList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: McpServersListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof mcpServersList>>,
+          TError,
+          Awaited<ReturnType<typeof mcpServersList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active systems with at least one active tool that has a gateway route (a
+ * registry.tool row), ordered by key, then id, with one that has no key last.
+ */
+export function useMcpServersList<TData = Awaited<ReturnType<typeof mcpServersList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: McpServersListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Active systems with at least one active tool that has a gateway route (a
+ * registry.tool row), ordered by key, then id, with one that has no key last.
+ */
+export function useMcpServersList<TData = Awaited<ReturnType<typeof mcpServersList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: McpServersListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof mcpServersList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getMcpServersListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export type getMeResponse200 = {
   data: Me
   status: 200
@@ -2732,6 +3221,383 @@ export function usePoliciesGet<TData = Awaited<ReturnType<typeof policiesGet>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getPoliciesGetQueryOptions(key,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type rulesListResponse200 = {
+  data: RuleSummaryPage
+  status: 200
+}
+
+export type rulesListResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type rulesListResponseSuccess = (rulesListResponse200) & {
+  headers: Headers;
+};
+export type rulesListResponseError = (rulesListResponseDefault) & {
+  headers: Headers;
+};
+
+export const getRulesListUrl = (params?: RulesListParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["origin","status","policy"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/rules?${stringifiedParams}` : `/api/v1/rules`
+}
+
+/**
+ * Ordered by key. Every origin and status, unless origin or status names some.
+ * policy keeps the rules that at least one of the named policies holds.
+ */
+export const rulesList = async (params?: RulesListParams, options?: RequestInit): Promise<rulesListResponseSuccess> => {
+
+  const res = await fetch(getRulesListUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: rulesListResponseError['data'], status?: number} = new globalThis.Error();
+    const data : rulesListResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: rulesListResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as rulesListResponseSuccess
+}
+
+
+
+
+
+export const getRulesListInfiniteQueryKey = (params?: RulesListParams,) => {
+    return [
+    'infinite', `/api/v1/rules`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+export const getRulesListQueryKey = (params?: RulesListParams,) => {
+    return [
+    `/api/v1/rules`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getRulesListInfiniteQueryOptions = <TData = InfiniteData<Awaited<ReturnType<typeof rulesList>>, RulesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: RulesListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData, QueryKey, RulesListParams['cursor']>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getRulesListInfiniteQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof rulesList>>, QueryKey, RulesListParams['cursor']> = ({ signal, pageParam }) => rulesList({...params, 'cursor': pageParam ?? params?.['cursor']}, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseInfiniteQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData, QueryKey, RulesListParams['cursor']> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type RulesListInfiniteQueryResult = NonNullable<Awaited<ReturnType<typeof rulesList>>>
+export type RulesListInfiniteQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/**
+ * Ordered by key. Every origin and status, unless origin or status names some.
+ * policy keeps the rules that at least one of the named policies holds.
+ */
+export function useRulesListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof rulesList>>, RulesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  RulesListParams, options: { query:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData, QueryKey, RulesListParams['cursor']>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof rulesList>>,
+          TError,
+          Awaited<ReturnType<typeof rulesList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Ordered by key. Every origin and status, unless origin or status names some.
+ * policy keeps the rules that at least one of the named policies holds.
+ */
+export function useRulesListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof rulesList>>, RulesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: RulesListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData, QueryKey, RulesListParams['cursor']>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof rulesList>>,
+          TError,
+          Awaited<ReturnType<typeof rulesList>>, QueryKey
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Ordered by key. Every origin and status, unless origin or status names some.
+ * policy keeps the rules that at least one of the named policies holds.
+ */
+export function useRulesListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof rulesList>>, RulesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: RulesListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData, QueryKey, RulesListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Ordered by key. Every origin and status, unless origin or status names some.
+ * policy keeps the rules that at least one of the named policies holds.
+ */
+export function useRulesListInfinite<TData = InfiniteData<Awaited<ReturnType<typeof rulesList>>, RulesListParams['cursor']>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: RulesListParams, options?: { query?:Partial<UseInfiniteQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData, QueryKey, RulesListParams['cursor']>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getRulesListInfiniteQueryOptions(params,options)
+
+  const query = useInfiniteQuery(queryOptions, queryClient) as  UseInfiniteQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export const getRulesListQueryOptions = <TData = Awaited<ReturnType<typeof rulesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(params?: RulesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getRulesListQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof rulesList>>> = ({ signal }) => rulesList(params, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type RulesListQueryResult = NonNullable<Awaited<ReturnType<typeof rulesList>>>
+export type RulesListQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/**
+ * Ordered by key. Every origin and status, unless origin or status names some.
+ * policy keeps the rules that at least one of the named policies holds.
+ */
+export function useRulesList<TData = Awaited<ReturnType<typeof rulesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params: undefined |  RulesListParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof rulesList>>,
+          TError,
+          Awaited<ReturnType<typeof rulesList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Ordered by key. Every origin and status, unless origin or status names some.
+ * policy keeps the rules that at least one of the named policies holds.
+ */
+export function useRulesList<TData = Awaited<ReturnType<typeof rulesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: RulesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof rulesList>>,
+          TError,
+          Awaited<ReturnType<typeof rulesList>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Ordered by key. Every origin and status, unless origin or status names some.
+ * policy keeps the rules that at least one of the named policies holds.
+ */
+export function useRulesList<TData = Awaited<ReturnType<typeof rulesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: RulesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Ordered by key. Every origin and status, unless origin or status names some.
+ * policy keeps the rules that at least one of the named policies holds.
+ */
+export function useRulesList<TData = Awaited<ReturnType<typeof rulesList>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ params?: RulesListParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesList>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getRulesListQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export type rulesGetResponse200 = {
+  data: RuleDetail
+  status: 200
+}
+
+export type rulesGetResponseDefault = {
+  data: Problem
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type rulesGetResponseSuccess = (rulesGetResponse200) & {
+  headers: Headers;
+};
+export type rulesGetResponseError = (rulesGetResponseDefault) & {
+  headers: Headers;
+};
+
+export const getRulesGetUrl = (key: string,) => {
+
+
+
+
+  return `/api/v1/rules/${key}`
+}
+
+/**
+ * 404 not-found when no rule has the key, whatever its status.
+ */
+export const rulesGet = async (key: string, options?: RequestInit): Promise<rulesGetResponseSuccess> => {
+
+  const res = await fetch(getRulesGetUrl(key),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+
+    const err: globalThis.Error & {info?: rulesGetResponseError['data'], status?: number} = new globalThis.Error();
+    const data : rulesGetResponseError['data'] = body ? JSON.parse(body) : {}
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: rulesGetResponseSuccess['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as rulesGetResponseSuccess
+}
+
+
+
+
+
+export const getRulesGetQueryKey = (key: string,) => {
+    return [
+    `/api/v1/rules/${key}`
+    ] as const;
+    }
+
+
+export const getRulesGetQueryOptions = <TData = Awaited<ReturnType<typeof rulesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesGet>>, TError, TData>>, fetch?: RequestInit}
+) => {
+
+const {query: queryOptions, fetch: fetchOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getRulesGetQueryKey(key);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof rulesGet>>> = ({ signal }) => rulesGet(key, { signal, ...fetchOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: key !== null && key !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof rulesGet>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type RulesGetQueryResult = NonNullable<Awaited<ReturnType<typeof rulesGet>>>
+export type RulesGetQueryError = globalThis.Error & { info?: Problem; status?: number }
+
+
+/** 404 not-found when no rule has the key, whatever its status. */
+export function useRulesGet<TData = Awaited<ReturnType<typeof rulesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ key: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesGet>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof rulesGet>>,
+          TError,
+          Awaited<ReturnType<typeof rulesGet>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** 404 not-found when no rule has the key, whatever its status. */
+export function useRulesGet<TData = Awaited<ReturnType<typeof rulesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesGet>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof rulesGet>>,
+          TError,
+          Awaited<ReturnType<typeof rulesGet>>
+        > , 'initialData'
+      >, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** 404 not-found when no rule has the key, whatever its status. */
+export function useRulesGet<TData = Awaited<ReturnType<typeof rulesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesGet>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** 404 not-found when no rule has the key, whatever its status. */
+export function useRulesGet<TData = Awaited<ReturnType<typeof rulesGet>>, TError = globalThis.Error & { info?: Problem; status?: number }>(
+ key: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof rulesGet>>, TError, TData>>, fetch?: RequestInit}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getRulesGetQueryOptions(key,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

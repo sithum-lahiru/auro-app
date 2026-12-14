@@ -254,6 +254,11 @@ class Role(StrEnum):
     auditor = "auditor"
 
 
+class RuleStatus(StrEnum):
+    active = "active"
+    retired = "retired"
+
+
 class Summary(BaseModel):
     decisions: DecisionCounts
     approvalsWaiting: int = Field(..., description="Approvals pending now, whatever the range.")
@@ -450,10 +455,68 @@ class ResourceRef(BaseModel):
     displayName: str | None = None
 
 
+class RulePolicy(BaseModel):
+    id: Uuid
+    key: str
+    name: str | None = None
+    version: str | None = None
+    origin: PolicyOrigin
+    status: PolicyStatus
+
+
 class RuleRef(BaseModel):
     id: Uuid
     key: str
     description: str | None = None
+
+
+class RuleSummary(BaseModel):
+    id: Uuid
+    key: str
+    description: str | None = Field(
+        None,
+        description="The rule's plain sentence, its `@rule` annotation, which reasons and evidence use.",
+    )
+    origin: PolicyOrigin
+    effect: Effect | None = None
+    action: Action | None = None
+    status: RuleStatus
+    policies: list[RulePolicy] = Field(
+        ...,
+        description="Every policy that holds the rule, whatever the policy's status, ordered by key. Empty when none does.",
+    )
+
+
+class RuleSummaryPage(BaseModel):
+    items: list[RuleSummary]
+    nextCursor: str | None = Field(
+        None, description="Opaque. Pass it back as cursor for the next page."
+    )
+
+
+class AgentSummary(BaseModel):
+    id: Uuid
+    type: PrincipalType = Field(..., description="agent or vendor_agent.")
+    key: str | None = Field(None, description="Absent for an observed agent with none.")
+    displayName: str | None = None
+    externalId: str | None = Field(
+        None,
+        description="The subject of its earliest identity (registry.principal_identity), the client\nid a way in names it by. Absent for one with no identity. It names an observed\nagent, which has no key or name.",
+    )
+    owner: PrincipalRef | None = Field(None, description="Absent when the registry names no owner.")
+    source: ObjectSource = Field(
+        ..., description="observed is an agent Auro has seen that nobody declared."
+    )
+    firstSeenAt: AwareDatetime | None = Field(
+        None, description="When Auro first saw it. Absent for one it has never seen."
+    )
+
+
+class AgentSummaryPage(BaseModel):
+    items: list[AgentSummary]
+    nextCursor: str | None = Field(
+        None, description="Opaque. Pass it back as cursor for the next page."
+    )
 
 
 class ApprovalCard(BaseModel):
@@ -556,6 +619,24 @@ class DecisionSummaryPage(BaseModel):
     )
 
 
+class McpServerSummary(BaseModel):
+    id: Uuid
+    key: str | None = None
+    displayName: str | None = None
+    owner: PrincipalRef | None = None
+    source: ObjectSource
+    toolCount: int = Field(
+        ..., description="How many of its active tools have a gateway route (a registry.tool row)."
+    )
+
+
+class McpServerSummaryPage(BaseModel):
+    items: list[McpServerSummary]
+    nextCursor: str | None = Field(
+        None, description="Opaque. Pass it back as cursor for the next page."
+    )
+
+
 class PolicyDetail(BaseModel):
     id: Uuid
     key: str
@@ -601,6 +682,29 @@ class RequesterNotice(BaseModel):
     retryExpiresAt: AwareDatetime | None = Field(
         None,
         description="When asking again stops working: the approval token's expiry. Only when approved.",
+    )
+
+
+class RuleDetail(BaseModel):
+    id: Uuid
+    key: str
+    description: str | None = Field(
+        None,
+        description="The rule's plain sentence, its `@rule` annotation, which reasons and evidence use.",
+    )
+    origin: PolicyOrigin
+    effect: Effect | None = None
+    action: Action | None = None
+    status: RuleStatus
+    policies: list[RulePolicy] = Field(
+        ...,
+        description="Every policy that holds the rule, whatever the policy's status, ordered by key. Empty when none does.",
+    )
+    cedar: str | None = Field(
+        None, description="The rule's Cedar source, annotations included (ADR-031)."
+    )
+    lastApply: ApplyRef | None = Field(
+        None, description="Absent when no apply has written the rule."
     )
 
 

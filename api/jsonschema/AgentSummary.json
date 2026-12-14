@@ -1,0 +1,44 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "AgentSummary.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "type": {
+            "$ref": "PrincipalType.json",
+            "description": "agent or vendor_agent."
+        },
+        "key": {
+            "type": "string",
+            "description": "Absent for an observed agent with none."
+        },
+        "displayName": {
+            "type": "string"
+        },
+        "externalId": {
+            "type": "string",
+            "description": "The subject of its earliest identity (registry.principal_identity), the client\nid a way in names it by. Absent for one with no identity. It names an observed\nagent, which has no key or name."
+        },
+        "owner": {
+            "$ref": "PrincipalRef.json",
+            "description": "Absent when the registry names no owner."
+        },
+        "source": {
+            "$ref": "ObjectSource.json",
+            "description": "observed is an agent Auro has seen that nobody declared."
+        },
+        "firstSeenAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When Auro first saw it. Absent for one it has never seen."
+        }
+    },
+    "required": [
+        "id",
+        "type",
+        "source"
+    ],
+    "description": "An agent or vendor agent in the registry (registry.principal)."
+}

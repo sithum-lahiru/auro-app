@@ -74,6 +74,13 @@ var roleTable = map[string]access{
 	// The deployment's display values, for every signed-in person with a role: the
 	// sidebar shows them on every screen (AURO-161, decision 4).
 	"GetDeployment": {anySession: true},
+	// Rules, agents and MCP servers (AURO-208), for the readers from the start.
+	// They answer 503 until served (unbuilt.go), and serving them doesn't change
+	// these entries.
+	"RulesList":      {roles: readers, title: "Rules need the admin or auditor role."},
+	"RulesGet":       {roles: readers, title: "A rule's detail needs the admin or auditor role."},
+	"AgentsList":     {roles: readers, title: "Agents need the admin or auditor role."},
+	"McpServersList": {roles: readers, title: "MCP servers need the admin or auditor role."},
 }
 
 // requireRole refuses a session without one of the operation's roles with 403

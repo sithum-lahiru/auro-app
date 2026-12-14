@@ -6,5 +6,5 @@
         "auro_default",
         "custom"
     ],
-    "description": "registry.policy.origin: Auro's library, or the client's own. Not an object_source."
+    "description": "registry.policy.origin and registry.rule.origin: Auro's library, or the client's own. Not an object_source."
 }

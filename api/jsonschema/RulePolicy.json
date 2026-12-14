@@ -1,0 +1,32 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "RulePolicy.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "key": {
+            "type": "string"
+        },
+        "name": {
+            "type": "string"
+        },
+        "version": {
+            "type": "string"
+        },
+        "origin": {
+            "$ref": "PolicyOrigin.json"
+        },
+        "status": {
+            "$ref": "PolicyStatus.json"
+        }
+    },
+    "required": [
+        "id",
+        "key",
+        "origin",
+        "status"
+    ],
+    "description": "A policy that holds a rule, with the policy's own origin and status."
+}

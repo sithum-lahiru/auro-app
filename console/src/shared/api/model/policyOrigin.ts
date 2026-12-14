@@ -9,7 +9,7 @@
  */
 
 /**
- * registry.policy.origin: Auro's library, or the client's own. Not an object_source.
+ * registry.policy.origin and registry.rule.origin: Auro's library, or the client's own. Not an object_source.
  */
 export type PolicyOrigin = typeof PolicyOrigin[keyof typeof PolicyOrigin];
 

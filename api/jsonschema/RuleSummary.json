@@ -1,0 +1,44 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "RuleSummary.json",
+    "type": "object",
+    "properties": {
+        "id": {
+            "$ref": "uuid.json"
+        },
+        "key": {
+            "type": "string"
+        },
+        "description": {
+            "type": "string",
+            "description": "The rule's plain sentence, its `@rule` annotation, which reasons and evidence use."
+        },
+        "origin": {
+            "$ref": "PolicyOrigin.json"
+        },
+        "effect": {
+            "$ref": "Effect.json"
+        },
+        "action": {
+            "$ref": "Action.json"
+        },
+        "status": {
+            "$ref": "RuleStatus.json"
+        },
+        "policies": {
+            "type": "array",
+            "items": {
+                "$ref": "RulePolicy.json"
+            },
+            "description": "Every policy that holds the rule, whatever the policy's status, ordered by key. Empty when none does."
+        }
+    },
+    "required": [
+        "id",
+        "key",
+        "origin",
+        "status",
+        "policies"
+    ],
+    "description": "One rule, as a list shows it (registry.rule)."
+}
