@@ -207,3 +207,91 @@ func deref(s *string) string {
 	}
 	return *s
 }
+
+// AgentSummary is one agent or vendor agent, as a list shows it. Key and
+// DisplayName are nil for one Auro observed and nobody declared, ExternalID is
+// the subject of its earliest identity, nil when it has none, and Owner is nil
+// when it has no owner.
+type AgentSummary struct {
+	ID          uuid.UUID
+	Type        string
+	Key         *string
+	DisplayName *string
+	ExternalID  *string
+	Owner       *PrincipalRef
+	Source      string
+	FirstSeenAt *time.Time
+}
+
+// McpServerSummary is one system with a tool Auro can route, as a list shows it.
+// ToolCount counts its active tools with a route.
+type McpServerSummary struct {
+	ID          uuid.UUID
+	Key         *string
+	DisplayName *string
+	Owner       *PrincipalRef
+	Source      string
+	ToolCount   int32
+}
+
+// Agents is up to limit active agents and vendor agents, by key, then id, with
+// the keyless ones last, after after, with any of sources or every source when
+// sources is empty, and the cursor for the next page, which is nil on the last
+// one. sources and limit are already checked by the API.
+func (r *Reader) Agents(ctx context.Context, sources []string, after *page.KeyIDCursor, limit int) ([]AgentSummary, *page.KeyIDCursor, error) {
+	// One more than limit, to know whether there's a next page.
+	params := queries.ListAgentsParams{Sources: sources, RowLimit: int32(limit + 1)}
+	if params.Sources == nil {
+		params.Sources = []string{}
+	}
+	if after != nil {
+		params.Paged, params.AfterKey, params.AfterID = true, after.Key, after.ID
+	}
+	rows, err := r.q.ListAgents(ctx, params)
+	if err != nil {
+		return nil, nil, fmt.Errorf("registry: list the agents: %w", err)
+	}
+	var next *page.KeyIDCursor
+	if len(rows) > limit {
+		rows = rows[:limit]
+		next = &page.KeyIDCursor{Key: rows[limit-1].Key, ID: rows[limit-1].ID}
+	}
+	agents := make([]AgentSummary, len(rows))
+	for i, row := range rows {
+		agents[i] = AgentSummary{
+			ID: row.ID, Type: row.Type, Key: row.Key, DisplayName: row.DisplayName, ExternalID: row.ExternalID,
+			Owner:  NewPrincipalRef(row.OwnerID, row.OwnerType, row.OwnerDisplayName),
+			Source: row.Source, FirstSeenAt: row.FirstSeenAt,
+		}
+	}
+	return agents, next, nil
+}
+
+// McpServers is up to limit active systems with at least one active tool Auro
+// can route, by key, then id, with the keyless ones last, after after, and the
+// cursor for the next page, which is nil on the last one. limit is already
+// checked by the API.
+func (r *Reader) McpServers(ctx context.Context, after *page.KeyIDCursor, limit int) ([]McpServerSummary, *page.KeyIDCursor, error) {
+	params := queries.ListMcpServersParams{RowLimit: int32(limit + 1)}
+	if after != nil {
+		params.Paged, params.AfterKey, params.AfterID = true, after.Key, after.ID
+	}
+	rows, err := r.q.ListMcpServers(ctx, params)
+	if err != nil {
+		return nil, nil, fmt.Errorf("registry: list the MCP servers: %w", err)
+	}
+	var next *page.KeyIDCursor
+	if len(rows) > limit {
+		rows = rows[:limit]
+		next = &page.KeyIDCursor{Key: rows[limit-1].Key, ID: rows[limit-1].ID}
+	}
+	servers := make([]McpServerSummary, len(rows))
+	for i, row := range rows {
+		servers[i] = McpServerSummary{
+			ID: row.ID, Key: row.Key, DisplayName: row.DisplayName,
+			Owner:  NewPrincipalRef(row.OwnerID, row.OwnerType, row.OwnerDisplayName),
+			Source: row.Source, ToolCount: row.ToolCount,
+		}
+	}
+	return servers, next, nil
+}

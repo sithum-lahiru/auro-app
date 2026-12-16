@@ -1,0 +1,5 @@
+9543c28f640452aec2ddbd9e6c86cc6b4965357ec6d4a089fa6d0e4cad90aa4f  tests/acceptance/auro-16-registry-api/access_test.go
+11d4552061cfd134e56f455730b798977b1139950203a8984153dea1051ef97a  tests/acceptance/auro-16-registry-api/agents_test.go
+4dc01306bf2de60ae25719f2042991370dd29f00e40fe0f31c0f6d4b8181cdab  tests/acceptance/auro-16-registry-api/db_test.go
+51e117acdd5f1d5a96a715bea14850c5d4df2d2283305f1b240d1d045ebf9c6c  tests/acceptance/auro-16-registry-api/harness_test.go
+3a1582381325a9ae597ce0f0c8ca3bd7673a7fd43c4eeeb775f55139a32ac59c  tests/acceptance/auro-16-registry-api/mcp_servers_test.go

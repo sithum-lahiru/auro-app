@@ -530,6 +530,160 @@ func (q *Queries) LatestApply(ctx context.Context) (uuid.UUID, error) {
 	return id, err
 }
 
+const listAgents = `-- name: ListAgents :many
+SELECT p.id, p.type::text AS type, p.key, p.display_name, p.source::text AS source, p.first_seen_at,
+       i.subject AS external_id, o.id AS owner_id, coalesce(o.type::text, '')::text AS owner_type, o.display_name AS owner_display_name
+FROM registry.principal p
+LEFT JOIN registry.principal_identity i ON i.id = (
+  SELECT pi.id FROM registry.principal_identity pi
+  WHERE pi.principal_id = p.id ORDER BY pi.created_at, pi.id LIMIT 1
+)
+LEFT JOIN registry.principal o ON o.id = p.owner_id
+WHERE p.type IN ('agent', 'vendor_agent') AND p.status = 'active'
+  AND (cardinality($1::text[]) = 0 OR p.source::text = ANY($1::text[]))
+  AND (NOT $2::boolean
+       OR ($3::text IS NOT NULL
+           AND (p.key > $3::text OR (p.key = $3::text AND p.id > $4) OR p.key IS NULL))
+       OR ($3::text IS NULL AND p.key IS NULL AND p.id > $4))
+ORDER BY p.key NULLS LAST, p.id
+LIMIT $5
+`
+
+type ListAgentsParams struct {
+	Sources  []string
+	Paged    bool
+	AfterKey *string
+	AfterID  uuid.UUID
+	RowLimit int32
+}
+
+type ListAgentsRow struct {
+	ID               uuid.UUID
+	Type             string
+	Key              *string
+	DisplayName      *string
+	Source           string
+	FirstSeenAt      *time.Time
+	ExternalID       *string
+	OwnerID          *uuid.UUID
+	OwnerType        string
+	OwnerDisplayName *string
+}
+
+// The console's agents (AURO-16): active agents and vendor agents, observed ones
+// included, by key, then id, with the keyless ones last. An empty sources lists
+// every source. When paged, after_key is NULL once the last page ended in the
+// keyless rows. external_id is the subject of the earliest identity, by
+// created_at, then id, and NULL for an agent with none.
+func (q *Queries) ListAgents(ctx context.Context, arg ListAgentsParams) ([]ListAgentsRow, error) {
+	rows, err := q.db.Query(ctx, listAgents,
+		arg.Sources,
+		arg.Paged,
+		arg.AfterKey,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAgentsRow
+	for rows.Next() {
+		var i ListAgentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.Key,
+			&i.DisplayName,
+			&i.Source,
+			&i.FirstSeenAt,
+			&i.ExternalID,
+			&i.OwnerID,
+			&i.OwnerType,
+			&i.OwnerDisplayName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMcpServers = `-- name: ListMcpServers :many
+SELECT s.id, s.key, s.display_name, s.source::text AS source, count(*)::int AS tool_count,
+       o.id AS owner_id, coalesce(o.type::text, '')::text AS owner_type, o.display_name AS owner_display_name
+FROM registry.resource s
+JOIN registry.resource tr ON tr.system_id = s.id AND tr.type = 'tool' AND tr.status = 'active'
+JOIN registry.tool t ON t.resource_id = tr.id
+LEFT JOIN registry.principal o ON o.id = s.owner_id
+WHERE s.type = 'system' AND s.status = 'active'
+  AND (NOT $1::boolean
+       OR ($2::text IS NOT NULL
+           AND (s.key > $2::text OR (s.key = $2::text AND s.id > $3) OR s.key IS NULL))
+       OR ($2::text IS NULL AND s.key IS NULL AND s.id > $3))
+GROUP BY s.id, o.id
+ORDER BY s.key NULLS LAST, s.id
+LIMIT $4
+`
+
+type ListMcpServersParams struct {
+	Paged    bool
+	AfterKey *string
+	AfterID  uuid.UUID
+	RowLimit int32
+}
+
+type ListMcpServersRow struct {
+	ID               uuid.UUID
+	Key              *string
+	DisplayName      *string
+	Source           string
+	ToolCount        int32
+	OwnerID          *uuid.UUID
+	OwnerType        string
+	OwnerDisplayName *string
+}
+
+// The console's MCP servers (AURO-16): active systems with at least one active
+// tool that has a registry.tool row, which is a tool Auro can route, and the
+// count of those tools. Paged as ListAgents.
+func (q *Queries) ListMcpServers(ctx context.Context, arg ListMcpServersParams) ([]ListMcpServersRow, error) {
+	rows, err := q.db.Query(ctx, listMcpServers,
+		arg.Paged,
+		arg.AfterKey,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListMcpServersRow
+	for rows.Next() {
+		var i ListMcpServersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Key,
+			&i.DisplayName,
+			&i.Source,
+			&i.ToolCount,
+			&i.OwnerID,
+			&i.OwnerType,
+			&i.OwnerDisplayName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPolicies = `-- name: ListPolicies :many
 
 SELECT p.id, p.key, p.name, p.origin, p.version, p.base_version,

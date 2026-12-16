@@ -407,3 +407,45 @@ SELECT id FROM registry.apply WHERE status = 'running' ORDER BY started_at DESC,
 SELECT coalesce(summary ->> 'auro_version', '')::text AS auro_version
 FROM registry.apply WHERE status = 'applied'
 ORDER BY started_at DESC, id DESC LIMIT 1;
+
+-- name: ListAgents :many
+-- The console's agents (AURO-16): active agents and vendor agents, observed ones
+-- included, by key, then id, with the keyless ones last. An empty sources lists
+-- every source. When paged, after_key is NULL once the last page ended in the
+-- keyless rows. external_id is the subject of the earliest identity, by
+-- created_at, then id, and NULL for an agent with none.
+SELECT p.id, p.type::text AS type, p.key, p.display_name, p.source::text AS source, p.first_seen_at,
+       i.subject AS external_id, o.id AS owner_id, coalesce(o.type::text, '')::text AS owner_type, o.display_name AS owner_display_name
+FROM registry.principal p
+LEFT JOIN registry.principal_identity i ON i.id = (
+  SELECT pi.id FROM registry.principal_identity pi
+  WHERE pi.principal_id = p.id ORDER BY pi.created_at, pi.id LIMIT 1
+)
+LEFT JOIN registry.principal o ON o.id = p.owner_id
+WHERE p.type IN ('agent', 'vendor_agent') AND p.status = 'active'
+  AND (cardinality(@sources::text[]) = 0 OR p.source::text = ANY(@sources::text[]))
+  AND (NOT @paged::boolean
+       OR (sqlc.narg(after_key)::text IS NOT NULL
+           AND (p.key > sqlc.narg(after_key)::text OR (p.key = sqlc.narg(after_key)::text AND p.id > @after_id) OR p.key IS NULL))
+       OR (sqlc.narg(after_key)::text IS NULL AND p.key IS NULL AND p.id > @after_id))
+ORDER BY p.key NULLS LAST, p.id
+LIMIT @row_limit;
+
+-- name: ListMcpServers :many
+-- The console's MCP servers (AURO-16): active systems with at least one active
+-- tool that has a registry.tool row, which is a tool Auro can route, and the
+-- count of those tools. Paged as ListAgents.
+SELECT s.id, s.key, s.display_name, s.source::text AS source, count(*)::int AS tool_count,
+       o.id AS owner_id, coalesce(o.type::text, '')::text AS owner_type, o.display_name AS owner_display_name
+FROM registry.resource s
+JOIN registry.resource tr ON tr.system_id = s.id AND tr.type = 'tool' AND tr.status = 'active'
+JOIN registry.tool t ON t.resource_id = tr.id
+LEFT JOIN registry.principal o ON o.id = s.owner_id
+WHERE s.type = 'system' AND s.status = 'active'
+  AND (NOT @paged::boolean
+       OR (sqlc.narg(after_key)::text IS NOT NULL
+           AND (s.key > sqlc.narg(after_key)::text OR (s.key = sqlc.narg(after_key)::text AND s.id > @after_id) OR s.key IS NULL))
+       OR (sqlc.narg(after_key)::text IS NULL AND s.key IS NULL AND s.id > @after_id))
+GROUP BY s.id, o.id
+ORDER BY s.key NULLS LAST, s.id
+LIMIT @row_limit;
