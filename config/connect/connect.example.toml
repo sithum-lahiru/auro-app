@@ -1,7 +1,9 @@
-# Auro Connect's config (AURO-76). CONNECT_CONFIG names the file. Any string may
-# be ${NAME}, taken from the environment, and Connect refuses to start if the
-# variable isn't set. Unknown settings are refused too. These values are
-# Northwind's, the fictional demo client.
+# The config of Auro Connect (AURO-76). CONNECT_CONFIG names the file. Any
+# string may be ${NAME}, taken from the environment, and Connect refuses to
+# start if the variable is not set. Unknown settings are refused too. These
+# values are for Northwind, the fictional demo client. No apostrophe anywhere,
+# comments included: Coolify single-quotes this text in its env file, and the
+# deploy then fails (AURO-126).
 
 vendor = "microsoft"
 tenant_id = "${ENTRA_TENANT_ID}"
@@ -21,7 +23,7 @@ labels = "60m"
 interaction_export = "5m"
 audit = "15m"
 
-# A file's resource is the longest site that matches its URL, on whole path
+# The resource of a file is the longest site that matches its URL, on whole path
 # segments. The last two catch every other SharePoint site and every OneDrive.
 [[resources]]
 site = "https://northwind.sharepoint.com/sites/NorthwindApplicantFiles"

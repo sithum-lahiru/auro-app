@@ -155,10 +155,10 @@ services:
       start_period: 30s
 
   # Connect (AURO-76) reads nothing until CONNECT_CONFIG names its config file,
-  # and DAE leaves that empty until the config file's mount is built (AURO-126).
-  # So its values are optional here.
+  # /etc/auro/connect.toml, which connect_config below fills (AURO-126). So its
+  # values are optional here.
   # Once CONNECT_CONFIG is set, Connect itself stops at start-up, naming whichever
-  # is missing. The config file's mount isn't here yet: see docs/DEPLOYMENT.md.
+  # is missing. docs/DEPLOYMENT.md, "Connect on DAE", has the steps.
   connect:
     image: registry.typeb-lab.online/auro-connect:${IMAGE_TAG:?set to dae, or an immutable tag to roll back}
     pull_policy: always
@@ -176,6 +176,10 @@ services:
       CONNECT_CLIENT_ID: ${CONNECT_CLIENT_ID:-}
       CONNECT_REF_KEY: ${CONNECT_REF_KEY:-}
       CONNECT_CERTIFICATE: ${CONNECT_CERTIFICATE:-}
+    # The config file, read-only, as CONNECT_CONFIG_TOML holds it (AURO-126).
+    configs:
+      - source: connect_config
+        target: /etc/auro/connect.toml
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
       interval: 10s
@@ -283,3 +287,11 @@ services:
 volumes:
   # Evidence pack files. V-003's evidence service will mount it read-write.
   evidence-packs:
+
+configs:
+  # Connect's config file, from one Coolify variable (AURO-126). Unset or empty,
+  # it's only a comment, so a deploy still comes up, and Connect reads nothing
+  # while CONNECT_CONFIG is empty. The text reaches the container as written, so
+  # each ${NAME} in it is left for Connect to fill.
+  connect_config:
+    content: "${CONNECT_CONFIG_TOML:-# Connect has no config file (AURO-126)}"

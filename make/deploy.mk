@@ -9,9 +9,11 @@ TOFU_MODULES = $(sort $(dir $(wildcard $(TOFU_DIR)/*/*.tf)))
 
 .PHONY: check-deploy fmt-deploy
 
-check-deploy: ## Deploy: the Coolify files in step, then tofu fmt, tofu validate and trivy config on deploy/tofu
+check-deploy: ## Deploy: the Coolify files in step and Connect's config file, then tofu fmt, tofu validate and trivy config on deploy/tofu
 	@echo "==> coolify files"
 	@scripts/check-coolify-files.sh
+	@echo "==> connect's config file"
+	@scripts/check-connect-config.sh
 	@echo "==> tofu fmt"
 	@if ! tofu fmt -check -recursive $(TOFU_DIR); then echo "Not tofu fmt-ed. Run: make fmt"; exit 1; fi
 	@for dir in $(TOFU_MODULES); do \

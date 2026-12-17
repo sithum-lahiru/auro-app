@@ -129,8 +129,9 @@ services:
     restart: unless-stopped
     expose:
       - "8000"
-    # As on DAE (AURO-76): with CONNECT_CONFIG empty, Connect serves /healthz and
-    # reads nothing.
+    # As on DAE (AURO-76, AURO-126): with CONNECT_CONFIG empty, Connect serves
+    # /healthz and reads nothing. Set, it names /etc/auro/connect.toml, which
+    # connect_config below fills.
     environment:
       CONNECT_CONFIG: ${CONNECT_CONFIG:-}
       # The registry at its public URL, because the token only travels over https.
@@ -142,6 +143,10 @@ services:
       CONNECT_CLIENT_ID: ${CONNECT_CLIENT_ID:-}
       CONNECT_REF_KEY: ${CONNECT_REF_KEY:-}
       CONNECT_CERTIFICATE: ${CONNECT_CERTIFICATE:-}
+    # The config file, read-only, as CONNECT_CONFIG_TOML holds it (AURO-126).
+    configs:
+      - source: connect_config
+        target: /etc/auro/connect.toml
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3)"]
       interval: 10s
@@ -242,3 +247,11 @@ services:
 volumes:
   # Evidence pack files. V-003's evidence service will mount it read-write.
   evidence-packs:
+
+configs:
+  # Connect's config file, from one Coolify variable (AURO-126). Unset or empty,
+  # it's only a comment, so a deploy still comes up, and Connect reads nothing
+  # while CONNECT_CONFIG is empty. The text reaches the container as written, so
+  # each ${NAME} in it is left for Connect to fill.
+  connect_config:
+    content: "${CONNECT_CONFIG_TOML:-# Connect has no config file (AURO-126)}"

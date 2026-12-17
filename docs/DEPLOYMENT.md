@@ -380,14 +380,36 @@ AURO-114's MCP listener is in `config/agentgateway/config.yaml`, which `auro-age
 
 ## Connect on DAE
 
-Connect (AURO-76) is deployed but not configured. With `CONNECT_CONFIG` empty it serves `/healthz` and reads nothing, and it stays that way until its config file's mount is built (AURO-126). So all eight Connect values in `coolify.env.example` are empty, and a deploy works without them.
+Connect (AURO-76) is deployed but off. With `CONNECT_CONFIG` empty it serves `/healthz` and reads nothing. So all nine Connect values in `coolify.env.example` are empty, and a deploy works without them. Its config file is mounted at `/etc/auro/connect.toml`, from the text in `CONNECT_CONFIG_TOML` (AURO-126). Without that text the file is one comment line, and Connect reads it only once `CONNECT_CONFIG` names it.
 
-To turn it on later:
+To turn it on, in this order. UAT takes the same steps on its own resource, with its own certificate and values:
 
-1. **The certificate.** Make DAE its own certificate, never the laptop's, and upload its public half to Connect's app ([Entra apps](../deploy/entra/README.md#auro-connect)). Its private key must be unencrypted, so pass `-noenc` to `openssl req`: Connect refuses an encrypted one. Put the PEM, with its private key, in `CONNECT_CERTIFICATE` as a locked, multiline secret variable (ADR-006). It's never a file on the host.
+1. **The certificate.** Make DAE its own certificate, never the laptop's, and upload its public half to Connect's app ([Entra apps](../deploy/entra/README.md#auro-connect)). Its private key must be unencrypted, so pass `-noenc` to `openssl req`: Connect refuses an encrypted one. The PEM, with its private key, goes in `CONNECT_CERTIFICATE` as a locked, multiline secret variable (ADR-006), and never as a file on the host.
 2. **The other values.** Set the registry's two, with `AURO_AUTHORIZER_ADDR` as `authorizer:9090`. Then set `AURO_API_TOKEN`, `ENTRA_TENANT_ID`, `CONNECT_CLIENT_ID` and `CONNECT_REF_KEY`, as [Connect's README](../python/connect/README.md#read-the-demo-tenant-from-a-laptop) makes them.
-3. **The config file.** It holds the tenant's site URLs, so it isn't in the repo or the image. It names every secret as `${NAME}`, with `pem = "${CONNECT_CERTIFICATE}"` in place of `path`. **How the file reaches the container is still open.** A Coolify file mount needs a `content:` key that `docker compose config` refuses, and the locked deploy tests run that command on `coolify.yaml`. The choice is a Compose `configs` entry filled from a variable, which is tried on Coolify first. That trial comes after AURO-76's final PR.
-4. **`CONNECT_CONFIG`.** Set it to the file's path in the container, and redeploy.
+3. **The config file's text.** It names the tenant's sites, so it isn't in the repo or the image. Start from `config/connect/connect.example.toml`, and name every secret as `${NAME}`, with `pem = "${CONNECT_CERTIFICATE}"` in place of `path`. On the resource's Environment Variables page, add `CONNECT_CONFIG_TOML` by hand: Coolify doesn't list a variable that only a top-level `configs` uses. Make it Literal and multiline, and lock it. Its first value is step 4's canary, never the real text. The text must hold no `'`, not even in a comment or a TOML literal string: Coolify single-quotes each value in its env file, Compose can't read one inside, and the deploy fails at Coolify's build step. The example has none, and `scripts/check-connect-config.sh` keeps it that way.
+4. **Check the names arrive as written, with a canary first.** Leave `CONNECT_CONFIG` empty. Set `CONNECT_CONFIG_TOML` to only these two lines, which name no secret, and redeploy:
+
+   ```
+   # AURO-126 canary
+   # ${IMAGE_TAG}
+   ```
+
+   In Coolify's terminal for `connect`, run these. They print counts, never the file:
+
+   ```bash
+   grep -c '' /etc/auro/connect.toml
+   grep -c -F '${IMAGE_TAG}' /etc/auro/connect.toml
+   ```
+
+   They must print `2` and `1`. A first `1` means Coolify lost the newline, so stop. A second `0` means Coolify wrote the value in double quotes and filled the name in, as it would every name in the real text. Then write each `${` as `$${`, in the canary and later in the text, redeploy, and check again. Use that form only then: where Coolify keeps the value as written, `$${` reaches Connect as it is, and Connect refuses it. Once the canary passes, replace it with the real text, redeploy, and check again:
+
+   ```bash
+   grep -c -F 'pem = "${CONNECT_CERTIFICATE}"' /etc/auro/connect.toml
+   grep -c -F -- '-----BEGIN' /etc/auro/connect.toml
+   ```
+
+   The first must print `1` and the second `0`, so the certificate's name is there and no key is.
+5. **`CONNECT_CONFIG`.** Set it to `/etc/auro/connect.toml`, and redeploy. Each source runs at once, and every run logs one `connect.run` line whatever happens to it, so check the outcome, not just the line. In Coolify's logs for `connect`, a line with `"kind": "interaction_export"` must have `"outcome": "ok"` within 5 minutes. The first runs can show `auro_unavailable` when Connect starts before the registry is up. `interaction_export` runs again within 5 minutes, but `labels` and `audit` wait an hour and 15 minutes, so restart `connect` alone to run them again at once. `microsoft_unauthorized` means Entra refused the certificate, and `auro_unauthorized` that the registry refused the token. [Is a source stopped?](../python/connect/README.md#is-a-source-stopped) lists the rest. The line holds counts, ids and a code only, so it's safe to read.
 
 ## Adding ISSUER_URL to the running DAE
 
