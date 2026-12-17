@@ -423,7 +423,7 @@ connect.interaction                 -- one vendor interaction, joined across the
   unique (vendor, account_ref, thread_ref, message_ref)
 ```
 
-For Microsoft the thread and message refs are the export's session and message ids, which line up with the audit record's thread and message ids. Microsoft does not promise that, though they did line up in a rehearsal on the test tenant on 15 Nov (AURO-76). Where they don't, the join is `unverified`, and a match by the same person within about two minutes is marked `user_time` and never shown as confirmed. The unique key makes a record read twice harmless. `labels_at_read` is what the vendor's audit says the file carried when its AI read it; `label_at_check` is what Auro saw when it looked. They can differ, and both matter.
+For Microsoft the thread and message refs are the export's session and message ids, which line up with the audit record's thread and message ids. Microsoft does not promise that, though they did line up in a rehearsal on the test tenant on 15 Nov (AURO-76) and on the demo tenant's two Word rows on 16 Dec (AURO-124). Where they don't, the join is `unverified`, and a match by the same person within about two minutes is marked `user_time` and never shown as confirmed. The unique key makes a record read twice harmless. `labels_at_read` is what the vendor's audit says the file carried when its AI read it; `label_at_check` is what Auro saw when it looked. They can differ, and both matter.
 
 ### jobs
 
@@ -576,7 +576,7 @@ The list is a select on the log that shows the last row of each chain. A pack is
 ## Open points
 
 - **The projection into Cedar.** ADR-029 chose the engine. How `registry` becomes Cedar policies and entities is left to the planned ADR on writing policies in YAML.
-- **The Connect join.** In a rehearsal on the test tenant, on 15 Nov, the export's session and message ids lined up with the audit's on every row (AURO-76). The demo tenant's walkthrough (AURO-124) is still to show it. Microsoft still doesn't promise it, so the match by person and time stays as the fallback.
+- **The Connect join.** In a rehearsal on the test tenant, on 15 Nov, the export's session and message ids lined up with the audit's on every row (AURO-76). On the demo tenant, on 16 Dec, they lined up on both Word rows, the only ones that the export and the audit both gave (AURO-124). Microsoft still doesn't promise it, so the match by person and time stays as the fallback.
 - **A Chat prompt beside a Word prompt.** With no export row of its own, a Chat prompt's audit record can match a Word prompt's provisional row by person and time, when the two are within two minutes. Both rows are then `user_time`, and never shown as confirmed. But the console shows the latest row of a chain, so a Word prompt's flag can show as the Chat prompt's allow. Left as it is for Demo 1, with its own ticket before the pilot (AURO-76).
 - **Hook fixtures** captured in Sprint 0 settle what goes into `refs` and `findings` for hook rows.
 - **Behaviour when Auro is down** (planned ADR) settles when `failure` is true and what `reason` says.

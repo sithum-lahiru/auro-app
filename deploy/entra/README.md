@@ -28,6 +28,7 @@ Connect signs in as itself, so it has application permissions only, each granted
 
 - **Credential:** a federated credential from AKS, or a certificate on a VM. Never a client secret.
 - **The test tenant's certificate:** self-signed, made on 10 Nov 2026, with its public half uploaded under the app's Certificates & secrets. The PEM file with the private key stays outside the repo, and `CONNECT_CERT_PATH` names it ([Connect](../../python/connect/README.md#read-the-demo-tenant-from-a-laptop)). The script will make the certificate and upload it.
+- **In the demo tenant:** the app has the five permissions above, all with admin consent. Connect read that tenant from a laptop on 16 Dec 2026 (AURO-124), with a certificate made for that walk only. The certificate was removed from the app the same day and its key was deleted, so the app holds no credential there now, and another run needs a new one.
 - **One certificate per deployment.** DAE gets its own, never the laptop's, held as the secret variable `CONNECT_CERTIFICATE` and not as a file ([Deployment](../../docs/DEPLOYMENT.md#connect-on-dae)).
 - **Leftover:** the portal adds delegated `User.Read` to every new app. Connect never signs a person in, so the script leaves it out. The test tenant still has it.
 
