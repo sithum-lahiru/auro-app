@@ -1,13 +1,13 @@
 # console Specification
 
 ## Purpose
-The console's eight screens, five built and three placeholders (AURO-64, ADR-016, ADR-017): `/overview`, the day at a glance for an admin or auditor, with today's tiles against yesterday's, the oldest pending approval opened in the same panel as on `/approvals`, the newest decisions, the active policies and the newest evidence pack (AURO-39); `/decisions`, labelled Audit trail, with filters and the open decision kept in the URL so a shared link opens the same view and a bad value falls back to the default; `/approvals`, an inbox in three tabs, Waiting, Decided and All, where selecting an approval opens it in a panel beside the list, and an admin or approver approves or denies a pending one there (AURO-132, AURO-40); `/policies`, the policies in force with their counts, where selecting one opens its rules in a panel beside the table, kept in the URL (AURO-42); and `/evidence`, with a download for a ready pack. Three more, `/rules`, `/microsoft` and `/agents`, are placeholders drawn from the mockup with its fictional Northwind content, hard-coded, with every control disabled, until AURO-165, AURO-209 and the Microsoft screen replace them (AURO-213). Every screen sits beside the mockup's sidebar (AURO-38): the built screens and the placeholders are links, the unbuilt ones are shown but disabled, and a person sees only what their roles can read, with the approvals waiting beside Approvals for the roles that can read the summary, and the organisation's name in the footer. `/` lands an admin or auditor on `/overview`, and an approver on `/approvals`.
+The console's eight screens, six built and two placeholders (AURO-64, ADR-016, ADR-017): `/overview`, the day at a glance for an admin or auditor, with today's tiles against yesterday's, the oldest pending approval opened in the same panel as on `/approvals`, the newest decisions, the active policies and the newest evidence pack (AURO-39); `/decisions`, labelled Audit trail, with filters and the open decision kept in the URL so a shared link opens the same view and a bad value falls back to the default; `/approvals`, an inbox in three tabs, Waiting, Decided and All, where selecting an approval opens it in a panel beside the list, and an admin or approver approves or denies a pending one there (AURO-132, AURO-40); `/policies`, the policies in force with their counts, where selecting one opens its rules in a panel beside the table, kept in the URL (AURO-42); `/agents`, the registry's agents and MCP servers in one grid with a row group for each, read-only, and below it the agents Auro has seen but no one registered (AURO-209); and `/evidence`, with a download for a ready pack. Two more, `/rules` and `/microsoft`, are placeholders drawn from the mockup with its fictional Northwind content, hard-coded, with every control disabled, until AURO-165 and the Microsoft screen replace them (AURO-213). Every screen sits beside the mockup's sidebar (AURO-38): the built screens and the placeholders are links, the unbuilt ones are shown but disabled, and a person sees only what their roles can read, with the approvals waiting beside Approvals for the roles that can read the summary, and the organisation's name in the footer. `/` lands an admin or auditor on `/overview`, and an approver on `/approvals`.
 
 ## Requirements
 
 ### Requirement: The demo screens
 
-The console SHALL have five screens, `/overview`, `/decisions`, `/approvals`, `/policies` and `/evidence`, and three placeholder screens, `/rules`, `/microsoft` and `/agents`, all reached from the sidebar. The sidebar SHALL label `/decisions` "Audit trail", and that screen's heading SHALL read "Audit trail". `/` SHALL redirect to `/approvals` for a session whose only role is `approver`, and to `/overview` otherwise. Each of the five screens SHALL show the loading, empty, error and denied states (ADR-017). A screen that needs a role the session lacks MAY show its denied state from the session's roles, before any request, naming the roles it needs. Otherwise the denied and error states SHALL show the API Problem's `title`, read through `shared/services/api-error.ts`.
+The console SHALL have six screens, `/overview`, `/decisions`, `/approvals`, `/policies`, `/agents` and `/evidence`, and two placeholder screens, `/rules` and `/microsoft`, all reached from the sidebar. The sidebar SHALL label `/decisions` "Audit trail", and that screen's heading SHALL read "Audit trail". `/` SHALL redirect to `/approvals` for a session whose only role is `approver`, and to `/overview` otherwise. Each of the six screens SHALL show the loading, empty, error and denied states (ADR-017). A screen that needs a role the session lacks MAY show its denied state from the session's roles, before any request, naming the roles it needs. Otherwise the denied and error states SHALL show the API Problem's `title`, read through `shared/services/api-error.ts`.
 
 #### Scenario: the frame
 
@@ -794,40 +794,6 @@ A pending approval's Waiting on Approvals, the waiting tile's oldest age on the 
 - **WHEN** the approval panel, or the Overview's banner, shows "Expires in 2 minutes", and a minute passes with no data change
 - **THEN** it shows "Expires in 1 minute"
 
-### Requirement: Placeholder screens
-
-`/rules`, `/microsoft` and `/agents` SHALL show the mockup's layout and its fictional Northwind content, hard-coded in the console, until their real screens replace them. The pages SHALL make no API request of their own. The frame's requests are unchanged. Every button and filter on them SHALL be disabled. A session without the admin or auditor role SHALL see the denied state, naming those roles.
-
-#### Scenario: the Rules page (unit test)
-
-- **WHEN** an admin opens `/rules`
-- **THEN** the heading reads "Rules", the table's columns are Rule, Source and Used in, with rules 2, 14, 15 and 31, and a card beside the table shows Rule 2 and its three policies
-
-#### Scenario: the Microsoft page (unit test)
-
-- **WHEN** an admin opens `/microsoft`
-- **THEN** the heading reads "Microsoft", and the page shows the live decisions with one Blocked and one Allowed, and one Flagged interaction
-
-#### Scenario: the Agents and MCP servers page (unit test)
-
-- **WHEN** an admin opens `/agents`
-- **THEN** the heading reads "Agents and MCP servers", the registry lists its five entries with their owners, and "Found, not registered" lists two
-
-#### Scenario: no request (unit test)
-
-- **WHEN** an admin opens each of the three pages
-- **THEN** the page's container makes no request, and every button on the page is disabled
-
-#### Scenario: an approver opens a placeholder (unit test)
-
-- **WHEN** a session whose only role is `approver` opens `/rules`, `/microsoft` or `/agents`
-- **THEN** the page shows the denied state naming admin and auditor, and no table
-
-#### Scenario: a direct load
-
-- **WHEN** a signed-in admin loads `/rules`, `/microsoft` and `/agents` directly
-- **THEN** each shows its heading beside the sidebar, with its own item current
-
 ### Requirement: The heading outline starts at the page's title
 
 The sidebar's group labels SHALL NOT be headings. Each group's list SHALL still be named by its label.
@@ -938,3 +904,110 @@ A pending approval whose `expiresAt` has passed by the panel's clock SHALL show 
 - **GIVEN** an approver has selected Approve, and the decision is saving
 - **WHEN** the panel's clock passes the approval's `expiresAt`
 - **THEN** the buttons stay, and focus stays on Approve
+
+### Requirement: The Agents and MCP servers screen
+
+`/agents` SHALL show the registry in one grid, "Agents and MCP servers", under a heading of the same name, with the columns Name, Type, Owner and Tools. Its row groups SHALL be Agents, from `GET /api/v1/agents` with `source` `declared` and `seeded`, then MCP servers, from `GET /api/v1/mcp-servers`. Each group SHALL load, page and fail on its own, with its state or Load more as a row in the grid (ADR-017). The page SHALL have no Register or Block action.
+
+#### Scenario: the agents (unit test)
+
+- **WHEN** an admin opens `/agents` and the agent list answers an agent "Intake assistant" owned by "Northwind intake team", and a vendor agent with no display name, key `applicant-helper` and no owner
+- **THEN**
+  - the request names `source` `declared` and `seeded`
+  - the grid "Agents and MCP servers" has the columns Name, Type, Owner and Tools
+  - the Agents group's rows read "Intake assistant", Agent, "Northwind intake team", no tools and "applicant-helper", Vendor agent, "No owner", no tools
+
+#### Scenario: the MCP servers (unit test)
+
+- **WHEN** the MCP server list answers "Case system", with 3 tools and no owner
+- **THEN** the MCP servers group, below the Agents group, has one row reading "Case system", MCP server, "No owner", 3
+
+#### Scenario: more than a page (unit test)
+
+- **WHEN** the agent list's first page has a `nextCursor`
+- **THEN** the Agents group's Load more asks again with that cursor and the same `source`, appends the rows to the Agents group, above the MCP servers group, and moves focus to the first new row
+
+#### Scenario: an empty registry (unit test)
+
+- **WHEN** the agent list and the MCP server list each answer no items
+- **THEN** each group shows its empty row, and neither shows an error
+
+#### Scenario: not served yet (unit test)
+
+- **WHEN** the agent list answers 503 with a `Problem` titled "This list isn't served yet.", and the MCP server list answers rows
+- **THEN** the Agents group shows that title with Try again, and the MCP servers group still shows its rows
+
+#### Scenario: an approver opens Agents (unit test)
+
+- **WHEN** a session whose only role is `approver` opens `/agents`
+- **THEN** the page shows the denied state naming admin and auditor, makes no request to `/api/v1/agents` or `/api/v1/mcp-servers`, and shows no grid
+
+#### Scenario: a direct load
+
+- **WHEN** a signed-in admin loads `/agents` directly, with both lists stubbed
+- **THEN** the heading "Agents and MCP servers" shows beside the sidebar, with Agents and MCP current, and both of the grid's groups have rows
+
+#### Scenario: the seeded registry (walkthrough)
+
+- **WHEN** an admin opens `/agents` on the seeded database, after AURO-16 serves the operations
+- **THEN** Agents lists Northwind's agents and vendor agents with their owners, and MCP servers lists the case system with its tools
+
+### Requirement: How the registry names its entries
+
+On `/agents`, an agent's name SHALL be its display name, then its key, then its external id, then "Unnamed agent". A server's name SHALL be its display name, then its key, then "Unnamed server". An owner SHALL be the owner's display name, or "No owner". Type SHALL read "Agent", "Vendor agent" or "MCP server", and no label SHALL name a vendor (ADR-009).
+
+#### Scenario: names and owners fall back (unit test)
+
+- **WHEN** the agent list answers an agent with no display name, key or external id, and the MCP server list a server with no display name or key
+- **THEN** they read "Unnamed agent" and "Unnamed server", each with "No owner"
+
+### Requirement: Found, not registered
+
+`/agents` SHALL show a card "Found, not registered" below the grid. It SHALL list `GET /api/v1/agents` with `source` `observed`: the agents Auro has seen that nobody declared. Its columns SHALL be Name, Type and First seen. It SHALL load, page and fail on its own, like the grid's groups. This requirement depends on decision 3 of the 10 Dec sprint plan, and comes out by amendment if that decision says no.
+
+#### Scenario: an agent found but not registered (unit test)
+
+- **WHEN** the observed list answers one agent with no display name or key, external id `finance-faq-bot`, first seen on 2 Dec 2026 at 09:14
+- **THEN**
+  - the request names only `source` `observed`
+  - the grid "Found, not registered" has the columns Name, Type and First seen
+  - its row reads "finance-faq-bot", Agent, and the date and time in the console's format
+
+#### Scenario: nothing found (unit test)
+
+- **WHEN** the observed list answers no items
+- **THEN** the card reads "Every agent Auro has seen is registered.", with no table
+
+#### Scenario: the found list fails (unit test)
+
+- **WHEN** the observed list answers 500 and the other two lists answer rows
+- **THEN** the card shows the error state with Try again, and both of the grid's groups still show their rows
+
+### Requirement: The Rules and Microsoft placeholders
+
+`/rules` and `/microsoft` SHALL show the mockup's layout and its fictional Northwind content, hard-coded in the console, until their real screens replace them. The pages SHALL make no API request of their own. The frame's requests are unchanged. Every button and filter on them SHALL be disabled. A session without the admin or auditor role SHALL see the denied state, naming those roles.
+
+#### Scenario: the Rules page (unit test)
+
+- **WHEN** an admin opens `/rules`
+- **THEN** the heading reads "Rules", the table's columns are Rule, Source and Used in, with rules 2, 14, 15 and 31, and a card beside the table shows Rule 2 and its three policies
+
+#### Scenario: the Microsoft page (unit test)
+
+- **WHEN** an admin opens `/microsoft`
+- **THEN** the heading reads "Microsoft", and the page shows the live decisions with one Blocked and one Allowed, and one Flagged interaction
+
+#### Scenario: no request (unit test)
+
+- **WHEN** an admin opens each of the two pages
+- **THEN** the page's container makes no request, and every button on the page is disabled
+
+#### Scenario: an approver opens a placeholder (unit test)
+
+- **WHEN** a session whose only role is `approver` opens `/rules` or `/microsoft`
+- **THEN** the page shows the denied state naming admin and auditor, and no table
+
+#### Scenario: a direct load
+
+- **WHEN** a signed-in admin loads `/rules` and `/microsoft` directly
+- **THEN** each shows its heading beside the sidebar, with its own item current

@@ -42,4 +42,14 @@ describe("EmptyState", () => {
     expect(heading).toHaveAttribute("tabindex", "-1");
     expect(heading).toHaveFocus();
   });
+
+  // Inside a table row or a card, which already draw a panel (AURO-209).
+  it("draws its own panel only when boxed, the default", () => {
+    const { container, rerender } = render(<EmptyState title="Empty" />);
+    expect(container.firstElementChild).toHaveClass("border", "bg-surface");
+
+    rerender(<EmptyState title="Empty" variant="bare" />);
+    expect(container.firstElementChild).not.toHaveClass("border");
+    expect(container.firstElementChild).not.toHaveClass("bg-surface");
+  });
 });

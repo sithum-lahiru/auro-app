@@ -31,7 +31,6 @@ function renderAt(url: string) {
 const pages = [
   { path: "/rules", title: "Rules", table: "Rules" },
   { path: "/microsoft", title: "Microsoft", table: "Copilot Studio · live decisions" },
-  { path: "/agents", title: "Agents and MCP servers", table: "Agents and MCP servers" },
 ];
 
 describe.each(pages)("$path", ({ path, title, table }) => {

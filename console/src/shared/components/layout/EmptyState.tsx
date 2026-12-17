@@ -1,5 +1,14 @@
 import type { ReactNode, Ref } from "react";
 import { Heading } from "../ui";
+import { cx } from "../ui/class-names";
+
+/** `boxed` draws its own panel. `bare` draws none, for a state inside a table row or a card. */
+export type EmptyStateVariant = "boxed" | "bare";
+
+const variants: Record<EmptyStateVariant, string> = {
+  boxed: "rounded-panel border border-line bg-surface py-10",
+  bare: "py-6",
+};
 
 export type EmptyStateProps = {
   title: string;
@@ -14,6 +23,7 @@ export type EmptyStateProps = {
    * `Heading` drops its outline whenever it has a `tabIndex`.
    */
   titleRef?: Ref<HTMLHeadingElement>;
+  variant?: EmptyStateVariant;
 };
 
 /**
@@ -22,9 +32,15 @@ export type EmptyStateProps = {
  * a section with no name tells a screen reader nothing, and the heading
  * already says what this is.
  */
-export function EmptyState({ title, description, action, titleRef }: EmptyStateProps) {
+export function EmptyState({
+  title,
+  description,
+  action,
+  titleRef,
+  variant = "boxed",
+}: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-panel border border-line bg-surface px-6 py-10 text-center">
+    <div className={cx("flex flex-col items-center gap-2 px-6 text-center", variants[variant])}>
       <Heading level={2} size="base" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
         {title}
       </Heading>

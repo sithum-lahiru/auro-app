@@ -10,6 +10,13 @@ export {
 } from "./DescriptionList";
 export { DetailPanel, type DetailPanelProps } from "./DetailPanel";
 export {
+  GroupedTable,
+  type GroupedTableGroup,
+  type GroupedTableLoadMore,
+  type GroupedTableProps,
+  type GroupedTableRow,
+} from "./GroupedTable";
+export {
   Heading,
   type HeadingLevel,
   type HeadingProps,

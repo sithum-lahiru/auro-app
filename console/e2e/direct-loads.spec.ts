@@ -1,9 +1,11 @@
 import { expect, type Page, test } from "@playwright/test";
 import type {
+  AgentSummary,
   ApprovalSummary,
   DecisionDetail,
   DecisionSummary,
   EvidencePack,
+  McpServerSummary,
   Me,
   PolicyDetail,
   PolicyRef,
@@ -117,6 +119,21 @@ const starter = {
   status: "active",
   ruleCount: 1,
 } satisfies PolicySummary;
+const intakeAgent = {
+  id: helper.id,
+  type: "agent",
+  key: "applicant-helper",
+  displayName: helper.displayName,
+  owner: maya,
+  source: "declared",
+} satisfies AgentSummary;
+const caseSystem = {
+  id: "6f708192-a3b4-45c6-87d8-e9f0a1b2c3d4",
+  key: "case-system",
+  displayName: "Case system",
+  source: "declared",
+  toolCount: 3,
+} satisfies McpServerSummary;
 
 const summary = {
   decisions: { all: 30, blocked: 2, rerouted: 0, flagged: 1, pending: 1 },
@@ -196,6 +213,18 @@ async function stubApi(page: Page) {
       asked.summaries += 1;
       return route.fulfill({ json: summary });
     },
+  );
+  await page.route(
+    (url) => url.pathname === "/api/v1/agents",
+    (route) => {
+      const sources = new URL(route.request().url()).searchParams.getAll("source");
+      // The found card asks for observed agents, and finds none here.
+      route.fulfill({ json: { items: sources.includes("observed") ? [] : [intakeAgent] } });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/api/v1/mcp-servers",
+    (route) => route.fulfill({ json: { items: [caseSystem] } }),
   );
   await page.route(
     (url) => url.pathname.startsWith("/api/v1/policies"),
@@ -372,7 +401,7 @@ test("/microsoft opens on Copilot activity, beside the sidebar", async ({ page }
   await expect(page).toHaveURL("/microsoft");
 });
 
-test("/agents opens on the registry, beside the sidebar", async ({ page }) => {
+test("/agents opens on the registry, beside the sidebar, with both groups", async ({ page }) => {
   await stubApi(page);
 
   await page.goto("/agents");
@@ -380,9 +409,9 @@ test("/agents opens on the registry, beside the sidebar", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Agents and MCP servers", exact: true }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("grid", { name: "Agents and MCP servers" }).getByRole("row"),
-  ).toHaveCount(6);
+  const grid = page.getByRole("grid", { name: "Agents and MCP servers" });
+  await expect(grid.getByRole("row", { name: /Applicant helper/ })).toBeVisible();
+  await expect(grid.getByRole("row", { name: /Case system/ })).toBeVisible();
   const primary = page.getByRole("navigation", { name: "Primary" });
   await expect(primary.getByRole("link", { name: "Agents and MCP" })).toHaveAttribute(
     "aria-current",
