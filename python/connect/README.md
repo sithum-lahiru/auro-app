@@ -114,6 +114,10 @@ WHERE s.enabled
                                                     ELSE interval '30 minutes' END);
 ```
 
+## A flagged row nobody typed
+
+Copilot in Word can log a prompt that nobody typed, most likely from its automatic summary when a file opens. Microsoft records it as the person's prompt, and neither the audit nor the export marks it as automatic. So using Copilot with a labelled file open can add a flagged row, even when nothing was typed. Connect keeps the row, because it can't reliably tell these prompts from typed ones (AURO-331).
+
 ## Test
 
 ```bash
