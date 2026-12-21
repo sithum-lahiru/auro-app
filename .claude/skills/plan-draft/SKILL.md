@@ -65,7 +65,7 @@ Each line is `<branch>:<file>:<line>:<text>`. `awk` keeps the first line for eac
 
 Go up a tier if a locked scenario, one not marked `(unit test)` or `(walkthrough)`, spells one out. A hit on a branch is a plan in flight.
 
-Once the tier is settled, run `/ticket-sync <ticket>`. It moves the ticket to In Progress and, for T1 or T2, creates its Plan sub-ticket. For T0, stop after that: it needs no plan, and it goes straight to `develop` in one PR, so delete the branches you created.
+Once the tier is settled, run `/ticket-sync <ticket>`. It moves the ticket to In Progress and, for T1 or T2, creates its Plan sub-ticket, in the ticket's sprint and modules and with area labels. For T0, stop after that: it needs no plan, and it goes straight to `develop` in one PR, so delete the branches you created.
 
 ## 5. Write the plan
 

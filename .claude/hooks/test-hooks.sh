@@ -122,18 +122,27 @@ deny workitem manage_label '{workitem_id: "w", remove_label_id: "l"}'
 deny workitem update '{workitem_id: "w", assignees: []}'
 deny workitem update '{workitem_id: "w", labels: []}'
 
-# "only the state changes"
-for o in '{name: "x"}' '{description_html: "<p>x</p>"}' '{parent: "v"}' '{priority: "high"}' \
-  '{start_date: "2026-12-01"}' '{target_date: "2026-12-08"}' '{estimate_point: "e"}' \
-  '{assignees: ["u"]}' '{labels: ["l"]}' '{nickname: "x"}' \
-  '{target_date: null}' '{start_date: null}' '{parent: null}' '{estimate_point: null}' \
-  '{description_html: null}' '{name: null}' '{assignees: null}' '{labels: null}'; do
+# "priority, dates and estimate may change; name, description, parent, assignees and labels may not"
+for o in '{priority: "high"}' '{start_date: "2026-12-01"}' '{target_date: "2026-12-08"}' \
+  '{estimate_point: "e"}' '{target_date: null}' '{start_date: null}' '{priority: null}' '{estimate_point: null}'; do
+  allow workitem update "{workitem_id: \"w\", state: \$ip} + $o"
+done
+for o in '{name: "x"}' '{description_html: "<p>x</p>"}' '{parent: "v"}' '{assignees: ["u"]}' '{labels: ["l"]}' \
+  '{nickname: "x"}' '{name: null}' '{description_html: null}' '{parent: null}' '{assignees: null}' '{labels: null}'; do
   deny workitem update "{workitem_id: \"w\", state: \$ip} + $o"
 done
-for o in '{priority: "high"}' '{start_date: "2026-12-01"}' '{target_date: "2026-12-08"}' \
-  '{estimate_point: "e"}' '{point: 3}' '{priority: null}' '{target_date: null}'; do
-  deny workitem create "{name: \"x\"} + $o"
+for o in '{priority: "high"}' '{start_date: "2026-12-01"}' '{target_date: "2026-12-08"}' '{estimate_point: "e"}'; do
+  allow workitem create "{name: \"x\"} + $o"
 done
+deny workitem create '{name: "x", point: 3}'
+
+# "a ticket goes in a sprint and a module"
+allow cycle manage_workitems '{cycle_id: "c", add_ids: "w"}'
+allow module manage_workitems '{module_id: "m", add_ids: "w"}'
+deny cycle manage_workitems '{cycle_id: "c", remove_ids: "w"}'
+deny module manage_workitems '{module_id: "m", remove_ids: "w"}'
+deny cycle manage_workitems '{cycle_id: "c", add_ids: "w", name: "x"}'
+deny module manage_workitems '{module_id: "m", add_ids: "w", name: "x"}'
 
 # "known states only"
 deny workitem update '{workitem_id: "w", state: $cx}'
@@ -149,15 +158,13 @@ deny workitem_comment create '{workitem_id: "w", comment_html: "<p><mention-comp
 deny workitem_comment create '{workitem_id: "w", comment_html: "<p><MENTION-COMPONENT></MENTION-COMPONENT></p>"}'
 deny workitem create '{name: "x", description_stripped: "<mention-component entity_identifier=\"u\">"}'
 
-# "sprints wait for the upgrade"
-deny cycle manage_workitems '{cycle_id: "c", add_ids: "w"}'
-deny module manage_workitems '{module_id: "m", add_ids: "w"}'
-
 # "another project"
 deny workitem create '{project_id: $other, name: "x"}'
 deny workitem update '{project_id: $other, workitem_id: "w", state: $ip}'
 deny workitem_comment create '{project_id: $other, workitem_id: "w", comment_html: "<p>x</p>"}'
 deny workitem_link create '{project_id: $other, workitem_id: "w", url: "https://github.com/o/r/pull/1"}'
+deny cycle manage_workitems '{project_id: $other, cycle_id: "c", add_ids: "w"}'
+deny module manage_workitems '{project_id: $other, module_id: "m", add_ids: "w"}'
 deny workitem create '{project_id: null, name: "x"}'
 
 # No action at all.

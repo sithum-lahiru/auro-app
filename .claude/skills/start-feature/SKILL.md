@@ -55,7 +55,7 @@ gh stack add AURO-42/kishon/Approvals-API
 make check-branch
 ```
 
-Once the shape is chosen, run `/ticket-sync <ticket>` with it. It marks the Plan sub-ticket Done, creates a Build sub-ticket for each sub PR group, or one for direct commits, and, for T2, a Tests sub-ticket for the plan's reviewer. Each time a group's branch is created, run it again with the branch's name, so that group's Build sub-ticket gets a link to the branch and moves to In Progress once it's pushed.
+Once the shape is chosen, run `/ticket-sync <ticket>` with it. It marks the Plan sub-ticket Done, creates a Build sub-ticket for each sub PR group, or one for direct commits, and, for T2, a Tests sub-ticket for the plan's reviewer. Each goes in the ticket's sprint and modules, labelled for its own work. Each time a group's branch is created, run it again with the branch's name, so that group's Build sub-ticket gets a link to the branch and moves to In Progress once it's pushed.
 
 ## 5. Tell the developer how it works
 

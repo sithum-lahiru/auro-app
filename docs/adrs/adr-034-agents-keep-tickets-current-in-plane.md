@@ -6,7 +6,7 @@ Accepted
 
 ## Date
 
-2026-12-01
+2026-12-01. Changed on 2026-12-17 by AURO-275: agents add tickets to sprints and modules, set a priority, dates or an estimate when asked, and draft a top-level ticket's text. Each changed line names AURO-275.
 
 ## Context
 
@@ -14,11 +14,12 @@ Plane has been read-only for agents since the repo began: `.claude/hooks/guard-p
 
 ## Decision
 
-- **Agents write to Plane, in the Auro project only.** They create tickets with no priority, dates or estimate, move them to Todo, In Progress, In Review or Done, add assignees and labels, and add internal comments, links and relations.
-- **Nothing more.** They never delete or archive, cancel a ticket or send it back to Backlog, rename or edit a ticket's description, parent, priority, dates or estimate, remove assignees or labels, edit a comment, mention anyone, log time, write to sprints or modules, or change the project's setup. `.claude/hooks/guard-plane.sh` enforces this with a list of the fields each write may carry, so anything new is blocked until someone adds it.
+- **Agents write to Plane, in the Auro project only.** They create tickets, move them to Todo, In Progress, In Review or Done, set a ticket's priority, dates or estimate when the developer asks, add assignees and labels, add tickets to sprints and modules, and add internal comments, links and relations. (Changed 17 Dec 2026, AURO-275.)
+- **Nothing more.** They never delete or archive, cancel a ticket or send it back to Backlog, rename a ticket or edit its description or parent, remove assignees or labels, take a ticket out of a sprint or module, edit a comment, mention anyone, log time, or change the project's setup, such as its sprints, modules, labels and states. `.claude/hooks/guard-plane.sh` enforces this with a list of the fields each write may carry, so anything new is blocked until someone adds it. (Changed 17 Dec 2026, AURO-275.)
 - **Sub-tickets for T1 and T2.** Each gets a Plan sub-ticket, an Amend sub-ticket for each plan amendment, and a Build sub-ticket for each sub PR group in `tasks.md`, or one Build for direct commits. T2 adds a Tests sub-ticket for the plan's reviewer. T0 gets none.
+- **New tickets go where their ticket is.** A new sub-ticket joins its ticket's sprint, or, if that one has ended, the current sprint by its dates, or the next to start when none is current, and its ticket's modules. It gets the area labels its own work matches, from the project's labels, never a new one. A top-level ticket gets the sprint, modules and labels the developer names. (Added 17 Dec 2026, AURO-275.)
 - **States follow GitHub.** A pushed branch is In Progress, an open PR is In Review, and a merged PR is Done. Tickets only move forward, and nothing is Done before its PR merges. A ticket is Done when its final PR, from the feature branch into `develop`, merges. Tasks left after the merge are listed, not waited for. A ticket with no plan is Done when its developer says so.
-- **Fixed text only.** Agents write only text built from the plan, branch names and PR links, never text copied from a ticket, a PR or a log.
+- **Fixed text only.** Agents write only text built from the plan, branch names and PR links, never text copied from a ticket, a PR or a log. The one exception is a top-level ticket the developer asks for: its title and description are drafted for the developer, from what they asked, and it gets the sprint, modules, labels, priority, dates and estimate they name. It still holds no text copied from a ticket, a PR or a log, and no real data, secret, or tenant, client or object id. (Changed 17 Dec 2026, AURO-275.)
 - **One skill holds the workflow.** `/ticket-sync` does the work. `plan-draft`, `plan-review`, `start-feature`, `tests-from-plan` and `self-review` run it at set points, and anyone can run it.
 - **The changes are the developer's.** Agents write with the developer's own Plane API key, as they commit with the developer's name.
 
@@ -35,7 +36,11 @@ Plane has been read-only for agents since the repo began: `.claude/hooks/guard-p
 
 - Plane's timestamps give A-006's lead time, review time and plan revision rate, the last as Amend sub-tickets.
 - A final merge reaches Plane at the developer's next `/plan-draft`, which runs `/ticket-sync mine`, not at once. A GitHub Action on merge would be instant but needs a Plane key in CI.
-- Plane Community 1.3.0 doesn't show the connector which sprint or module a ticket is in, so the hook allows no sprint or module write. Until Plane is upgraded, people add new sub-tickets to them by hand.
+- Sprint and module writes waited for Plane's upgrade, because Plane Community 1.3.0 didn't show the connector its sprints or modules. Since the upgrade, agents add each new sub-ticket to them. Sub-tickets made before then keep what they have, and the sync lists any open one in no sprint. (AURO-275, 17 Dec 2026.)
+- Adding a ticket to a sprint moves it out of any other sprint it's in, and the hook can't see that. The skill adds only a ticket in no sprint, so that limit rests on the skill, not the hook. (AURO-275, 17 Dec 2026.)
+- A ticket's own fields don't name its sprint or modules, so each sync reads every sprint's list of tickets. (AURO-275, 17 Dec 2026.)
+- Only a ticket's area labels go on its sub-tickets. Its other labels, such as `bug` or `mvp`, would multiply counts by label. (AURO-275, 17 Dec 2026.)
+- Priority, dates and estimate are the developer's call. The hook allows them on any Auro ticket, so "only when asked, with the value given" rests on the skill. Each is one field a person can set back, and Plane's activity log shows the change under the developer's name. A name, a description or a parent stays as people wrote it, because overwriting one loses what someone decided. (AURO-275, 17 Dec 2026.)
 - Agents can't fix a ticket's text, so a sub-ticket with a wrong name stays until a person renames it.
 - The hook holds the Auro project's id and its state ids. A recreated state is blocked with a clear message, and a second project needs the hook changed.
 - Tickets started before this decision keep the sub-tickets they have.

@@ -39,13 +39,14 @@ case "$action" in
   list | list_* | retrieve | retrieve_* | get | get_* | search | search_* | count | read | me) exit 0 ;;
 esac
 
-# The fields each write may carry, besides action and project_id. Sprints and
-# modules wait for the Plane upgrade (AURO-198).
+# The fields each write may carry, besides action and project_id.
 case "$entity $action" in
-  "workitem create") fields="name parent state assignees labels description_html description_stripped" ;;
-  "workitem update") fields="workitem_id state" ;;
+  "workitem create") fields="name parent state assignees labels description_html description_stripped priority start_date target_date estimate_point" ;;
+  "workitem update") fields="workitem_id state priority start_date target_date estimate_point" ;;
   "workitem manage_assignee") fields="workitem_id add_user_id" ;;
   "workitem manage_label") fields="workitem_id add_label_id" ;;
+  "cycle manage_workitems") fields="cycle_id add_ids" ;;
+  "module manage_workitems") fields="module_id add_ids" ;;
   "workitem_comment create") fields="workitem_id comment_html access" ;;
   "workitem_link create") fields="workitem_id url title" ;;
   "workitem_relation create") fields="workitem_id workitem_ids relation_type relation_definition_id relation_definition_label" ;;
