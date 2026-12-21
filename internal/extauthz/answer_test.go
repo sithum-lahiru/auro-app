@@ -67,6 +67,8 @@ func TestTheAnswers(t *testing.T) {
 	}
 	c, _ := serve(t, fake)
 	headersRemoved := []string{"x-auro-data-classes", "x-auro-purpose", "x-auro-approval-token"}
+	// route also checks the metadata names the allow's decision, which the
+	// gateway's report carries back (AURO-336).
 	route := func(t *testing.T, got *authv3.CheckResponse) string {
 		t.Helper()
 		if got.GetStatus().GetCode() != int32(codes.OK) || got.GetDeniedResponse() != nil {
@@ -75,28 +77,32 @@ func TestTheAnswers(t *testing.T) {
 		if removed := got.GetOkResponse().GetHeadersToRemove(); !reflect.DeepEqual(removed, headersRemoved) {
 			t.Errorf("headers_to_remove is %v, want %v", removed, headersRemoved)
 		}
-		if n := len(got.GetDynamicMetadata().GetFields()); n != 1 {
-			t.Errorf("the dynamic metadata has %d fields, want only route", n)
+		fields := got.GetDynamicMetadata().GetFields()
+		if n := len(fields); n != 2 {
+			t.Errorf("the dynamic metadata has %d fields, want only route and decision_id", n)
 		}
-		return got.GetDynamicMetadata().GetFields()["route"].GetStringValue()
+		if id := fields["decision_id"].GetStringValue(); id != answer.ID.String() {
+			t.Errorf("decision_id is %q, want the decision's, %s", id, answer.ID)
+		}
+		return fields["route"].GetStringValue()
 	}
 
 	t.Run("an allowed call", func(t *testing.T) {
-		answer = policy.Decision{Result: policy.ResultAllow}
+		answer = policy.Decision{ID: uuid.Must(uuid.NewV7()), Result: policy.ResultAllow}
 		if got := route(t, check(t, c, call(t, chat, nil, values()))); got != "model-x" {
 			t.Errorf("route is %q, want model-x", got)
 		}
 	})
 
 	t.Run("a routed call", func(t *testing.T) {
-		answer = policy.Decision{Result: policy.ResultAllow, RoutedTo: "model-y"}
+		answer = policy.Decision{ID: uuid.Must(uuid.NewV7()), Result: policy.ResultAllow, RoutedTo: "model-y"}
 		if got := route(t, check(t, c, call(t, chat, nil, values()))); got != "model-y" {
 			t.Errorf("route is %q, want model-y", got)
 		}
 	})
 
 	t.Run("an approval token", func(t *testing.T) {
-		answer = policy.Decision{Result: policy.ResultAllow}
+		answer = policy.Decision{ID: uuid.Must(uuid.NewV7()), Result: policy.ResultAllow}
 		got := check(t, c, call(t, chat, map[string]string{"x-auro-approval-token": "tok-0001"}, values()))
 		route(t, got)
 		if strings.Contains(prototext.Format(got), "tok-0001") {

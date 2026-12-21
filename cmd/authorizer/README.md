@@ -1,6 +1,6 @@
 # Authorizer
 
-The one decision engine (ADR-004, ADR-018, ADR-029). On one port, over plain gRPC, it serves `Decide`, `auro.authorizer.v1` in [authorizer.proto](../../proto/auro/authorizer/v1/authorizer.proto), the gateway's `ext_authz` check, `envoy.service.auth.v3.Authorization`, and the MCP routes' ExtMcp, `agentgateway.dev.ext_mcp.ExtMcp`, which filters each `tools/list` through `Preview` and decides each `tools/call` through `Decide` (AURO-25, AURO-107). It writes each decision to the log before it answers. It decides with D-002's rules, which it builds from the registry when it starts and every 5 minutes after, and every 5 seconds while it holds none. Until the first build, and once the rules in force are over 24 hours old, every `Decide` answers `UNAVAILABLE`, and the check blocks every call. `-cases` answers a case file with the registry's rules, and exits (see [Case files](#case-files)).
+The one decision engine (ADR-004, ADR-018, ADR-029). On one port, over plain gRPC, it serves `Decide`, `auro.authorizer.v1` in [authorizer.proto](../../proto/auro/authorizer/v1/authorizer.proto), the gateway's `ext_authz` check, `envoy.service.auth.v3.Authorization`, and the MCP routes' ExtMcp, `agentgateway.dev.ext_mcp.ExtMcp`, which filters each `tools/list` through `Preview` and decides each `tools/call` through `Decide` (AURO-25, AURO-107). It also serves OTLP's `opentelemetry.proto.collector.logs.v1.LogsService`, which takes the gateway's report of each allowed model call after its response, and keeps the model ids it names in `decisions.model_response` (AURO-336). It writes each decision to the log before it answers. It decides with D-002's rules, which it builds from the registry when it starts and every 5 minutes after, and every 5 seconds while it holds none. Until the first build, and once the rules in force are over 24 hours old, every `Decide` answers `UNAVAILABLE`, and the check blocks every call. `-cases` answers a case file with the registry's rules, and exits (see [Case files](#case-files)).
 
 ## Run
 
@@ -54,6 +54,7 @@ JSON lines on stdout, with no subject, ref, finding or token in any of them (ADR
 |---|---|
 | `authorizer.decided`, `authorizer.refused`, `authorizer.unavailable` | One for each request, by how it ended. The gateway's check logs `authorizer.refused` itself for a call missing an identity value, which `Decide` never sees |
 | `extmcp.refused` | ExtMcp's, for a list or call it can't read or that misses an identity value: the method and the keys, never a value (AURO-25) |
+| `gatewaylog.rejected` | An export of the gateway's reports kept fewer records than it held: how many it `received`, `refused` and found `unmatched`, never a value (AURO-336) |
 | `authorizer.unknown_label` | Beside `authorizer.decided`, when a label has no mapping: each of the request's labels as vendor, account and id |
 | `authorizer.approval_ambiguous` | A gate held a gateway call with no token, and two or more approved approvals fitted it: the decision id and `fits` |
 | `authorizer.approval_reused` | A gate held a gateway call again before anyone answered, and it reused the approval still waiting: the decision id and the approval id |
@@ -106,7 +107,7 @@ It reads the rules once, in one `REPEATABLE READ`, read-only transaction, and bu
 make check-go
 ```
 
-The tests here cover the health service, the two checks, the 16 MiB receive limit, that the gateway's check and ExtMcp are served, that `Decide` with no token and `Preview` agree on each of Northwind's gateway cases, the stop on a signal, and `-cases`, with a database from `dbtest`. `Decide`'s are in `internal/authorizer`, the gRPC conversion's in `internal/authorizerrpc`, the gateway's check's in `internal/extauthz`, ExtMcp's in `internal/extmcp` and `internal/toolaccess`, the log writer's in `internal/decisionlog`, the case file's reading and the answers' shape in `internal/policycases`, and the evaluator's in `internal/policy`. AURO-18's and AURO-19's locked acceptance tests build this binary and run it against a real database.
+The tests here cover the health service, the two checks, the 16 MiB receive limit, that the gateway's check, ExtMcp and LogsService are served, that `Decide` with no token and `Preview` agree on each of Northwind's gateway cases, the stop on a signal, and `-cases`, with a database from `dbtest`. `Decide`'s are in `internal/authorizer`, the gRPC conversion's in `internal/authorizerrpc`, the gateway's check's in `internal/extauthz`, ExtMcp's in `internal/extmcp` and `internal/toolaccess`, the gateway's reports' in `internal/gatewaylog`, the log writer's in `internal/decisionlog`, the case file's reading and the answers' shape in `internal/policycases`, and the evaluator's in `internal/policy`. AURO-18's and AURO-19's locked acceptance tests build this binary and run it against a real database.
 
 ## Image
 

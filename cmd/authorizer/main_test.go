@@ -44,11 +44,16 @@ func (o *output) String() string {
 	return o.b.String()
 }
 
-// noLog takes every row, so the server needs no database here.
+// noLog takes every row, and every gateway report, so the server needs no
+// database here.
 type noLog struct{}
 
 func (noLog) Append(context.Context, decisionlog.Record, func(pgx.Tx, decisionlog.Resolved) error) error {
 	return nil
+}
+
+func (noLog) AppendModelResponses(_ context.Context, rs []decisionlog.ModelResponse) (int, error) {
+	return len(rs), nil
 }
 
 // waiting is a hook queue whose oldest record was decided at oldest, or that
@@ -80,7 +85,7 @@ func start(t *testing.T) (addr string, conn *grpc.ClientConn, log *output, stop 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		done <- serve(ctx, lis, authorizer.New(authorizer.Config{Log: noLog{}, Logger: logger}), &policy.Previewer{}, nil, waiting{log: logger}, time.Minute, logger)
+		done <- serve(ctx, lis, authorizer.New(authorizer.Config{Log: noLog{}, Logger: logger}), noLog{}, &policy.Previewer{}, nil, waiting{log: logger}, time.Minute, logger)
 	}()
 	stop = sync.OnceValue(func() error {
 		cancel()
@@ -168,6 +173,18 @@ func TestServingWithoutRules(t *testing.T) {
 	}
 }
 
+// The gateway's reports reach LogsService on the same port (AURO-336). depguard
+// keeps OTLP's types to internal/gatewaylog, so this calls the method by name:
+// an empty export and an answer with nothing rejected are both zero bytes, as
+// an Empty is. Export's rules are internal/gatewaylog's tests.
+func TestLogsServiceIsServed(t *testing.T) {
+	_, conn, _, _ := start(t)
+	err := conn.Invoke(t.Context(), "/opentelemetry.proto.collector.logs.v1.LogsService/Export", &emptypb.Empty{}, &emptypb.Empty{})
+	if err != nil {
+		t.Fatalf("Export: %v, want LogsService served", err)
+	}
+}
+
 func TestNothingListening(t *testing.T) {
 	lis, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -228,7 +245,7 @@ func TestAServerThatFailsDrainsTheQueue(t *testing.T) {
 	q := &probing{check: check, log: logger}
 	done := make(chan error, 1)
 	go func() {
-		done <- serve(context.Background(), lis, authorizer.New(authorizer.Config{Log: noLog{}, Logger: logger}), &policy.Previewer{}, nil, q, time.Minute, logger)
+		done <- serve(context.Background(), lis, authorizer.New(authorizer.Config{Log: noLog{}, Logger: logger}), noLog{}, &policy.Previewer{}, nil, q, time.Minute, logger)
 	}()
 	for deadline := time.Now().Add(2 * time.Second); !strings.Contains(log.String(), `"msg":"listening"`); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(deadline) {
@@ -297,7 +314,9 @@ func TestTheSummaryWhileItServes(t *testing.T) {
 	svc := authorizer.New(authorizer.Config{Rules: allowAll{}, Log: noLog{}, Logger: logger})
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- serve(ctx, lis, svc, &policy.Previewer{}, nil, nil, 10*time.Millisecond, logger) }()
+	go func() {
+		done <- serve(ctx, lis, svc, noLog{}, &policy.Previewer{}, nil, nil, 10*time.Millisecond, logger)
+	}()
 	defer func() {
 		cancel()
 		if err := <-done; err != nil {

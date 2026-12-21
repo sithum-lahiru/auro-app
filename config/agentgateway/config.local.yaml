@@ -18,6 +18,17 @@ frontendPolicies:
     add:
       auro.issuer: jwt.iss
       auro.subject: 'jwt["${AGENTGATEWAY_AGENT_CLAIM}"]'
+    # As config.yaml's: each allowed model call's report to the Authorizer.
+    otlp:
+      host: authorizer:9090
+      protocol: grpc
+      filter: has(extauthz.decision_id)
+      fields:
+        remove: [jwt.sub, jwt.oid]
+        add:
+          auro.decision_id: extauthz.decision_id
+          auro.requested_model: llm.requestModel
+          auro.resolved_model: llm.responseModel
   # Every call is traced to the collector, which only runs with make up
   # OBSERVE=1; without it the exports fail and are logged, and calls still go
   # through. Random sampling defaults to off, and a curl brings no trace of its

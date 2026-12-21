@@ -45,7 +45,7 @@ func answer(key string, d policy.Decision, err error) *authv3.CheckResponse {
 		if route == "" {
 			route = key
 		}
-		return allowed(route)
+		return allowed(route, d.ID)
 	case d.Result == policy.ResultPending:
 		return blocked("pending", problem{
 			Message: d.Reason, Type: "auro_pending", Code: d.ReasonCode, DecisionID: text(d.ID), ApprovalID: text(d.ApprovalID),
@@ -59,13 +59,19 @@ func answer(key string, d policy.Decision, err error) *authv3.CheckResponse {
 // allowed lets the call through to route, a registry key the gateway's
 // targets are named by (decision 5). The gateway removes the three headers a
 // caller declares with, so no model sees them, the approval token included.
-func allowed(route string) *authv3.CheckResponse {
+// The decision's id goes back with the gateway's report of the response
+// (AURO-336). The gateway keeps this metadata in its CEL context, so neither
+// a provider nor the caller sees it.
+func allowed(route string, id uuid.UUID) *authv3.CheckResponse {
 	return &authv3.CheckResponse{
 		Status: &rpcstatus.Status{Code: int32(codes.OK)},
 		HttpResponse: &authv3.CheckResponse_OkResponse{OkResponse: &authv3.OkHttpResponse{
 			HeadersToRemove: []string{headerDataClasses, headerPurpose, headerApprovalToken},
 		}},
-		DynamicMetadata: &structpb.Struct{Fields: map[string]*structpb.Value{"route": structpb.NewStringValue(route)}},
+		DynamicMetadata: &structpb.Struct{Fields: map[string]*structpb.Value{
+			"route":       structpb.NewStringValue(route),
+			"decision_id": structpb.NewStringValue(id.String()),
+		}},
 	}
 }
 

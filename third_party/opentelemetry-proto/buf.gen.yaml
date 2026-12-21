@@ -1,0 +1,31 @@
+# Generates Go into internal/generated/otlp through the go.mod tool directives,
+# with the same plugins as proto/buf.gen.yaml (AURO-336). Managed mode
+# overrides each go_package, which points into OpenTelemetry's own module, so
+# the .proto files stay verbatim. clean is false because proto/buf.gen.yaml
+# writes to internal/generated too, with clean: true, and runs first.
+# Run from the repo root:
+# buf generate third_party/opentelemetry-proto --template third_party/opentelemetry-proto/buf.gen.yaml
+version: v2
+clean: false
+managed:
+  enabled: true
+  override:
+    - file_option: go_package
+      path: opentelemetry/proto/collector/logs/v1/logs_service.proto
+      value: github.com/Type-B-Digital/auro/internal/generated/otlp/collector/logs/v1;collectorlogsv1
+    - file_option: go_package
+      path: opentelemetry/proto/logs/v1/logs.proto
+      value: github.com/Type-B-Digital/auro/internal/generated/otlp/logs/v1;logsv1
+    - file_option: go_package
+      path: opentelemetry/proto/common/v1/common.proto
+      value: github.com/Type-B-Digital/auro/internal/generated/otlp/common/v1;commonv1
+    - file_option: go_package
+      path: opentelemetry/proto/resource/v1/resource.proto
+      value: github.com/Type-B-Digital/auro/internal/generated/otlp/resource/v1;resourcev1
+plugins:
+  - local: ["go", "tool", "protoc-gen-go"]
+    out: internal/generated
+    opt: module=github.com/Type-B-Digital/auro/internal/generated
+  - local: ["go", "tool", "protoc-gen-go-grpc"]
+    out: internal/generated
+    opt: module=github.com/Type-B-Digital/auro/internal/generated

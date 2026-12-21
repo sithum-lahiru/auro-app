@@ -1,6 +1,7 @@
 # Contracts (ADR-014, ADR-004): TypeSpec is the source for the Auro API and
-# buf builds the Authorizer's decision contract and agentgateway's vendored
-# ExtMCP contract. `generate` runs the generators in dependency order;
+# buf builds the Authorizer's decision contract, agentgateway's vendored
+# ExtMCP contract and OpenTelemetry's vendored OTLP logs contract. `generate`
+# runs the generators in dependency order;
 # `check-generated` runs them again and fails on any difference.
 # `check-breaking` holds the .proto to growing only.
 CHECKS += check-generated check-breaking
@@ -44,6 +45,7 @@ generate-proto:
 	@buf lint proto
 	@buf generate proto --template proto/buf.gen.yaml
 	@buf generate third_party/agentgateway --template third_party/agentgateway/buf.gen.yaml
+	@buf generate third_party/opentelemetry-proto --template third_party/opentelemetry-proto/buf.gen.yaml
 
 check-generated: ## Contracts: regenerate and fail if a generated path differs
 	@scripts/check-generated.sh

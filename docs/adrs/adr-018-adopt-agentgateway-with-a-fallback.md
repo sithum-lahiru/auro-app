@@ -37,6 +37,7 @@ The gateway is plumbing, and adopting it lets us spend the demo's time on the de
 - Both Azure APIs, Chat Completions and Responses, ran through the gateway against Azure on 10 Nov 2026, with Entra's client-secret credential and key access off, on a test subscription's Global Standard deployment. A Standard deployment in Canada East hasn't run yet.
 - When ExtMcp rejects a tool call, the agent gets a tool result holding only the reason, so a pending call's approval ID travels in the reason text.
 - Two open agentgateway issues limit ExtMcp: error responses and server-initiated messages skip it ([#4245](https://github.com/agentgateway/agentgateway/issues/4245)), and fan-out can reach denied targets ([#3586](https://github.com/agentgateway/agentgateway/issues/3586)). We keep one MCP target per route.
+- The gateway reports each model call the Authorizer allowed back to it over OTLP, after the response, with the model the provider says served it (AURO-336). The report is metadata only, and the call never waits for it.
 - LiteLLM's PyPI package was compromised in March 2026, so the fallback would need the same pinning (ADR-006).
 
 ## Alternatives Considered

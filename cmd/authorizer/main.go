@@ -1,7 +1,8 @@
 // Command authorizer is the one decision engine (ADR-004, ADR-018, ADR-029).
 //
-// It serves auro.authorizer.v1, the gateway's ext_authz check and
-// grpc.health.v1 over plain gRPC on one port, which is never published. It
+// It serves auro.authorizer.v1, the gateway's ext_authz check, ExtMcp, OTLP's
+// LogsService for the gateway's reports (AURO-336) and grpc.health.v1 over
+// plain gRPC on one port, which is never published. It
 // decides with D-002's rules, rebuilt from the registry at start and every 5
 // minutes, and answers unavailable while it holds none.
 package main
@@ -29,6 +30,7 @@ import (
 	"github.com/Type-B-Digital/auro/internal/decisionlog"
 	"github.com/Type-B-Digital/auro/internal/extauthz"
 	"github.com/Type-B-Digital/auro/internal/extmcp"
+	"github.com/Type-B-Digital/auro/internal/gatewaylog"
 	"github.com/Type-B-Digital/auro/internal/policy"
 	"github.com/Type-B-Digital/auro/internal/toolaccess"
 )
@@ -129,7 +131,7 @@ func run(ctx context.Context, addr, databaseURL string, logger *slog.Logger) err
 	w := decisionlog.NewWriter(pool)
 	q := decisionlog.NewQueue(w, queueSize, logger)
 	svc := authorizer.New(serviceConfig(pool, rules, w, q, logger))
-	return serve(ctx, lis, svc, &policy.Previewer{Holder: &h}, rules, q, time.Minute, logger)
+	return serve(ctx, lis, svc, w, &policy.Previewer{Holder: &h}, rules, q, time.Minute, logger)
 }
 
 // tools is the one Decider AURO-25's toolaccess asks (its design.md, and
@@ -170,12 +172,14 @@ func background(ctx context.Context, fn func(context.Context)) (stop func()) {
 // that stops on its own shuts down the same way, and serve returns its error.
 // While it serves, it logs the summary every interval, which run sets to a
 // minute. q may be nil, when nothing is queued. preview reads the same rules
-// as svc, and a Previewer with no Holder answers unavailable.
-func serve(ctx context.Context, lis net.Listener, svc *authorizer.Service, preview *policy.Previewer, rules authorizer.Rules, q queue, every time.Duration, logger *slog.Logger) error {
+// as svc, and a Previewer with no Holder answers unavailable. reports writes
+// the gateway's reports of allowed calls (AURO-336).
+func serve(ctx context.Context, lis net.Listener, svc *authorizer.Service, reports gatewaylog.Writer, preview *policy.Previewer, rules authorizer.Rules, q queue, every time.Duration, logger *slog.Logger) error {
 	srv := grpc.NewServer(grpc.MaxRecvMsgSize(maxRequest), grpc.UnaryInterceptor(authorizerrpc.Interceptor(logger)))
 	authorizerrpc.Register(srv, svc)
 	extauthz.Register(srv, svc)
 	extmcp.Register(srv, toolaccess.New(tools{svc, preview}), logger)
+	gatewaylog.Register(srv, reports, logger)
 	h := &health{rules: rules, now: time.Now}
 	if q != nil {
 		h.queue = q

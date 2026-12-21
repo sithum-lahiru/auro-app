@@ -452,6 +452,94 @@ func (q *Queries) InsertDecision(ctx context.Context, arg InsertDecisionParams) 
 	return err
 }
 
+const insertModelResponse = `-- name: InsertModelResponse :execrows
+INSERT INTO decisions.model_response (decision_id, decision_at, model_id, requested_model, resolved_model)
+SELECT d.id, d.at, m.id,
+       $1::text, $2::text
+FROM decisions.decision d
+JOIN registry.resource m ON m.id = coalesce(d.routed_to_id, d.resource_id) AND m.type = 'model'
+WHERE d.id = $3
+  AND d.at > now() - interval '1 day'
+  AND d.entry_point = 'gateway' AND d.result = 'allow'
+ON CONFLICT (decision_id) DO NOTHING
+`
+
+type InsertModelResponseParams struct {
+	RequestedModel *string
+	ResolvedModel  *string
+	DecisionID     uuid.UUID
+}
+
+// What the gateway reported about one call (AURO-336): one row, and only for a
+// decision the gateway's entry point allowed in the last day, which also keeps
+// the lookup to the newest partitions. The model is the one the call was sent
+// to, read from the decision and never from the report: the routed one when a
+// rule moved the call, otherwise the one asked for. A second report for the
+// same decision adds nothing, so 0 rows means the report wasn't kept.
+// Tool calls are gateway decisions too (internal/toolaccess), so the join
+// keeps model_id to a model.
+func (q *Queries) InsertModelResponse(ctx context.Context, arg InsertModelResponseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertModelResponse, arg.RequestedModel, arg.ResolvedModel, arg.DecisionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const latestResolvedModels = `-- name: LatestResolvedModels :many
+SELECT m.key::text AS model_key, r.resolved_model::text AS resolved_model,
+       r.requested_model, r.decision_id, r.decision_at
+FROM registry.resource m
+CROSS JOIN LATERAL (
+  SELECT x.resolved_model, x.requested_model, x.decision_id, x.decision_at
+  FROM decisions.model_response x
+  WHERE x.model_id = m.id AND x.resolved_model IS NOT NULL
+  ORDER BY x.decision_at DESC, x.decision_id DESC
+  LIMIT 1
+) r
+WHERE m.type = 'model' AND m.key IS NOT NULL
+ORDER BY m.key
+`
+
+type LatestResolvedModelsRow struct {
+	ModelKey       string
+	ResolvedModel  string
+	RequestedModel *string
+	DecisionID     uuid.UUID
+	DecisionAt     time.Time
+}
+
+// For each model the gateway has reported on (AURO-336), the row of its latest
+// decision that names a resolved model. Latest by when the call was decided,
+// then by id, never by when its report arrived: reports arrive as calls end, a
+// batch at a time. Each model is one probe of model_response_latest, and a
+// model with no such row is left out.
+func (q *Queries) LatestResolvedModels(ctx context.Context) ([]LatestResolvedModelsRow, error) {
+	rows, err := q.db.Query(ctx, latestResolvedModels)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LatestResolvedModelsRow
+	for rows.Next() {
+		var i LatestResolvedModelsRow
+		if err := rows.Scan(
+			&i.ModelKey,
+			&i.ResolvedModel,
+			&i.RequestedModel,
+			&i.DecisionID,
+			&i.DecisionAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDecisions = `-- name: ListDecisions :many
 
 SELECT d.id, d.at, d.entry_point::text AS entry_point, d.kind, d.action::text AS action,

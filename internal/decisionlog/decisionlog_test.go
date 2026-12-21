@@ -26,6 +26,7 @@ type entry struct {
 	result       string
 	approvalID   *uuid.UUID
 	supersedesID *uuid.UUID
+	resource     *uuid.UUID // the resource the call named
 	routedTo     *uuid.UUID // a resource a route rule sent the call to
 }
 
@@ -44,10 +45,10 @@ func insert(t *testing.T, d *dbtest.DB, r entry) uuid.UUID {
 	id := uuid.Must(uuid.NewV7())
 	_, err := d.Pool.Exec(t.Context(), `
 		INSERT INTO decisions.decision (id, seq, at, entry_point, kind, actor_id, identification, action,
-		                                result, reason, approval_id, supersedes_id, routed_to_id)
+		                                result, reason, approval_id, supersedes_id, resource_id, routed_to_id)
 		VALUES ($1, nextval('decisions.decision_seq'), $2, $3::vocab.entry_point, $4, $5, 'signed', 'invoke',
-		        $6::vocab.result, 'Northwind unit test decision.', $7, $8, $9)`,
-		id, r.at, r.entryPoint, r.kind, agent, r.result, r.approvalID, r.supersedesID, r.routedTo)
+		        $6::vocab.result, 'Northwind unit test decision.', $7, $8, $9, $10)`,
+		id, r.at, r.entryPoint, r.kind, agent, r.result, r.approvalID, r.supersedesID, r.resource, r.routedTo)
 	if err != nil {
 		t.Fatal(err)
 	}

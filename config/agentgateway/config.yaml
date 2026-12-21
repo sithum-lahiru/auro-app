@@ -27,6 +27,21 @@ frontendPolicies:
     add:
       auro.issuer: jwt.iss
       auro.subject: 'jwt["${AGENTGATEWAY_AGENT_CLAIM}"]'
+    # Each model call the Authorizer allowed is also reported to it, once the
+    # response has been read: the decision, the model the gateway asked the
+    # provider for, and the model the provider says served it (AURO-336).
+    # Metadata only, never content (ADR-022). The export is batched, and the
+    # call never waits for it.
+    otlp:
+      host: authorizer:9090
+      protocol: grpc
+      filter: has(extauthz.decision_id)
+      fields:
+        remove: [jwt.sub, jwt.oid]
+        add:
+          auro.decision_id: extauthz.decision_id
+          auro.requested_model: llm.requestModel
+          auro.resolved_model: llm.responseModel
 
 gateways:
   default:

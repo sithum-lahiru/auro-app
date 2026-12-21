@@ -1,0 +1,5 @@
+# buf (ADR-004). OpenTelemetry's contract, kept verbatim, so it's generated and
+# never linted: it isn't ours to fix.
+version: v2
+modules:
+  - path: .

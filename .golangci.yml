@@ -34,6 +34,13 @@ linters:
           deny:
             - pkg: github.com/envoyproxy/go-control-plane
               desc: Envoy's ext_authz types stay in internal/extauthz, the gateway's adapter (ADR-009).
+        otlp-in-gatewaylog-only:
+          files:
+            - "$all"
+            - "!**/internal/gatewaylog/**"
+          deny:
+            - pkg: github.com/Type-B-Digital/auro/internal/generated/otlp
+              desc: OTLP's types stay in internal/gatewaylog, the receiver of the gateway's reports (AURO-336).
         no-http-in-domain:
           files:
             - "**/internal/**"

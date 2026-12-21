@@ -109,6 +109,25 @@ LEFT JOIN registry.rule rule ON rule.id = d.winning_rule_id
 LEFT JOIN registry.policy pol ON pol.id = d.winning_policy_id
 ORDER BY d.at, d.id;
 
+-- name: LatestResolvedModels :many
+-- For each model the gateway has reported on (AURO-336), the row of its latest
+-- decision that names a resolved model. Latest by when the call was decided,
+-- then by id, never by when its report arrived: reports arrive as calls end, a
+-- batch at a time. Each model is one probe of model_response_latest, and a
+-- model with no such row is left out.
+SELECT m.key::text AS model_key, r.resolved_model::text AS resolved_model,
+       r.requested_model, r.decision_id, r.decision_at
+FROM registry.resource m
+CROSS JOIN LATERAL (
+  SELECT x.resolved_model, x.requested_model, x.decision_id, x.decision_at
+  FROM decisions.model_response x
+  WHERE x.model_id = m.id AND x.resolved_model IS NOT NULL
+  ORDER BY x.decision_at DESC, x.decision_id DESC
+  LIMIT 1
+) r
+WHERE m.type = 'model' AND m.key IS NOT NULL
+ORDER BY m.key;
+
 -- The writes (ADR-021). The lookup reads registry tables as one
 -- read across areas; nothing here writes outside decisions (ADR-028), and the
 -- actor and the person come from registry.ObservePrincipal.
@@ -155,3 +174,22 @@ INSERT INTO decisions.decision (
   sqlc.narg('supersedes_id'), sqlc.narg('interaction_id'),
   sqlc.narg('trace_id'), @refs, @findings, @latency_ms
 );
+
+-- name: InsertModelResponse :execrows
+-- What the gateway reported about one call (AURO-336): one row, and only for a
+-- decision the gateway's entry point allowed in the last day, which also keeps
+-- the lookup to the newest partitions. The model is the one the call was sent
+-- to, read from the decision and never from the report: the routed one when a
+-- rule moved the call, otherwise the one asked for. A second report for the
+-- same decision adds nothing, so 0 rows means the report wasn't kept.
+INSERT INTO decisions.model_response (decision_id, decision_at, model_id, requested_model, resolved_model)
+SELECT d.id, d.at, m.id,
+       sqlc.narg('requested_model')::text, sqlc.narg('resolved_model')::text
+FROM decisions.decision d
+-- Tool calls are gateway decisions too (internal/toolaccess), so the join
+-- keeps model_id to a model.
+JOIN registry.resource m ON m.id = coalesce(d.routed_to_id, d.resource_id) AND m.type = 'model'
+WHERE d.id = @decision_id
+  AND d.at > now() - interval '1 day'
+  AND d.entry_point = 'gateway' AND d.result = 'allow'
+ON CONFLICT (decision_id) DO NOTHING;

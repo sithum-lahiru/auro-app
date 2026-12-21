@@ -304,8 +304,39 @@ decisions.decision                  -- partitioned by range (at), one partition 
 - **Delegation.** An agent acting for a person is `actor_id` plus `on_behalf_of_id`. In scene 2 the actor is the Copilot Studio agent and the person is the Finance user, identified as `asserted` because Microsoft named them in the payload and we saw no token.
 - **Observations.** For `kind = 'observation'` the vocabulary keeps its meaning: `result = 'deny'` means the rules say what happened should not have, which the console shows as "flagged"; `allow` means no rule was broken. Auro decided nothing, and `identification` is `observed`.
 - **Corrections.** Connect's first look at an interaction writes an observation from the fast source, with `findings` saying the label is provisional. When the audit record arrives, it writes a second row with `supersedes_id` pointing at the first, confirming or retracting the flag. The console shows the latest row of a chain; the evidence pack shows both.
-- **Usage.** A gateway row is written before the model answers, and nothing updates it, so tokens in and out cannot land on it. Langfuse holds them, reached through `trace_id`. The column stays for a path that knows usage when it writes, and for spend tracking if it comes.
+- **Usage.** A gateway row is written before the model answers, and nothing updates it, so tokens in and out cannot land on it. Langfuse holds them, reached through `trace_id`. The column stays for a path that knows usage when it writes, and for spend tracking if it comes. The model the provider says answered can't land on it either, so it goes in `decisions.model_response`, below.
 - **Unknown actors.** A row needs its actor row first. The Authorizer meets unknown apps on the gateway and unknown agents and people on the hook, so it inserts observed principals and identities itself; see "Who writes what". On the hook path that insert happens in the queued write after the reply, because ADR-023 keeps the database off the answering path.
+
+Beside the log, `decisions.model_response` holds what the gateway reported after an allowed call: the model id it asked the provider for, and the one the provider's response names (AURO-336). AURO-332's quality gate compares the newest of those with the model an agent was approved on.
+
+```
+decisions.model_response            -- one row per reported decision, insert only, not partitioned
+  decision_id     uuid primary key  -- the decision's id; no foreign key, as nothing may reference the log
+  decision_at     timestamptz not null               -- the decision's at; the read's order
+  model_id        uuid -> registry.resource not null -- the model the call went to: routed_to_id, else resource_id
+  requested_model text check (length <= 256)         -- what the gateway asked the provider for
+  resolved_model  text check (length <= 256)         -- what the provider's response names; null when it named none
+  at              timestamptz not null default now() -- when the report arrived
+  index (model_id, decision_at desc, decision_id desc) where resolved_model is not null
+```
+
+- **A table of its own.** The decision row is written before the model answers, and nothing updates it. A second decision row per call would double every count the console shows.
+- **What it takes.** The gateway sends each allowed call's report to the Authorizer over OTLP, after the response. The insert reads the decision, and writes only for a gateway decision on a model, allowed in the last day. The first report for a decision wins, and a resend writes nothing. Ids and model ids only, never content (ADR-022).
+- **No rewrites.** As on the log, a trigger refuses `UPDATE`, `DELETE` and `TRUNCATE`, for the owner too. Archiving waits for V-001.
+- **The read.** `decisionlog.Reader.LatestResolved` gives each model key's latest decision that named a resolved model. It orders by `decision_at`, then `decision_id`, a UUIDv7, so a tie breaks in time order. It never orders by `at`: a long streamed call's report can land after a later call's, and one export writes all its rows at one time.
+- **The hour's check.** For each model, the hour's allowed gateway calls, the reports behind them, and the reports that named no resolved model. Far fewer reports than calls means reports aren't arriving. A key whose reports never name a model has a provider that doesn't say. The hour ends a minute ago, so calls still waiting on their report don't count.
+
+  ```sql
+  SELECT m.key, count(*) AS allowed, count(r.decision_id) AS reported,
+         count(r.decision_id) FILTER (WHERE r.resolved_model IS NULL) AS no_resolved
+  FROM decisions.decision d
+  JOIN registry.resource m ON m.id = coalesce(d.routed_to_id, d.resource_id) AND m.type = 'model'
+  LEFT JOIN decisions.model_response r ON r.decision_id = d.id
+  WHERE d.entry_point = 'gateway' AND d.result = 'allow'
+    AND d.at > now() - interval '61 minutes' AND d.at <= now() - interval '1 minute'
+  GROUP BY m.key
+  ORDER BY m.key;
+  ```
 
 ### approvals
 
@@ -515,6 +546,8 @@ The hooks binary has no database role: it calls the Authorizer over gRPC. Connec
 The Authorizer's insert on the two principal tables is the one place a second writer touches `registry`. It exists because a decision row needs its actor row first and the Authorizer must keep logging when the registry binary is down. The row-level policy keeps the rule that only apply writes declared rows enforced by the database, not by convention: the Authorizer can add an observed principal with no key, and an observed identity only on an observed principal. Row-level security denies every row to a role with no policy, so those two tables carry three: the registry role sees and writes every row, the Authorizer reads every row, and the Authorizer inserts observed rows only.
 
 Its insert on `approvals.approval` and `approvals.approver` lets it open an approval in the pending decision's transaction (ADR-032). It can't read the pool, the notifications or the requester notices, or change an approval once it's written.
+
+Its insert on `decisions.model_response` needs no grant of its own. The schema's default privileges give it insert and select there, and the registry binary select, as on the log.
 
 ## How the data moves
 

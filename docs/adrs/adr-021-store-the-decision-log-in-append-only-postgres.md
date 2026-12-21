@@ -32,6 +32,7 @@ Postgres is already in the stack, it's easy to operate, and it needs no new comp
 - The demo can lose a hook record in a crash, when the database refuses its row, when the drain at shutdown times out, or when a restart clears a stuck write. Each breaks "no unlogged path" until it's fixed.
 - A hash chain needs one ordered writer, which limits write throughput.
 - Very high volume may need a different store.
+- `decisions.model_response` is a second append-only table, written by `internal/decisionlog`, with the model that served each model call the Authorizer allowed at the gateway, because the decision's own row is written before the response and can't change (AURO-336).
 
 ## Alternatives Considered
 

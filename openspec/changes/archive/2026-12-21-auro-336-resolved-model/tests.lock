@@ -1,0 +1,8 @@
+d947b7ec601df7a6e5b5df57f017aeeeb9e1ac6dfc522ae959e4e0a9bd20d350  tests/acceptance/auro-336-resolved-model/calls_test.go
+68d9c373e51d5234c991292e54233dede75e307f7ab99ddfef3c92c6cd053159  tests/acceptance/auro-336-resolved-model/content_test.go
+f83bbfc43b91ecf1270b1690e53970e5619ac5c26a857292cbfe1913b8aae168  tests/acceptance/auro-336-resolved-model/harness_test.go
+2bc28eb4c624d29d60e5cb9de6db8aef48b6fb4b22103f1a2058506deb938c4b  tests/acceptance/auro-336-resolved-model/main_test.go
+0b2088b3130f96a053ed9a771a0ca81798a2bdbd4d3afbbc58b76b2fd9f0549b  tests/acceptance/auro-336-resolved-model/otlp_test.go
+1193a3c0263df7aef408c404bc310e1ac64d6ee11f0daead89116ea507a50dcd  tests/acceptance/auro-336-resolved-model/reports_test.go
+b4dbeed39f0969ce552d6ff70a549f4b6af12b572d6ba6ba0925615ca38b114d  tests/acceptance/auro-336-resolved-model/stack_test.go
+142c3a1de74b17e9435b21a93e07fa2746bcf15a0521b7366ece0ccf4dc003ff  tests/acceptance/auro-336-resolved-model/store/store_test.go
