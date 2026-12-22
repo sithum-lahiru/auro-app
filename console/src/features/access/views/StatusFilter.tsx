@@ -61,7 +61,7 @@ export function StatusFilter<T extends string>(props: StatusFilterProps<T>) {
           label={option.label}
           icon={<StatusCircle tone={option.tone} isOpen={option.value === props.value} />}
           className={cx(tab, option.value === props.value && "bg-surface shadow-(--shadow-tab)")}
-          endContent={<span className="text-sm font-medium">{option.count}</span>}
+          endContent={<span className="ml-0.5 text-sm font-medium">{option.count}</span>}
         />
       ))}
     </TabList>
