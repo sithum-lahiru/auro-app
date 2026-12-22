@@ -1,7 +1,7 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Link } from "@astryxdesign/core/Link";
 import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
+import { ServerIcon } from "../../../shared/components/astryx/icons";
+import { RowName } from "../../../shared/components/astryx/RowName";
 import { formatTime } from "../../../shared/utils/format";
 import type { AccessRequest, RequestStatus } from "../services/access-types";
 
@@ -22,14 +22,13 @@ export function RequestTable({ status, requests, viewer, onOpen }: RequestTableP
       header: "Request",
       width: proportional(2, { minWidth: 200 }),
       renderCell: (request) => (
-        <span className="flex flex-col">
-          <Link color="primary" weight="medium" onClick={() => onOpen(request.id)}>
-            {request.tool}
-          </Link>
-          <Text type="supporting" color="secondary">
-            {request.server}
-          </Text>
-        </span>
+        // The tool's server, with the icon it has under Permissions.
+        <RowName
+          icon={ServerIcon}
+          name={request.tool}
+          detail={request.server}
+          onOpen={() => onOpen(request.id)}
+        />
       ),
     },
     { key: "agent", header: "Asked by" },
