@@ -41,14 +41,10 @@ export function AccessScreen({ search, onFilter, onOpen }: AccessScreenProps) {
   return (
     <AccessTheme>
       <div className="flex flex-col gap-5">
-        <PageHeader
-          title="Access control"
-          actions={
-            <TabsSection
-              tab={search.tab ?? "permissions"}
-              onChange={(tab) => onFilter(tab === "approvals" ? { tab } : {})}
-            />
-          }
+        <PageHeader title="Access control" />
+        <TabsSection
+          tab={search.tab ?? "permissions"}
+          onChange={(tab) => onFilter(tab === "approvals" ? { tab } : {})}
         />
         {search.tab === "approvals" ? (
           <RequestsSection
