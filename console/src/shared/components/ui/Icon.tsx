@@ -5,7 +5,7 @@ import { type CoreName, corePaths, type IconPath } from "./core-paths";
 export type ScreenIconName =
   | "overview"
   | "insights"
-  | "approvals"
+  | "access"
   | "requests"
   | "audit-trail"
   | "assist"
@@ -13,6 +13,7 @@ export type ScreenIconName =
   | "rules"
   | "models"
   | "catalogue"
+  | "inventory"
   | "agents"
   | "microsoft"
   | "vendor-drift"
@@ -55,19 +56,20 @@ export type IconProps = {
 const drawings: Record<IconName, CoreName> = {
   overview: "dashboard-3",
   insights: "graph-dot",
-  approvals: "check-square",
+  access: "key",
   requests: "inbox-tray-1",
-  "audit-trail": "circle-clock",
+  "audit-trail": "bullet-list",
   assist: "mail-send-email-message",
-  policies: "shield-check",
+  policies: "justice-scale-1",
   rules: "open-book",
   models: "ai-generate-variation-spark",
   catalogue: "module-three",
+  inventory: "layers-1",
   agents: "ai-chip-spark",
   microsoft: "database-server-1",
   "vendor-drift": "graph-arrow-increase",
   costs: "dollar-coin",
-  evidence: "clipboard-check",
+  evidence: "folder-check",
   clock: "circle-clock",
   check: "check",
   dot: "circle",
@@ -76,7 +78,7 @@ const drawings: Record<IconName, CoreName> = {
   person: "user-circle-single",
   eye: "visible",
   edit: "pencil",
-  plus: "add-1",
+  plus: "add-circle",
   settings: "cog",
   "log-out": "logout-1",
   search: "magnifying-glass",

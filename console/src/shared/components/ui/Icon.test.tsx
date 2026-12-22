@@ -13,11 +13,11 @@ describe("Icon", () => {
     expect(icon(container).querySelector("path")).not.toBeNull();
   });
 
-  it("draws the sidebar's clock and the panel's from one drawing", () => {
-    const sidebar = render(<Icon name="audit-trail" />);
-    const panel = render(<Icon name="clock" />);
+  it("draws two names from one drawing", () => {
+    const allowed = render(<Icon name="allowed" />);
+    const check = render(<Icon name="check" />);
 
-    expect(icon(panel.container).innerHTML).toBe(icon(sidebar.container).innerHTML);
+    expect(icon(check.container).innerHTML).toBe(icon(allowed.container).innerHTML);
   });
 
   it("takes the text's colour unless it's muted", () => {
