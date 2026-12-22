@@ -39,8 +39,6 @@ function CardFrame({ icon, title, description, problem, footer }: CardFrameProps
   );
 }
 
-const white = "border border-line bg-surface";
-
 export type LibraryCardProps = {
   policy: PolicySummary;
   /** The policy's rules, once they've loaded. */
@@ -66,23 +64,20 @@ export function LibraryCard(props: LibraryCardProps) {
       problem={problem}
       footer={
         <>
-          {/* Flat, unlike the buttons beside it, since it can't be pressed. */}
-          <span className="mr-auto flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-3 text-md text-ink">
-            <Icon icon={PolicyIcon} size="xsm" color="inherit" />
+          <span className="mr-auto pl-2.5 text-md text-ink-muted">
             {`${policy.ruleCount} ${policy.ruleCount === 1 ? "rule" : "rules"}`}
           </span>
           <IconButton
             label={`Details of ${name}`}
             tooltip="Details"
-            className={white}
+            className="border border-line bg-surface"
             icon={<Icon icon="info" />}
             onClick={() => onOpen(policy.key)}
           />
           {/* One button for both, so focus stays on it when the policy is added. */}
           <Button
             label={isAdded ? `${name} is added` : `Add ${name}`}
-            variant={isAdded ? "secondary" : "primary"}
-            className={isAdded ? white : undefined}
+            variant="primary"
             icon={isAdded ? undefined : <Icon icon={PlusIcon} size="xsm" />}
             isDisabled={isAdded || !onAdd}
             isLoading={isAdding}
@@ -97,18 +92,19 @@ export function LibraryCard(props: LibraryCardProps) {
 }
 
 /** The last card, for a policy the library doesn't have. */
-export function BuildCard() {
+export function BuildCard({ isDisabled }: { isDisabled: boolean }) {
   return (
     <CardFrame
       icon={PolicyIcon}
       title="Build your own"
       description="Choose who it applies to, then build each rule as a sentence."
       footer={
-        // The same action as New Policy, which can't be used yet either.
+        // There's no form behind it yet, so a press does nothing.
         <Button
           label="Build"
-          className={`ml-auto ${white}`}
-          isDisabled
+          variant="primary"
+          className="ml-auto"
+          isDisabled={isDisabled}
           icon={<Icon icon={PlusIcon} size="xsm" />}
         />
       }

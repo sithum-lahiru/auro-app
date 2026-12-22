@@ -2,6 +2,7 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { SearchBox } from "../../../shared/components/astryx/SearchBox";
 import { useAddPolicyMutation, useCanAddPolicy } from "../hooks/use-add-policy-mutation";
 import { usePolicyQuery } from "../hooks/use-policy-query";
+import { isDemo } from "../services/demo-add";
 import type { PolicySummary } from "../services/policy-types";
 import { matchesName } from "../utils/matches-name";
 import { BuildCard, LibraryCard } from "../views/LibraryCard";
@@ -36,7 +37,7 @@ export function LibrarySection({ q, onSearchChange, onOpen }: LibrarySectionProp
                 {shown.map((policy) => (
                   <LoadedCard key={policy.id} policy={policy} onOpen={onOpen} />
                 ))}
-                {isSearching ? null : <BuildCard />}
+                {isSearching ? null : <BuildCard isDisabled={!isDemo()} />}
               </ul>
             )}
           </div>
