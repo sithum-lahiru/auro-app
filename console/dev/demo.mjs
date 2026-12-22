@@ -25,6 +25,11 @@ const api = createServer((request, response) => {
     response.writeHead(303, { location: "/access" }).end();
     return;
   }
+  // Nobody signs in here, so logging out goes back to the start.
+  if (pathname === "/auth/logout") {
+    response.writeHead(303, { location: "/overview" }).end();
+    return;
+  }
   const { status, body } = answer(request.method, pathname, searchParams, me) ?? {
     status: 503,
     body: { title: "Not in the demo", status: 503 },

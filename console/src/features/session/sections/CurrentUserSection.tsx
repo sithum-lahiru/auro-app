@@ -11,5 +11,5 @@ export function CurrentUserSection() {
   if (!me) {
     return null;
   }
-  return <CurrentUser displayName={me.displayName} roles={me.roles} />;
+  return <CurrentUser displayName={me.displayName} />;
 }

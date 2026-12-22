@@ -52,9 +52,6 @@ describe("EvidenceScreen", () => {
     ]);
     expect(within(ready).getByRole("link", { name: "Download" })).toBeInTheDocument();
     expect(within(generating).queryByRole("link", { name: "Download" })).not.toBeInTheDocument();
-    expect(
-      screen.getByText("Proof for your auditors, privacy reviews and leadership."),
-    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate privacy pack" })).toBeDisabled();
   });
 });

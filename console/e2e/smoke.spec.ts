@@ -46,7 +46,8 @@ test("the console loads at / and lands an admin on the Overview", async ({ page 
     await expect(primary.getByRole("link", { name })).toBeDisabled();
   }
   await expect(page.getByText("Maya Chen")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.getByRole("button", { name: "Maya Chen" }).click();
+  await expect(page.getByRole("menuitem", { name: "Log out" })).toBeVisible();
 });
 
 test("an approver with no other role lands on approvals", async ({ page }) => {

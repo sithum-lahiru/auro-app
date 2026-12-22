@@ -12,7 +12,7 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 describe("CurrentUserSection", () => {
-  it("shows the signed-in person's name and roles", async () => {
+  it("shows the signed-in person's name", async () => {
     server.use(
       getGetMeMockHandler({ displayName: "Jordan Blake", roles: ["approver", "auditor"] }),
     );
@@ -23,6 +23,5 @@ describe("CurrentUserSection", () => {
     );
 
     expect(await screen.findByText("Jordan Blake")).toBeInTheDocument();
-    expect(screen.getByText("approver, auditor")).toBeInTheDocument();
   });
 });

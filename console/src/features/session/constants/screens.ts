@@ -14,43 +14,27 @@ export type Screen = {
   showsWaiting?: true;
 };
 
-export type ScreenGroup = { label: string; screens: Screen[] };
-
 // The roles that read everything the console shows.
 const readers: Role[] = ["admin", "auditor"];
 
 /**
- * The sidebar's groups and items, in the prototype's order, and the roles that
+ * The sidebar's items, in the prototype's order, and the roles that
  * see each. An item is hidden from anyone the API would refuse; it enforces
  * nothing. Audit trail and Evidence are set aside for now, so they show but have
  * no `href`. They, /approvals, /rules and /microsoft still open by address, but the
  * last three aren't listed here.
  */
-export const screenGroups: ScreenGroup[] = [
+export const screens: Screen[] = [
+  { label: "Overview", icon: "overview", href: "/overview", roles: readers },
   {
-    label: "Platform",
-    screens: [
-      { label: "Overview", icon: "overview", href: "/overview", roles: readers },
-      {
-        label: "Access control",
-        icon: "approvals",
-        href: "/access",
-        roles: ["admin", "approver", "auditor"],
-        showsWaiting: true,
-      },
-      { label: "Audit trail", icon: "audit-trail", roles: readers },
-    ],
+    label: "Access control",
+    icon: "approvals",
+    href: "/access",
+    roles: ["admin", "approver", "auditor"],
+    showsWaiting: true,
   },
-  {
-    label: "Govern",
-    screens: [{ label: "Policies", icon: "policies", href: "/policies", roles: readers }],
-  },
-  {
-    label: "Catalogue",
-    screens: [{ label: "Inventory", icon: "agents", href: "/agents", roles: readers }],
-  },
-  {
-    label: "Spend and proof",
-    screens: [{ label: "Evidence", icon: "evidence", roles: readers }],
-  },
+  { label: "Audit trail", icon: "audit-trail", roles: readers },
+  { label: "Policies", icon: "policies", href: "/policies", roles: readers },
+  { label: "Inventory", icon: "agents", href: "/agents", roles: readers },
+  { label: "Evidence", icon: "evidence", roles: readers },
 ];

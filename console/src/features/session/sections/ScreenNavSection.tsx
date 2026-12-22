@@ -1,8 +1,8 @@
 import { useMeQuery } from "../../../shared/hooks/use-me-query";
-import { screenGroups } from "../constants/screens";
+import { screens } from "../constants/screens";
 import { useWaitingCountQuery } from "../hooks/use-waiting-count-query";
 import type { Role } from "../services/session-types";
-import { visibleGroups } from "../utils/visible-groups";
+import { visibleScreens } from "../utils/visible-screens";
 import { Sidebar } from "../views/Sidebar";
 
 export type ScreenNavSectionProps = { currentPath: string };
@@ -24,9 +24,9 @@ export function ScreenNavSection({ currentPath }: ScreenNavSectionProps) {
   if (!me) {
     return null;
   }
-  const groups = visibleGroups(screenGroups, me.roles);
-  if (groups.length === 0) {
+  const visible = visibleScreens(screens, me.roles);
+  if (visible.length === 0) {
     return null;
   }
-  return <Sidebar groups={groups} currentPath={currentPath} waiting={waiting} />;
+  return <Sidebar screens={visible} currentPath={currentPath} waiting={waiting} />;
 }

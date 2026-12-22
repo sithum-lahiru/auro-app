@@ -68,7 +68,6 @@ describe("/approvals", () => {
     // The first wait in the file also covers loading the route tree, which can
     // outlast the default second on a slow runner.
     expect(await screen.findByText("First actor", {}, { timeout: 5000 })).toBeInTheDocument();
-    expect(screen.getByText("Risky actions wait here for a person.")).toBeInTheDocument();
     expect(router.state.location.search).toEqual({});
     expect(history.length).toBe(1);
     expect(screen.getByRole("tab", { name: /^Waiting/ })).toHaveAttribute("aria-selected", "true");

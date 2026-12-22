@@ -13,11 +13,7 @@ const ignore = () => {};
 export function RulesScreen() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Rules"
-        description="The rule library. Each rule is written once and reused by every policy that needs it."
-        actions={<Button isDisabled>Open in Git</Button>}
-      />
+      <PageHeader title="Rules" actions={<Button isDisabled>Open in Git</Button>} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-wrap gap-3">

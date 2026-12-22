@@ -3,7 +3,6 @@ import { Heading } from "../ui";
 
 export type PageHeaderProps = {
   title: string;
-  description?: string;
   /** Buttons or links for the whole screen, on the right. Rendered only when given. */
   actions?: ReactNode;
   /**
@@ -14,16 +13,13 @@ export type PageHeaderProps = {
   titleRef?: Ref<HTMLHeadingElement>;
 };
 
-/** The top of a screen: its one `h1`, a line on what it's for, and its actions. */
-export function PageHeader({ title, description, actions, titleRef }: PageHeaderProps) {
+/** The top of a screen: its one `h1` and its actions. */
+export function PageHeader({ title, actions, titleRef }: PageHeaderProps) {
   return (
     <header className="flex items-start justify-between gap-4">
-      <div className="flex flex-col gap-1">
-        <Heading level={1} size="page" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
-          {title}
-        </Heading>
-        {description ? <p className="text-md text-ink-muted">{description}</p> : null}
-      </div>
+      <Heading level={1} size="page" ref={titleRef} tabIndex={titleRef ? -1 : undefined}>
+        {title}
+      </Heading>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
     </header>
   );

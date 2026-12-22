@@ -29,7 +29,9 @@ export type IconName =
   | "person"
   | "eye"
   | "edit"
-  | "plus";
+  | "plus"
+  | "settings"
+  | "log-out";
 export type IconTone = "current" | "muted";
 
 /**
@@ -133,6 +135,14 @@ const paths: Record<IconName, ReactNode> = {
   ),
   edit: <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  settings: (
+    <>
+      <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+      <circle cx="16" cy="7" r="3" />
+      <circle cx="8" cy="17" r="3" />
+    </>
+  ),
+  "log-out": <path d="M9 4H6a2 2 0 00-2 2v12a2 2 0 002 2h3M15 8l4 4-4 4M19 12H9" />,
 };
 
 const tones: Record<IconTone, string | false> = {

@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { describe, expect, it } from "vitest";
 import { Button } from "./Button";
 import { Link } from "./Link";
+import { Menu } from "./Menu";
 import { Select } from "./Select";
 import { Table } from "./Table";
 import { Tab, TabList, Tabs } from "./Tabs";
@@ -42,6 +43,15 @@ const select = (
   />
 );
 
+const menu = (
+  <Menu
+    label="Your account"
+    options={[{ id: "log-out", label: "Log out", icon: "log-out", onAction: () => {} }]}
+  >
+    Maya Chen
+  </Menu>
+);
+
 const tabs = (
   <Tabs selectedKey="waiting" onSelectionChange={() => {}}>
     <TabList aria-label="Approvals">
@@ -64,6 +74,8 @@ const cases: [string, ReactElement, string, string][] = [
   ],
   ["a Select's trigger", select, "{Tab}", "button"],
   ["a Select's option", select, "{Tab}{Enter}{ArrowDown}", "option"],
+  ["a Menu's button", menu, "{Tab}", "button"],
+  ["a Menu's item", menu, "{Tab}{Enter}", "menuitem"],
   ["a Tab", tabs, "{Tab}", "tab"],
   ["a Table's column header", table, "{Tab}{ArrowRight}{ArrowUp}", "columnheader"],
   [

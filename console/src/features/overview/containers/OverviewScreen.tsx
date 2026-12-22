@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 import { ListWithPanel } from "../../../shared/components/layout/ListWithPanel";
+import { PageHeader } from "../../../shared/components/layout/PageHeader";
 import { ActivePoliciesSection } from "../sections/ActivePoliciesSection";
 import { LatestEvidenceSection } from "../sections/LatestEvidenceSection";
-import { OverviewHeaderSection } from "../sections/OverviewHeaderSection";
 import { PendingBannerSection } from "../sections/PendingBannerSection";
 import { RecentDecisionsSection } from "../sections/RecentDecisionsSection";
 import { SummaryTilesSection } from "../sections/SummaryTilesSection";
@@ -35,7 +35,7 @@ export function OverviewScreen({
     // stacks when the panel takes room beside it. The panel's box always
     // renders, for the banner's portal to fill.
     <ListWithPanel panelRef={setPanelSlot} className="@container gap-6">
-      <OverviewHeaderSection titleRef={headingRef} />
+      <PageHeader title="Overview" titleRef={headingRef} />
       <SummaryTilesSection />
       <PendingBannerSection
         selectedId={selectedApproval}

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { type ScreenGroup, screenGroups } from "../constants/screens";
+import { type Screen, screens } from "../constants/screens";
 import { Sidebar } from "./Sidebar";
 
 const all = ["Overview", "Access control", "Audit trail", "Policies", "Inventory", "Evidence"];
@@ -10,21 +10,16 @@ const setAside = ["Audit trail", "Evidence"];
 const live = all.filter((label) => !setAside.includes(label));
 
 function renderAdmin(currentPath = "/decisions") {
-  render(<Sidebar groups={screenGroups} currentPath={currentPath} />);
+  render(<Sidebar screens={screens} currentPath={currentPath} />);
   return screen.getByRole("navigation", { name: "Primary" });
 }
 
 describe("Sidebar", () => {
-  it("shows an admin's four groups and six items, with only the live ones clickable", () => {
+  it("shows an admin's six items in one list, with only the live ones clickable", () => {
     const nav = renderAdmin();
 
-    // "the sidebar has no headings": the groups' labels name their lists.
     expect(within(nav).queryByRole("heading")).not.toBeInTheDocument();
-    const lists = within(nav).getAllByRole("list");
-    expect(lists).toHaveLength(4);
-    for (const [index, name] of ["Platform", "Govern", "Catalogue", "Spend and proof"].entries()) {
-      expect(lists[index]).toHaveAccessibleName(name);
-    }
+    expect(within(nav).getAllByRole("list")).toHaveLength(1);
     const items = within(nav).getAllByRole("link");
     expect(items.map((item) => item.textContent)).toEqual(all);
     for (const item of items) {
@@ -37,24 +32,10 @@ describe("Sidebar", () => {
     }
   });
 
-  it("puts each group's items in a list named by its label", () => {
-    const nav = renderAdmin();
-
-    const platform = within(nav).getByRole("list", { name: "Platform" });
-    expect(
-      within(platform)
-        .getAllByRole("link")
-        .map((item) => item.textContent),
-    ).toEqual(["Overview", "Access control", "Audit trail"]);
-  });
-
   it("lets Tab reach only the live links, and gives a disabled item the link role", async () => {
     const user = userEvent.setup();
-    const groups: ScreenGroup[] = [
-      ...screenGroups,
-      { label: "Later", screens: [{ label: "Insights", icon: "insights", roles: ["admin"] }] },
-    ];
-    render(<Sidebar groups={groups} currentPath="/decisions" />);
+    const more: Screen[] = [...screens, { label: "Insights", icon: "insights", roles: ["admin"] }];
+    render(<Sidebar screens={more} currentPath="/decisions" />);
 
     const reached: (string | null)[] = [];
     for (const _ of live) {
@@ -71,14 +52,14 @@ describe("Sidebar", () => {
   });
 
   it("shows the waiting count beside Access control, hidden from screen readers", () => {
-    render(<Sidebar groups={screenGroups} currentPath="/decisions" waiting={3} />);
+    render(<Sidebar screens={screens} currentPath="/decisions" waiting={3} />);
 
     const access = screen.getByRole("link", { name: "Access control, 3 waiting" });
     expect(within(access).getByText("3")).toHaveAttribute("aria-hidden", "true");
   });
 
   it.each([undefined, 0])("shows no count when waiting is %s", (waiting) => {
-    render(<Sidebar groups={screenGroups} currentPath="/decisions" waiting={waiting} />);
+    render(<Sidebar screens={screens} currentPath="/decisions" waiting={waiting} />);
 
     expect(screen.getByRole("link", { name: "Access control" })).toHaveTextContent(
       /^Access control$/,

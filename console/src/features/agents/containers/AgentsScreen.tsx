@@ -10,10 +10,7 @@ import { RegistrySection } from "../sections/RegistrySection";
 export function AgentsScreen() {
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Inventory"
-        description="Every agent and MCP server in the registry, and its owner."
-      />
+      <PageHeader title="Inventory" />
       <RegistrySection />
       <FoundAgentsSection />
     </div>

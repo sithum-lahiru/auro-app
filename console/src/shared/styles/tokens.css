@@ -40,9 +40,8 @@
   --color-canvas: var(--color-neutral-50); /* bg: the page */
   --color-surface: var(--color-neutral-50); /* surface: cards, tables, dialogs */
   --color-surface-2: var(--color-neutral-100); /* chips, group rows */
-  --color-ground: var(--color-neutral-200); /* around the app's panel */
-  --color-sidebar: var(--color-neutral-100);
-  --color-raised: var(--color-neutral-50); /* a card on the sidebar */
+  --color-ground: var(--color-neutral-200); /* behind the sidebar and around the screen */
+  --color-raised: var(--color-neutral-50); /* the sidebar's open item */
   --color-line: var(--color-neutral-200); /* border: decorative separators only */
   --color-hairline: var(--color-neutral-200); /* row dividers inside a surface */
   --color-control-line: var(--color-neutral-500); /* border-strong: inputs, 3.3:1 */
@@ -212,7 +211,6 @@
     --color-surface: var(--color-neutral-950);
     --color-surface-2: var(--color-neutral-900);
     --color-ground: var(--color-violet-950);
-    --color-sidebar: var(--color-neutral-950);
     --color-raised: var(--color-neutral-900);
     --color-line: var(--color-neutral-800);
     --color-hairline: var(--color-neutral-800);

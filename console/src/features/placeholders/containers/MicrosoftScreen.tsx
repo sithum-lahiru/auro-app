@@ -19,7 +19,6 @@ export function MicrosoftScreen() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Microsoft"
-        description="Copilot activity read through Microsoft's own APIs, and Copilot Studio agents checked before they act."
         actions={<Chip tone="success">Connected · read-only + live hook</Chip>}
       />
       <MicrosoftTiles figures={microsoftFigures} />

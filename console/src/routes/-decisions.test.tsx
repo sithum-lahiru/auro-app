@@ -68,11 +68,6 @@ describe("/decisions", () => {
     open("/decisions");
 
     expect(await screen.findByText("First row")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Every decision from the gateway, live hooks and activity checks, in one place.",
-      ),
-    ).toBeInTheDocument();
     const header = screen.getByRole("heading", { name: "Audit trail" }).closest("header");
     expect(header).not.toHaveTextContent(/microsoft|copilot|purview|openai/i);
     expect(screen.getByRole("button", { name: "Export to SIEM" })).toBeDisabled();

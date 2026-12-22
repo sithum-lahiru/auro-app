@@ -29,7 +29,7 @@ const variants: Record<LinkVariant, string> = {
   inline:
     "rounded-sm text-accent-text underline underline-offset-2 data-disabled:cursor-default data-disabled:text-ink-muted data-disabled:no-underline data-hovered:no-underline",
   sidebar:
-    "flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-md text-ink data-hovered:bg-line/60 data-current:bg-line data-current:font-medium data-disabled:cursor-default data-disabled:bg-transparent data-disabled:text-ink-muted",
+    "flex min-h-9 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-md text-ink data-hovered:bg-raised/60 data-current:bg-raised data-current:font-medium data-current:shadow-sm data-disabled:cursor-default data-disabled:bg-transparent data-disabled:text-ink-muted",
 };
 
 export function Link({

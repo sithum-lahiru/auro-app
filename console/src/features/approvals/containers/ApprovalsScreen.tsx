@@ -32,11 +32,7 @@ export function ApprovalsScreen({
       onSelectionChange={(key) => onTabChange(oneOf(ApprovalTab, key) ?? ApprovalTab.waiting)}
       className="flex flex-col gap-6"
     >
-      <PageHeader
-        title="Approvals"
-        description="Risky actions wait here for a person."
-        actions={<ApprovalTabsSection />}
-      />
+      <PageHeader title="Approvals" actions={<ApprovalTabsSection />} />
       <TabPanel id={tab} className="flex min-w-0 flex-col">
         <ApprovalInboxSection
           tab={tab}

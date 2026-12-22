@@ -10,19 +10,13 @@ describe("PageHeader", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Evidence" })).toBeInTheDocument();
   });
 
-  it("renders the description and the actions only when given", () => {
+  it("renders the actions only when given", () => {
     const { rerender } = render(<PageHeader title="Evidence" />);
-    expect(screen.queryByRole("paragraph")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
     rerender(
-      <PageHeader
-        title="Evidence"
-        description="Proof for your auditor."
-        actions={<button type="button">Generate pack</button>}
-      />,
+      <PageHeader title="Evidence" actions={<button type="button">Generate pack</button>} />,
     );
-    expect(screen.getByText("Proof for your auditor.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate pack" })).toBeInTheDocument();
   });
 

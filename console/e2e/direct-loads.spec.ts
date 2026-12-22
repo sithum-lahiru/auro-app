@@ -422,7 +422,6 @@ test("/overview opens on the tiles and the cards", async ({ page }) => {
   const firstHeading = page.getByRole("heading").first();
   await expect(firstHeading).toHaveText("Overview");
   await expect(firstHeading).toHaveJSProperty("tagName", "H1");
-  await expect(page.getByText("Every AI decision at Northwind Housing Agency")).toBeVisible();
   await expect(page.getByText("AI decisions today")).toBeVisible();
   await expect(
     page.getByRole("grid", { name: "Recent decisions" }).getByText("Tried to call send_case_file"),

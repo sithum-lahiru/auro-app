@@ -79,7 +79,6 @@ describe("/policies", () => {
     renderAt("/policies");
 
     expect(await screen.findByRole("heading", { name: "Policies", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText(/^Named sets of rules, applied to people/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New policy" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Browse Auro library" })).toBeDisabled();
   });

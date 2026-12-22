@@ -89,7 +89,8 @@ test("a session ending mid-use", async ({ page, context, baseURL }) => {
 test("signing out", async ({ page }) => {
   await page.goto("/");
   await signIn(page, "maya.chen");
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Maya Chen" }).click();
+  await page.getByRole("menuitem", { name: "Log out" }).click();
 
   await expect(page.locator("#username")).toBeVisible();
 });

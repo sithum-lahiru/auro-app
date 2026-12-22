@@ -30,6 +30,7 @@ export {
   type ScreenIconName,
 } from "./Icon";
 export { Link, type LinkProps, type LinkVariant } from "./Link";
+export { Menu, type MenuOption, type MenuProps } from "./Menu";
 export { RouterBridge, type RouterBridgeProps } from "./RouterBridge";
 export {
   SegmentedControl,

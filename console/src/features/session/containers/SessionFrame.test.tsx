@@ -38,14 +38,12 @@ async function settled(client: ReturnType<typeof createQueryClient>) {
 }
 
 describe("SessionFrame: the sidebar's footer", () => {
-  it("shows the organisation, the person, their roles and Sign out", async () => {
+  it("shows the organisation, and the person", async () => {
     server.use(getGetDeploymentMockHandler({ organisationName: "Northwind Housing Agency" }));
     renderFrame();
 
     expect(await screen.findByText("Northwind Housing Agency")).toBeInTheDocument();
     expect(screen.getByText("Maya Chen")).toBeInTheDocument();
-    expect(screen.getByText("admin")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     expect(screen.getByText("The screen")).toBeInTheDocument();
   });
 
@@ -63,7 +61,6 @@ describe("SessionFrame: the sidebar's footer", () => {
 
     await settled(client);
     expect(screen.getByText("Maya Chen")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     expect(screen.queryByText("Northwind Housing Agency")).not.toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

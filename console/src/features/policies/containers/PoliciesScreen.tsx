@@ -22,7 +22,6 @@ export function PoliciesScreen({ search, onOpen, onClose }: PoliciesScreenProps)
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Policies"
-        description="Named sets of rules, applied to people, apps, agents or models. Use Auro defaults, copy them, or write your own."
         actions={
           <>
             <Button variant="secondary" isDisabled>
