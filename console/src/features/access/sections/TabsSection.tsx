@@ -9,9 +9,9 @@ export function TabsSection(props: { tab: AccessTab; onChange: (tab: AccessTab) 
   // The line reaches the panel's edges: out through SessionFrame's padding, and
   // back in by 12px less, a tab's own padding, so its text starts under the title's.
   return (
-    <div className="-mx-8 xl:-mx-15">
+    <div className="-mx-8 xl:-mx-12">
       <TabList
-        className="px-5 xl:px-12"
+        className="px-5 xl:px-9"
         value={props.tab}
         hasDivider
         onChange={(value) => {

@@ -42,7 +42,7 @@ The clickable prototype puts everything about what an agent may use in one place
 - `yarn demo:build` builds the same demo as plain files in `console/dist/demo`, with the data inside and no server, to host for someone to look at. The product's build doesn't include it.
 - Icons are from the free part of Streamline's Core Solid set, in the text's colour. Astryx's plain controls, such as chevrons and the close cross, keep Astryx's icons. The credit is in `third_party/streamline-core/README.md`.
 - Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top (`--background-image-aurora`).
-- Every page fills the content panel, with 60px of padding at the sides (32px in windows under 1280px) and 32px above and below, from `SessionFrame`. No page sets a width of its own.
+- Every page fills the content panel, with 48px of padding at the sides (32px in windows under 1280px) and 32px above and below, from `SessionFrame`. No page sets a width of its own.
 - No page has a line of description under its title. Access control no longer has a notice that its data is made up, though it still is.
 - Every page leaves 32px between its sections, and 20px between cards side by side.
 - Buttons, tabs and inputs on Access control are as tall as the console's own buttons: 40px, or 32px where small.
