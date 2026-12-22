@@ -41,6 +41,7 @@ The clickable prototype puts everything about what an agent may use in one place
 - `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access control's own data is separate, but both start with two approvals waiting.
 - Icons are from the free part of Streamline's Core Solid set, in the text's colour. Astryx's plain controls, such as chevrons and the close cross, keep Astryx's icons. The credit is in `third_party/streamline-core/README.md`.
 - Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top (`--background-image-aurora`), in light mode only.
+- Every page fills the content panel, with 32px of padding on all sides from `SessionFrame`. No page sets a width of its own.
 - No page has a line of description under its title. Access control no longer has a notice that its data is made up, though it still is.
 - Buttons, tabs and inputs on Access control are as tall as the console's own buttons: 40px, or 32px where small.
 - The sidebar's footer is the person's initials and name, which open a menu: Settings, Account and Log out. Settings and Account have no pages yet, so they can't be chosen. The person's role and the organisation's name no longer show.

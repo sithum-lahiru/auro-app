@@ -40,7 +40,7 @@ export function AccessScreen({ search, onFilter, onOpen }: AccessScreenProps) {
 
   return (
     <AccessTheme>
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
+      <div className="flex flex-col gap-5">
         <PageHeader title="Access control" />
         <TabsSection
           tab={search.tab ?? "permissions"}
