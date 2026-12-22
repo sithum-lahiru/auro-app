@@ -17,6 +17,16 @@ describe("PersonPicture", () => {
     expect(await screen.findByText("You")).toBeInTheDocument();
   });
 
+  it("marks someone who has left, and says so on hover", async () => {
+    const text = "Rose Lindley. Has left. Needs a new owner";
+    const { container } = render(
+      <PersonPicture name="Rose Lindley" warning="Has left. Needs a new owner" />,
+    );
+    expect(container.querySelector("svg")).toBeInTheDocument();
+    await userEvent.hover(screen.getByRole("img", { name: text }));
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it("shows a company's name as words", () => {
     const { container } = render(<PersonPicture name="Microsoft" />);
     expect(container).toHaveTextContent("Microsoft");

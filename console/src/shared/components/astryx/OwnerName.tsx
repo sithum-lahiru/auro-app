@@ -4,22 +4,20 @@ import { PersonPicture } from "./PersonPicture";
 
 export type OwnerNameProps = {
   item: AccessItem;
-  /** In a table, a picture stands in for the name. */
+  /** In a table, a picture stands in for the name, with a mark for the warning. */
   hasPicture?: boolean;
 };
 
 /** Who answers for an item, with a warning when they've left. */
 export function OwnerName({ item, hasPicture = false }: OwnerNameProps) {
+  const warning = item.ownerHasLeft ? "Has left. Needs a new owner" : undefined;
+  if (item.owner && hasPicture) return <PersonPicture name={item.owner} warning={warning} />;
   return (
-    <span className="flex flex-col gap-1">
-      {item.owner && hasPicture ? (
-        <PersonPicture name={item.owner} />
-      ) : (
-        <Text>{item.owner ?? "Not set"}</Text>
-      )}
-      {item.ownerHasLeft ? (
+    <span className="flex flex-col">
+      <Text>{item.owner ?? "Not set"}</Text>
+      {warning ? (
         <Text type="supporting" className="text-warn-text">
-          Has left. Needs a new owner
+          {warning}
         </Text>
       ) : null}
     </span>

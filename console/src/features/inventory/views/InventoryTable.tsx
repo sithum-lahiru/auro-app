@@ -87,18 +87,16 @@ function nameColumn(onOpen: (id: string) => void): Column {
   };
 }
 
-const createdBy: Column = {
-  key: "createdBy",
-  header: "Created by",
-  sortable: true,
-  width: narrow,
-  renderCell: (item) => <PersonPicture name={item.createdBy} />,
-};
-
 function newColumns({ onOpen }: InventoryTableProps): Column[] {
   return [
     nameColumn(onOpen),
-    createdBy,
+    {
+      key: "createdBy",
+      header: "Created by",
+      sortable: true,
+      width: narrow,
+      renderCell: (item) => <PersonPicture name={item.createdBy} />,
+    },
     {
       key: "found",
       header: "First seen",
@@ -132,7 +130,6 @@ function columnsFor({ tab, allItems, onOpen }: InventoryTableProps): Column[] {
       width: narrow,
       renderCell: (item) => <OwnerName item={item} hasPicture />,
     },
-    createdBy,
     {
       key: "canReach",
       header: tab === InventoryTab.servers ? "Offers" : "Can reach",

@@ -53,6 +53,10 @@ export function LibraryIcon({ className }: IconProps) {
   return <Icon name="rules" className={className} />;
 }
 
+export function CautionIcon({ className }: IconProps) {
+  return <Icon name="caution" className={className} />;
+}
+
 // Astryx's own icons, by the names its components ask for, sized by the text
 // size they set. Plain controls, such as chevrons and the close cross, stay Astryx's.
 export const astryxIcons = {
