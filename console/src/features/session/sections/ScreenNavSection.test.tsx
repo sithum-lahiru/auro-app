@@ -58,10 +58,11 @@ async function liveLinksFor(roles: Role[]) {
 }
 
 describe("ScreenNavSection", () => {
-  it.each<Role>(["admin", "auditor"])("links all eight screens for %s", async (role) => {
+  it.each<Role>(["admin", "auditor"])("links all nine screens for %s", async (role) => {
     expect(await liveLinksFor([role])).toEqual([
       "Overview",
       "Approvals",
+      "Access control",
       "Audit trail",
       "Policies",
       "Rules",
@@ -71,7 +72,7 @@ describe("ScreenNavSection", () => {
     ]);
   });
 
-  it("shows an approver only Platform's Approvals, with no count and no summary request", async () => {
+  it("shows an approver only Platform's Approvals and Access control, with no count and no summary request", async () => {
     const client = renderSection(["approver"], summary(3));
     const nav = await screen.findByRole("navigation", { name: "Primary" });
 
@@ -83,7 +84,7 @@ describe("ScreenNavSection", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Approvals"]);
+    ).toEqual(["Approvals", "Access control"]);
     expect(client.getQueryState(getGetSummaryQueryKey())?.fetchStatus).toBe("idle");
     expect(summaryRequests).toBe(0);
   });

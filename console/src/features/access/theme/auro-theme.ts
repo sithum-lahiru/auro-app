@@ -1,0 +1,45 @@
+import { defineTheme } from "@astryxdesign/core/theme";
+import { neutralTheme } from "@astryxdesign/theme-neutral";
+
+// Astryx's neutral theme with the console's tokens (shared/styles/tokens.css),
+// so this page matches the screens beside it. Those tokens already follow the
+// operating system's light or dark setting. The accent is the exception: both
+// systems call it --color-accent, so reading ours here would read itself, and
+// it's given as the light and dark values instead.
+export const auroTheme = defineTheme({
+  name: "auro",
+  extends: neutralTheme,
+  tokens: {
+    "--color-accent": ["#165a60", "#2a7c83"],
+    "--color-accent-muted": "var(--color-accent-soft)",
+    "--color-on-accent": "var(--color-accent-ink)",
+    "--color-text-accent": "var(--color-accent-text)",
+    "--color-icon-accent": "var(--color-accent-text)",
+    "--color-text-primary": "var(--color-ink)",
+    "--color-text-secondary": "var(--color-ink-muted)",
+    "--color-icon-primary": "var(--color-ink)",
+    "--color-icon-secondary": "var(--color-ink-muted)",
+    "--color-background-body": "var(--color-canvas)",
+    "--color-background-surface": "var(--color-surface)",
+    "--color-background-card": "var(--color-surface)",
+    "--color-background-popover": "var(--color-surface)",
+    "--color-background-muted": "var(--color-surface-2)",
+    "--color-border": "var(--color-line)",
+    "--color-border-control": "var(--color-control-line)",
+    "--color-text-success": "var(--color-accent-text)",
+    "--color-text-error": "var(--color-danger-text)",
+    "--color-text-warning": "var(--color-warn-text)",
+    "--color-text-info": "var(--color-accent-text)",
+    "--color-info-muted": "var(--color-accent-soft)",
+    "--color-success-muted": "var(--color-accent-soft)",
+    "--color-error-muted": "var(--color-danger-soft)",
+    "--color-warning-muted": "var(--color-warn-soft)",
+    "--color-on-info-muted": "var(--color-ink)",
+    "--color-on-success-muted": "var(--color-ink)",
+    "--color-on-error-muted": "var(--color-ink)",
+    "--color-on-warning-muted": "var(--color-ink)",
+    "--font-family-body": "var(--font-sans)",
+    "--font-family-heading": "var(--font-sans)",
+    "--font-family-code": "var(--font-mono)",
+  },
+});

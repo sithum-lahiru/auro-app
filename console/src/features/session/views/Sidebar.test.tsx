@@ -10,7 +10,7 @@ function renderAdmin(currentPath = "/decisions") {
 }
 
 describe("Sidebar", () => {
-  it("shows an admin's four groups and fifteen items, with eight live links", () => {
+  it("shows an admin's four groups and sixteen items, with nine live links", () => {
     const nav = renderAdmin();
 
     // "the sidebar has no headings": the groups' labels name their lists.
@@ -21,11 +21,12 @@ describe("Sidebar", () => {
       expect(lists[index]).toHaveAccessibleName(name);
     }
     const items = within(nav).getAllByRole("link");
-    expect(items).toHaveLength(15);
+    expect(items).toHaveLength(16);
     const live = items.filter((item) => item.hasAttribute("href"));
     expect(live.map((item) => item.textContent)).toEqual([
       "Overview",
       "Approvals",
+      "Access control",
       "Audit trail",
       "Policies",
       "Rules",
@@ -54,7 +55,7 @@ describe("Sidebar", () => {
     renderAdmin();
 
     const reached: (string | null)[] = [];
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < 9; i += 1) {
       await user.tab();
       reached.push(document.activeElement?.textContent ?? null);
     }
@@ -63,6 +64,7 @@ describe("Sidebar", () => {
     expect(reached).toEqual([
       "Overview",
       "Approvals",
+      "Access control",
       "Audit trail",
       "Policies",
       "Rules",

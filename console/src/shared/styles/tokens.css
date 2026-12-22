@@ -5,6 +5,11 @@
      @custom-variant dark. Dark follows the OS, under prefers-color-scheme.
    - Removed from the dark block: color-scheme: dark. :root says light dark.
    - Removed: the note about `npm run tokens`, which is the package's own. */
+/* The cascade order, lowest first. The two astryx layers are the /access page's
+   (features/access). They're named here, before Tailwind names its own, because
+   a layer first named later would outrank every utility. */
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
 @import "tailwindcss";
 
 /* Fonts are npm packages (@fontsource), bundled and served from the console's
@@ -23,6 +28,9 @@
    accent-ink, danger, danger-ink) are kept, with Type B values. */
 :root {
   color-scheme: light dark;
+  /* Astryx, once /access has loaded it, sets a --color-accent of its own on
+     :root, above the theme layer. Outside any layer, ours wins again. */
+  --color-accent: var(--color-tq-7);
 }
 
 @theme static {

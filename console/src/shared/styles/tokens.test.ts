@@ -135,7 +135,13 @@ describe("the built bundle", () => {
     expect(hasRule(css, className)).toBe(true);
   });
 
+  // The /access page's own stylesheet is left out: Astryx has tokens by these names.
   it("drops the old success and warning tokens", () => {
-    expect(css).not.toMatch(/--color-(success|warning)/);
+    const own = assets
+      .filter((f) => f.endsWith(".css") && !f.startsWith("AccessScreen-"))
+      .map((f) => readFileSync(join(outDir, "assets", f), "utf8"))
+      .join("\n");
+    expect(own).toContain("--color-accent");
+    expect(own).not.toMatch(/--color-(success|warning)/);
   });
 });

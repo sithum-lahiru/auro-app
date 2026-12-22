@@ -6,6 +6,7 @@ export type ScreenIconName =
   | "overview"
   | "insights"
   | "approvals"
+  | "access"
   | "requests"
   | "audit-trail"
   | "assist"
@@ -19,7 +20,17 @@ export type ScreenIconName =
   | "costs"
   | "evidence";
 
-export type IconName = ScreenIconName | "clock" | "check" | "dot";
+export type IconName =
+  | ScreenIconName
+  | "clock"
+  | "check"
+  | "dot"
+  | "allowed"
+  | "refused"
+  | "person"
+  | "eye"
+  | "edit"
+  | "plus";
 export type IconTone = "current" | "muted";
 
 /**
@@ -51,6 +62,12 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M9 11l3 3 8-8" />
       <path d="M20 12v6a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9" />
+    </>
+  ),
+  access: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l8-8M16 7l3 3" />
     </>
   ),
   requests: <path d="M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 01-2 2H4a2 2 0 01-2-2v-6z" />,
@@ -97,6 +114,32 @@ const paths: Record<IconName, ReactNode> = {
   clock: clockFace,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   dot: <circle cx="12" cy="12" r="3" />,
+  allowed: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M8 12.5l2.7 2.7L16 9.5" />
+    </>
+  ),
+  refused: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M5.7 5.7l12.6 12.6" />
+    </>
+  ),
+  person: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21a8 8 0 0116 0" />
+    </>
+  ),
+  eye: (
+    <>
+      <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </>
+  ),
+  edit: <path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4" />,
+  plus: <path d="M12 5v14M5 12h14" />,
 };
 
 const tones: Record<IconTone, string | false> = {

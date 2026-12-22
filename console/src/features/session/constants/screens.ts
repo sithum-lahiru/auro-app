@@ -37,6 +37,12 @@ export const screenGroups: ScreenGroup[] = [
         roles: ["admin", "approver", "auditor"],
         showsWaiting: true,
       },
+      {
+        label: "Access control",
+        icon: "access",
+        href: "/access",
+        roles: ["admin", "approver", "auditor"],
+      },
       { label: "Requests", icon: "requests", roles: readers },
       { label: "Audit trail", icon: "audit-trail", href: "/decisions", roles: readers },
       { label: "Assist", icon: "assist", roles: readers },

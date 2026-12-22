@@ -37,6 +37,31 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@astryxdesign/core@npm:0.7.31":
+  version: 0.7.31
+  resolution: "@astryxdesign/core@npm:0.7.31"
+  dependencies:
+    intl-messageformat: "npm:^11.2.9"
+  peerDependencies:
+    "@stylexjs/stylex": ^0.19.0
+    react: ">=19.0.0"
+    react-dom: ">=19.0.0"
+  checksum: 10c0/72684ed00ba873d21a3ce432ba3c6eb381a24b30e886bbec870695ff7f6aea80126736a13e6d9a72b658908c2d027b393c97206e655aa9ced9051aa98629464c
+  languageName: node
+  linkType: hard
+
+"@astryxdesign/theme-neutral@npm:0.7.31":
+  version: 0.7.31
+  resolution: "@astryxdesign/theme-neutral@npm:0.7.31"
+  dependencies:
+    lucide-react: "npm:^1.66.0"
+  peerDependencies:
+    "@astryxdesign/core": 0.7.31
+    react: ">=19"
+  checksum: 10c0/40b5fab9ae21b7c0f2b4b7b04f07401b82e65fc9446bdc1f51f365ac50ae24ac52ccae5f00c8ca4eb54f35ee6e5680239fcaedb0aafd0f91079f9543aa18d2b8
+  languageName: node
+  linkType: hard
+
 "@babel/code-frame@npm:^7.10.4, @babel/code-frame@npm:^7.29.7":
   version: 7.29.7
   resolution: "@babel/code-frame@npm:7.29.7"
@@ -693,6 +718,29 @@ __metadata:
   version: 5.3.0
   resolution: "@fontsource/funnel-sans@npm:5.3.0"
   checksum: 10c0/60f68a0d09808a1a835149c73731eeb8ada4f1d0b868d46b39c08a09a7b77cd726749f9dd2e7d0d3722fccf57f8b497efb627c78bbd291bf6fcdfa7b7ab185c1
+  languageName: node
+  linkType: hard
+
+"@formatjs/fast-memoize@npm:3.1.7":
+  version: 3.1.7
+  resolution: "@formatjs/fast-memoize@npm:3.1.7"
+  checksum: 10c0/dee801f82eda1f6fdc166b0c907e8750c15e409e20b2006c215d9247fe0db720d84d53fcb2fb7559cec21a24932b69dda326c81ee2885aad2cde31bc25449fd0
+  languageName: node
+  linkType: hard
+
+"@formatjs/icu-messageformat-parser@npm:3.5.18":
+  version: 3.5.18
+  resolution: "@formatjs/icu-messageformat-parser@npm:3.5.18"
+  dependencies:
+    "@formatjs/icu-skeleton-parser": "npm:2.1.11"
+  checksum: 10c0/4c4ecfb9e99e4f644c934279f91f034dc607e1935d0116e7fc7524c70f2708e9847ab2b335baeb2fbecb21da6f5cb629d2d713c56cd545f189ea0f45673028e9
+  languageName: node
+  linkType: hard
+
+"@formatjs/icu-skeleton-parser@npm:2.1.11":
+  version: 2.1.11
+  resolution: "@formatjs/icu-skeleton-parser@npm:2.1.11"
+  checksum: 10c0/9224b5cbfd64dc1e22ff48d758582e2f36cb4e2cd58f7f1fcfd251527f52ed7a1be27998c800c6dec3b718e06c73f98318a8fd8550bb0bbb467168988c630d29
   languageName: node
   linkType: hard
 
@@ -1586,6 +1634,15 @@ __metadata:
   version: 4.0.0
   resolution: "@sindresorhus/merge-streams@npm:4.0.0"
   checksum: 10c0/482ee543629aa1933b332f811a1ae805a213681ecdd98c042b1c1b89387df63e7812248bb4df3910b02b3cc5589d3d73e4393f30e197c9dde18046ccd471fc6b
+  languageName: node
+  linkType: hard
+
+"@stylexjs/stylex@npm:0.19.2":
+  version: 0.19.2
+  resolution: "@stylexjs/stylex@npm:0.19.2"
+  dependencies:
+    styleq: "npm:0.2.1"
+  checksum: 10c0/a1648e10c4b6ac0b1019bd1a1b1e25c26d9d92e072c39c6f4ee4c73aada9f869ec0458b9327084c356f6a5a7031d6385c2ec2985fb1bd0785892e29babdb1aa6
   languageName: node
   linkType: hard
 
@@ -2512,10 +2569,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "auro-console@workspace:console"
   dependencies:
+    "@astryxdesign/core": "npm:0.7.31"
+    "@astryxdesign/theme-neutral": "npm:0.7.31"
     "@faker-js/faker": "npm:10.6.0"
     "@fontsource/dm-mono": "npm:5.3.0"
     "@fontsource/funnel-sans": "npm:5.3.0"
     "@playwright/test": "npm:1.65.0"
+    "@stylexjs/stylex": "npm:0.19.2"
     "@tailwindcss/vite": "npm:4.3.5"
     "@tanstack/react-query": "npm:5.107.1"
     "@tanstack/react-router": "npm:1.170.46"
@@ -3203,6 +3263,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"intl-messageformat@npm:^11.2.9":
+  version: 11.2.15
+  resolution: "intl-messageformat@npm:11.2.15"
+  dependencies:
+    "@formatjs/fast-memoize": "npm:3.1.7"
+    "@formatjs/icu-messageformat-parser": "npm:3.5.18"
+  checksum: 10c0/868247481c9a1bf8ae5041f2264de79ea7bb9efc7f5fdd7419ae9aad30ebd2b18e5d6f611283c9efed2409338290f2628be12685043aaff56f136cf714ebfff0
+  languageName: node
+  linkType: hard
+
 "is-fullwidth-code-point@npm:^3.0.0":
   version: 3.0.0
   resolution: "is-fullwidth-code-point@npm:3.0.0"
@@ -3498,6 +3568,19 @@ __metadata:
   dependencies:
     yallist: "npm:^3.0.2"
   checksum: 10c0/89b2ef2ef45f543011e38737b8a8622a2f8998cddf0e5437174ef8f1f70a8b9d14a918ab3e232cb3ba343b7abddffa667f0b59075b2b80e6b4d63c3de6127482
+  languageName: node
+  linkType: hard
+
+"lucide-react@npm:^1.66.0":
+  version: 1.94.0
+  resolution: "lucide-react@npm:1.94.0"
+  peerDependencies:
+    "@types/react": "*"
+    react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+  checksum: 10c0/bc2b318c95e38ecde654872135d0b8826a343162134e2c65e3d799d9f9c364cff994484d232ceb9189bbab7514541fa081833c318f57cf83f17908e503166b10
   languageName: node
   linkType: hard
 
@@ -4253,6 +4336,13 @@ __metadata:
   dependencies:
     min-indent: "npm:^1.0.0"
   checksum: 10c0/ae0deaf41c8d1001c5d4fbe16cb553865c1863da4fae036683b474fa926af9fc121e155cb3fc57a68262b2ae7d5b8420aa752c97a6428c315d00efe2a3875679
+  languageName: node
+  linkType: hard
+
+"styleq@npm:0.2.1":
+  version: 0.2.1
+  resolution: "styleq@npm:0.2.1"
+  checksum: 10c0/93deb170c59cae56e0bb4147edcb1a024b4c3ad73d8f67aedf730c339a1a0097419367473f979b0ee6776fc51184d3a742e80deaa80623e6d64014f3acd24e49
   languageName: node
   linkType: hard
 

@@ -1,0 +1,43 @@
+# Access control page, on Astryx
+
+A trial on a local branch. It has no Plane ticket or approved plan yet, so it can't merge as it is.
+
+## Why
+
+The clickable prototype puts everything about what an agent may use in one place. This builds that page in the real console, so the team can judge both the page and Astryx on working code.
+
+## What it does
+
+- `/access`, "Access control" in the sidebar's Platform group, for all three roles.
+- **Permissions**: agents and MCP servers that are not reviewed, approved or blocked. Search, filter by kind, approve or reject several at once.
+- **Approvals**: requests waiting, approved, denied and expired.
+- **Side panel**: details, tools and history, with approve, reject, block, unblock, change tools, change owner, add a server and edit its connection.
+- Admins and approvers can change things. Auditors read only. Only a person a request was sent to can decide it.
+
+## What it doesn't do
+
+- **It enforces nothing.** The data is made up and lives in the browser tab. A reload resets it, and the page says so.
+- It doesn't change `/agents`, `/approvals`, the Go API or any contract.
+
+## Approaches
+
+| Approach | Trade-off |
+|---|---|
+| **Astryx, contained to this page (chosen)** | Shows the design as asked. Conflicts with ADR-016 |
+| The console's own primitives | No conflict and easier to merge, but not Astryx's look |
+
+## How
+
+- `services/access-rules.ts` holds the rules as one pure function, `applyChange(state, change, actor, now)`. `services/access-service.ts` wraps it in an async, in-memory store. Real endpoints would replace the service, and the hooks and screens would stay.
+- Astryx's CSS loads with this page's code only. Its theme takes the console's own tokens, so colours, fonts and dark mode match. `tokens.css` fixes the cascade layer order, and restates `--color-accent`, the one token name both systems use.
+- The page, filters and open item are in the URL (ADR-017).
+
+- Astryx names two tokens `--color-success` and `--color-warning`, which `tokens.test.ts` bans from the build. That check now skips this page's stylesheet.
+- `yarn demo` in `console/` runs the page without Go, Docker or a sign-in.
+
+## To settle before merging
+
+1. ADR-016 allows only Tailwind and our own primitives. Astryx needs that decision changed.
+2. Per-agent tool switches don't exist in the backend, where policy rules decide tool access. Someone has to decide how the two fit together.
+3. The API refuses approvers the agent list today, but this page shows it to them, as the prototype does.
+4. A Plane ticket, an approved plan that names the new dependencies, and smaller PRs.
