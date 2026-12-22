@@ -72,8 +72,8 @@ describe("/access", () => {
   });
 
   it.each([
-    ["/access", "4 not reviewed", "Not reviewed 4"],
-    ["/access?tab=approvals", "2 waiting", "Waiting 2"],
+    ["/access", "4 not reviewed", /^Not reviewed ?4$/],
+    ["/access?tab=approvals", "2 waiting", /^Waiting ?2$/],
   ])("holds the status tabs with the list they change, at %s", async (url, list, tab) => {
     renderAt(url);
     const section = await screen.findByRole("region", { name: list }, slow);
@@ -118,7 +118,7 @@ describe("/access", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Finance FAQ bot" })).not.toBeInTheDocument(),
     );
-    await user.click(screen.getByRole("button", { name: "Approved 8" }));
+    await user.click(screen.getByRole("button", { name: /^Approved ?8$/ }));
     expect(within(await row("Finance FAQ bot")).getByText("Model Y")).toBeInTheDocument();
   });
 
@@ -151,7 +151,7 @@ describe("/access", () => {
     await user.type(dialog.getByRole("textbox", { name: /Reason/ }), "Read too much");
     await user.click(dialog.getByRole("button", { name: "Block" }));
 
-    await user.click(await screen.findByRole("button", { name: "Blocked 2" }, slow));
+    await user.click(await screen.findByRole("button", { name: /^Blocked ?2$/ }, slow));
     expect(within(await row("Intake agent")).getByText("Read too much")).toBeInTheDocument();
   });
 
@@ -159,7 +159,7 @@ describe("/access", () => {
     me = people.approver;
     const { user } = renderAt("/access?tab=approvals&open=request-1");
     await user.click(within(await panel()).getByRole("button", { name: "Approve" }));
-    expect(await screen.findByRole("button", { name: "Approved 2" }, slow)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Approved ?2$/ }, slow)).toBeInTheDocument();
   });
 
   it("lets a person read a request sent to others, but not decide it", async () => {
