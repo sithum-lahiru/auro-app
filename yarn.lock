@@ -714,10 +714,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fontsource/funnel-sans@npm:5.3.0":
-  version: 5.3.0
-  resolution: "@fontsource/funnel-sans@npm:5.3.0"
-  checksum: 10c0/60f68a0d09808a1a835149c73731eeb8ada4f1d0b868d46b39c08a09a7b77cd726749f9dd2e7d0d3722fccf57f8b497efb627c78bbd291bf6fcdfa7b7ab185c1
+"@fontsource/funnel-display@npm:5.3.1":
+  version: 5.3.1
+  resolution: "@fontsource/funnel-display@npm:5.3.1"
+  checksum: 10c0/597353ae1e9e206c0b0f0f6231b27e042a984b306cacdec5a10481f40e00f69dbe5dfa60d60717311502e0b8ce1e27e926b4d703ccd3c98f15683a303bd7e91b
   languageName: node
   linkType: hard
 
@@ -2573,7 +2573,7 @@ __metadata:
     "@astryxdesign/theme-neutral": "npm:0.7.31"
     "@faker-js/faker": "npm:10.6.0"
     "@fontsource/dm-mono": "npm:5.3.0"
-    "@fontsource/funnel-sans": "npm:5.3.0"
+    "@fontsource/funnel-display": "npm:5.3.1"
     "@playwright/test": "npm:1.65.0"
     "@stylexjs/stylex": "npm:0.19.2"
     "@tailwindcss/vite": "npm:4.3.5"

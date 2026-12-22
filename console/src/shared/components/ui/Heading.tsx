@@ -12,7 +12,7 @@ export type HeadingSize = "page" | "lg" | "base" | "sm";
 export type HeadingProps = PropsWithChildren<{
   /** The element: h1, h2 or h3. It says nothing about the size. */
   level: HeadingLevel;
-  /** "page" is the screen's title, in the accent colour. The rest are in ink. */
+  /** "page" is the screen's title, at Medium, as Auro sets its headings. */
   size: HeadingSize;
   id?: string;
   ref?: Ref<HTMLHeadingElement>;
@@ -25,7 +25,7 @@ export type HeadingProps = PropsWithChildren<{
 }>;
 
 const sizes: Record<HeadingSize, string> = {
-  page: "text-2xl font-semibold text-accent-text",
+  page: "text-2xl font-medium text-ink",
   lg: "text-lg font-semibold text-ink",
   base: "text-base font-semibold text-ink",
   sm: "text-sm font-semibold text-ink",

@@ -25,11 +25,11 @@ describe("Heading", () => {
   });
 
   it.each<[HeadingSize, string, string]>([
-    ["page", "text-2xl", "text-accent-text"],
-    ["lg", "text-lg", "text-ink"],
-    ["base", "text-base", "text-ink"],
-    ["sm", "text-sm", "text-ink"],
-  ])("draws the %s size", (size, text, colour) => {
+    ["page", "text-2xl", "font-medium"],
+    ["lg", "text-lg", "font-semibold"],
+    ["base", "text-base", "font-semibold"],
+    ["sm", "text-sm", "font-semibold"],
+  ])("draws the %s size", (size, text, weight) => {
     render(
       <Heading level={2} size={size}>
         Approvals
@@ -38,8 +38,8 @@ describe("Heading", () => {
 
     expect(screen.getByRole("heading", { name: "Approvals" })).toHaveClass(
       text,
-      colour,
-      "font-semibold",
+      weight,
+      "text-ink",
     );
   });
 

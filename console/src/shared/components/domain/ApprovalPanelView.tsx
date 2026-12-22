@@ -110,7 +110,7 @@ export function ApprovalPanelView({ approval, identification, now }: ApprovalPan
               <li className="flex gap-2">
                 {/* Only a signed identity was verified, so only it gets the mockup's tick. */}
                 {identification === "signed" ? (
-                  <span className="text-accent-text" data-mark="verified">
+                  <span className="text-positive-text" data-mark="verified">
                     <Icon name="check" className="mt-0.5" />
                   </span>
                 ) : (

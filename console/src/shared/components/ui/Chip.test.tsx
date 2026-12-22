@@ -19,11 +19,11 @@ describe("Chip", () => {
   );
 
   it.each<[ChipTone, string, string, string]>([
-    ["success", "Allowed", "bg-accent-soft", "text-accent-text"],
+    ["success", "Allowed", "bg-positive-soft", "text-positive-text"],
     ["warning", "Pending", "bg-warn-soft", "text-warn-text"],
     ["danger", "Blocked", "bg-danger-soft", "text-danger-text"],
     ["neutral", "Logged", "bg-surface-2", "text-ink-muted"],
-  ])("maps the %s tone onto Type B's roles", (tone, text, fill, ink) => {
+  ])("maps the %s tone onto Auro's roles", (tone, text, fill, ink) => {
     render(<Chip tone={tone}>{text}</Chip>);
 
     const chip = screen.getByText(text);
@@ -45,7 +45,7 @@ describe("Chip", () => {
       </Chip>,
     );
 
-    expect(screen.getByText("Allowed")).toHaveClass("bg-accent-soft", "ml-2");
+    expect(screen.getByText("Allowed")).toHaveClass("bg-positive-soft", "ml-2");
   });
 
   it("takes no style prop", () => {

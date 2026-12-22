@@ -14,7 +14,7 @@ const componentsDir = join(consoleDir, "src/shared/components");
 
 const fonts = [
   ...["400", "500", "600", "700"].flatMap((w) =>
-    ["latin", "latin-ext"].map((s) => `funnel-sans-${s}-${w}-normal`),
+    ["latin", "latin-ext"].map((s) => `funnel-display-${s}-${w}-normal`),
   ),
   ...["400", "500"].flatMap((w) => ["latin", "latin-ext"].map((s) => `dm-mono-${s}-${w}-normal`)),
 ];

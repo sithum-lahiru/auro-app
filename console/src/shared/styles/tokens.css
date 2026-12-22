@@ -1,10 +1,10 @@
-/* @typeb/auro-design-system 0.1.0, globals.css
-   sha256 0c5207d67d3c7f442ea8a66b3048fc69f5d0226f1becc4ce2f71e2e0db60ab5e
-   Diff against that file to pick up a new version. Edits from it:
-   - Removed: its @source line (no package components are used) and
-     @custom-variant dark. Dark follows the OS, under prefers-color-scheme.
-   - Removed from the dark block: color-scheme: dark. :root says light dark.
-   - Removed: the note about `npm run tokens`, which is the package's own. */
+/* The Auro Design System in Claude (Brand Core 1.0), version 1797506757-4e8b:
+   its colours, font, radii and gradient, under the names the console already
+   used. What it doesn't cover, and the console adds:
+   - amber, for warnings (--color-warn-*): it has no warning colour.
+   - DM Mono, for ids and figures, and a dense type scale: its own sizes are for
+     1920px slides and a landing page.
+   Dark follows the operating system, under prefers-color-scheme. */
 /* The cascade order, lowest first. The two astryx layers are the /access page's
    (features/access). They're named here, before Tailwind names its own, because
    a layer first named later would outrank every utility. */
@@ -14,112 +14,147 @@
 
 /* Fonts are npm packages (@fontsource), bundled and served from the console's
    own origin. Nothing is fetched from outside the client's boundary. */
-@import "@fontsource/funnel-sans/400.css";
-@import "@fontsource/funnel-sans/500.css";
-@import "@fontsource/funnel-sans/600.css";
-@import "@fontsource/funnel-sans/700.css";
+@import "@fontsource/funnel-display/400.css";
+@import "@fontsource/funnel-display/500.css";
+@import "@fontsource/funnel-display/600.css";
+@import "@fontsource/funnel-display/700.css";
 @import "@fontsource/dm-mono/400.css";
 @import "@fontsource/dm-mono/500.css";
 
-/* The one token file (ADR-016), on the Type B design system. Tailwind's
+/* The one token file (ADR-016), on the Auro design system. Tailwind's
    default palette is removed, so a class like bg-blue-500 does not exist:
    screens use the role tokens, and variants live inside the primitives. The
    nine earlier names (canvas, surface, line, ink, ink-muted, accent,
-   accent-ink, danger, danger-ink) are kept, with Type B values. */
+   accent-ink, danger, danger-ink) are kept, with Auro's values. */
 :root {
   color-scheme: light dark;
   /* Astryx, once /access has loaded it, sets a --color-accent of its own on
      :root, above the theme layer. Outside any layer, ours wins again. */
-  --color-accent: var(--color-tq-7);
+  --color-accent: var(--color-violet-600);
 }
 
 @theme static {
   --color-*: initial;
 
-  /* ── Roles: what screens use ── */
-  --color-canvas: var(--color-g-2); /* page ground */
-  --color-surface: #ffffff; /* cards, tables, dialogs: one step up from canvas */
-  --color-surface-2: var(--color-g-2); /* wells, table head, chips */
-  --color-line: var(--color-g-4); /* decorative separators only (1.40:1) */
-  --color-hairline: var(--color-g-3); /* row dividers inside a surface, the tabs' track */
-  --color-control-line: var(--color-g-7); /* input/checkbox borders: WCAG 1.4.11, 3:1 */
-  --color-row-hover: var(--color-tq-1);
-  --color-ink: var(--color-g-11); /* primary text */
-  --color-ink-muted: var(--color-g-8); /* secondary text, 7.29:1 on surface */
-  --color-ink-inverse: var(--color-g-2); /* text on an ink fill */
+  /* ── Roles: what screens use. The Auro token each one takes is on the right. ── */
+  --color-canvas: var(--color-neutral-50); /* bg: the page */
+  --color-surface: var(--color-neutral-50); /* surface: cards, tables, dialogs */
+  --color-surface-2: var(--color-neutral-100); /* chips, group rows */
+  --color-ground: var(--color-neutral-200); /* around the app's panel */
+  --color-sidebar: var(--color-neutral-100);
+  --color-raised: var(--color-neutral-50); /* a card on the sidebar */
+  --color-line: var(--color-neutral-200); /* border: decorative separators only */
+  --color-hairline: var(--color-neutral-200); /* row dividers inside a surface */
+  --color-control-line: var(--color-neutral-500); /* border-strong: inputs, 3.3:1 */
+  --color-row-hover: var(--color-violet-50); /* surface-subtle */
+  --color-ink: var(--color-violet-950); /* ink: Midnight */
+  --color-ink-muted: var(--color-neutral-700); /* ink-muted, 8.1:1 */
+  --color-ink-inverse: var(--color-neutral-50);
 
-  --color-accent: var(--color-tq-7); /* FILL with accent-ink on it (7.88:1) */
-  --color-accent-ink: #ffffff;
-  --color-accent-text: var(--color-tq-7); /* accent as text or icon on a surface */
-  --color-accent-soft: var(--color-tq-2); /* tint behind accent-text: selected, active nav */
-  --color-accent-hover: color-mix(in oklch, var(--color-accent), #000 9%);
-  --color-accent-press: color-mix(in oklch, var(--color-accent), #000 16%);
+  --color-accent: var(--color-violet-600); /* brand: FILL with accent-ink on it (8.6:1) */
+  --color-accent-ink: var(--color-neutral-50); /* on-brand */
+  --color-accent-text: #732cbf; /* accent-text, 7.4:1 */
+  --color-accent-soft: color-mix(
+    in srgb,
+    var(--color-violet-100) 45%,
+    var(--color-neutral-50)
+  ); /* panel, lightened */
+  --color-accent-hover: var(--color-violet-700); /* brand-hover */
+  --color-accent-press: var(--color-violet-800);
 
-  --color-brand: var(--color-cu-7); /* copper: the one brand CTA per screen */
-  --color-brand-ink: var(--color-g-11);
-  --color-brand-text: var(--color-cu-9); /* 6.59:1 */
-  --color-brand-soft: var(--color-cu-1); /* "needs review" tint */
+  --color-brand: var(--color-violet-600);
+  --color-brand-ink: var(--color-neutral-50);
+  --color-brand-text: var(--color-accent-text);
+  --color-brand-soft: var(--color-violet-50); /* "needs review" tint */
 
-  --color-danger: #a8324f; /* FILL with danger-ink on it */
-  --color-danger-ink: #ffffff;
-  --color-danger-text: #a8324f;
-  --color-danger-soft: rgb(168 50 79 / 0.12);
-  --color-danger-hover: color-mix(in oklch, var(--color-danger), #000 9%);
+  --color-positive-text: var(--color-green-500); /* positive, 5.2:1 */
+  --color-positive-soft: var(--color-green-50);
 
-  --color-warn-text: #8a6410;
-  --color-warn-soft: #faf0d5;
-  --color-info-text: #26689b;
-  --color-info-soft: rgb(42 115 172 / 0.12);
+  --color-danger: var(--color-red-500); /* negative: FILL with danger-ink on it */
+  --color-danger-ink: var(--color-neutral-50);
+  --color-danger-text: var(--color-red-500);
+  --color-danger-soft: var(--color-red-50);
+  --color-danger-hover: var(--color-red-600);
 
-  --color-scrim: rgb(2 21 24 / 0.6); /* behind a modal: g-11 at 60% */
-  --color-toast: var(--color-g-10);
-  --color-toast-ink: #ffffff;
-  --color-focus: rgb(22 90 96 / 0.75);
+  --color-warn-text: #8f5600; /* not an Auro colour: see the top of the file */
+  --color-warn-soft: #fff4e0;
+  --color-info-text: var(--color-blue-500); /* info */
+  --color-info-soft: var(--color-blue-50);
 
-  --color-chart-1: #2a6e7a;
-  --color-chart-2: #2a73ac;
-  --color-chart-3: #a8324f;
-  --color-chart-4: #b3803a;
-  --color-chart-5: #6d5bd0;
-  --color-chart-6: #3e8e5a;
+  --color-scrim: rgb(5 0 6 / 0.5); /* behind a modal: Midnight at 50% */
+  --color-toast: var(--color-neutral-900);
+  --color-toast-ink: var(--color-neutral-50);
+  --color-focus: var(--color-violet-500);
 
-  /* ── Brand ramps (light → dark, 7 = core swatch). For roles and charts; avoid in screens. ── */
-  --color-tq-1: #f0f8f8;
-  --color-tq-2: #dceeef;
-  --color-tq-3: #b9dddf;
-  --color-tq-4: #8ec7ca;
-  --color-tq-5: #5eadb2;
-  --color-tq-6: #338a91;
-  --color-tq-7: #165a60;
-  --color-tq-8: #124b50;
-  --color-tq-9: #0d3b3f;
-  --color-tq-10: #092b2e;
-  --color-tq-11: #051c1e;
-  --color-cu-1: #fff8ed;
-  --color-cu-2: #fcebd2;
-  --color-cu-3: #f8d5a8;
-  --color-cu-4: #f1b976;
-  --color-cu-5: #e49a4a;
-  --color-cu-6: #d98a38;
-  --color-cu-7: #cd7d2e;
-  --color-cu-8: #aa6425;
-  --color-cu-9: #884f20;
-  --color-cu-10: #653b19;
-  --color-cu-11: #3d2410;
-  --color-g-1: #ffffff;
-  --color-g-2: #f5f7f7;
-  --color-g-3: #e7ebeb;
-  --color-g-4: #d5dbdb;
-  --color-g-5: #b8c1c1;
-  --color-g-6: #929d9d;
-  --color-g-7: #6c7878;
-  --color-g-8: #4c5959;
-  --color-g-9: #303d3d;
-  --color-g-10: #172626;
-  --color-g-11: #021518;
+  --color-chart-1: var(--color-violet-600);
+  --color-chart-2: var(--color-blue-400);
+  --color-chart-3: var(--color-red-400);
+  --color-chart-4: var(--color-green-400);
+  --color-chart-5: var(--color-violet-400);
+  --color-chart-6: var(--color-neutral-600);
+
+  /* Behind the monogram. Only white goes on it. */
+  --background-image-logo: linear-gradient(180deg, #6704d2 0%, #f196ff 100%);
+
+  /* ── Auro's ramps, light to dark. For roles and charts; avoid in screens. ── */
+  --color-violet-50: #fcf7fe;
+  --color-violet-100: #dcccec;
+  --color-violet-200: #e1aafd;
+  --color-violet-300: #cc79fe;
+  --color-violet-400: #b14ae8;
+  --color-violet-500: #8823dc;
+  --color-violet-600: #6c12ba;
+  --color-violet-700: #4f0097;
+  --color-violet-800: #360068;
+  --color-violet-900: #1f003e;
+  --color-violet-950: #050006;
+  --color-blue-50: #f6faff;
+  --color-blue-100: #d7e8ff;
+  --color-blue-200: #9bc6ff;
+  --color-blue-300: #60a5fa;
+  --color-blue-400: #3883e8;
+  --color-blue-500: #1a65c8;
+  --color-blue-600: #1250a5;
+  --color-blue-700: #103c7c;
+  --color-blue-800: #0a2755;
+  --color-blue-900: #020b21;
+  --color-blue-950: #000207;
+  --color-neutral-50: #ffffff;
+  --color-neutral-100: #f7f5f8;
+  --color-neutral-200: #ece8ee;
+  --color-neutral-300: #dcd7df;
+  --color-neutral-400: #c2bac6;
+  --color-neutral-500: #948b99;
+  --color-neutral-600: #766d7c;
+  --color-neutral-700: #554d5a;
+  --color-neutral-800: #39313d;
+  --color-neutral-900: #201a23;
+  --color-neutral-950: #120d15;
+  --color-green-50: #f0fdf7;
+  --color-green-100: #c7f2e0;
+  --color-green-200: #74dab6;
+  --color-green-300: #00c094;
+  --color-green-400: #009c77;
+  --color-green-500: #007c5f;
+  --color-green-600: #00634b;
+  --color-green-700: #004b38;
+  --color-green-800: #003225;
+  --color-green-900: #00110a;
+  --color-green-950: #000302;
+  --color-red-50: #fff7f8;
+  --color-red-100: #ffdddf;
+  --color-red-200: #ffa7b0;
+  --color-red-300: #fb7084;
+  --color-red-400: #e6375c;
+  --color-red-500: #c11342;
+  --color-red-600: #9c0e33;
+  --color-red-700: #770824;
+  --color-red-800: #500a17;
+  --color-red-900: #1d0305;
+  --color-red-950: #060001;
 
   /* ── Type: a dense console scale, 13px body ── */
-  --font-sans: "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Funnel Display", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --text-*: initial;
   --text-2xs: 10px;
@@ -169,45 +204,55 @@
   }
 }
 
-/* Dark: same ramps, elevation by lightness (canvas < surface < surface-2),
-   never pure black. Was the package's .dark block. Every utility reads the
-   variable, so screens need no dark: classes. */
+/* Dark: Auro's own dark values. Every utility reads the variable, so screens
+   need no dark: classes. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --color-canvas: var(--color-g-11);
-    --color-surface: var(--color-tq-11);
-    --color-surface-2: var(--color-g-10);
-    --color-line: var(--color-g-9);
-    --color-hairline: var(--color-tq-10);
-    --color-row-hover: var(--color-tq-10);
-    --color-ink: var(--color-g-3);
-    --color-ink-muted: var(--color-g-6); /* 6.32:1 on surface */
-    --color-ink-inverse: var(--color-g-11);
+    --color-canvas: var(--color-violet-950);
+    --color-surface: var(--color-neutral-950);
+    --color-surface-2: var(--color-neutral-900);
+    --color-ground: var(--color-violet-950);
+    --color-sidebar: var(--color-neutral-950);
+    --color-raised: var(--color-neutral-900);
+    --color-line: var(--color-neutral-800);
+    --color-hairline: var(--color-neutral-800);
+    --color-control-line: var(--color-neutral-600);
+    --color-row-hover: var(--color-neutral-900);
+    --color-ink: var(--color-neutral-50);
+    --color-ink-muted: var(--color-neutral-400);
+    --color-ink-inverse: var(--color-violet-950);
 
-    --color-accent: #2a7c83; /* off-ramp on purpose: white 4.87:1 AND visible on surface */
-    --color-accent-text: var(--color-tq-5);
-    --color-accent-soft: rgb(94 173 178 / 0.15);
+    --color-accent: var(--color-violet-300);
+    --color-accent-ink: var(--color-violet-950);
+    --color-accent-text: var(--color-violet-200);
+    --color-accent-soft: var(--color-violet-800);
+    --color-accent-hover: var(--color-violet-200);
+    --color-accent-press: var(--color-violet-100);
 
-    --color-brand: var(--color-cu-5);
-    --color-brand-text: var(--color-cu-5);
-    --color-brand-soft: rgb(228 154 74 / 0.16);
+    --color-brand: var(--color-violet-300);
+    --color-brand-ink: var(--color-violet-950);
+    --color-brand-soft: var(--color-violet-900);
 
-    --color-danger: #c7304f; /* white 5.30:1 */
-    --color-danger-text: #f0708f;
-    --color-danger-soft: rgb(240 112 143 / 0.16);
-    --color-warn-text: #e8bc55;
-    --color-warn-soft: rgb(232 188 85 / 0.18);
-    --color-info-text: #6fb6e8;
-    --color-info-soft: rgb(111 182 232 / 0.16);
-    --color-focus: rgb(142 199 202 / 0.8);
-    --color-scrim: rgb(0 0 0 / 0.6); /* g-11 over a g-11 canvas wouldn't dim it */
+    --color-positive-text: var(--color-green-300);
+    --color-positive-soft: var(--color-green-800);
+    --color-danger: var(--color-red-300);
+    --color-danger-ink: var(--color-red-950);
+    --color-danger-text: var(--color-red-300);
+    --color-danger-soft: var(--color-red-900);
+    --color-danger-hover: var(--color-red-200);
+    --color-warn-text: #f0b45a;
+    --color-warn-soft: #33220a;
+    --color-info-text: var(--color-blue-300);
+    --color-info-soft: var(--color-blue-900);
+    --color-focus: var(--color-violet-300);
+    --color-scrim: rgb(0 0 0 / 0.7);
 
-    --color-chart-1: #58b3be;
-    --color-chart-2: #6fb6e8;
-    --color-chart-3: #f0708f;
-    --color-chart-4: #e8bc55;
-    --color-chart-5: #a99bf5;
-    --color-chart-6: #6fd08c;
+    --color-chart-1: var(--color-violet-300);
+    --color-chart-2: var(--color-blue-300);
+    --color-chart-3: var(--color-red-300);
+    --color-chart-4: var(--color-green-300);
+    --color-chart-5: var(--color-violet-500);
+    --color-chart-6: var(--color-neutral-500);
 
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-md: 0 2px 6px rgb(0 0 0 / 0.4), 0 10px 34px rgb(0 0 0 / 0.55);

@@ -16,11 +16,10 @@ export type ChipProps = {
 const base =
   "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-sm font-medium whitespace-nowrap";
 
-// Soft tints with their text colour, from Type B's roles. Teal stands in for
-// success, since the package has no green.
+// Soft tints with their text colour, from Auro's roles.
 const tones: Record<ChipTone, string> = {
   neutral: "bg-surface-2 text-ink-muted",
-  success: "bg-accent-soft text-accent-text",
+  success: "bg-positive-soft text-positive-text",
   warning: "bg-warn-soft text-warn-text",
   danger: "bg-danger-soft text-danger-text",
 };

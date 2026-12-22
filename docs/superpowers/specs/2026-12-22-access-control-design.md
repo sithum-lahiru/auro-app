@@ -35,6 +35,8 @@ The clickable prototype puts everything about what an agent may use in one place
 - Astryx names two tokens `--color-success` and `--color-warning`, which `tokens.test.ts` bans from the build. That check now skips this page's stylesheet.
 - The sidebar follows the prototype: six items, and a count on Access control of what waits for the person (new items they can review and requests sent to them). That count is demo data too. It replaces the real waiting count on Approvals.
 - `/approvals`, `/rules` and `/microsoft` left the sidebar but still open by address. The console spec (`openspec/specs/console`) still describes the old sidebar.
+- **The look is the Auro Design System** (the "Auro Design System" artifact in Claude, Brand Core 1.0), in place of the Type B one. `tokens.css` takes its colours, Funnel Display, radii and logo gradient under the token names the console already used, so every screen changes, not only this one. Amber for warnings, DM Mono and the small type scale are the console's own, because the system has none. `@fontsource/funnel-display` replaces `@fontsource/funnel-sans`.
+- **The layout follows a reference screenshot**: the app sits on one rounded panel, the sidebar is soft grey with its first group on a raised card, and each list on this page has a strip tinted for its status above a white card. Status is a row of pills, not large cards, and Approve and Reject are words, not icons.
 - `yarn demo` in `console/` runs the page without Go, Docker or a sign-in.
 
 ## To settle before merging
@@ -43,4 +45,5 @@ The clickable prototype puts everything about what an agent may use in one place
 2. Per-agent tool switches don't exist in the backend, where policy rules decide tool access. Someone has to decide how the two fit together.
 3. The API refuses approvers the agent list today, but this page shows it to them, as the prototype does.
 4. How people reach the real approvals inbox, now that the sidebar links to the demo page.
-5. A Plane ticket, an approved plan that names the new dependencies, and smaller PRs.
+5. The new look. ADR-016 and `openspec/specs/console-design-system` still name the Type B tokens, their colours and Funnel Sans.
+6. A Plane ticket, an approved plan that names the new dependencies, and smaller PRs.

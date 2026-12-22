@@ -9,8 +9,9 @@ import { type AccessItem, ItemStatus } from "../services/access-types";
 import { AgentIcon, PlusIcon, ServerIcon } from "../theme/icons";
 import { KindFilter } from "../utils/search-params";
 import { PermissionTable } from "../views/PermissionTable";
-import { StatusCards } from "../views/StatusCards";
+import { StatusFilter } from "../views/StatusFilter";
 import { itemTones } from "../views/StatusMark";
+import { StatusSection } from "../views/StatusSection";
 import { LoadState } from "./LoadState";
 
 export type PermissionsSectionProps = {
@@ -42,19 +43,30 @@ export function PermissionsSection(props: PermissionsSectionProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <StatusCards
-        label="Status"
-        value={props.status}
-        onChange={props.onStatusChange}
-        cards={Object.values(ItemStatus).map((status) => ({
-          value: status,
-          label: itemStatusLabels[status],
-          tone: itemTones[status],
-          count: ofKind.filter((item) => item.status === status).length,
-        }))}
-      />
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
+        <StatusFilter
+          value={props.status}
+          onChange={props.onStatusChange}
+          options={Object.values(ItemStatus).map((status) => ({
+            value: status,
+            label: itemStatusLabels[status],
+            count: ofKind.filter((item) => item.status === status).length,
+          }))}
+        />
+        {canChange ? (
+          <Button
+            label="Add MCP server"
+            variant="primary"
+            icon={<Icon icon={PlusIcon} />}
+            onClick={props.onAdd}
+          />
+        ) : null}
+      </div>
+      <StatusSection
+        tone={itemTones[props.status]}
+        title={`${shown.length} ${itemStatusLabels[props.status].toLowerCase()}`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <TextInput
             label="Search by name"
             isLabelHidden
@@ -87,31 +99,23 @@ export function PermissionsSection(props: PermissionsSectionProps) {
             />
           </SegmentedControl>
         </div>
-        {canChange ? (
-          <Button
-            label="Add MCP server"
-            variant="primary"
-            icon={<Icon icon={PlusIcon} />}
-            onClick={props.onAdd}
-          />
-        ) : null}
-      </div>
-      <PermissionTable
-        status={props.status}
-        items={shown}
-        allItems={items}
-        canChange={canChange}
-        emptyTitle={
-          needle
-            ? "Nothing matches that name"
-            : props.status === "new"
-              ? "Nothing to review"
-              : "Nothing here"
-        }
-        onOpen={props.onOpen}
-        onApprove={props.onApprove}
-        onStop={props.onStop}
-      />
+        <PermissionTable
+          status={props.status}
+          items={shown}
+          allItems={items}
+          canChange={canChange}
+          emptyTitle={
+            needle
+              ? "Nothing matches that name"
+              : props.status === "new"
+                ? "Nothing to review"
+                : "Nothing here"
+          }
+          onOpen={props.onOpen}
+          onApprove={props.onApprove}
+          onStop={props.onStop}
+        />
+      </StatusSection>
     </div>
   );
 }

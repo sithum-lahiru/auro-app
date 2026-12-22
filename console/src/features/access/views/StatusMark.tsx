@@ -25,11 +25,15 @@ const icons = {
   over: { icon: "clock", color: "secondary" },
 } as const;
 
+export function StatusIcon({ tone }: { tone: StatusTone }) {
+  return <Icon {...icons[tone]} size="sm" />;
+}
+
 /** A status as an icon and its words, so colour never carries the meaning alone. */
 export function StatusMark({ tone, label }: { tone: StatusTone; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <Icon {...icons[tone]} size="sm" />
+      <StatusIcon tone={tone} />
       <Text>{label}</Text>
     </span>
   );

@@ -41,7 +41,7 @@ export function AccessScreen({ search, onFilter, onOpen }: AccessScreenProps) {
 
   return (
     <AccessTheme>
-      <div className="flex flex-col gap-5">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <PageHeader
           title="Access control"
           description="What each agent and MCP server may use, and who said so."

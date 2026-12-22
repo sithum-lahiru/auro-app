@@ -79,10 +79,10 @@ test("without a session, the console sends the browser to sign in and back", asy
   expect(new URL(page.url()).searchParams.get("return_to")).toBe("/decisions?status=denied&page=2");
 });
 
-// The Type B tokens and fonts (AURO-102). Computed colours come back as rgb().
+// The Auro tokens and fonts. Computed colours come back as rgb().
 for (const [scheme, ground, ink] of [
-  ["light", "rgb(245, 247, 247)", "rgb(2, 21, 24)"], // #F5F7F7 on #021518
-  ["dark", "rgb(2, 21, 24)", "rgb(231, 235, 235)"], // #021518 on #E7EBEB
+  ["light", "rgb(255, 255, 255)", "rgb(5, 0, 6)"], // white under Midnight
+  ["dark", "rgb(5, 0, 6)", "rgb(255, 255, 255)"], // Midnight under white
 ] as const) {
   test.describe(`in a ${scheme} colour scheme`, () => {
     test.use({ colorScheme: scheme });
@@ -113,13 +113,13 @@ test("the fonts load from the console's own origin, and nothing else does", asyn
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 
-  await expect(page.locator("body")).toHaveCSS("font-family", /^"Funnel Sans"/);
+  await expect(page.locator("body")).toHaveCSS("font-family", /^"Funnel Display"/);
   // fonts.check() is also true when no face for the family exists at all, so
   // this looks for a loaded one.
   const loaded = await page.evaluate(async () => {
     await document.fonts.ready;
     return [...document.fonts].some(
-      (face) => face.family.replaceAll('"', "") === "Funnel Sans" && face.status === "loaded",
+      (face) => face.family.replaceAll('"', "") === "Funnel Display" && face.status === "loaded",
     );
   });
   expect(loaded).toBe(true);

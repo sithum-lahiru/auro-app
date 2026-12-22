@@ -51,7 +51,7 @@ export function DecisionTable({ label, first, rows, kind }: DecisionTableProps) 
             return <span className="font-mono">{row.time}</span>;
           case "review":
             return (
-              <Button variant="secondary" isDisabled>
+              <Button variant="secondary" size="sm" className="whitespace-nowrap" isDisabled>
                 Add to review
               </Button>
             );

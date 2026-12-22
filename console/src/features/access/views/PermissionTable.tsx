@@ -1,7 +1,5 @@
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
 import {
   pixel,
   proportional,
@@ -15,7 +13,6 @@ import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
 import { formatDate } from "../../../shared/utils/format";
 import type { AccessItem, ItemStatus } from "../services/access-types";
-import { AllowedIcon, RefusedIcon } from "../theme/icons";
 import { describeGrants } from "../utils/grants";
 import { ItemName } from "./ItemName";
 import { OwnerName } from "./OwnerName";
@@ -133,24 +130,25 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
       columns.push({
         key: "actions",
         header: <span className="sr-only">Actions</span>,
-        width: pixel(104),
+        width: pixel(164),
         align: "end",
         renderCell: (item) => (
           <span className="inline-flex gap-1">
-            <IconButton
+            <Button
               label={`Approve ${item.name}`}
-              tooltip="Approve"
-              variant="ghost"
-              icon={<Icon icon={AllowedIcon} color="success" />}
+              size="sm"
               onClick={() => props.onApprove([item.id])}
-            />
-            <IconButton
+            >
+              Approve
+            </Button>
+            <Button
               label={`Reject ${item.name}`}
-              tooltip="Reject"
               variant="ghost"
-              icon={<Icon icon={RefusedIcon} color="error" />}
+              size="sm"
               onClick={() => props.onStop([item.id])}
-            />
+            >
+              Reject
+            </Button>
           </span>
         ),
       });
