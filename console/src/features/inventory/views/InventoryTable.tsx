@@ -8,6 +8,7 @@ import {
 } from "@astryxdesign/core/Table";
 import { ItemName } from "../../../shared/components/astryx/ItemName";
 import { OwnerName } from "../../../shared/components/astryx/OwnerName";
+import { PersonName } from "../../../shared/components/astryx/PersonName";
 import { rowClick } from "../../../shared/components/astryx/row-click";
 import type { AccessItem } from "../../../shared/services/access/access-types";
 import { formatDay } from "../../../shared/utils/format";
@@ -75,6 +76,8 @@ export function InventoryTable(props: InventoryTableProps) {
 
 /** Wide enough for a heading and its arrows with no word broken. A small window scrolls the table. */
 const narrow = proportional(1, { minWidth: 92 });
+/** Room for a picture beside the longest part of a name. */
+const person = proportional(1.3, { minWidth: 120 });
 
 function nameColumn(onOpen: (id: string) => void): Column {
   return {
@@ -90,7 +93,8 @@ const createdBy: Column = {
   key: "createdBy",
   header: "Created by",
   sortable: true,
-  width: narrow,
+  width: person,
+  renderCell: (item) => <PersonName name={item.createdBy} />,
 };
 
 function newColumns({ onOpen }: InventoryTableProps): Column[] {
@@ -127,7 +131,7 @@ function columnsFor({ tab, allItems, onOpen }: InventoryTableProps): Column[] {
       key: "owner",
       header: "Owner",
       sortable: true,
-      width: narrow,
+      width: person,
       renderCell: (item) => <OwnerName item={item} />,
     },
     createdBy,
