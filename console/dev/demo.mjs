@@ -1,5 +1,5 @@
 // Runs the console without Go, Docker or a sign-in, to look at Overview,
-// Access control, Policies and Inventory with made-up data:
+// Access Control, Policies and Inventory with made-up data:
 //
 //   yarn demo
 //

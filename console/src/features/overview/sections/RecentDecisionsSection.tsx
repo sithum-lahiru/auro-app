@@ -10,7 +10,7 @@ export function RecentDecisionsSection() {
   return (
     <Card
       title="Recent decisions"
-      aside={<Link href="/decisions">Audit trail</Link>}
+      aside={<Link href="/decisions">Audit Trail</Link>}
       padding="none"
       className="min-w-0"
     >

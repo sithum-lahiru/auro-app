@@ -1,4 +1,4 @@
-# Access control page, on Astryx
+# Access Control page, on Astryx
 
 A trial on a local branch. It has no Plane ticket or approved plan yet, so it can't merge as it is.
 
@@ -8,7 +8,7 @@ The clickable prototype puts everything about what an agent may use in one place
 
 ## What it does
 
-- `/access`, "Access control" in the sidebar's Platform group, for all three roles.
+- `/access`, "Access Control" in the sidebar's Platform group, for all three roles.
 - **Permissions**: agents and MCP servers that are not reviewed, approved or blocked. Search, filter by kind, approve or reject several at once.
 - **Approvals**: requests waiting, approved, denied and expired.
 - **Side panel**: details, tools and history, with approve, reject, block, unblock, change tools, change owner, add a server and edit its connection.
@@ -33,19 +33,20 @@ The clickable prototype puts everything about what an agent may use in one place
 - The page, filters and open item are in the URL (ADR-017).
 
 - Astryx names two tokens `--color-success` and `--color-warning`, which `tokens.test.ts` bans from the build. That check now skips this page's stylesheet.
-- The sidebar follows the prototype: six items, and a count on Access control. The count is the real number of approvals waiting, the same one Overview shows, so the two always match. It doesn't include this page's demo data, so approving or denying here doesn't change it. An approver sees no count, because the API refuses them the summary.
+- The sidebar follows the prototype: six items, and a count on Access Control. The count is the real number of approvals waiting, the same one Overview shows, so the two always match. It doesn't include this page's demo data, so approving or denying here doesn't change it. An approver sees no count, because the API refuses them the summary.
 - `/approvals`, `/rules` and `/microsoft` left the sidebar but still open by address. The console spec (`openspec/specs/console`) still describes the old sidebar.
 - **The look is the Auro Design System** (the "Auro Design System" artifact in Claude, Brand Core 1.0), in place of the Type B one. `tokens.css` takes its colours, Funnel Display, radii and logo gradient under the token names the console already used, so every screen changes, not only this one. Amber for warnings, DM Mono and the small type scale are the console's own, because the system has none. `@fontsource/funnel-display` replaces `@fontsource/funnel-sans`.
 - **The layout follows a reference screenshot**: the screen sits on a rounded panel, the sidebar is a plain list on the grey behind it with white only under the open item, and each list on this page has a strip tinted for its status above a white card. Status is a row of pills, not large cards, and Approve and Reject are words, not icons.
-- For now the work is on Overview, Access control, Policies and Inventory. Audit trail and Evidence open from the sidebar on their titles and a skeleton table, as stand-ins until they're restyled. Their real screens are still in the code.
-- `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access control's own data is separate, but both start with two approvals waiting.
+- For now the work is on Overview, Access Control, Policies and Inventory. Audit Trail and Evidence open from the sidebar on their titles and a skeleton table, as stand-ins until they're restyled. Their real screens are still in the code.
+- `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access Control's own data is separate, but both start with two approvals waiting.
 - `yarn demo:build` builds the same demo as plain files in `console/dist/demo`, with the data inside and no server, to host for someone to look at. The product's build doesn't include it.
 - Icons are from the free part of Streamline's Core Solid set, in the text's colour. Astryx's plain controls, such as chevrons and the close cross, keep Astryx's icons. The credit is in `third_party/streamline-core/README.md`.
 - Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top (`--background-image-aurora`).
 - Every page fills the content panel, with 48px of padding at the sides (32px in windows under 1280px) and 32px above and below, from `SessionFrame`. No page sets a width of its own.
-- No page has a line of description under its title. Access control no longer has a notice that its data is made up, though it still is.
+- Feature names have a capital on each word, as in Audit Trail. Other headings, such as Recent decisions, don't.
+- No page has a line of description under its title. Access Control no longer has a notice that its data is made up, though it still is.
 - Every page leaves 32px between its sections, and 20px between cards side by side.
-- Buttons, tabs and inputs on Access control are as tall as the console's own buttons: 40px, or 32px where small.
+- Buttons, tabs and inputs on Access Control are as tall as the console's own buttons: 40px, or 32px where small.
 - The console is light only, whatever the device is set to. Its dark values are gone, so `openspec/specs/console-design-system`, which still describes a dark mode, is out of date.
 - A button beside the logo collapses the sidebar to a 60px strip of icons, and the screen takes the width. Collapsed, the button fades in over the logo while the mouse or the keyboard is in the strip. The names show as tooltips, and the browser remembers the choice (`auro.side-menu` in `localStorage`).
 - The waiting count is quiet: purple on a pale circle. The person's initials are purple on a translucent white circle.

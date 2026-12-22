@@ -26,13 +26,13 @@ const readers: Role[] = ["admin", "auditor"];
 export const screens: Screen[] = [
   { label: "Overview", icon: "overview", href: "/overview", roles: readers },
   {
-    label: "Access control",
+    label: "Access Control",
     icon: "access",
     href: "/access",
     roles: ["admin", "approver", "auditor"],
     showsWaiting: true,
   },
-  { label: "Audit trail", icon: "audit-trail", href: "/decisions", roles: readers },
+  { label: "Audit Trail", icon: "audit-trail", href: "/decisions", roles: readers },
   { label: "Policies", icon: "policies", href: "/policies", roles: readers },
   { label: "Inventory", icon: "inventory", href: "/agents", roles: readers },
   { label: "Evidence", icon: "evidence", href: "/evidence", roles: readers },

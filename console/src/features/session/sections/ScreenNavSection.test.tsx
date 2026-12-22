@@ -60,16 +60,16 @@ describe("ScreenNavSection", () => {
   it.each<Role>(["admin", "auditor"])("lists all six screens for %s", async (role) => {
     expect(await linksFor([role])).toEqual([
       "Overview",
-      "Access control",
-      "Audit trail",
+      "Access Control",
+      "Audit Trail",
       "Policies",
       "Inventory",
       "Evidence",
     ]);
   });
 
-  it("shows an approver only Access control, with no count and no summary request", async () => {
-    expect(await linksFor(["approver"])).toEqual(["Access control"]);
+  it("shows an approver only Access Control, with no count and no summary request", async () => {
+    expect(await linksFor(["approver"])).toEqual(["Access Control"]);
     expect(summaryRequests).toBe(0);
   });
 
@@ -82,10 +82,10 @@ describe("ScreenNavSection", () => {
 });
 
 describe("ScreenNavSection: the waiting count", () => {
-  it("shows an auditor the count, spoken as part of Access control's name", async () => {
+  it("shows an auditor the count, spoken as part of Access Control's name", async () => {
     renderSection(["auditor"], summary(3));
 
-    const approvals = await screen.findByRole("link", { name: "Access control, 3 waiting" });
+    const approvals = await screen.findByRole("link", { name: "Access Control, 3 waiting" });
     expect(within(approvals).getByText("3")).toBeInTheDocument();
   });
 
@@ -100,15 +100,15 @@ describe("ScreenNavSection: the waiting count", () => {
       expect(client.getQueryState(getGetSummaryQueryKey())?.status).toMatch(/success|error/),
     );
     expect(summaryRequests).toBe(1);
-    expect(screen.getByRole("link", { name: "Access control" })).toHaveTextContent(
-      /^Access control$/,
+    expect(screen.getByRole("link", { name: "Access Control" })).toHaveTextContent(
+      /^Access Control$/,
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("keeps the last count when a refresh of the summary fails", async () => {
     const client = renderSection(["admin"], summary(3));
-    await screen.findByRole("link", { name: "Access control, 3 waiting" });
+    await screen.findByRole("link", { name: "Access Control, 3 waiting" });
 
     server.use(summaryProblem(500));
     await client.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
@@ -116,7 +116,7 @@ describe("ScreenNavSection: the waiting count", () => {
     await waitFor(() =>
       expect(client.getQueryState(getGetSummaryQueryKey())?.status).toBe("error"),
     );
-    expect(screen.getByRole("link", { name: "Access control, 3 waiting" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Access Control, 3 waiting" })).toBeInTheDocument();
   });
 
   it("shows the new count once the summary is invalidated, as after a decision", async () => {
@@ -125,13 +125,13 @@ describe("ScreenNavSection: the waiting count", () => {
       ["admin"],
       getGetSummaryMockHandler(() => getGetSummaryResponseMock({ approvalsWaiting: waiting })),
     );
-    await screen.findByRole("link", { name: "Access control, 3 waiting" });
+    await screen.findByRole("link", { name: "Access Control, 3 waiting" });
 
     waiting = 2;
     await client.invalidateQueries({ queryKey: getGetSummaryQueryKey() });
 
     expect(
-      await screen.findByRole("link", { name: "Access control, 2 waiting" }),
+      await screen.findByRole("link", { name: "Access Control, 2 waiting" }),
     ).toBeInTheDocument();
   });
 });
@@ -145,13 +145,13 @@ describe("ScreenNavSection: refresh", () => {
       ["admin"],
       getGetSummaryMockHandler(() => getGetSummaryResponseMock({ approvalsWaiting: waiting })),
     );
-    await screen.findByRole("link", { name: "Access control, 1 waiting" });
+    await screen.findByRole("link", { name: "Access Control, 1 waiting" });
 
     waiting = 0;
     await act(() => vi.advanceTimersByTimeAsync(10_000));
 
-    expect(await screen.findByRole("link", { name: "Access control" })).toHaveTextContent(
-      /^Access control$/,
+    expect(await screen.findByRole("link", { name: "Access Control" })).toHaveTextContent(
+      /^Access Control$/,
     );
     vi.useRealTimers();
   });

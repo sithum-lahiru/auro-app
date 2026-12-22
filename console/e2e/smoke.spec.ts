@@ -37,8 +37,8 @@ test("the console loads at / and lands an admin on the Overview", async ({ page 
   const primary = page.getByRole("navigation", { name: "Primary" });
   await expect(primary.getByRole("link", { disabled: false })).toHaveText([
     "Overview",
-    "Access control",
-    "Audit trail",
+    "Access Control",
+    "Audit Trail",
     "Policies",
     "Inventory",
     "Evidence",
@@ -57,7 +57,7 @@ test("an approver with no other role lands on approvals", async ({ page }) => {
 
   await page.waitForURL("**/approvals");
   const primary = page.getByRole("navigation", { name: "Primary" });
-  await expect(primary.getByRole("link", { disabled: false })).toHaveText(["Access control"]);
+  await expect(primary.getByRole("link", { disabled: false })).toHaveText(["Access Control"]);
 });
 
 test("without a session, the console sends the browser to sign in and back", async ({ page }) => {

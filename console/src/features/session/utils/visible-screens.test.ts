@@ -10,16 +10,16 @@ describe("visibleScreens", () => {
   it("keeps all six items, in order, for an admin", () => {
     expect(labels(["admin"])).toEqual([
       "Overview",
-      "Access control",
-      "Audit trail",
+      "Access Control",
+      "Audit Trail",
       "Policies",
       "Inventory",
       "Evidence",
     ]);
   });
 
-  it("keeps only Access control for an approver", () => {
-    expect(labels(["approver"])).toEqual(["Access control"]);
+  it("keeps only Access Control for an approver", () => {
+    expect(labels(["approver"])).toEqual(["Access Control"]);
   });
 
   it("keeps nothing for a session with no role", () => {

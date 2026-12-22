@@ -26,7 +26,7 @@ export function DecisionsScreen({ search, onFilterChange, onOpen, onClose }: Dec
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Audit trail"
+        title="Audit Trail"
         actions={
           // The export isn't built yet, so the button is there and switched off.
           <Button variant="secondary" isDisabled>

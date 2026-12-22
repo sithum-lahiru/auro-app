@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { type Screen, screens } from "../constants/screens";
 import { Sidebar } from "./Sidebar";
 
-const all = ["Overview", "Access control", "Audit trail", "Policies", "Inventory", "Evidence"];
+const all = ["Overview", "Access Control", "Audit Trail", "Policies", "Inventory", "Evidence"];
 
 function renderAdmin(currentPath = "/decisions") {
   render(<Sidebar screens={screens} currentPath={currentPath} />);
@@ -44,18 +44,18 @@ describe("Sidebar", () => {
     expect(insights).not.toHaveAttribute("href");
   });
 
-  it("shows the waiting count beside Access control, hidden from screen readers", () => {
+  it("shows the waiting count beside Access Control, hidden from screen readers", () => {
     render(<Sidebar screens={screens} currentPath="/decisions" waiting={3} />);
 
-    const access = screen.getByRole("link", { name: "Access control, 3 waiting" });
+    const access = screen.getByRole("link", { name: "Access Control, 3 waiting" });
     expect(within(access).getByText("3")).toHaveAttribute("aria-hidden", "true");
   });
 
   it.each([undefined, 0])("shows no count when waiting is %s", (waiting) => {
     render(<Sidebar screens={screens} currentPath="/decisions" waiting={waiting} />);
 
-    expect(screen.getByRole("link", { name: "Access control" })).toHaveTextContent(
-      /^Access control$/,
+    expect(screen.getByRole("link", { name: "Access Control" })).toHaveTextContent(
+      /^Access Control$/,
     );
   });
 
@@ -64,7 +64,7 @@ describe("Sidebar", () => {
     render(<Sidebar screens={screens} currentPath="/decisions" waiting={3} isCollapsed />);
 
     expect(screen.getAllByRole("link")).toHaveLength(all.length);
-    expect(screen.getByRole("link", { name: "Access control, 3 waiting" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Access Control, 3 waiting" })).toBeInTheDocument();
 
     await user.tab();
 
@@ -77,6 +77,6 @@ describe("Sidebar", () => {
     const current = screen
       .getAllByRole("link")
       .filter((link) => link.getAttribute("aria-current") === "page");
-    expect(current.map((link) => link.textContent)).toEqual(["Access control"]);
+    expect(current.map((link) => link.textContent)).toEqual(["Access Control"]);
   });
 });

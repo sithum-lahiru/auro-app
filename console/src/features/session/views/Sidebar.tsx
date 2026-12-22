@@ -14,7 +14,7 @@ export type SidebarProps = {
  * The primary navigation: one plain list, with no headings, so a page's outline
  * starts at its own `h1` (AURO-191). An item with an `href` is a live link; the
  * rest are disabled links. The count is hidden from screen readers and spoken as
- * part of the link's name instead, as "Access control, 3 waiting". Each item's
+ * part of the link's name instead, as "Access Control, 3 waiting". Each item's
  * icon is hidden too.
  *
  * Collapsed, it shows only icons, with the count on the icon's corner. The names

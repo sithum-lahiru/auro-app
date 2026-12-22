@@ -204,7 +204,7 @@ describe("/overview", () => {
       ),
     );
     renderAt("/overview");
-    expect(await screen.findByRole("link", { name: "Access control, 7 waiting" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Access Control, 7 waiting" })).toBeVisible();
     const label = await screen.findByText("Waiting for a person");
     expect(label.closest("p")).toHaveTextContent(/^7Waiting for a person/);
   });

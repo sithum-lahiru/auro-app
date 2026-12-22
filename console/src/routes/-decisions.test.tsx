@@ -41,7 +41,7 @@ function open(url: string) {
 // still takes the filters.
 async function opened() {
   // The file's first wait also covers loading the route tree.
-  await screen.findByRole("heading", { name: "Audit trail" }, { timeout: 5000 });
+  await screen.findByRole("heading", { name: "Audit Trail" }, { timeout: 5000 });
 }
 
 describe("/decisions", () => {
@@ -73,7 +73,7 @@ describe("/decisions", () => {
     open("/decisions");
     await opened();
 
-    expect(screen.getByRole("grid", { name: "Audit trail" })).toBeInTheDocument();
+    expect(screen.getByRole("grid", { name: "Audit Trail" })).toBeInTheDocument();
     expect(requested).toEqual([]);
   });
 });

@@ -31,7 +31,7 @@ function TableWithPanel({ keyed = false }: { keyed?: boolean }) {
       />
       {selected ? (
         <DetailPanel
-          // Approvals remounts the whole panel for another record. Audit trail doesn't.
+          // Approvals remounts the whole panel for another record. Audit Trail doesn't.
           key={keyed ? selected : undefined}
           title={`Decision ${selected}`}
           itemKey={selected}

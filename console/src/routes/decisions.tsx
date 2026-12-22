@@ -29,14 +29,14 @@ function DecisionsPage() {
   if (!canRead) {
     return (
       <EmptyState
-        title="Audit trail needs the admin or auditor role."
+        title="Audit Trail needs the admin or auditor role."
         description="Your role doesn't include it. Ask an administrator if you need it."
       />
     );
   }
   return (
     <SkeletonScreen
-      title="Audit trail"
+      title="Audit Trail"
       columns={["Time", "Who", "Did what", "Entry point", "Rule", "Result"]}
     />
   );

@@ -30,7 +30,7 @@ function renderAt(url: string) {
 // The placeholder pages (AURO-213), each with its heading and first table.
 const pages = [
   { path: "/rules", title: "Rules", table: "Rules" },
-  { path: "/decisions", title: "Audit trail", table: "Audit trail" },
+  { path: "/decisions", title: "Audit Trail", table: "Audit Trail" },
   { path: "/evidence", title: "Evidence", table: "Evidence" },
   { path: "/microsoft", title: "Microsoft", table: "Copilot Studio · live decisions" },
 ];
