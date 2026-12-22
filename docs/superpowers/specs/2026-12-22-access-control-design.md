@@ -40,6 +40,7 @@ The clickable prototype puts everything about what an agent may use in one place
 - For now the work is on Overview, Access control, Policies and Inventory, in light mode. Audit trail and Evidence stay in the sidebar but can't be clicked. They still open by address.
 - `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access control's own data is separate, but both start with two approvals waiting.
 - Icons are Solar's Bold Duotone set, with a greyish purple second tone (`--color-duotone`). Astryx's plain controls, such as chevrons and the close cross, keep Astryx's icons. The credit is in `third_party/solar-icons/README.md`.
+- Behind the sidebar and around the screen is a soft gradient, cool at the top and warm at the bottom (`--background-image-dawn`), in light mode only.
 - No page has a line of description under its title.
 - The sidebar's footer is the person's initials and name, which open a menu: Settings, Account and Log out. Settings and Account have no pages yet, so they can't be chosen. The person's role and the organisation's name no longer show.
 - Where a list and its detail panel don't fit side by side, the panel goes under the list.

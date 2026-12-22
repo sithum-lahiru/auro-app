@@ -94,6 +94,10 @@
   --color-chart-5: var(--color-violet-400);
   --color-chart-6: var(--color-neutral-600);
 
+  /* Over the ground, behind the sidebar and around the screen: cool to warm.
+     Not Auro colours. Dark has none, and shows the plain ground. */
+  --background-image-dawn: linear-gradient(180deg, #e2e6f6 0%, #ebe5f0 45%, #f8dcd3 100%);
+
   /* Behind the monogram. Only white goes on it. */
   --background-image-logo: linear-gradient(180deg, #6704d2 0%, #f196ff 100%);
 
@@ -213,6 +217,7 @@
     --color-surface: var(--color-neutral-950);
     --color-surface-2: var(--color-neutral-900);
     --color-ground: var(--color-violet-950);
+    --background-image-dawn: none;
     --color-raised: var(--color-neutral-900);
     --color-line: var(--color-neutral-800);
     --color-hairline: var(--color-neutral-800);
