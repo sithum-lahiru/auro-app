@@ -44,7 +44,7 @@ const row = (n: number) =>
     }));
 
 describe("RecentDecisionsSection", () => {
-  it("lists the five newest with who, what, the result in text and the rule, with Audit trail not clickable", async () => {
+  it("lists the five newest with who, what, the result in text and the rule, with the way to Audit trail", async () => {
     server.use(
       getDecisionsListMockHandler(({ request }) => {
         limits.push(new URL(request.url).searchParams.get("limit"));
@@ -67,9 +67,7 @@ describe("RecentDecisionsSection", () => {
     expect(within(first).getByText("pi.no-external-email").closest("td")).toHaveClass(
       "whitespace-nowrap",
     );
-    const auditTrail = screen.getByRole("link", { name: "Audit trail" });
-    expect(auditTrail).toHaveAttribute("aria-disabled", "true");
-    expect(auditTrail).not.toHaveAttribute("href");
+    expect(screen.getByRole("link", { name: "Audit trail" })).toHaveAttribute("href", "/decisions");
     // One page of five, and no second page, though the list has more.
     expect(limits).toEqual(["5"]);
   });

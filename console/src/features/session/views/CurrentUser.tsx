@@ -37,7 +37,7 @@ export function CurrentUser({ displayName, isCollapsed }: CurrentUserProps) {
         <span
           aria-hidden="true"
           title={isCollapsed ? displayName : undefined}
-          className="flex size-8 flex-none items-center justify-center rounded-full border border-line bg-raised text-sm font-medium text-accent-text"
+          className="flex size-8 flex-none items-center justify-center rounded-full border border-neutral-50/40 bg-neutral-50/25 text-sm font-medium text-neutral-50"
         >
           {initials(displayName)}
         </span>

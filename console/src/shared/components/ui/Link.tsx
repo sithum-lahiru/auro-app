@@ -26,7 +26,7 @@ const base =
 // A live sidebar item is in ink and a disabled one in muted ink, with no hover.
 // Muted ink on the surface is 7.29:1 in light and 6.32:1 in dark (tokens.css).
 const sidebarItem =
-  "flex min-h-9 items-center rounded-md py-1.5 text-md text-ink data-hovered:bg-raised/60 data-current:bg-raised data-current:font-medium data-current:shadow-sm data-disabled:cursor-default data-disabled:bg-transparent data-disabled:text-ink-muted";
+  "flex min-h-9 items-center rounded-md py-1.5 text-md text-ink data-hovered:bg-raised/60 data-current:bg-raised data-current:data-hovered:bg-raised data-current:font-medium data-current:shadow-sm data-disabled:cursor-default data-disabled:bg-transparent data-disabled:text-ink-muted";
 
 const variants: Record<LinkVariant, string> = {
   inline:

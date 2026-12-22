@@ -4,13 +4,13 @@ import { problemOf, statusOf } from "../../../shared/services/api-error";
 import { useRecentDecisionsQuery } from "../hooks/use-recent-decisions-query";
 import { RecentDecisions } from "../views/RecentDecisions";
 
-/** The five newest decisions. Audit trail, which has the rest, is set aside for now. */
+/** The five newest decisions, with the way to the rest. */
 export function RecentDecisionsSection() {
   const query = useRecentDecisionsQuery();
   return (
     <Card
       title="Recent decisions"
-      aside={<Link isDisabled>Audit trail</Link>}
+      aside={<Link href="/decisions">Audit trail</Link>}
       padding="none"
       className="min-w-0"
     >

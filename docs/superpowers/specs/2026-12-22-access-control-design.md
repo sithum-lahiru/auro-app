@@ -37,7 +37,7 @@ The clickable prototype puts everything about what an agent may use in one place
 - `/approvals`, `/rules` and `/microsoft` left the sidebar but still open by address. The console spec (`openspec/specs/console`) still describes the old sidebar.
 - **The look is the Auro Design System** (the "Auro Design System" artifact in Claude, Brand Core 1.0), in place of the Type B one. `tokens.css` takes its colours, Funnel Display, radii and logo gradient under the token names the console already used, so every screen changes, not only this one. Amber for warnings, DM Mono and the small type scale are the console's own, because the system has none. `@fontsource/funnel-display` replaces `@fontsource/funnel-sans`.
 - **The layout follows a reference screenshot**: the screen sits on a rounded panel, the sidebar is a plain list on the grey behind it with white only under the open item, and each list on this page has a strip tinted for its status above a white card. Status is a row of pills, not large cards, and Approve and Reject are words, not icons.
-- For now the work is on Overview, Access control, Policies and Inventory, in light mode. Audit trail and Evidence stay in the sidebar but can't be clicked. They still open by address.
+- For now the work is on Overview, Access control, Policies and Inventory, in light mode. Audit trail and Evidence open from the sidebar, but haven't been restyled or checked yet.
 - `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access control's own data is separate, but both start with two approvals waiting.
 - Icons are from the free part of Streamline's Core Solid set, in the text's colour. Astryx's plain controls, such as chevrons and the close cross, keep Astryx's icons. The credit is in `third_party/streamline-core/README.md`.
 - Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top (`--background-image-aurora`), in light mode only.
@@ -45,7 +45,7 @@ The clickable prototype puts everything about what an agent may use in one place
 - No page has a line of description under its title. Access control no longer has a notice that its data is made up, though it still is.
 - Buttons, tabs and inputs on Access control are as tall as the console's own buttons: 40px, or 32px where small.
 - A button beside the logo collapses the sidebar to a 60px strip of icons, and the screen takes the width. The names show as tooltips, and the browser remembers the choice (`auro.side-menu` in `localStorage`).
-- The waiting count and the person's initials are quiet: purple on a pale circle, not white on solid purple.
+- The waiting count is quiet: purple on a pale circle. The person's initials are white on a translucent white circle, which is faint on the aurora (about 1.4:1); the name beside them carries the meaning.
 - The sidebar's footer is the person's initials and name, which open a menu: Settings, Account and Log out. Settings and Account have no pages yet, so they can't be chosen. The person's role and the organisation's name no longer show.
 - Where a list and its detail panel don't fit side by side, the panel goes under the list.
 

@@ -38,13 +38,11 @@ test("the console loads at / and lands an admin on the Overview", async ({ page 
   await expect(primary.getByRole("link", { disabled: false })).toHaveText([
     "Overview",
     "Access control",
+    "Audit trail",
     "Policies",
     "Inventory",
+    "Evidence",
   ]);
-  // Set aside for now: in the menu, but not clickable.
-  for (const name of ["Audit trail", "Evidence"]) {
-    await expect(primary.getByRole("link", { name })).toBeDisabled();
-  }
   await expect(page.getByText("Maya Chen")).toBeVisible();
   await page.getByRole("button", { name: "Maya Chen" }).click();
   await expect(page.getByRole("menuitem", { name: "Log out" })).toBeVisible();

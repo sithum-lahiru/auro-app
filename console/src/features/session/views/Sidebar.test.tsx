@@ -5,9 +5,6 @@ import { type Screen, screens } from "../constants/screens";
 import { Sidebar } from "./Sidebar";
 
 const all = ["Overview", "Access control", "Audit trail", "Policies", "Inventory", "Evidence"];
-// Set aside for now, so they show but can't be opened.
-const setAside = ["Audit trail", "Evidence"];
-const live = all.filter((label) => !setAside.includes(label));
 
 function renderAdmin(currentPath = "/decisions") {
   render(<Sidebar screens={screens} currentPath={currentPath} />);
@@ -15,7 +12,7 @@ function renderAdmin(currentPath = "/decisions") {
 }
 
 describe("Sidebar", () => {
-  it("shows an admin's six items in one list, with only the live ones clickable", () => {
+  it("shows an admin's six items in one list, all of them clickable", () => {
     const nav = renderAdmin();
 
     expect(within(nav).queryByRole("heading")).not.toBeInTheDocument();
@@ -23,12 +20,8 @@ describe("Sidebar", () => {
     const items = within(nav).getAllByRole("link");
     expect(items.map((item) => item.textContent)).toEqual(all);
     for (const item of items) {
-      if (setAside.includes(item.textContent ?? "")) {
-        expect(item).toHaveAttribute("aria-disabled", "true");
-        expect(item).not.toHaveAttribute("href");
-      } else {
-        expect(item).toHaveAttribute("href");
-      }
+      expect(item).toHaveAttribute("href");
+      expect(item).not.toHaveAttribute("aria-disabled");
     }
   });
 
@@ -38,13 +31,13 @@ describe("Sidebar", () => {
     render(<Sidebar screens={more} currentPath="/decisions" />);
 
     const reached: (string | null)[] = [];
-    for (const _ of live) {
+    for (const _ of all) {
       await user.tab();
       reached.push(document.activeElement?.textContent ?? null);
     }
     await user.tab();
 
-    expect(reached).toEqual(live);
+    expect(reached).toEqual(all);
     expect(document.activeElement).toBe(document.body);
     const insights = screen.getByRole("link", { name: "Insights" });
     expect(insights).toHaveAttribute("aria-disabled", "true");
