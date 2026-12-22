@@ -151,8 +151,6 @@ const summary = {
 /** Answers /api/v1/me, the summary, the policies and the three lists, and returns what each list was asked. */
 async function stubApi(page: Page) {
   const asked = {
-    policyPaths: [] as string[],
-    summaries: 0,
     decisions: [] as URLSearchParams[],
     approvals: [] as URLSearchParams[],
     packs: [] as URLSearchParams[],
@@ -209,10 +207,7 @@ async function stubApi(page: Page) {
   // By path, so the Overview's ranged requests match too.
   await page.route(
     (url) => url.pathname === "/api/v1/summary",
-    (route) => {
-      asked.summaries += 1;
-      return route.fulfill({ json: summary });
-    },
+    (route) => route.fulfill({ json: summary }),
   );
   await page.route(
     (url) => url.pathname === "/api/v1/agents",
@@ -230,7 +225,6 @@ async function stubApi(page: Page) {
     (url) => url.pathname.startsWith("/api/v1/policies"),
     (route) => {
       const path = new URL(route.request().url()).pathname;
-      asked.policyPaths.push(path);
       if (path === "/api/v1/policies") return route.fulfill({ json: { items: [starter] } });
       if (path === `/api/v1/policies/${starter.key}`) {
         return route.fulfill({
@@ -508,26 +502,35 @@ test("/policies opens on the table, and a shared ?policy= link opens its panel",
 });
 
 test("an empty or path-like ?policy= leaves the URL, with no request for it", async ({ page }) => {
-  const asked = await stubApi(page);
+  await stubApi(page);
   const table = page.getByRole("grid", { name: "Policies" }).getByText(starter.name);
 
-  // A plain load, to count its summary requests. The browser would turn
-  // /api/v1/policies/../summary into /api/v1/summary, so a path-like key that
-  // got through would show up as one more summary request than this.
-  await page.goto("/policies");
-  await expect(table).toBeVisible();
-  await page.waitForLoadState("networkidle");
-  const plain = asked.summaries;
+  // The paths as the console asks for them. The browser turns
+  // /api/v1/policies/../summary into /api/v1/summary before it sends it, so by
+  // then a path-like key that got through looks like any summary request.
+  const fetched: string[] = [];
+  await page.exposeFunction("recordFetch", (url: string) => {
+    fetched.push(url);
+  });
+  await page.addInitScript(() => {
+    const send = window.fetch;
+    window.fetch = (input, init) => {
+      const { recordFetch } = window as unknown as { recordFetch: (url: string) => void };
+      recordFetch(input instanceof Request ? input.url : String(input));
+      return send(input, init);
+    };
+  });
 
   for (const value of ["", "../summary"]) {
-    asked.summaries = 0;
+    fetched.length = 0;
     await page.goto(`/policies?policy=${value}`);
 
     await expect(table).toBeVisible();
     await expect(page).toHaveURL("/policies");
     await expect(page.getByRole("button", { name: "Close" })).toHaveCount(0);
     await page.waitForLoadState("networkidle");
-    expect(asked.summaries).toBe(plain);
+    // The list was asked for, so the record works, and no single policy was.
+    expect(fetched.some((url) => /\/api\/v1\/policies(\?|$)/.test(url))).toBe(true);
+    expect(fetched.filter((url) => url.includes("/api/v1/policies/"))).toEqual([]);
   }
-  expect(asked.policyPaths.filter((path) => path !== "/api/v1/policies")).toEqual([]);
 });
