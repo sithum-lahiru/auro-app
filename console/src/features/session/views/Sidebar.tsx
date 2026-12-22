@@ -5,7 +5,7 @@ import type { ScreenGroup } from "../constants/screens";
 export type SidebarProps = {
   groups: ScreenGroup[];
   currentPath: string;
-  /** Approvals waiting, beside the item that shows it. None, or 0, shows no count. */
+  /** How many things wait for this person, beside the item that shows it. None, or 0, shows no count. */
   waiting?: number;
 };
 
@@ -15,7 +15,7 @@ export type SidebarProps = {
  * `h1` (AURO-191). An item with an `href` is a live link; the rest are
  * disabled links. The count is
  * hidden from screen readers and spoken as part of the link's name instead, as
- * "Approvals, 3 waiting". Each item's icon is hidden too.
+ * "Access control, 3 waiting for you". Each item's icon is hidden too.
  */
 export function Sidebar({ groups, currentPath, waiting }: SidebarProps) {
   const idPrefix = useId();
@@ -25,7 +25,7 @@ export function Sidebar({ groups, currentPath, waiting }: SidebarProps) {
         const labelId = `${idPrefix}-${index}`;
         return (
           <div key={group.label} className="flex flex-col">
-            <p id={labelId} className="px-2.5 pt-3 pb-1 text-xs font-semibold text-ink-muted">
+            <p id={labelId} className="px-2.5 pt-3.5 pb-1 text-base text-ink-muted">
               {group.label}
             </p>
             <ul aria-labelledby={labelId} className="flex flex-col gap-0.5">
@@ -37,16 +37,16 @@ export function Sidebar({ groups, currentPath, waiting }: SidebarProps) {
                       variant="sidebar"
                       isCurrent={currentPath === screen.href}
                     >
-                      <Icon name={screen.icon} />
+                      <Icon name={screen.icon} className="size-5" />
                       {screen.showsWaiting && waiting ? (
                         <>
                           <span className="flex-1">
                             {screen.label}
-                            <span className="sr-only">, {waiting} waiting</span>
+                            <span className="sr-only">, {waiting} waiting for you</span>
                           </span>
                           <span
                             aria-hidden="true"
-                            className="rounded-tag bg-brand-soft px-1.5 font-mono text-xs font-medium text-brand-text"
+                            className="min-w-5.5 rounded-pill bg-accent px-1.5 text-center text-base leading-5 font-semibold text-accent-ink"
                           >
                             {waiting}
                           </span>
@@ -57,7 +57,7 @@ export function Sidebar({ groups, currentPath, waiting }: SidebarProps) {
                     </Link>
                   ) : (
                     <Link variant="sidebar" isDisabled>
-                      <Icon name={screen.icon} />
+                      <Icon name={screen.icon} className="size-5" />
                       {screen.label}
                     </Link>
                   )}

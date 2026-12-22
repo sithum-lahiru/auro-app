@@ -6,7 +6,6 @@ export type ScreenIconName =
   | "overview"
   | "insights"
   | "approvals"
-  | "access"
   | "requests"
   | "audit-trail"
   | "assist"
@@ -62,12 +61,6 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M9 11l3 3 8-8" />
       <path d="M20 12v6a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h9" />
-    </>
-  ),
-  access: (
-    <>
-      <circle cx="8" cy="15" r="4" />
-      <path d="M11 12l8-8M16 7l3 3" />
     </>
   ),
   requests: <path d="M22 12h-6l-2 3h-4l-2-3H2M5.5 5h13L22 12v6a2 2 0 01-2 2H4a2 2 0 01-2-2v-6z" />,

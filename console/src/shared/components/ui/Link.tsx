@@ -28,7 +28,7 @@ const base =
 const variants: Record<LinkVariant, string> = {
   inline: "rounded-sm text-accent-text underline underline-offset-2 data-hovered:no-underline",
   sidebar:
-    "flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-base text-ink data-hovered:bg-row-hover data-current:bg-accent-soft data-current:font-semibold data-current:text-accent-text data-disabled:cursor-default data-disabled:bg-transparent data-disabled:text-ink-muted",
+    "flex items-center min-h-10 gap-2.5 rounded-md px-2.5 py-1.5 text-md text-ink data-hovered:bg-row-hover data-current:bg-accent-soft data-current:font-semibold data-disabled:cursor-default data-disabled:bg-transparent data-disabled:text-ink-muted",
 };
 
 export function Link({

@@ -27,6 +27,13 @@ export function canDecideRequest(request: AccessRequest, actor: Actor, now: Date
   );
 }
 
+/** The items this person could review, and the requests they could decide. */
+export function countWaiting(state: AccessState, actor: Actor, now: Date) {
+  if (!canChangeAccess(actor.roles)) return 0;
+  const items = state.items.filter((item) => item.status === "new").length;
+  return items + state.requests.filter((one) => canDecideRequest(one, actor, now)).length;
+}
+
 /**
  * Makes one change and returns the new state, or throws an AccessError saying
  * why not. It never edits the state it's given. The Go API will own these rules

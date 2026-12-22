@@ -226,7 +226,7 @@ describe("ApprovalsScreen: refresh", () => {
   const waitingAsked = () => asked.filter((query) => !query.has("statuses")).length;
   const decidedAsked = () => asked.filter((query) => query.has("statuses")).length;
 
-  // "a decision made elsewhere": the list's half. The sidebar's is in ScreenNavSection.
+  // "a decision made elsewhere": the list's half.
   it("drops a row decided elsewhere within 10 seconds, with no input", async () => {
     renderScreen();
     expect(await screen.findByText("Intake assistant")).toBeInTheDocument();

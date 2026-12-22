@@ -33,6 +33,8 @@ The clickable prototype puts everything about what an agent may use in one place
 - The page, filters and open item are in the URL (ADR-017).
 
 - Astryx names two tokens `--color-success` and `--color-warning`, which `tokens.test.ts` bans from the build. That check now skips this page's stylesheet.
+- The sidebar follows the prototype: six items, and a count on Access control of what waits for the person (new items they can review and requests sent to them). That count is demo data too. It replaces the real waiting count on Approvals.
+- `/approvals`, `/rules` and `/microsoft` left the sidebar but still open by address. The console spec (`openspec/specs/console`) still describes the old sidebar.
 - `yarn demo` in `console/` runs the page without Go, Docker or a sign-in.
 
 ## To settle before merging
@@ -40,4 +42,5 @@ The clickable prototype puts everything about what an agent may use in one place
 1. ADR-016 allows only Tailwind and our own primitives. Astryx needs that decision changed.
 2. Per-agent tool switches don't exist in the backend, where policy rules decide tool access. Someone has to decide how the two fit together.
 3. The API refuses approvers the agent list today, but this page shows it to them, as the prototype does.
-4. A Plane ticket, an approved plan that names the new dependencies, and smaller PRs.
+4. How people reach the real approvals inbox, now that the sidebar links to the demo page.
+5. A Plane ticket, an approved plan that names the new dependencies, and smaller PRs.

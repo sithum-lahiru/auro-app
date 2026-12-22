@@ -1,8 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { screenGroups } from "../constants/screens";
+import { type ScreenGroup, screenGroups } from "../constants/screens";
 import { Sidebar } from "./Sidebar";
+
+const live = ["Overview", "Access control", "Audit trail", "Policies", "Inventory", "Evidence"];
 
 function renderAdmin(currentPath = "/decisions") {
   render(<Sidebar groups={screenGroups} currentPath={currentPath} />);
@@ -10,7 +12,7 @@ function renderAdmin(currentPath = "/decisions") {
 }
 
 describe("Sidebar", () => {
-  it("shows an admin's four groups and sixteen items, with nine live links", () => {
+  it("shows an admin's four groups and six live links", () => {
     const nav = renderAdmin();
 
     // "the sidebar has no headings": the groups' labels name their lists.
@@ -21,81 +23,64 @@ describe("Sidebar", () => {
       expect(lists[index]).toHaveAccessibleName(name);
     }
     const items = within(nav).getAllByRole("link");
-    expect(items).toHaveLength(16);
-    const live = items.filter((item) => item.hasAttribute("href"));
-    expect(live.map((item) => item.textContent)).toEqual([
-      "Overview",
-      "Approvals",
-      "Access control",
-      "Audit trail",
-      "Policies",
-      "Rules",
-      "Agents and MCP",
-      "Microsoft",
-      "Evidence",
-    ]);
-    const disabled = items.filter((item) => !item.hasAttribute("href"));
-    expect(disabled).toHaveLength(7);
-    for (const item of disabled) expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(items.map((item) => item.textContent)).toEqual(live);
+    for (const item of items) expect(item).toHaveAttribute("href");
   });
 
   it("puts each group's items in a list named by its label", () => {
     const nav = renderAdmin();
 
-    const govern = within(nav).getByRole("list", { name: "Govern" });
+    const platform = within(nav).getByRole("list", { name: "Platform" });
     expect(
-      within(govern)
+      within(platform)
         .getAllByRole("link")
         .map((item) => item.textContent),
-    ).toEqual(["Policies", "Rules", "Models"]);
+    ).toEqual(["Overview", "Access control", "Audit trail"]);
   });
 
   it("lets Tab reach only the live links, and gives a disabled item the link role", async () => {
     const user = userEvent.setup();
-    renderAdmin();
+    const groups: ScreenGroup[] = [
+      ...screenGroups,
+      { label: "Later", screens: [{ label: "Insights", icon: "insights", roles: ["admin"] }] },
+    ];
+    render(<Sidebar groups={groups} currentPath="/decisions" />);
 
     const reached: (string | null)[] = [];
-    for (let i = 0; i < 9; i += 1) {
+    for (const _ of live) {
       await user.tab();
       reached.push(document.activeElement?.textContent ?? null);
     }
     await user.tab();
 
-    expect(reached).toEqual([
-      "Overview",
-      "Approvals",
-      "Access control",
-      "Audit trail",
-      "Policies",
-      "Rules",
-      "Agents and MCP",
-      "Microsoft",
-      "Evidence",
-    ]);
+    expect(reached).toEqual(live);
     expect(document.activeElement).toBe(document.body);
     const insights = screen.getByRole("link", { name: "Insights" });
     expect(insights).toHaveAttribute("aria-disabled", "true");
     expect(insights).not.toHaveAttribute("href");
   });
 
-  it("shows the waiting count beside Approvals, hidden from screen readers", () => {
+  it("shows the waiting count beside Access control, hidden from screen readers", () => {
     render(<Sidebar groups={screenGroups} currentPath="/decisions" waiting={3} />);
 
-    const approvals = screen.getByRole("link", { name: "Approvals, 3 waiting" });
-    expect(within(approvals).getByText("3")).toHaveAttribute("aria-hidden", "true");
+    const access = screen.getByRole("link", { name: "Access control, 3 waiting for you" });
+    expect(within(access).getByText("3")).toHaveAttribute("aria-hidden", "true");
   });
 
   it.each([undefined, 0])("shows no count when waiting is %s", (waiting) => {
     render(<Sidebar groups={screenGroups} currentPath="/decisions" waiting={waiting} />);
 
-    expect(screen.getByRole("link", { name: "Approvals" })).toHaveTextContent(/^Approvals$/);
+    expect(screen.getByRole("link", { name: "Access control" })).toHaveTextContent(
+      /^Access control$/,
+    );
   });
 
   it("marks only the open screen as the current page", () => {
-    renderAdmin("/approvals");
+    renderAdmin("/access");
 
-    expect(screen.getByRole("link", { name: "Approvals" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Audit trail" })).not.toHaveAttribute("aria-current");
-    expect(screen.getByRole("link", { name: "Evidence" })).not.toHaveAttribute("aria-current");
+    const current = screen
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page");
+    expect(current.map((link) => link.textContent)).toEqual(["Access control"]);
   });
 });

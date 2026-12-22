@@ -206,7 +206,7 @@ async function stubApi(page: Page) {
       route.fulfill({ json: { items: packs } });
     },
   );
-  // By path, so the Overview's ranged requests match as well as the sidebar's plain one.
+  // By path, so the Overview's ranged requests match too.
   await page.route(
     (url) => url.pathname === "/api/v1/summary",
     (route) => {
@@ -368,7 +368,7 @@ test("/evidence opens on the pack list, with a download only for a ready pack", 
   await expect(page).toHaveURL("/evidence");
 });
 
-// AURO-213: a placeholder page, with its own item current.
+// AURO-213: a placeholder page.
 test("/rules opens on the rule library, beside the sidebar", async ({ page }) => {
   await stubApi(page);
 
@@ -376,11 +376,8 @@ test("/rules opens on the rule library, beside the sidebar", async ({ page }) =>
 
   await expect(page.getByRole("heading", { name: "Rules", exact: true })).toBeVisible();
   await expect(page.getByRole("grid", { name: "Rules" }).getByRole("row")).toHaveCount(5);
-  const primary = page.getByRole("navigation", { name: "Primary" });
-  await expect(primary.getByRole("link", { name: "Rules" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  // Not in the sidebar, but it still opens by address.
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
   await expect(page).toHaveURL("/rules");
 });
 
@@ -393,11 +390,8 @@ test("/microsoft opens on Copilot activity, beside the sidebar", async ({ page }
   await expect(
     page.getByRole("grid", { name: "Copilot Studio · live decisions" }).getByRole("row"),
   ).toHaveCount(3);
-  const primary = page.getByRole("navigation", { name: "Primary" });
-  await expect(primary.getByRole("link", { name: "Microsoft" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  // Not in the sidebar, but it still opens by address.
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
   await expect(page).toHaveURL("/microsoft");
 });
 
@@ -413,7 +407,7 @@ test("/agents opens on the registry, beside the sidebar, with both groups", asyn
   await expect(grid.getByRole("row", { name: /Applicant helper/ })).toBeVisible();
   await expect(grid.getByRole("row", { name: /Case system/ })).toBeVisible();
   const primary = page.getByRole("navigation", { name: "Primary" });
-  await expect(primary.getByRole("link", { name: "Agents and MCP" })).toHaveAttribute(
+  await expect(primary.getByRole("link", { name: "Inventory" })).toHaveAttribute(
     "aria-current",
     "page",
   );

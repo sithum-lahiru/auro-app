@@ -61,6 +61,26 @@ const row = async (name: string) =>
   (await screen.findByRole("button", { name }, slow)).closest("tr") as HTMLElement;
 
 describe("/access", () => {
+  it("counts what waits for the person in the sidebar, and counts again after a decision", async () => {
+    me = people.approver;
+    const { user } = renderAt("/access?tab=approvals&open=request-1");
+    expect(
+      await screen.findByRole(
+        "link",
+        { name: "Access control, 6 waiting for you", hidden: true },
+        slow,
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(await panel()).getByRole("button", { name: "Deny" }));
+    expect(
+      await screen.findByRole(
+        "link",
+        { name: "Access control, 5 waiting for you", hidden: true },
+        slow,
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("opens on what nobody has reviewed, and says it's a demo", async () => {
     renderAt("/access");
     expect(await row("Finance FAQ bot")).toBeInTheDocument();
