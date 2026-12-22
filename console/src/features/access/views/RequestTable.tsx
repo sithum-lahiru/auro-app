@@ -47,7 +47,8 @@ export function RequestTable({ status, requests, viewer, onOpen }: RequestTableP
           renderCell: (request) => (
             <ul className="flex -space-x-2">
               {request.askedOf.map((person) => (
-                <li key={person} className="rounded-full ring-2 ring-surface">
+                // Positioned, so its stroke is drawn over the picture before it.
+                <li key={person} className="relative rounded-full ring-2 ring-surface">
                   {pictureOf(person)}
                 </li>
               ))}
