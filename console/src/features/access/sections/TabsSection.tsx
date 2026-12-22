@@ -7,14 +7,13 @@ export function TabsSection(props: { tab: AccessTab; onChange: (tab: AccessTab) 
   const { data } = useAccessQuery();
   const waiting = data?.requests.filter((request) => request.status === "waiting").length;
   // The line reaches the panel's edges: out through SessionFrame's padding, and
-  // the same back in for the tabs.
+  // back in by 12px less, a tab's own padding, so its text starts under the title's.
   return (
     <div className="-mx-8 xl:-mx-15">
       <TabList
-        className="px-8 xl:px-15"
+        className="px-5 xl:px-12"
         value={props.tab}
         hasDivider
-        edge="outset"
         onChange={(value) => {
           const tab = Object.values(AccessTab).find((one) => one === value);
           if (tab) props.onChange(tab);
