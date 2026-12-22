@@ -46,8 +46,14 @@ const found = (n, type, name, days) => ({
   source: "observed",
   firstSeenAt: ago(days * day),
 });
+const docScan = found(11, "agent", "doc-scan-client", 9);
+// Newest first. Access Control's own data has the same ones (features/access).
 const foundAgents = [
-  found(11, "agent", "doc-scan-client", 9),
+  found(18, "vendor_agent", "Inspection scheduler", 2),
+  found(17, "agent", "parking-permit-bot", 4),
+  found(16, "vendor_agent", "Invoice checker", 6),
+  found(15, "vendor_agent", "Meeting notes assistant", 7),
+  docScan,
   found(12, "vendor_agent", "Tenant letter writer", 10),
   found(13, "vendor_agent", "Renewals helper", 13),
   found(14, "vendor_agent", "Finance FAQ bot", 20),
@@ -236,7 +242,7 @@ const decisions = [
   decision(
     14,
     66,
-    { ...foundAgents[0], displayName: foundAgents[0].externalId },
+    { ...docScan, displayName: docScan.externalId },
     "call",
     resource(5, "tool", "Search homes"),
     "deny",

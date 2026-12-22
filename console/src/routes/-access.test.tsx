@@ -77,7 +77,7 @@ describe("/access", () => {
   });
 
   it.each([
-    ["/access", "4 not reviewed", /^Not reviewed ?4$/],
+    ["/access", "8 not reviewed", /^Not reviewed ?8$/],
     ["/access?tab=approvals", "2 waiting", /^Waiting ?2$/],
   ])("holds the status tabs with the list they change, at %s", async (url, list, tab) => {
     renderAt(url);
