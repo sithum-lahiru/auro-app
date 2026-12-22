@@ -6,8 +6,8 @@ import {
   EyeIcon,
   RefusedIcon,
 } from "../../../shared/components/astryx/icons";
+import type { HistoryEntry, HistoryKind } from "../../../shared/services/access/access-types";
 import { formatTime } from "../../../shared/utils/format";
-import type { HistoryEntry, HistoryKind } from "../services/access-types";
 
 const icons = {
   seen: { icon: EyeIcon, color: "secondary" },

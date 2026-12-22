@@ -1,12 +1,12 @@
+import { LoadState } from "../../../shared/components/astryx/LoadState";
 import { StatusFilter } from "../../../shared/components/astryx/StatusFilter";
+import { requestTones } from "../../../shared/components/astryx/StatusMark";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
-import { requestStatusLabels } from "../constants/labels";
-import { useAccessQuery } from "../hooks/use-access-query";
+import { requestStatusLabels } from "../../../shared/constants/access-labels";
+import { useAccessQuery } from "../../../shared/hooks/use-access-query";
+import { RequestStatus } from "../../../shared/services/access/access-types";
 import { useActor } from "../hooks/use-actor";
-import { RequestStatus } from "../services/access-types";
 import { RequestTable } from "../views/RequestTable";
-import { requestTones } from "../views/StatusMark";
-import { LoadState } from "./LoadState";
 
 export type RequestsSectionProps = {
   status: RequestStatus;
@@ -17,7 +17,8 @@ export type RequestsSectionProps = {
 export function RequestsSection(props: RequestsSectionProps) {
   const query = useAccessQuery();
   const { actor } = useActor();
-  if (!query.data) return <LoadState isError={query.isError} onRetry={() => query.refetch()} />;
+  if (!query.data)
+    return <LoadState what="access" isError={query.isError} onRetry={() => query.refetch()} />;
 
   const { requests } = query.data;
   const shown = requests.filter((request) => request.status === props.status);

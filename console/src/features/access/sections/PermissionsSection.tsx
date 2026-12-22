@@ -2,17 +2,17 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Selector } from "@astryxdesign/core/Selector";
 import { AgentIcon, PlusIcon, ServerIcon } from "../../../shared/components/astryx/icons";
+import { LoadState } from "../../../shared/components/astryx/LoadState";
 import { SearchBox } from "../../../shared/components/astryx/SearchBox";
 import { StatusFilter } from "../../../shared/components/astryx/StatusFilter";
+import { itemTones } from "../../../shared/components/astryx/StatusMark";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
-import { itemStatusLabels } from "../constants/labels";
-import { useAccessQuery } from "../hooks/use-access-query";
+import { itemStatusLabels } from "../../../shared/constants/access-labels";
+import { useAccessQuery } from "../../../shared/hooks/use-access-query";
+import { type AccessItem, ItemStatus } from "../../../shared/services/access/access-types";
 import { useActor } from "../hooks/use-actor";
-import { type AccessItem, ItemStatus } from "../services/access-types";
 import { KindFilter } from "../utils/search-params";
 import { PermissionTable } from "../views/PermissionTable";
-import { itemTones } from "../views/StatusMark";
-import { LoadState } from "./LoadState";
 
 const kinds = [
   { value: KindFilter.all, label: "All types" },
@@ -36,7 +36,8 @@ export type PermissionsSectionProps = {
 export function PermissionsSection(props: PermissionsSectionProps) {
   const query = useAccessQuery();
   const { canChange } = useActor();
-  if (!query.data) return <LoadState isError={query.isError} onRetry={() => query.refetch()} />;
+  if (!query.data)
+    return <LoadState what="access" isError={query.isError} onRetry={() => query.refetch()} />;
 
   const { items } = query.data;
   const isKind = (item: AccessItem) =>

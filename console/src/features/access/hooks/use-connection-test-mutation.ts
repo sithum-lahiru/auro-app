@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { accessService, type ConnectionTest } from "../services/access-service";
+import { accessService, type ConnectionTest } from "../../../shared/services/access/access-service";
 
 /** Checks an MCP server's connection, and finds its tools. */
 export function useConnectionTestMutation() {

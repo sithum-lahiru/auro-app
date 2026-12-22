@@ -1,5 +1,5 @@
 import { Text } from "@astryxdesign/core/Text";
-import type { AccessItem } from "../services/access-types";
+import type { AccessItem } from "../../../shared/services/access/access-types";
 
 /** What Auro can't stop: a vendor's agent keeps working inside the vendor's own platform. */
 export function VendorNote({ items }: { items: AccessItem[] }) {

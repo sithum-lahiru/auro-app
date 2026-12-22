@@ -1,5 +1,5 @@
 import { PageTabs } from "../../../shared/components/astryx/PageTabs";
-import { useAccessQuery } from "../hooks/use-access-query";
+import { useAccessQuery } from "../../../shared/hooks/use-access-query";
 import { AccessTab } from "../utils/search-params";
 
 /** The page's two tabs. Approvals has the side menu's badge, for the requests waiting for anyone. */

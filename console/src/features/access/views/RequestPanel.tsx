@@ -5,11 +5,11 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useState } from "react";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
+import { requestTones, StatusMark } from "../../../shared/components/astryx/StatusMark";
+import { requestStatusLabels } from "../../../shared/constants/access-labels";
+import type { AccessRequest } from "../../../shared/services/access/access-types";
 import { formatExpiresIn, formatTime } from "../../../shared/utils/format";
-import { requestStatusLabels } from "../constants/labels";
-import type { AccessRequest } from "../services/access-types";
 import { HistoryList } from "./HistoryList";
-import { requestTones, StatusMark } from "./StatusMark";
 
 export type RequestPanelProps = {
   request: AccessRequest;

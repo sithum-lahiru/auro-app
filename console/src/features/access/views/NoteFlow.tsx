@@ -3,8 +3,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useState } from "react";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
-import type { AccessItem } from "../services/access-types";
-import { agentsUsing } from "../utils/grants";
+import type { AccessItem } from "../../../shared/services/access/access-types";
+import { agentsUsing } from "../../../shared/utils/grants";
 import { VendorNote } from "./VendorNote";
 
 type FlowProps = {

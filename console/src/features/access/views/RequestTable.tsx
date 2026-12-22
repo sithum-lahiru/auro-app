@@ -2,8 +2,8 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
 import { ServerIcon } from "../../../shared/components/astryx/icons";
 import { RowName } from "../../../shared/components/astryx/RowName";
+import type { AccessRequest, RequestStatus } from "../../../shared/services/access/access-types";
 import { formatTime } from "../../../shared/utils/format";
-import type { AccessRequest, RequestStatus } from "../services/access-types";
 
 export type RequestTableProps = {
   status: RequestStatus;

@@ -12,12 +12,12 @@ import {
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
+import { ItemName } from "../../../shared/components/astryx/ItemName";
 import { AllowedIcon, CrossIcon } from "../../../shared/components/astryx/icons";
+import { OwnerName } from "../../../shared/components/astryx/OwnerName";
+import type { AccessItem, ItemStatus } from "../../../shared/services/access/access-types";
 import { formatDay } from "../../../shared/utils/format";
-import type { AccessItem, ItemStatus } from "../services/access-types";
-import { describeGrants } from "../utils/grants";
-import { ItemName } from "./ItemName";
-import { OwnerName } from "./OwnerName";
+import { describeGrants } from "../../../shared/utils/grants";
 
 export type PermissionTableProps = {
   status: ItemStatus;

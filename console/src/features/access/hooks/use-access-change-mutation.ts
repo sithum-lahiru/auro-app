@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { accessService } from "../services/access-service";
-import type { AccessChange } from "../services/access-types";
-import { accessKey } from "./use-access-query";
+import { accessKey } from "../../../shared/hooks/use-access-query";
+import { accessService } from "../../../shared/services/access/access-service";
+import type { AccessChange } from "../../../shared/services/access/access-types";
 import { useActor } from "./use-actor";
 
 /** Makes one change as the signed-in person, and puts the answer on the page. */

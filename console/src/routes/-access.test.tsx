@@ -5,9 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createAccessService } from "../features/access/services/access-service";
 import { routeTree } from "../generated/routeTree.gen";
 import { getGetSummaryResponseMock } from "../shared/api/mocks/index.msw";
+import { createAccessService } from "../shared/services/access/access-service";
 import { createQueryClient } from "../shared/services/query-client";
 
 const people = {
@@ -19,8 +19,8 @@ let me = people.admin;
 
 // The page keeps its data in one service, so each test gets a fresh one.
 const holder = vi.hoisted(() => ({ service: undefined as unknown }));
-vi.mock("../features/access/services/access-service", async (original) => ({
-  ...(await original<typeof import("../features/access/services/access-service")>()),
+vi.mock("../shared/services/access/access-service", async (original) => ({
+  ...(await original<typeof import("../shared/services/access/access-service")>()),
   get accessService() {
     return holder.service;
   },
@@ -123,7 +123,7 @@ describe("/access", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Finance FAQ bot" })).not.toBeInTheDocument(),
     );
-    await user.click(screen.getByRole("button", { name: /^Approved ?8$/ }));
+    await user.click(screen.getByRole("button", { name: /^Approved ?9$/ }));
     expect(within(await row("Finance FAQ bot")).getByText("Model Y")).toBeInTheDocument();
   });
 

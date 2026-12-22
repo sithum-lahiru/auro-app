@@ -6,8 +6,8 @@ import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useState } from "react";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
-import type { AccessItem } from "../services/access-types";
-import { describeGrants } from "../utils/grants";
+import type { AccessItem } from "../../../shared/services/access/access-types";
+import { describeGrants } from "../../../shared/utils/grants";
 import { ToolSwitches } from "./ToolSwitches";
 import { VendorNote } from "./VendorNote";
 

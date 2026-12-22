@@ -3,8 +3,8 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
 import { ModelIcon, PersonIcon, ServerIcon } from "../../../shared/components/astryx/icons";
-import type { AccessItem, Tool } from "../services/access-types";
-import { grantId, MODELS } from "../utils/grants";
+import type { AccessItem, Tool } from "../../../shared/services/access/access-types";
+import { grantId, MODELS } from "../../../shared/utils/grants";
 
 export type ToolSwitchesProps = {
   models: string[];

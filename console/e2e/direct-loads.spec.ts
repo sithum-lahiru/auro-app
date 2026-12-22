@@ -392,15 +392,16 @@ test("/microsoft opens on Copilot activity, beside the sidebar", async ({ page }
   await expect(page).toHaveURL("/microsoft");
 });
 
-test("/agents opens on the registry, beside the sidebar, with both groups", async ({ page }) => {
+test("/agents opens on the approved agents, beside the sidebar", async ({ page }) => {
   await stubApi(page);
 
   await page.goto("/agents");
 
   await expect(page.getByRole("heading", { name: "Inventory", exact: true })).toBeVisible();
-  const grid = page.getByRole("grid", { name: "Agents and MCP servers" });
-  await expect(grid.getByRole("row", { name: /Applicant helper/ })).toBeVisible();
-  await expect(grid.getByRole("row", { name: /Case system/ })).toBeVisible();
+  const table = page.getByRole("table", { name: "Inventory" });
+  await expect(table.getByRole("row", { name: /Applicant helper/ })).toBeVisible();
+  // A server is on its own tab.
+  await expect(table.getByRole("button", { name: "Case system" })).toHaveCount(0);
   const primary = page.getByRole("navigation", { name: "Primary" });
   await expect(primary.getByRole("link", { name: "Inventory" })).toHaveAttribute(
     "aria-current",

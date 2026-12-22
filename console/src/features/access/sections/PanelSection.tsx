@@ -3,15 +3,22 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useState } from "react";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
+import { useAccessQuery } from "../../../shared/hooks/use-access-query";
+import { canDecideRequest, grantsLost } from "../../../shared/services/access/access-rules";
+import {
+  type ConnectionProblem,
+  connectionProblems,
+} from "../../../shared/services/access/access-service";
+import type {
+  AccessChange,
+  AccessItem,
+  AccessState,
+} from "../../../shared/services/access/access-types";
+import { countries, dataKinds, models, people } from "../../../shared/services/access/demo-data";
+import { grantNames } from "../../../shared/utils/grants";
 import { useAccessChangeMutation } from "../hooks/use-access-change-mutation";
-import { useAccessQuery } from "../hooks/use-access-query";
 import { useActor } from "../hooks/use-actor";
 import { useConnectionTestMutation } from "../hooks/use-connection-test-mutation";
-import { canDecideRequest, grantsLost } from "../services/access-rules";
-import { type ConnectionProblem, connectionProblems } from "../services/access-service";
-import type { AccessChange, AccessItem, AccessState } from "../services/access-types";
-import { countries, dataKinds, models, people } from "../services/demo-data";
-import { grantNames } from "../utils/grants";
 import { ApproveFlow } from "../views/ApproveFlow";
 import { ItemPanel } from "../views/ItemPanel";
 import { StopFlow, UnblockFlow } from "../views/NoteFlow";

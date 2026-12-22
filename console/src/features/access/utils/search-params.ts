@@ -1,5 +1,5 @@
+import { ItemStatus, RequestStatus } from "../../../shared/services/access/access-types";
 import { oneOf } from "../../../shared/utils/search-params";
-import { ItemStatus, RequestStatus } from "../services/access-types";
 
 export const AccessTab = { permissions: "permissions", approvals: "approvals" } as const;
 export type AccessTab = (typeof AccessTab)[keyof typeof AccessTab];

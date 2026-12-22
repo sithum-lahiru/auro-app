@@ -1,39 +1,36 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { routeTree } from "../generated/routeTree.gen";
-import {
-  getAgentsListResponseMock,
-  getGetSummaryResponseMock,
-} from "../shared/api/mocks/index.msw";
+import { getGetSummaryResponseMock } from "../shared/api/mocks/index.msw";
 import { createQueryClient } from "../shared/services/query-client";
 
+const slow = { timeout: 10_000 };
 let roles: string[] = [];
-const requested: string[] = [];
 const server = setupServer(
   http.get("*/api/v1/me", () => HttpResponse.json({ displayName: "Paige Nelson", roles })),
   http.get("*/api/v1/summary", () => HttpResponse.json(getGetSummaryResponseMock())),
-  http.get("*/api/v1/agents", ({ request }) => {
-    const url = new URL(request.url);
-    requested.push(url.pathname);
-    // The found card asks for observed agents, and finds none here.
-    if (url.searchParams.getAll("source").includes("observed")) {
-      return HttpResponse.json({ items: [] });
-    }
-    const [base] = getAgentsListResponseMock().items;
-    return HttpResponse.json({ items: base ? [{ ...base, displayName: "Intake assistant" }] : [] });
-  }),
-  http.get("*/api/v1/mcp-servers", ({ request }) => {
-    requested.push(new URL(request.url).pathname);
-    return HttpResponse.json({ items: [] });
-  }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
-afterEach(() => {
-  requested.length = 0;
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  // jsdom has <dialog> but not these, which the side panel opens and closes with.
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
+    this.open = false;
+  };
+});
+// Loaded here, so the first test doesn't spend its own time on it.
+beforeAll(async () => {
+  await import("../features/inventory/containers/InventoryScreen");
+}, 30_000);
+beforeEach(() => {
+  roles = ["auditor"];
 });
 afterAll(() => server.close());
 
@@ -46,27 +43,79 @@ function renderAt(url: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { router, user: userEvent.setup() };
 }
 
-describe("/agents", () => {
-  // "an approver opens Agents"
-  it("shows an approver the denied state, naming admin and auditor, with no request and no grid", async () => {
+const row = async (name: string) =>
+  (await screen.findByRole("button", { name }, slow)).closest("tr") as HTMLElement;
+const names = () =>
+  within(screen.getByRole("table", { name: "Inventory" }))
+    .getAllByRole("row")
+    .slice(1)
+    .map((one) => within(one).getAllByRole("button")[0]?.textContent);
+
+describe("/agents", { timeout: 15_000 }, () => {
+  it("shows an approver the denied state, naming admin and auditor, with no table", async () => {
     roles = ["approver"];
     renderAt("/agents");
-
-    // The first wait also covers loading the route tree.
     expect(
-      await screen.findByText("Inventory needs the admin or auditor role.", {}, { timeout: 5000 }),
+      await screen.findByText("Inventory needs the admin or auditor role.", {}, slow),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("grid")).not.toBeInTheDocument();
-    expect(requested).toEqual([]);
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
 
-  it("shows an auditor the registry", async () => {
-    roles = ["auditor"];
+  it("opens on the approved agents, with no servers among them", async () => {
     renderAt("/agents");
+    expect(await row("Intake agent")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Inventory", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Case system" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Finance FAQ bot" })).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByRole("heading", { name: "Inventory", level: 1 })).toBeInTheDocument();
-    expect(await screen.findByText("Intake assistant")).toBeInTheDocument();
+  it.each([
+    ["?status=overdue", "Waitlist letter drafter"],
+    ["?status=soon", "Repairs triage"],
+    ["?status=new", "Finance FAQ bot"],
+    ["?status=blocked", "Rent estimator"],
+    ["?platform=claude", "Claude"],
+    ["?tab=servers", "Case system"],
+  ])("lists what belongs at %s", async (query, name) => {
+    renderAt(`/agents${query}`);
+    expect(await row(name)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Intake agent" })).not.toBeInTheDocument();
+  });
+
+  it("says there are no workflows yet", async () => {
+    renderAt("/agents?tab=workflows");
+    expect(await screen.findByText("No workflows yet", {}, slow)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("drops a bad value from the URL", async () => {
+    const { router } = renderAt("/agents?status=nonsense&platform=microsoft");
+    await waitFor(
+      () => expect(router.state.location.search).toEqual({ platform: "microsoft" }),
+      slow,
+    );
+  });
+
+  it("sorts by a column's heading", async () => {
+    const { user } = renderAt("/agents");
+    await row("Intake agent");
+    expect(names()).toEqual([...names()].sort());
+    await user.click(screen.getByRole("button", { name: /^Users/ }));
+    expect(names().at(-1)).toBe("Microsoft 365 Copilot");
+    await user.click(screen.getByRole("button", { name: /^Users/ }));
+    expect(names()[0]).toBe("Microsoft 365 Copilot");
+  });
+
+  it("opens a row's details, and goes from there to Access Control", async () => {
+    const { router, user } = renderAt("/agents");
+    await user.click(await screen.findByRole("button", { name: "Intake agent" }, slow));
+    expect(router.state.location.search).toEqual({ open: "intake-agent" });
+    const panel = await screen.findByRole("dialog", { name: "Inventory details" }, slow);
+    await user.click(within(panel).getByRole("button", { name: "Open in Access Control" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/access"), slow);
+    expect(router.state.location.search).toEqual({ status: "active", open: "intake-agent" });
   });
 });
