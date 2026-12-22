@@ -60,7 +60,8 @@ function ReviewTable(props: PermissionTableProps) {
   const ids = props.items.filter((item) => selectedKeys.has(item.id)).map((item) => item.id);
 
   return (
-    <div className="flex flex-col gap-3">
+    // Astryx centres the tick boxes in a 36px column; 4px along, they line up with the search box.
+    <div className="flex flex-col gap-3 [&_.astryx-checkbox-input]:translate-x-1">
       <Table
         aria-label="Agents and MCP servers"
         data={props.items}

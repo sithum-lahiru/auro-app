@@ -90,7 +90,7 @@ export function PermissionsSection(props: PermissionsSectionProps) {
         </div>
         {canChange ? (
           <Button
-            label="Add MCP server"
+            label="Add Connector"
             variant="primary"
             icon={<Icon icon={PlusIcon} size="xsm" />}
             onClick={props.onAdd}

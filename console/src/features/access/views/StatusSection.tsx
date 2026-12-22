@@ -18,7 +18,11 @@ export function StatusSection({ label, tabs, children }: StatusSectionProps) {
       className="overflow-clip rounded-panel border border-line bg-surface"
     >
       {tabs}
-      <div className="flex min-h-100 flex-col gap-4 px-3 pt-3 pb-1">{children}</div>
+      {/* The table reaches the card's edges, so its lines run the full width. Its cells'
+          own padding keeps the words in line with what's above. */}
+      <div className="flex min-h-100 flex-col gap-4 px-3 pt-3 pb-1 [&_.astryx-table-scroll-wrapper]:-mx-3 [&_.astryx-table-scroll-wrapper]:w-[calc(100%+--spacing(6))]">
+        {children}
+      </div>
     </section>
   );
 }

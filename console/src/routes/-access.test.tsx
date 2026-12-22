@@ -177,14 +177,14 @@ describe("/access", () => {
     expect(dialog.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(dialog.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: /close/i }));
-    expect(screen.queryByRole("button", { name: "Add MCP server" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Connector" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("says why a server can't be added, then lets the person go on", async () => {
     const { user } = renderAt("/access?status=active&kind=servers");
     await row("Case system");
-    await user.click(screen.getByRole("button", { name: "Add MCP server" }));
+    await user.click(screen.getByRole("button", { name: "Add Connector" }));
     const dialog = within(await panel());
     expect(dialog.getByRole("button", { name: "Connect" })).toHaveAttribute(
       "aria-disabled",

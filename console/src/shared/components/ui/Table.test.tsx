@@ -146,7 +146,10 @@ describe("Table", () => {
   it("follows the table recipe: a plain head, hairline rows, tinted hover and selection", () => {
     renderTable({ onRowAction: () => {} });
 
-    expect(screen.getByRole("columnheader", { name: "Agent" })).toHaveClass("border-hairline");
+    expect(screen.getByRole("columnheader", { name: "Agent" })).toHaveClass(
+      "border-b-2",
+      "border-hairline",
+    );
     expect(screen.getByRole("columnheader", { name: "Agent" })).not.toHaveClass("bg-surface-2");
     const [firstCell] = within(bodyRows()[0] as HTMLElement).getAllByRole("rowheader");
     expect(firstCell).toHaveClass("border-hairline");
