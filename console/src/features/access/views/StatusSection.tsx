@@ -11,7 +11,12 @@ export type StatusSectionProps = {
 /** A list in a white card, with its status tabs along the top. */
 export function StatusSection({ label, tabs, children }: StatusSectionProps) {
   return (
-    <section aria-label={label} className="rounded-panel border border-line bg-surface">
+    // Clipped, so the open tab's shadow stays inside the rounded corners. Not
+    // overflow-hidden, which would stop the table's bulk actions from sticking.
+    <section
+      aria-label={label}
+      className="overflow-clip rounded-panel border border-line bg-surface"
+    >
       {tabs}
       <div className="flex flex-col gap-4 px-3 pt-3 pb-1">{children}</div>
     </section>

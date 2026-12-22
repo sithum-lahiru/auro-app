@@ -20,7 +20,7 @@ export function StatusFilter<T extends string>(props: StatusFilterProps<T>) {
   return (
     <TabList
       aria-label="Status"
-      className="rounded-t-panel bg-surface-2"
+      className="overflow-clip bg-surface-2"
       value={props.value}
       onChange={(value) => {
         const option = props.options.find((one) => one.value === value);
