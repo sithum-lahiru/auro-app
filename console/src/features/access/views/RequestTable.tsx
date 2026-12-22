@@ -45,9 +45,11 @@ export function RequestTable({ status, requests, viewer, onOpen }: RequestTableP
           key: "askedOf",
           header: "Sent to",
           renderCell: (request) => (
-            <ul className="flex gap-1.5">
+            <ul className="flex -space-x-2">
               {request.askedOf.map((person) => (
-                <li key={person}>{pictureOf(person)}</li>
+                <li key={person} className="rounded-full ring-2 ring-surface">
+                  {pictureOf(person)}
+                </li>
               ))}
             </ul>
           ),
