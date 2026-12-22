@@ -72,11 +72,13 @@
 
   --color-positive-text: var(--color-green-500); /* positive, 5.2:1 */
   --color-positive-soft: var(--color-green-50);
+  --color-positive-strong: var(--color-green-100); /* a small button's fill, under positive-text */
 
   --color-danger: var(--color-red-500); /* negative: FILL with danger-ink on it */
   --color-danger-ink: var(--color-neutral-50);
   --color-danger-text: var(--color-red-500);
   --color-danger-soft: var(--color-red-50);
+  --color-danger-strong: var(--color-red-100); /* a small button's fill, under danger-text */
   --color-danger-hover: var(--color-red-600);
 
   --color-warn-text: #8f5600; /* not an Auro colour: see the top of the file */

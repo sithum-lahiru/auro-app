@@ -150,7 +150,7 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
               icon={<Icon icon={AllowedIcon} size="xsm" />}
               isIconOnly
               size="sm"
-              className="bg-positive-soft text-positive-text"
+              className="bg-positive-strong text-positive-text shadow-none"
               onClick={() => props.onApprove([item.id])}
             />
             <Button
@@ -159,7 +159,7 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
               icon={<Icon icon={CrossIcon} size="xsm" />}
               isIconOnly
               size="sm"
-              className="bg-danger-soft text-danger-text"
+              className="bg-danger-strong text-danger-text shadow-none"
               onClick={() => props.onStop([item.id])}
             />
           </span>
