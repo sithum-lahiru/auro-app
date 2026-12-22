@@ -1,6 +1,6 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { itemStatusLabels } from "../constants/labels";
 import { useAccessQuery } from "../hooks/use-access-query";
@@ -13,6 +13,12 @@ import { StatusFilter } from "../views/StatusFilter";
 import { itemTones } from "../views/StatusMark";
 import { StatusSection } from "../views/StatusSection";
 import { LoadState } from "./LoadState";
+
+const kinds = [
+  { value: KindFilter.all, label: "All types" },
+  { value: KindFilter.agents, label: "Agents", icon: <Icon icon={AgentIcon} size="sm" /> },
+  { value: KindFilter.servers, label: "MCP servers", icon: <Icon icon={ServerIcon} size="sm" /> },
+];
 
 export type PermissionsSectionProps = {
   status: ItemStatus;
@@ -43,61 +49,52 @@ export function PermissionsSection(props: PermissionsSectionProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <StatusFilter
-          value={props.status}
-          onChange={props.onStatusChange}
-          options={Object.values(ItemStatus).map((status) => ({
-            value: status,
-            label: itemStatusLabels[status],
-            count: ofKind.filter((item) => item.status === status).length,
-          }))}
-        />
-        {canChange ? (
-          <Button
-            label="Add MCP server"
-            variant="primary"
-            icon={<Icon icon={PlusIcon} />}
-            onClick={props.onAdd}
-          />
-        ) : null}
-      </div>
+      <StatusFilter
+        value={props.status}
+        onChange={props.onStatusChange}
+        options={Object.values(ItemStatus).map((status) => ({
+          value: status,
+          label: itemStatusLabels[status],
+          count: ofKind.filter((item) => item.status === status).length,
+        }))}
+      />
       <StatusSection
         tone={itemTones[props.status]}
         title={`${shown.length} ${itemStatusLabels[props.status].toLowerCase()}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <TextInput
-            label="Search by name"
-            isLabelHidden
-            type="search"
-            placeholder="Search by name"
-            startIcon="search"
-            hasClear
-            width={260}
-            value={props.q}
-            onChange={props.onSearchChange}
-          />
-          <SegmentedControl
-            label="Type"
-            value={props.kind}
-            onChange={(value) => {
-              const kind = Object.values(KindFilter).find((one) => one === value);
-              if (kind) props.onKindChange(kind);
-            }}
-          >
-            <SegmentedControlItem value="all" label="All" />
-            <SegmentedControlItem
-              value="agents"
-              label="Agents"
-              icon={<Icon icon={AgentIcon} size="sm" />}
+          <div className="flex flex-wrap items-center gap-3">
+            <TextInput
+              label="Search by name"
+              isLabelHidden
+              type="search"
+              placeholder="Search by name"
+              startIcon="search"
+              hasClear
+              width={260}
+              value={props.q}
+              onChange={props.onSearchChange}
             />
-            <SegmentedControlItem
-              value="servers"
-              label="MCP servers"
-              icon={<Icon icon={ServerIcon} size="sm" />}
+            <Selector
+              label="Type"
+              isLabelHidden
+              width={170}
+              options={kinds}
+              value={props.kind}
+              onChange={(value) => {
+                const kind = Object.values(KindFilter).find((one) => one === value);
+                if (kind) props.onKindChange(kind);
+              }}
             />
-          </SegmentedControl>
+          </div>
+          {canChange ? (
+            <Button
+              label="Add MCP server"
+              variant="primary"
+              icon={<Icon icon={PlusIcon} />}
+              onClick={props.onAdd}
+            />
+          ) : null}
         </div>
         <PermissionTable
           status={props.status}

@@ -77,6 +77,16 @@ describe("/access", () => {
     expect(router.state.location.search).toEqual({ kind: "agents" });
   });
 
+  it("narrows the list to one type from the dropdown", async () => {
+    const { router, user } = renderAt("/access?status=active");
+    await row("Intake agent");
+    await user.click(screen.getByRole("combobox", { name: /Type/ }));
+    await user.click(await screen.findByRole("option", { name: "MCP servers" }));
+    expect(await row("Case system")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Intake agent" })).not.toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ status: "active", kind: "servers" });
+  });
+
   it("approves an agent through its owner, tools and a check", async () => {
     const { user } = renderAt("/access");
     await row("Finance FAQ bot");
