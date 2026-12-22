@@ -2,7 +2,12 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import type { ComponentType, ReactNode } from "react";
-import { LibraryIcon, PlusIcon, PolicyIcon } from "../../../shared/components/astryx/icons";
+import {
+  AllowedIcon,
+  LibraryIcon,
+  PlusIcon,
+  PolicyIcon,
+} from "../../../shared/components/astryx/icons";
 import { Heading } from "../../../shared/components/ui";
 import type { PolicyRule, PolicySummary } from "../services/policy-types";
 
@@ -78,7 +83,7 @@ export function LibraryCard(props: LibraryCardProps) {
           <Button
             label={isAdded ? `${name} is added` : `Add ${name}`}
             variant="primary"
-            icon={isAdded ? undefined : <Icon icon={PlusIcon} size="xsm" />}
+            icon={<Icon icon={isAdded ? AllowedIcon : PlusIcon} size="xsm" />}
             isDisabled={isAdded || !onAdd}
             isLoading={isAdding}
             onClick={onAdd}
