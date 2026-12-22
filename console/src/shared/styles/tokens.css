@@ -44,12 +44,10 @@
   --color-raised: var(--color-neutral-50); /* the sidebar's open item */
   --color-line: var(--color-neutral-200); /* border: decorative separators only */
   --color-hairline: var(--color-neutral-200); /* row dividers inside a surface */
-  --color-control-line: var(
-    --color-neutral-500
-  ); /* border-strong: checkboxes, outlined buttons, 3.3:1 */
+  --color-control-line: var(--color-neutral-500); /* border-strong: outlined buttons, 3.3:1 */
   --color-field-line: var(
     --color-neutral-300
-  ); /* text boxes and dropdowns: soft by choice, 1.4:1 */
+  ); /* text boxes, dropdowns, checkboxes: soft by choice, 1.4:1 */
   --color-row-hover: var(--color-violet-50); /* surface-subtle */
   --color-ink: var(--color-violet-950); /* ink: Midnight */
   --color-ink-muted: var(--color-neutral-700); /* ink-muted, 8.1:1 */

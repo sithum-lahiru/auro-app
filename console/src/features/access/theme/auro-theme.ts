@@ -26,7 +26,7 @@ export const auroTheme = defineTheme({
     "--color-background-popover": "var(--color-surface)",
     "--color-background-muted": "var(--color-surface-2)",
     "--color-border": "var(--color-line)",
-    "--color-border-control": "var(--color-control-line)",
+    "--color-border-control": "var(--color-field-line)",
     "--color-text-success": "var(--color-positive-text)",
     "--color-text-error": "var(--color-danger-text)",
     "--color-text-warning": "var(--color-warn-text)",
@@ -47,11 +47,5 @@ export const auroTheme = defineTheme({
     "--font-family-body": "var(--font-sans)",
     "--font-family-heading": "var(--font-sans)",
     "--font-family-code": "var(--font-mono)",
-  },
-  // Text boxes and dropdowns have a softer outline than checkboxes.
-  components: {
-    "text-input": { base: { "--color-border-control": "var(--color-field-line)" } },
-    "text-area": { base: { "--color-border-control": "var(--color-field-line)" } },
-    selector: { base: { "--color-border-control": "var(--color-field-line)" } },
   },
 });
