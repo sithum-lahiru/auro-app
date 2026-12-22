@@ -48,4 +48,19 @@ export const auroTheme = defineTheme({
     "--font-family-heading": "var(--font-sans)",
     "--font-family-code": "var(--font-mono)",
   },
+  // Raised like the console's own Button, and flat while pressed. A ghost button
+  // has no surface to raise.
+  components: {
+    button: {
+      "variant:primary": { boxShadow: "var(--shadow-button)", ":active": { boxShadow: "none" } },
+      "variant:secondary": {
+        boxShadow: "var(--shadow-button-soft)",
+        ":active": { boxShadow: "none" },
+      },
+      "variant:destructive": {
+        boxShadow: "var(--shadow-button-soft)",
+        ":active": { boxShadow: "none" },
+      },
+    },
+  },
 });
