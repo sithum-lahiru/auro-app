@@ -2,7 +2,11 @@ import { useRef } from "react";
 import { Menu } from "../../../shared/components/ui";
 import { initials } from "../utils/initials";
 
-export type CurrentUserProps = { displayName: string };
+export type CurrentUserProps = {
+  displayName: string;
+  /** Shows only the initials. The name stays for screen readers, and on hover. */
+  isCollapsed?: boolean;
+};
 
 /**
  * Who is signed in, for the sidebar's footer: their initials in a circle, since
@@ -11,7 +15,7 @@ export type CurrentUserProps = { displayName: string };
  * form POST, because the Go server ends the session and sends the browser on to
  * the issuer.
  */
-export function CurrentUser({ displayName }: CurrentUserProps) {
+export function CurrentUser({ displayName, isCollapsed }: CurrentUserProps) {
   const logOut = useRef<HTMLFormElement>(null);
   return (
     <>
@@ -27,15 +31,19 @@ export function CurrentUser({ displayName }: CurrentUserProps) {
             onAction: () => logOut.current?.requestSubmit(),
           },
         ]}
+        isCompact={isCollapsed}
         className="w-full"
       >
         <span
           aria-hidden="true"
-          className="flex size-8 flex-none items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-ink"
+          title={isCollapsed ? displayName : undefined}
+          className="flex size-8 flex-none items-center justify-center rounded-full border border-line bg-raised text-sm font-medium text-accent-text"
         >
           {initials(displayName)}
         </span>
-        <span className="min-w-0 truncate font-medium">{displayName}</span>
+        <span className={isCollapsed ? "sr-only" : "min-w-0 truncate font-medium"}>
+          {displayName}
+        </span>
       </Menu>
       <form ref={logOut} method="post" action="/auth/logout" hidden />
     </>

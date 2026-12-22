@@ -29,6 +29,7 @@ export {
   type IconTone,
   type ScreenIconName,
 } from "./Icon";
+export { IconButton, type IconButtonProps } from "./IconButton";
 export { Link, type LinkProps, type LinkVariant } from "./Link";
 export { Menu, type MenuOption, type MenuProps } from "./Menu";
 export { RouterBridge, type RouterBridgeProps } from "./RouterBridge";
@@ -54,3 +55,4 @@ export {
 export { Text, type TextProps, type TextTone, type TextVariant } from "./Text";
 export { TextArea, type TextAreaProps } from "./TextArea";
 export { Time, type TimeFormat, type TimeProps, type TimeVariant } from "./Time";
+export { Tooltip, type TooltipProps } from "./Tooltip";

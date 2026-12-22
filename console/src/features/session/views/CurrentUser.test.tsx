@@ -18,6 +18,13 @@ describe("CurrentUser", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
+  it("keeps the person's name for screen readers when collapsed", () => {
+    render(<CurrentUser displayName="Maya Chen" isCollapsed />);
+
+    expect(screen.getByRole("button", { name: "Maya Chen" })).toHaveTextContent("MC");
+    expect(screen.getByText("Maya Chen")).toHaveClass("sr-only");
+  });
+
   it("opens Settings and Account, which have no screens yet, and Log out", async () => {
     await openMenu();
 

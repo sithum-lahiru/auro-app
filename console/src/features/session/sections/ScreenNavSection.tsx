@@ -5,7 +5,7 @@ import type { Role } from "../services/session-types";
 import { visibleScreens } from "../utils/visible-screens";
 import { Sidebar } from "../views/Sidebar";
 
-export type ScreenNavSectionProps = { currentPath: string };
+export type ScreenNavSectionProps = { currentPath: string; isCollapsed?: boolean };
 
 // The roles `/summary` answers. An approver would get a 403, so is never asked.
 const countReaders: Role[] = ["admin", "auditor"];
@@ -17,7 +17,7 @@ const countReaders: Role[] = ["admin", "auditor"];
  * navigation landmark either. A failed count shows no count and no error,
  * because the sidebar isn't the place for one.
  */
-export function ScreenNavSection({ currentPath }: ScreenNavSectionProps) {
+export function ScreenNavSection({ currentPath, isCollapsed }: ScreenNavSectionProps) {
   const { data: me } = useMeQuery();
   const canCount = me?.roles.some((role) => countReaders.includes(role)) ?? false;
   const { data: waiting } = useWaitingCountQuery(canCount);
@@ -28,5 +28,12 @@ export function ScreenNavSection({ currentPath }: ScreenNavSectionProps) {
   if (visible.length === 0) {
     return null;
   }
-  return <Sidebar screens={visible} currentPath={currentPath} waiting={waiting} />;
+  return (
+    <Sidebar
+      screens={visible}
+      currentPath={currentPath}
+      waiting={waiting}
+      isCollapsed={isCollapsed}
+    />
+  );
 }

@@ -1,4 +1,4 @@
-import { Icon, Link } from "../../../shared/components/ui";
+import { Icon, Link, Tooltip } from "../../../shared/components/ui";
 import type { Screen } from "../constants/screens";
 
 export type SidebarProps = {
@@ -6,6 +6,8 @@ export type SidebarProps = {
   currentPath: string;
   /** Approvals waiting, beside the item that shows it. None, or 0, shows no count. */
   waiting?: number;
+  /** Shows only the icons. */
+  isCollapsed?: boolean;
 };
 
 /**
@@ -14,37 +16,46 @@ export type SidebarProps = {
  * rest are disabled links. The count is hidden from screen readers and spoken as
  * part of the link's name instead, as "Access control, 3 waiting". Each item's
  * icon is hidden too.
+ *
+ * Collapsed, it shows only icons, with the count on the icon's corner. The names
+ * stay for screen readers, and show as tooltips.
  */
-export function Sidebar({ screens, currentPath, waiting }: SidebarProps) {
+export function Sidebar({ screens, currentPath, waiting, isCollapsed = false }: SidebarProps) {
+  const variant = isCollapsed ? "sidebar-icon" : "sidebar";
+  const labelClass = isCollapsed ? "sr-only" : "flex-1";
   return (
     <nav aria-label="Primary">
       <ul className="flex flex-col gap-1">
         {screens.map((screen) => (
-          <li key={screen.label}>
+          // React Aria gives a disabled link no tooltip, so the browser's own names it.
+          <li
+            key={screen.label}
+            title={isCollapsed && !screen.href ? `${screen.label} (not available yet)` : undefined}
+          >
             {screen.href ? (
-              <Link href={screen.href} variant="sidebar" isCurrent={currentPath === screen.href}>
-                <Icon name={screen.icon} className="size-4" />
-                {screen.showsWaiting && waiting ? (
-                  <>
-                    <span className="flex-1">
-                      {screen.label}
+              <Tooltip text={screen.label} isDisabled={!isCollapsed}>
+                <Link href={screen.href} variant={variant} isCurrent={currentPath === screen.href}>
+                  <Icon name={screen.icon} className="size-4" />
+                  <span className={labelClass}>
+                    {screen.label}
+                    {screen.showsWaiting && waiting ? (
                       <span className="sr-only">, {waiting} waiting</span>
-                    </span>
+                    ) : null}
+                  </span>
+                  {screen.showsWaiting && waiting ? (
                     <span
                       aria-hidden="true"
-                      className="min-w-5 rounded-tag bg-accent px-1.5 text-center text-sm leading-5 font-medium text-accent-ink"
+                      className={`rounded-full bg-accent-tint text-center font-medium text-accent-text ${isCollapsed ? "absolute top-0.5 right-1 min-w-4 px-1 text-2xs leading-4" : "min-w-5 px-1.5 text-sm leading-5"}`}
                     >
                       {waiting}
                     </span>
-                  </>
-                ) : (
-                  screen.label
-                )}
-              </Link>
+                  ) : null}
+                </Link>
+              </Tooltip>
             ) : (
-              <Link variant="sidebar" isDisabled>
+              <Link variant={variant} isDisabled>
                 <Icon name={screen.icon} className="size-4" />
-                {screen.label}
+                <span className={labelClass}>{screen.label}</span>
               </Link>
             )}
           </li>

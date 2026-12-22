@@ -44,6 +44,8 @@ The clickable prototype puts everything about what an agent may use in one place
 - Every page fills the content panel, with 60px of padding at the sides (32px in windows under 1280px) and 32px above and below, from `SessionFrame`. No page sets a width of its own.
 - No page has a line of description under its title. Access control no longer has a notice that its data is made up, though it still is.
 - Buttons, tabs and inputs on Access control are as tall as the console's own buttons: 40px, or 32px where small.
+- A button beside the logo collapses the sidebar to a 60px strip of icons, and the screen takes the width. The names show as tooltips, and the browser remembers the choice (`auro.side-menu` in `localStorage`).
+- The waiting count and the person's initials are quiet: purple on a pale circle, not white on solid purple.
 - The sidebar's footer is the person's initials and name, which open a menu: Settings, Account and Log out. Settings and Account have no pages yet, so they can't be chosen. The person's role and the organisation's name no longer show.
 - Where a list and its detail panel don't fit side by side, the panel goes under the list.
 

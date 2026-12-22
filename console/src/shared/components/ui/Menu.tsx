@@ -24,15 +24,18 @@ export type MenuProps = {
   options: MenuOption[];
   /** What the button shows, which is also its name. */
   children: ReactNode;
+  /** Less padding at the sides, for a button that shows only a picture. */
+  isCompact?: boolean;
   className?: string;
 };
 
-export function Menu({ label, options, children, className }: MenuProps) {
+export function Menu({ label, options, children, isCompact, className }: MenuProps) {
   return (
     <MenuTrigger>
       <AriaButton
         className={cx(
-          "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-md text-ink outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset data-hovered:bg-raised/60 data-pressed:bg-raised",
+          "flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md py-1.5 text-left text-md text-ink outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset data-hovered:bg-raised/60 data-pressed:bg-raised",
+          isCompact ? "px-1.5" : "px-2.5",
           className,
         )}
       >

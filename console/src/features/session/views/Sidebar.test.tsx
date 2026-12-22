@@ -66,6 +66,18 @@ describe("Sidebar", () => {
     );
   });
 
+  it("keeps every item's name when collapsed, and shows it as a tooltip", async () => {
+    const user = userEvent.setup();
+    render(<Sidebar screens={screens} currentPath="/decisions" waiting={3} isCollapsed />);
+
+    expect(screen.getAllByRole("link")).toHaveLength(all.length);
+    expect(screen.getByRole("link", { name: "Access control, 3 waiting" })).toBeInTheDocument();
+
+    await user.tab();
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Overview");
+  });
+
   it("marks only the open screen as the current page", () => {
     renderAdmin("/access");
 
