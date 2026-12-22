@@ -61,7 +61,6 @@
     var(--color-violet-100) 45%,
     var(--color-neutral-50)
   ); /* panel, lightened */
-  --color-accent-tint: #eee6f6; /* count badges: violet-100 at half strength, accent-text on it 6:1 */
   --color-accent-hover: var(--color-violet-700); /* brand-hover */
   --color-accent-press: var(--color-violet-800);
 
@@ -187,6 +186,7 @@
   --radius-panel: 12px;
   --radius-frame: 16px;
   --radius-pill: 80px;
+  --shadow-tab: 0 0 14px rgb(16 24 40 / 0.14); /* the open folder tab, over the grey ones */
   --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
   --shadow-md: 0 1px 2px rgb(16 24 40 / 0.06), 0 8px 26px rgb(16 24 40 / 0.1);
 

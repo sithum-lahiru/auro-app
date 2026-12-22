@@ -11,7 +11,7 @@ export type StatusFilterProps<T extends string> = {
 
 // Folder tabs: the open one is white with a curved top, and joins the card below.
 // That says which is open, so Astryx's underline is hidden, and so is the fill
-// it shows on hover (its first span): the words darken instead.
+// it shows on hover (its first span): the words and count turn black instead.
 const tab =
   "rounded-t-panel rounded-b-none px-4 hover:text-ink [&_.astryx-tab-indicator]:hidden [&>span:first-child]:hidden";
 
@@ -32,12 +32,8 @@ export function StatusFilter<T extends string>(props: StatusFilterProps<T>) {
           key={option.value}
           value={option.value}
           label={option.label}
-          className={cx(tab, option.value === props.value && "bg-surface")}
-          endContent={
-            <span className="min-w-5 rounded-tag bg-ground px-1.5 text-center text-sm leading-5 font-medium text-ink-muted">
-              {option.count}
-            </span>
-          }
+          className={cx(tab, option.value === props.value && "bg-surface shadow-(--shadow-tab)")}
+          endContent={<span className="text-sm font-medium">{option.count}</span>}
         />
       ))}
     </TabList>
