@@ -22,7 +22,7 @@ export function StatusSection({ tone, title, children }: StatusSectionProps) {
           {title}
         </Heading>
       </div>
-      <div className="flex flex-col gap-2 rounded-panel border border-line bg-surface px-3 pt-3 pb-1">
+      <div className="flex flex-col gap-4 rounded-panel border border-line bg-surface px-3 pt-3 pb-1">
         {children}
       </div>
     </section>

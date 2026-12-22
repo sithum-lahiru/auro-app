@@ -106,6 +106,16 @@ describe("/access", () => {
     expect(within(await row("Finance FAQ bot")).getByText("Model Y")).toBeInTheDocument();
   });
 
+  it("offers to approve or reject what's ticked, under the list", async () => {
+    const { user } = renderAt("/access");
+    const first = await row("Finance FAQ bot");
+    expect(screen.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+    await user.click(within(first).getByRole("checkbox"));
+    const reject = screen.getByRole("button", { name: "Reject" });
+    const follows = first.compareDocumentPosition(reject) & Node.DOCUMENT_POSITION_FOLLOWING;
+    expect(follows).toBeTruthy();
+  });
+
   it("needs an owner before going on, when it doesn't know who made the agent", async () => {
     const { user } = renderAt("/access");
     await row("doc-scan-client");

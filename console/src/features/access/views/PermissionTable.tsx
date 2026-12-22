@@ -59,10 +59,19 @@ function ReviewTable(props: PermissionTableProps) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* The bar always holds its place. If it only appeared with the first tick, the
-          rows would move down, and the next click would tick the wrong agent. */}
-      <div className="flex min-h-13 flex-col justify-center">
-        {ids.length > 0 ? (
+      <Table
+        aria-label="Agents and MCP servers"
+        data={props.items}
+        columns={columnsFor(props)}
+        idKey="id"
+        hasHover
+        plugins={{ selection }}
+        emptyState={<EmptyState title={props.emptyTitle} isCompact />}
+      />
+      {/* Under the rows, so the first tick doesn't move them and make the next click
+          tick the wrong agent. It sticks to the window's bottom under a long list. */}
+      {ids.length > 0 ? (
+        <div className="sticky bottom-2 bg-surface py-2">
           <TableSelectionToolbar
             selection={{ ...selectionState, selectedCount: ids.length }}
             startContent={
@@ -77,21 +86,8 @@ function ReviewTable(props: PermissionTableProps) {
               </>
             }
           />
-        ) : (
-          <Text type="supporting" color="secondary">
-            Tick several to approve or reject them together.
-          </Text>
-        )}
-      </div>
-      <Table
-        aria-label="Agents and MCP servers"
-        data={props.items}
-        columns={columnsFor(props)}
-        idKey="id"
-        hasHover
-        plugins={{ selection }}
-        emptyState={<EmptyState title={props.emptyTitle} isCompact />}
-      />
+        </div>
+      ) : null}
     </div>
   );
 }
