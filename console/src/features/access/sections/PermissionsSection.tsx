@@ -63,7 +63,7 @@ export function PermissionsSection(props: PermissionsSectionProps) {
         />
       }
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 pb-2">
         <div className="flex flex-wrap items-center gap-3">
           <TextInput
             label="Search by name"
