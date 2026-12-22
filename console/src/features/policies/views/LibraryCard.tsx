@@ -21,7 +21,7 @@ function CardFrame({ icon, title, description, problem, footer }: CardFrameProps
     <li className="flex flex-col rounded-frame border border-line bg-surface-2 p-1">
       <div className="flex flex-1 flex-col rounded-panel border border-line bg-surface p-4">
         <span className="mb-5 flex size-10 items-center justify-center rounded-md bg-accent-soft text-accent-text">
-          <Icon icon={icon} size="md" color="inherit" />
+          <Icon icon={icon} size="sm" color="inherit" />
         </span>
         <Heading level={2} size="lg">
           {title}
