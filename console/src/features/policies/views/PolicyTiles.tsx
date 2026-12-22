@@ -29,7 +29,7 @@ export function PolicyTiles({ counts }: PolicyTilesProps) {
   const sharedDetail =
     counts && counts.rulesShared > 0 ? `${numbers.format(counts.rulesShared)} shared` : undefined;
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
       <StatTile value={counts ? counts.activeAuroDefault + counts.activeCustom : undefined}>
         {withDetail("Active", counts && activeDetail(counts))}
       </StatTile>

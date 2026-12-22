@@ -26,7 +26,7 @@ export function SkeletonScreen({ title, columns }: SkeletonScreenProps) {
     isRowHeader: index === 0,
   }));
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader title={title} />
       <p className="sr-only">This page isn't ready yet, so its table is empty.</p>
       <Table

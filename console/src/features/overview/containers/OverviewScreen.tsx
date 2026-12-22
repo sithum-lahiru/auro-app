@@ -34,7 +34,7 @@ export function OverviewScreen({
     // The cards' grid follows the list column's width, not the window's, so it
     // stacks when the panel takes room beside it. The panel's box always
     // renders, for the banner's portal to fill.
-    <ListWithPanel panelRef={setPanelSlot} className="@container gap-6">
+    <ListWithPanel panelRef={setPanelSlot} className="@container gap-8">
       <PageHeader title="Overview" titleRef={headingRef} />
       <SummaryTilesSection />
       <PendingBannerSection
@@ -45,9 +45,9 @@ export function OverviewScreen({
         panelSlot={panelSlot}
         headingRef={headingRef}
       />
-      <div className="grid gap-3.5 @4xl:grid-cols-[1.45fr_1fr]">
+      <div className="grid gap-5 @4xl:grid-cols-[1.45fr_1fr]">
         <RecentDecisionsSection />
-        <div className="flex min-w-0 flex-col gap-3.5">
+        <div className="flex min-w-0 flex-col gap-5">
           <ActivePoliciesSection />
           <LatestEvidenceSection />
         </div>

@@ -24,7 +24,7 @@ export function DecisionsScreen({ search, onFilterChange, onOpen, onClose }: Dec
     result: search.result,
   };
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         title="Audit trail"
         actions={

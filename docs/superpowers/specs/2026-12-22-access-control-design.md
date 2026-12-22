@@ -44,6 +44,7 @@ The clickable prototype puts everything about what an agent may use in one place
 - Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top (`--background-image-aurora`).
 - Every page fills the content panel, with 60px of padding at the sides (32px in windows under 1280px) and 32px above and below, from `SessionFrame`. No page sets a width of its own.
 - No page has a line of description under its title. Access control no longer has a notice that its data is made up, though it still is.
+- Every page leaves 32px between its sections, and 20px between cards side by side.
 - Buttons, tabs and inputs on Access control are as tall as the console's own buttons: 40px, or 32px where small.
 - The console is light only, whatever the device is set to. Its dark values are gone, so `openspec/specs/console-design-system`, which still describes a dark mode, is out of date.
 - A button beside the logo collapses the sidebar to a 60px strip of icons, and the screen takes the width. Collapsed, the button fades in over the logo while the mouse or the keyboard is in the strip. The names show as tooltips, and the browser remembers the choice (`auro.side-menu` in `localStorage`).

@@ -8,7 +8,7 @@ import { EvidencePackListSection } from "../sections/EvidencePackListSection";
  */
 export function EvidenceScreen() {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader title="Evidence" actions={<Button isDisabled>Generate privacy pack</Button>} />
       <div className="flex min-w-0 flex-col">
         <EvidencePackListSection />

@@ -22,7 +22,7 @@ export function RequestsSection(props: RequestsSectionProps) {
   const { requests } = query.data;
   const shown = requests.filter((request) => request.status === props.status);
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-8">
       <StatusFilter
         value={props.status}
         onChange={props.onStatusChange}

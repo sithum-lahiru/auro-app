@@ -16,7 +16,7 @@ import { MicrosoftTiles } from "../views/MicrosoftTiles";
  */
 export function MicrosoftScreen() {
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         title="Microsoft"
         actions={<Chip tone="success">Connected · read-only + live hook</Chip>}

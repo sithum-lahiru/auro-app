@@ -48,7 +48,7 @@ export function PermissionsSection(props: PermissionsSectionProps) {
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-8">
       <StatusFilter
         value={props.status}
         onChange={props.onStatusChange}
