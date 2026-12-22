@@ -15,5 +15,10 @@ export type PersonPictureProps = {
 export function PersonPicture({ name, label = name, size = "normal" }: PersonPictureProps) {
   const picture = peoplePictures.get(name);
   if (!picture) return label;
-  return <Avatar src={picture} name={label} size={size === "small" ? 20 : 28} />;
+  return (
+    // Flex, so it sits in the middle of its row and not on the text's baseline.
+    <span className="flex">
+      <Avatar src={picture} name={label} size={size === "small" ? 20 : 28} />
+    </span>
+  );
 }
