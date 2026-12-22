@@ -12,7 +12,7 @@ export type StatusSectionProps = {
 export function StatusSection({ label, tabs, children }: StatusSectionProps) {
   return (
     <section aria-label={label} className="rounded-panel bg-ground">
-      <div className="p-2">{tabs}</div>
+      {tabs}
       <div className="flex flex-col gap-4 rounded-panel border border-line bg-surface px-3 pt-3 pb-1">
         {children}
       </div>
