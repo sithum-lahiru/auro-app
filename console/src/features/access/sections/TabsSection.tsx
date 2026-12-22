@@ -1,4 +1,4 @@
-import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { PageTabs } from "../../../shared/components/astryx/PageTabs";
 import { useAccessQuery } from "../hooks/use-access-query";
 import { AccessTab } from "../utils/search-params";
 
@@ -6,38 +6,25 @@ import { AccessTab } from "../utils/search-params";
 export function TabsSection(props: { tab: AccessTab; onChange: (tab: AccessTab) => void }) {
   const { data } = useAccessQuery();
   const waiting = data?.requests.filter((request) => request.status === "waiting").length;
-  // The line reaches the panel's edges: out through SessionFrame's padding, and
-  // back in by 12px less, a tab's own padding, so its text starts under the title's.
-  return (
-    <div className="-mx-8 xl:-mx-12">
-      <TabList
-        className="px-5 xl:px-9"
-        value={props.tab}
-        hasDivider
-        onChange={(value) => {
-          const tab = Object.values(AccessTab).find((one) => one === value);
-          if (tab) props.onChange(tab);
-        }}
+  const badge = waiting ? (
+    <>
+      <span className="sr-only">, {waiting} waiting</span>
+      <span
+        aria-hidden="true"
+        className="min-w-5 rounded-full bg-accent-tint px-1.5 text-center text-sm leading-5 font-medium text-accent-text"
       >
-        <Tab value="permissions" label="Permissions" />
-        <Tab
-          value="approvals"
-          label="Approvals"
-          endContent={
-            waiting ? (
-              <>
-                <span className="sr-only">, {waiting} waiting</span>
-                <span
-                  aria-hidden="true"
-                  className="min-w-5 rounded-full bg-accent-tint px-1.5 text-center text-sm leading-5 font-medium text-accent-text"
-                >
-                  {waiting}
-                </span>
-              </>
-            ) : undefined
-          }
-        />
-      </TabList>
-    </div>
+        {waiting}
+      </span>
+    </>
+  ) : undefined;
+  return (
+    <PageTabs
+      value={props.tab}
+      onChange={props.onChange}
+      tabs={[
+        { value: AccessTab.permissions, label: "Permissions" },
+        { value: AccessTab.approvals, label: "Approvals", endContent: badge },
+      ]}
+    />
   );
 }

@@ -1,11 +1,11 @@
+import { StatusFilter } from "../../../shared/components/astryx/StatusFilter";
+import { StatusSection } from "../../../shared/components/astryx/StatusSection";
 import { requestStatusLabels } from "../constants/labels";
 import { useAccessQuery } from "../hooks/use-access-query";
 import { useActor } from "../hooks/use-actor";
 import { RequestStatus } from "../services/access-types";
 import { RequestTable } from "../views/RequestTable";
-import { StatusFilter } from "../views/StatusFilter";
 import { requestTones } from "../views/StatusMark";
-import { StatusSection } from "../views/StatusSection";
 import { LoadState } from "./LoadState";
 
 export type RequestsSectionProps = {

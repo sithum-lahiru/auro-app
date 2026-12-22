@@ -2,16 +2,16 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Selector } from "@astryxdesign/core/Selector";
 import { TextInput } from "@astryxdesign/core/TextInput";
+import { AgentIcon, PlusIcon, ServerIcon } from "../../../shared/components/astryx/icons";
+import { StatusFilter } from "../../../shared/components/astryx/StatusFilter";
+import { StatusSection } from "../../../shared/components/astryx/StatusSection";
 import { itemStatusLabels } from "../constants/labels";
 import { useAccessQuery } from "../hooks/use-access-query";
 import { useActor } from "../hooks/use-actor";
 import { type AccessItem, ItemStatus } from "../services/access-types";
-import { AgentIcon, PlusIcon, ServerIcon } from "../theme/icons";
 import { KindFilter } from "../utils/search-params";
 import { PermissionTable } from "../views/PermissionTable";
-import { StatusFilter } from "../views/StatusFilter";
 import { itemTones } from "../views/StatusMark";
-import { StatusSection } from "../views/StatusSection";
 import { LoadState } from "./LoadState";
 
 const kinds = [

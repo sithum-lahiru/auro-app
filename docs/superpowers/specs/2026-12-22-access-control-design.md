@@ -19,20 +19,31 @@ The clickable prototype puts everything about what an agent may use in one place
 - **It enforces nothing.** The data is made up and lives in the browser tab. A reload resets it, and the page says so.
 - It doesn't change `/agents`, `/approvals`, the Go API or any contract.
 
+## Policies
+
+`/policies` has the same structure, on the real API: tabs under the title, then a card with status tabs, a search, a filter and a table, and a side panel for the open policy.
+
+- **Your policies**: On and Off, filtered by source. Off is an Auro policy the client hasn't applied (`not_applied`).
+- **Auro library**: Auro's own policies, not added or added.
+- The prototype's **Record only** status is left out, because the API has no such status. Adding it is a contract change.
+- New policy is shown but can't be used, because policies are written in Git.
+- The three number tiles are gone. The page loads every policy, so its search and counts cover them all.
+- What the two pages share is in `shared/components/astryx/`.
+
 ## Approaches
 
 | Approach | Trade-off |
 |---|---|
-| **Astryx, contained to this page (chosen)** | Shows the design as asked. Conflicts with ADR-016 |
+| **Astryx, contained to this page, and later Policies (chosen)** | Shows the design as asked. Conflicts with ADR-016 |
 | The console's own primitives | No conflict and easier to merge, but not Astryx's look |
 
 ## How
 
 - `services/access-rules.ts` holds the rules as one pure function, `applyChange(state, change, actor, now)`. `services/access-service.ts` wraps it in an async, in-memory store. Real endpoints would replace the service, and the hooks and screens would stay.
-- Astryx's CSS loads with this page's code only. Its theme takes the console's own tokens, so colours and fonts match. `tokens.css` fixes the cascade layer order, and restates `--color-accent`, the one token name both systems use.
+- Astryx's CSS loads only with the pages that use it. Its theme takes the console's own tokens, so colours and fonts match. `tokens.css` fixes the cascade layer order, and restates `--color-accent`, the one token name both systems use.
 - The page, filters and open item are in the URL (ADR-017).
 
-- Astryx names two tokens `--color-success` and `--color-warning`, which `tokens.test.ts` bans from the build. That check now skips this page's stylesheet.
+- Astryx names two tokens `--color-success` and `--color-warning`, which `tokens.test.ts` bans from the build. That check now reads only the console's own stylesheet.
 - The sidebar follows the prototype: six items, and a count on Access Control. The count is the real number of approvals waiting, the same one Overview shows, so the two always match. It doesn't include this page's demo data, so approving or denying here doesn't change it. An approver sees no count, because the API refuses them the summary.
 - `/approvals`, `/rules` and `/microsoft` left the sidebar but still open by address. The console spec (`openspec/specs/console`) still describes the old sidebar.
 - **The look is the Auro Design System** (the "Auro Design System" artifact in Claude, Brand Core 1.0), in place of the Type B one. `tokens.css` takes its colours, Funnel Display, radii and logo gradient under the token names the console already used, so every screen changes, not only this one. Amber for warnings, DM Mono and the small type scale are the console's own, because the system has none. `@fontsource/funnel-display` replaces `@fontsource/funnel-sans`.

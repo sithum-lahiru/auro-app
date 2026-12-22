@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { AstryxTheme } from "../../../shared/components/astryx/AstryxTheme";
 import { PageHeader } from "../../../shared/components/layout/PageHeader";
 import { PanelSection, type PanelTarget } from "../sections/PanelSection";
 import { PermissionsSection } from "../sections/PermissionsSection";
 import { RequestsSection } from "../sections/RequestsSection";
 import { TabsSection } from "../sections/TabsSection";
-import { AccessTheme } from "../theme/AccessTheme";
 import type { AccessSearch } from "../utils/search-params";
 
 export type AccessScreenProps = {
@@ -39,7 +39,7 @@ export function AccessScreen({ search, onFilter, onOpen }: AccessScreenProps) {
   }
 
   return (
-    <AccessTheme>
+    <AstryxTheme>
       <div className="flex flex-col gap-8">
         <div className="flex flex-col gap-5">
           <PageHeader title="Access Control" />
@@ -84,6 +84,6 @@ export function AccessScreen({ search, onFilter, onOpen }: AccessScreenProps) {
           onFilter({ status: "active", open: id });
         }}
       />
-    </AccessTheme>
+    </AstryxTheme>
   );
 }

@@ -5,7 +5,7 @@ import type { PropsWithChildren } from "react";
 import { auroTheme } from "./auro-theme";
 
 /** Everything Astryx draws sits inside this, so the rest of the console keeps its own look. */
-export function AccessTheme({ children }: PropsWithChildren) {
+export function AstryxTheme({ children }: PropsWithChildren) {
   return (
     <Theme theme={auroTheme} mode="light">
       <LayerProvider>{children}</LayerProvider>

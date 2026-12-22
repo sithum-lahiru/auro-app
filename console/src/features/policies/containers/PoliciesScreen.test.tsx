@@ -1,45 +1,70 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { setupServer } from "msw/node";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { getPoliciesListResponseMock } from "../../../shared/api/mocks/index.msw";
 import { createQueryClient } from "../../../shared/services/query-client";
+import type { PoliciesSearch } from "../utils/search-params";
 import { PoliciesScreen } from "./PoliciesScreen";
 
 const [base] = getPoliciesListResponseMock().items;
 if (!base) throw new Error("the mock has no items");
 
 const server = setupServer(
-  http.get("*/api/v1/summary", () =>
-    HttpResponse.json(
-      { type: "internal", status: 500, title: "Something went wrong." },
-      { status: 500 },
-    ),
-  ),
   http.get("*/api/v1/policies", () =>
-    HttpResponse.json({ items: [{ ...base, name: "Privacy Act starter", status: "active" }] }),
+    HttpResponse.json({
+      items: [
+        { ...base, id: "p1", key: "starter", name: "Privacy Act starter", status: "active" },
+        { ...base, id: "p2", key: "card", name: "Card data", status: "not_applied" },
+      ].map((policy) => ({ ...policy, origin: "auro_default" })),
+    }),
   ),
 );
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
 afterAll(() => server.close());
 
-describe("PoliciesScreen", () => {
-  it("renders the table when the tiles fail, with each tile reading —", async () => {
-    // No retry, so the summary's first load has failed, not just not answered yet.
-    const client = createQueryClient();
-    client.setDefaultOptions({ queries: { retry: false } });
-    render(
-      <QueryClientProvider client={client}>
-        <PoliciesScreen search={{}} onOpen={() => {}} onClose={() => {}} />
-      </QueryClientProvider>,
-    );
+function renderScreen(search: PoliciesSearch) {
+  const onFilter = vi.fn();
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <PoliciesScreen search={search} onFilter={onFilter} onOpen={() => {}} />
+    </QueryClientProvider>,
+  );
+  return { onFilter, user: userEvent.setup() };
+}
 
-    expect(await screen.findByText("Privacy Act starter")).toBeInTheDocument();
-    expect(screen.getByText("Rules in use").closest("p")).toHaveTextContent(/^—Rules in use$/);
-    expect(screen.getByText("Defaults not applied").closest("p")).toHaveTextContent(
-      /^—Defaults not applied$/,
-    );
-    expect(screen.queryByText("Something went wrong.")).not.toBeInTheDocument();
+describe("PoliciesScreen", () => {
+  it("opens on the client's policies that are on", async () => {
+    renderScreen({});
+
+    expect(await screen.findByRole("table", { name: "Policies" })).toBeInTheDocument();
+    expect(screen.getByText("Privacy Act starter")).toBeInTheDocument();
+    expect(screen.queryByText("Card data")).not.toBeInTheDocument();
+  });
+
+  it("shows the library's policies that aren't added on its own tab", async () => {
+    renderScreen({ tab: "library" });
+
+    expect(await screen.findByRole("table", { name: "Auro library" })).toBeInTheDocument();
+    expect(screen.getByText("Card data")).toBeInTheDocument();
+    expect(screen.queryByText("Privacy Act starter")).not.toBeInTheDocument();
+  });
+
+  it("clears the filters when the tab changes", async () => {
+    const { onFilter, user } = renderScreen({ status: "off", q: "card" });
+
+    await user.click(screen.getByRole("button", { name: "Auro library" }));
+
+    expect(onFilter).toHaveBeenCalledWith({ tab: "library" });
+  });
+
+  it("keeps the search text when the status changes", async () => {
+    const { onFilter, user } = renderScreen({ q: "card" });
+
+    await user.click(await screen.findByRole("button", { name: /^Off/ }));
+
+    expect(onFilter).toHaveBeenCalledWith({ q: "card", status: "off" });
   });
 });

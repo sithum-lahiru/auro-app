@@ -2,29 +2,42 @@ import { describe, expect, it } from "vitest";
 import { validatePoliciesSearch } from "./search-params";
 
 describe("validatePoliciesSearch", () => {
-  it("keeps a key", () => {
-    expect(validatePoliciesSearch({ policy: "privacy-act-starter" })).toEqual({
-      policy: "privacy-act-starter",
-    });
-    expect(validatePoliciesSearch({ policy: "a".repeat(128) })).toEqual({
-      policy: "a".repeat(128),
-    });
+  it.each(["a", "privacy-act-starter", "0.pack_v2", "a".repeat(128)])("keeps the key %s", (key) => {
+    expect(validatePoliciesSearch({ policy: key })).toEqual({ policy: key });
   });
 
   it.each([
-    ["empty", ""],
-    ["129 characters", "a".repeat(129)],
+    ["an empty key", ""],
+    ["a key too long", "a".repeat(129)],
     ["a parent path", "../summary"],
-    ["a decoded parent path", "../decisions"],
-    ["a leading dot", ".hidden"],
-    ["upper case", "Privacy"],
     ["a slash", "a/b"],
-    ["a number", 42],
+    ["an upper-case letter", "Privacy"],
+    ["a leading hyphen", "-a"],
+    ["a number", 7],
+    ["a list", ["a", "b"]],
   ])("drops %s", (_, policy) => {
     expect(validatePoliciesSearch({ policy })).toEqual({});
   });
 
-  it("drops params it doesn't know", () => {
-    expect(validatePoliciesSearch({ cursor: "c2" })).toEqual({});
+  it("keeps the tab, the filters and the search text", () => {
+    const search = { tab: "library", status: "off", source: "own", library: "added", q: "card" };
+    expect(validatePoliciesSearch(search)).toEqual(search);
+  });
+
+  it("drops defaults, values the page doesn't have, and other params", () => {
+    expect(
+      validatePoliciesSearch({
+        tab: "yours",
+        status: "record-only",
+        source: "all",
+        library: "available",
+        q: "",
+        cursor: "c2",
+      }),
+    ).toEqual({});
+  });
+
+  it("reads a number typed as search text", () => {
+    expect(validatePoliciesSearch({ q: 365 })).toEqual({ q: "365" });
   });
 });

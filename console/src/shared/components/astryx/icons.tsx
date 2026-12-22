@@ -1,4 +1,4 @@
-import { Icon } from "../../../shared/components/ui/Icon";
+import { Icon } from "../ui/Icon";
 
 // The console's icons, as components Astryx's Icon can take. Astryx's class
 // sets the size and colour.
@@ -43,6 +43,14 @@ export function PlusIcon({ className }: IconProps) {
 
 export function CrossIcon({ className }: IconProps) {
   return <Icon name="cross" className={className} />;
+}
+
+export function PolicyIcon({ className }: IconProps) {
+  return <Icon name="policies" className={className} />;
+}
+
+export function LibraryIcon({ className }: IconProps) {
+  return <Icon name="rules" className={className} />;
 }
 
 // Astryx's own icons, by the names its components ask for, sized by the text

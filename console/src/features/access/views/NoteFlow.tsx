@@ -2,9 +2,9 @@ import { Button } from "@astryxdesign/core/Button";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useState } from "react";
+import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
 import type { AccessItem } from "../services/access-types";
 import { agentsUsing } from "../utils/grants";
-import { PanelLayout } from "./PanelLayout";
 import { VendorNote } from "./VendorNote";
 
 type FlowProps = {

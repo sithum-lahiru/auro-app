@@ -135,10 +135,10 @@ describe("the built bundle", () => {
     expect(hasRule(css, className)).toBe(true);
   });
 
-  // The /access page's own stylesheet is left out: Astryx has tokens by these names.
+  // Only the console's own stylesheet. Astryx's is a separate file, and has tokens by these names.
   it("drops the old success and warning tokens", () => {
     const own = assets
-      .filter((f) => f.endsWith(".css") && !f.startsWith("AccessScreen-"))
+      .filter((f) => f.endsWith(".css") && f.startsWith("index-"))
       .map((f) => readFileSync(join(outDir, "assets", f), "utf8"))
       .join("\n");
     expect(own).toContain("--color-accent");

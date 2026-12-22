@@ -2,8 +2,8 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Switch } from "@astryxdesign/core/Switch";
 import { Text } from "@astryxdesign/core/Text";
+import { ModelIcon, PersonIcon, ServerIcon } from "../../../shared/components/astryx/icons";
 import type { AccessItem, Tool } from "../services/access-types";
-import { ModelIcon, PersonIcon, ServerIcon } from "../theme/icons";
 import { grantId, MODELS } from "../utils/grants";
 
 export type ToolSwitchesProps = {

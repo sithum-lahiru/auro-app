@@ -8,7 +8,16 @@ import { createQueryClient } from "../../../shared/services/query-client";
 import { PolicyDetailSection } from "./PolicyDetailSection";
 
 const server = setupServer();
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  // jsdom has <dialog> but not these, which the side panel opens and closes with.
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
+    this.open = false;
+  };
+});
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 

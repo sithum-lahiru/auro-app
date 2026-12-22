@@ -21,8 +21,8 @@ export const Route = createFileRoute("/policies")({
 // Every Section here needs admin or auditor, so without either the screen
 // shows one denied state and mounts none, rather than failing requests. The
 // API still refuses; this only hides (ADR-017).
-// Opening or closing a policy adds a history entry, and keeps the scroll
-// position, so the open row stays in view. Validating again keeps a dropped
+// A tab or filter change replaces the history entry. Opening or closing a policy
+// adds one, and keeps the scroll position, so the open row stays in view. Validating again keeps a dropped
 // value, which the router merges back into useSearch, away from the screen.
 function PoliciesPage() {
   const search = validatePoliciesSearch(Route.useSearch());
@@ -40,8 +40,10 @@ function PoliciesPage() {
   return (
     <PoliciesScreen
       search={search}
-      onOpen={(policy) => navigate({ search: { policy }, resetScroll: false })}
-      onClose={() => navigate({ search: {}, resetScroll: false })}
+      onFilter={(next) =>
+        navigate({ search: validatePoliciesSearch(next), replace: true, resetScroll: false })
+      }
+      onOpen={(policy) => navigate({ search: { ...search, policy }, resetScroll: false })}
     />
   );
 }

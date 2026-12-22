@@ -25,7 +25,9 @@ const server = setupServer(
     requested.push(new URL(request.url).pathname);
     const [base] = getPoliciesListResponseMock().items;
     return HttpResponse.json({
-      items: base ? [{ ...base, key: "privacy-act-starter", name: "Privacy Act starter" }] : [],
+      items: base
+        ? [{ ...base, key: "privacy-act-starter", name: "Privacy Act starter", status: "active" }]
+        : [],
     });
   }),
   http.get("*/api/v1/policies/:key", ({ request, params }) => {
@@ -40,7 +42,16 @@ const server = setupServer(
     });
   }),
 );
-beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+beforeAll(() => {
+  server.listen({ onUnhandledRequest: "error" });
+  // jsdom has <dialog> but not these, which the side panel opens and closes with.
+  HTMLDialogElement.prototype.showModal ??= function showModal(this: HTMLDialogElement) {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close ??= function close(this: HTMLDialogElement) {
+    this.open = false;
+  };
+});
 afterEach(() => {
   requested.length = 0;
 });
@@ -58,7 +69,7 @@ function renderAt(url: string) {
   return { router, history };
 }
 
-const panel = () => screen.queryByRole("region", { name: /Privacy Act starter/ });
+const panel = () => screen.queryByRole("dialog", { name: "Policy details" });
 
 describe("/policies", () => {
   it("shows an approver one denied state, and asks for no policies or summary", async () => {
@@ -74,52 +85,60 @@ describe("/policies", () => {
     expect(requested).toEqual([]);
   });
 
-  it("shows an auditor the screen, with its actions disabled", async () => {
+  it("shows an auditor the screen, with New policy disabled", async () => {
     roles = ["auditor"];
     renderAt("/policies");
 
     expect(await screen.findByRole("heading", { name: "Policies", level: 1 })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "New policy" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Browse Auro library" })).toBeDisabled();
+    // Astryx's disabled button stays reachable, so a keyboard finds it.
+    expect(await screen.findByRole("button", { name: "New policy" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 });
 
-describe("/policies?policy=", () => {
-  it("opens a row's policy in a new history entry, with its heading focused", async () => {
+describe("/policies filters", () => {
+  it("puts a filter in the URL with a replace, and leaves the default out", async () => {
     roles = ["admin"];
     const user = userEvent.setup();
     const { router, history } = renderAt("/policies");
 
-    const row = (await screen.findByText("Privacy Act starter")).closest<HTMLElement>(
-      '[role="row"]',
-    );
-    if (!row) throw new Error("expected a row");
-    await user.click(row);
+    await user.click(await screen.findByRole("button", { name: /^Off/ }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ status: "off" }));
+
+    await user.click(screen.getByRole("button", { name: /^On/ }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    expect(history.length).toBe(1);
+  });
+});
+
+describe("/policies?policy=", () => {
+  it("opens a policy from its name in a new history entry, and closes on Escape", async () => {
+    roles = ["admin"];
+    const user = userEvent.setup();
+    const { router, history } = renderAt("/policies");
+
+    await user.click(await screen.findByRole("button", { name: "Privacy Act starter" }));
 
     await waitFor(() => expect(panel()).toBeInTheDocument());
     expect(router.state.location.search).toEqual({ policy: "privacy-act-starter" });
     expect(history.length).toBe(2);
     expect(await screen.findByText("Maps to Privacy Act")).toBeInTheDocument();
-    expect(document.activeElement?.tagName).toBe("H2");
 
     await user.keyboard("{Escape}");
 
     await waitFor(() => expect(panel()).not.toBeInTheDocument());
     expect(router.state.location.search).toEqual({});
     expect(history.length).toBe(3);
-    expect(document.activeElement).toBe(row);
   });
 
-  it("closes on Close in a new history entry, with focus back on the row", async () => {
+  it("closes on Close in a new history entry", async () => {
     roles = ["admin"];
     const user = userEvent.setup();
     const { router, history } = renderAt("/policies");
 
-    const row = (await screen.findByText("Privacy Act starter")).closest<HTMLElement>(
-      '[role="row"]',
-    );
-    if (!row) throw new Error("expected a row");
-    await user.click(row);
+    await user.click(await screen.findByRole("button", { name: "Privacy Act starter" }));
     await screen.findByText("Maps to Privacy Act");
 
     await user.click(screen.getByRole("button", { name: "Close" }));
@@ -127,7 +146,6 @@ describe("/policies?policy=", () => {
     await waitFor(() => expect(panel()).not.toBeInTheDocument());
     expect(router.state.location.search).toEqual({});
     expect(history.length).toBe(3);
-    expect(document.activeElement).toBe(row);
   });
 
   it("opens the policy a shared link names", async () => {

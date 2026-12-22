@@ -1,9 +1,8 @@
 import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
+import { AllowedIcon, RefusedIcon } from "../../../shared/components/astryx/icons";
+import type { StatusTone } from "../../../shared/components/astryx/StatusFilter";
 import type { ItemStatus, RequestStatus } from "../services/access-types";
-import { AllowedIcon, RefusedIcon } from "../theme/icons";
-
-export type StatusTone = "waiting" | "allowed" | "refused" | "over";
 
 export const itemTones: Record<ItemStatus, StatusTone> = {
   new: "waiting",

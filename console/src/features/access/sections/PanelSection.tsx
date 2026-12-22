@@ -2,6 +2,7 @@ import { Drawer } from "@astryxdesign/core/Drawer";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useState } from "react";
+import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
 import { useAccessChangeMutation } from "../hooks/use-access-change-mutation";
 import { useAccessQuery } from "../hooks/use-access-query";
 import { useActor } from "../hooks/use-actor";
@@ -14,7 +15,6 @@ import { grantNames } from "../utils/grants";
 import { ApproveFlow } from "../views/ApproveFlow";
 import { ItemPanel } from "../views/ItemPanel";
 import { StopFlow, UnblockFlow } from "../views/NoteFlow";
-import { PanelLayout } from "../views/PanelLayout";
 import { RequestPanel } from "../views/RequestPanel";
 import { ServerFlow } from "../views/ServerFlow";
 

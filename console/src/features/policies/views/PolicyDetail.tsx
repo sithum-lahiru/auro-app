@@ -7,23 +7,19 @@ import {
   Text,
   Time,
 } from "../../../shared/components/ui";
-import { policyOriginLabels } from "../../../shared/constants/policy-origin-labels";
-import { effectLabels, policyStatusLabels } from "../constants/labels";
-import type { ApplyRef, PolicyDetail as Policy, PolicyRule } from "../services/policy-types";
+import { effectLabels, policySourceLabels, policyStatusLabels } from "../constants/labels";
+import type {
+  ApplyRef,
+  PolicyDetail as Policy,
+  PolicyRule,
+  PolicyStatus,
+} from "../services/policy-types";
 import { versionLabel } from "../utils/version-label";
 
-/**
- * The panel's heading: the name, or the key with none, and the status chip, so a
- * retired policy opened through a link doesn't read as in force (decision 8).
- */
-export function PolicyHeading({ policy }: { policy: Policy }) {
-  const { label, tone } = policyStatusLabels[policy.status];
-  return (
-    <span className="flex flex-wrap items-center gap-2">
-      {policy.name ?? policy.key}
-      <Chip tone={tone}>{label}</Chip>
-    </span>
-  );
+/** The status in the panel's heading, so a retired policy opened through a link doesn't read as in force (decision 8). */
+export function PolicyStatusChip({ status }: { status: PolicyStatus }) {
+  const { label, tone } = policyStatusLabels[status];
+  return <Chip tone={tone}>{label}</Chip>;
 }
 
 /** The commit's first 7 characters, then its repo, ref and finish time when present. */
@@ -67,7 +63,7 @@ export type PolicyDetailProps = { policy: Policy };
 /** One policy in full, its rules in the policy's order, as the API sends them. */
 export function PolicyDetail({ policy }: PolicyDetailProps) {
   const items: DescriptionItem[] = [
-    { label: "Source", value: policyOriginLabels[policy.origin] },
+    { label: "Source", value: policySourceLabels[policy.origin] },
     { label: "Version", value: versionLabel(policy.version, policy.baseVersion) },
     { label: "Applied from", value: <AppliedFrom apply={policy.lastApply} /> },
   ];

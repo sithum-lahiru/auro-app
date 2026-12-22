@@ -1,67 +1,47 @@
-import {
-  LoadMoreTable,
-  type LoadMoreTableProps,
-} from "../../../shared/components/layout/LoadMoreTable";
-import { Chip, type TableColumn, Text } from "../../../shared/components/ui";
-import { policyOriginLabels } from "../../../shared/constants/policy-origin-labels";
-import { policyStatusLabels } from "../constants/labels";
-import type { PolicySummary } from "../services/policy-types";
-import { versionLabel } from "../utils/version-label";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
+import { formatDate } from "../../../shared/utils/format";
+import { policySourceLabels } from "../constants/labels";
+import type { PolicyRow } from "../services/policy-types";
+import { PolicyName } from "./PolicyName";
 
 export type PolicyTableProps = {
-  policies: PolicySummary[];
-  selectedKey?: string;
+  /** The policies to show, already filtered. */
+  policies: PolicyRow[];
+  emptyTitle: string;
   onOpen: (key: string) => void;
-} & Pick<
-  LoadMoreTableProps<PolicySummary>,
-  "hasMore" | "isLoadingMore" | "onLoadMore" | "loadMoreError"
->;
+};
 
-const columns: TableColumn[] = [
-  { id: "policy", name: "Policy", isRowHeader: true },
-  { id: "source", name: "Source" },
-  { id: "rules", name: "Rules" },
-  { id: "status", name: "Status" },
-];
-
-// The key, not the id, since the key is what `?policy=` carries.
-const rowKey = (policy: PolicySummary) => policy.key;
-
-function renderCell(policy: PolicySummary, columnId: string) {
-  switch (columnId) {
-    case "policy":
-      // With no name, the key, as the Overview's card shows it (design.md, decision 9).
-      return (
-        <span className="flex flex-col">
-          <Text>{policy.name ?? policy.key}</Text>
-          <span className="font-mono text-xs text-ink-muted">
-            {versionLabel(policy.version, policy.baseVersion)}
-          </span>
-        </span>
-      );
-    case "source":
-      return policyOriginLabels[policy.origin];
-    case "rules":
-      return <Text variant="mono">{policy.ruleCount}</Text>;
-    case "status": {
-      const { label, tone } = policyStatusLabels[policy.status];
-      return <Chip tone={tone}>{label}</Chip>;
-    }
-  }
-}
-
-/** The policies, a page at a time, as the mockup's table. */
-export function PolicyTable({ policies, selectedKey, onOpen, ...paging }: PolicyTableProps) {
+/** The client's policies. A policy's name opens it. */
+export function PolicyTable({ policies, emptyTitle, onOpen }: PolicyTableProps) {
+  const columns: TableColumn<PolicyRow>[] = [
+    {
+      key: "name",
+      header: "Policy name",
+      width: proportional(2, { minWidth: 200 }),
+      renderCell: (policy) => <PolicyName policy={policy} onOpen={onOpen} />,
+    },
+    {
+      key: "origin",
+      header: "Source",
+      renderCell: (policy) => policySourceLabels[policy.origin],
+    },
+    { key: "ruleCount", header: "Rules" },
+    {
+      key: "lastApply",
+      header: "Last changed",
+      renderCell: ({ lastApply }) =>
+        lastApply?.finishedAt ? formatDate(lastApply.finishedAt) : "Not yet",
+    },
+  ];
   return (
-    <LoadMoreTable
+    <Table
       aria-label="Policies"
+      data={policies}
       columns={columns}
-      rows={policies}
-      rowKey={rowKey}
-      renderCell={renderCell}
-      selectedKey={selectedKey ?? null}
-      onRowAction={onOpen}
-      {...paging}
+      idKey="id"
+      hasHover
+      emptyState={<EmptyState title={emptyTitle} isCompact />}
     />
   );
 }

@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { formatTime } from "../../../shared/utils/format";
 import type { PolicyDetail as Policy, PolicyRule } from "../services/policy-types";
-import { PolicyDetail, PolicyHeading } from "./PolicyDetail";
+import { PolicyDetail, PolicyStatusChip } from "./PolicyDetail";
 
 const rule = (overrides: Partial<PolicyRule>): PolicyRule => ({
   id: "5eed0900-0000-4000-8000-000000000001",
@@ -46,7 +46,7 @@ describe("PolicyDetail", () => {
     );
 
     expect(screen.getByText("Maps to Privacy Act")).toBeInTheDocument();
-    expect(screen.getByText("Auro default")).toBeInTheDocument();
+    expect(screen.getByText("Auro library")).toBeInTheDocument();
     expect(screen.getByText("v14 · base v14")).toBeInTheDocument();
     expect(rows().map((row) => row.textContent)).toEqual([
       "1Block tax file numbersBlocks",
@@ -139,16 +139,14 @@ describe("PolicyDetail", () => {
   });
 });
 
-describe("PolicyHeading", () => {
-  it("shows a Retired chip beside the name", () => {
-    render(<PolicyHeading policy={{ ...starter, status: "retired" }} />);
+describe("PolicyStatusChip", () => {
+  it.each([
+    ["active", "On"],
+    ["not_applied", "Off"],
+    ["retired", "Retired"],
+  ] as const)("reads %s as %s", (status, label) => {
+    render(<PolicyStatusChip status={status} />);
 
-    expect(screen.getByText("Privacy Act starter").textContent).toBe("Privacy Act starterRetired");
-  });
-
-  it("shows the key when there's no name", () => {
-    render(<PolicyHeading policy={{ ...starter, name: undefined }} />);
-
-    expect(screen.getByText(/privacy-act-starter/)).toHaveTextContent("privacy-act-starterActive");
+    expect(screen.getByText(label)).toBeInTheDocument();
   });
 });

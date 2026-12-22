@@ -7,9 +7,9 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState } from "react";
+import { PlusIcon } from "../../../shared/components/astryx/icons";
+import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
 import type { AccessItem, ServerDraft, SignIn, Tool } from "../services/access-types";
-import { PlusIcon } from "../theme/icons";
-import { PanelLayout } from "./PanelLayout";
 
 export type ServerFlowProps = {
   /** The server to edit, or none to add one. */

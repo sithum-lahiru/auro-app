@@ -1,6 +1,8 @@
 import { Tab, TabList } from "@astryxdesign/core/TabList";
-import { cx } from "../../../shared/components/ui/class-names";
-import type { StatusTone } from "./StatusMark";
+import { cx } from "../ui/class-names";
+
+/** What a status means, which picks its colour. */
+export type StatusTone = "waiting" | "allowed" | "refused" | "over";
 
 export type StatusOption<T extends string> = {
   value: T;

@@ -494,12 +494,12 @@ test("/policies opens on the table, and a shared ?policy= link opens its panel",
   await page.goto("/policies");
 
   await expect(page.getByRole("heading", { name: "Policies", exact: true })).toBeVisible();
-  await expect(page.getByRole("grid", { name: "Policies" }).getByText(starter.name)).toBeVisible();
+  await expect(page.getByRole("table", { name: "Policies" }).getByText(starter.name)).toBeVisible();
   await expect(page).toHaveURL("/policies");
 
   await page.goto(`/policies?policy=${starter.key}`);
 
-  const panel = page.getByRole("region", { name: /Privacy Act starter/ });
+  const panel = page.getByRole("dialog", { name: "Policy details" });
   await expect(panel).toBeVisible();
   await expect(panel.getByText("Maps to Privacy Act")).toBeVisible();
   await expect(panel.getByText(rule.description)).toBeVisible();
@@ -508,7 +508,7 @@ test("/policies opens on the table, and a shared ?policy= link opens its panel",
 
 test("an empty or path-like ?policy= leaves the URL, with no request for it", async ({ page }) => {
   await stubApi(page);
-  const table = page.getByRole("grid", { name: "Policies" }).getByText(starter.name);
+  const table = page.getByRole("table", { name: "Policies" }).getByText(starter.name);
 
   // The paths as the console asks for them. The browser turns
   // /api/v1/policies/../summary into /api/v1/summary before it sends it, so by

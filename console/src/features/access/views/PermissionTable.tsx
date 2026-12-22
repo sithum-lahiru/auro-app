@@ -12,9 +12,9 @@ import {
 } from "@astryxdesign/core/Table";
 import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
+import { AllowedIcon, CrossIcon } from "../../../shared/components/astryx/icons";
 import { formatDate } from "../../../shared/utils/format";
 import type { AccessItem, ItemStatus } from "../services/access-types";
-import { AllowedIcon, CrossIcon } from "../theme/icons";
 import { describeGrants } from "../utils/grants";
 import { ItemName } from "./ItemName";
 import { OwnerName } from "./OwnerName";

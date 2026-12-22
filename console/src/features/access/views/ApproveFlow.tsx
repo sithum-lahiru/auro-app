@@ -5,9 +5,9 @@ import { Step, Stepper } from "@astryxdesign/core/Stepper";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useState } from "react";
+import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
 import type { AccessItem } from "../services/access-types";
 import { describeGrants } from "../utils/grants";
-import { PanelLayout } from "./PanelLayout";
 import { ToolSwitches } from "./ToolSwitches";
 import { VendorNote } from "./VendorNote";
 

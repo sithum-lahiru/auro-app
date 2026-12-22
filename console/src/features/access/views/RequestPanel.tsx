@@ -4,11 +4,11 @@ import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useState } from "react";
+import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
 import { formatExpiresIn, formatTime } from "../../../shared/utils/format";
 import { requestStatusLabels } from "../constants/labels";
 import type { AccessRequest } from "../services/access-types";
 import { HistoryList } from "./HistoryList";
-import { PanelLayout } from "./PanelLayout";
 import { requestTones, StatusMark } from "./StatusMark";
 
 export type RequestPanelProps = {
