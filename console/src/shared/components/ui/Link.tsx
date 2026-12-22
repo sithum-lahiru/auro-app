@@ -33,7 +33,7 @@ const variants: Record<LinkVariant, string> = {
     "rounded-sm text-accent-text underline underline-offset-2 data-disabled:cursor-default data-disabled:text-ink-muted data-disabled:no-underline data-hovered:no-underline",
   sidebar: `${sidebarItem} gap-2.5 px-2.5`,
   // Collapsed: only the icon shows, in the middle of a 44px item.
-  "sidebar-icon": `${sidebarItem} relative px-3.5`,
+  "sidebar-icon": `${sidebarItem} relative px-4`,
 };
 
 export function Link({

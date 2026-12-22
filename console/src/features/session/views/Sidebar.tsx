@@ -35,7 +35,7 @@ export function Sidebar({ screens, currentPath, waiting, isCollapsed = false }: 
             {screen.href ? (
               <Tooltip text={screen.label} isDisabled={!isCollapsed}>
                 <Link href={screen.href} variant={variant} isCurrent={currentPath === screen.href}>
-                  <Icon name={screen.icon} className="size-4" />
+                  <Icon name={screen.icon} className="size-3" />
                   <span className={labelClass}>
                     {screen.label}
                     {screen.showsWaiting && waiting ? (
@@ -54,7 +54,7 @@ export function Sidebar({ screens, currentPath, waiting, isCollapsed = false }: 
               </Tooltip>
             ) : (
               <Link variant={variant} isDisabled>
-                <Icon name={screen.icon} className="size-4" />
+                <Icon name={screen.icon} className="size-3" />
                 <span className={labelClass}>{screen.label}</span>
               </Link>
             )}
