@@ -84,7 +84,7 @@ const banner = () =>
 const asked = (read: string) => requested.filter((path) => path.endsWith(`/api/v1/${read}`)).length;
 
 describe("/overview", () => {
-  it("shows an admin the screen on a direct load", async () => {
+  it("shows an admin the title and a skeleton, and asks for no lists", async () => {
     renderAt("/overview");
 
     // The first wait in the file also covers loading the route tree, which can
@@ -92,7 +92,15 @@ describe("/overview", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Overview" }, { timeout: 5000 }),
     ).toBeInTheDocument();
-    expect(await screen.findByText("AI decisions today")).toBeInTheDocument();
+    expect(screen.getByText(/This page isn't ready yet/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Waiting for a decision" }),
+    ).not.toBeInTheDocument();
+    // Let any request a Section would make go out before checking there was none.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 200)));
+    expect(["decisions", "approvals", "policies", "evidence-packs"].map(asked)).toEqual([
+      0, 0, 0, 0,
+    ]);
   });
 
   it("shows an approver one denied state, and asks for nothing the Overview reads", async () => {
@@ -115,7 +123,8 @@ describe("/overview", () => {
     ).toEqual([]);
   });
 
-  it("opens the banner's approval beside the Overview, in a new history entry", async () => {
+  // Skipped while the page is a stand-in (OverviewSkeleton), as its banner opens the panel.
+  it.skip("opens the banner's approval beside the Overview, in a new history entry", async () => {
     const { router, history } = renderAt("/overview");
 
     await userEvent.click(within(await banner()).getByRole("button", { name: "Review" }));
@@ -127,7 +136,8 @@ describe("/overview", () => {
     expect(history.length).toBe(2);
   });
 
-  it("closes the panel after a decision by replacing the entry, and moves focus", async () => {
+  // Skipped while the page is a stand-in (OverviewSkeleton), as its banner opens the panel.
+  it.skip("closes the panel after a decision by replacing the entry, and moves focus", async () => {
     const user = userEvent.setup();
     const { router, history } = renderAt("/overview");
 
@@ -155,7 +165,8 @@ describe("/overview", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("keeps the panel and the refusal when a 409 takes the row out of the list", async () => {
+  // Skipped while the page is a stand-in (OverviewSkeleton), as its banner opens the panel.
+  it.skip("keeps the panel and the refusal when a 409 takes the row out of the list", async () => {
     const user = userEvent.setup();
     const title = "This approval was already decided.";
     server.use(
@@ -181,7 +192,8 @@ describe("/overview", () => {
     expect(screen.queryByText(/isn't waiting for a decision/)).not.toBeInTheDocument();
   });
 
-  it("opens a shared link's approval in the panel", async () => {
+  // Skipped while the page is a stand-in (OverviewSkeleton), as its banner opens the panel.
+  it.skip("opens a shared link's approval in the panel", async () => {
     renderAt(`/overview?approval=${nine}`);
 
     expect(
@@ -192,12 +204,14 @@ describe("/overview", () => {
   it("drops an approval id that isn't a UUID, with replace", async () => {
     const { router, history } = renderAt("/overview?approval=not-a-uuid");
 
-    expect(await banner()).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Overview" }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(router.state.location.search).toEqual({});
     expect(history.length).toBe(1);
   });
 
-  it("shows the same waiting count in the menu as in the tile", async () => {
+  it("shows how many are waiting in the menu", async () => {
     server.use(
       http.get("*/api/v1/summary", () =>
         HttpResponse.json(getGetSummaryResponseMock({ approvalsWaiting: 7 })),
@@ -205,7 +219,5 @@ describe("/overview", () => {
     );
     renderAt("/overview");
     expect(await screen.findByRole("link", { name: "Access Control, 7 waiting" })).toBeVisible();
-    const label = await screen.findByText("Waiting for a person");
-    expect(label.closest("p")).toHaveTextContent(/^7Waiting for a person/);
   });
 });

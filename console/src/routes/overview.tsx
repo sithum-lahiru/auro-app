@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { OverviewScreen, validateOverviewSearch } from "../features/overview";
+import { validateOverviewSearch } from "../features/overview";
+import { OverviewSkeleton } from "../features/placeholders";
 import { EmptyState } from "../shared/components/layout/EmptyState";
 import { useMeQuery } from "../shared/hooks/use-me-query";
 import { droppedSearchParams } from "../shared/utils/search-params";
@@ -18,17 +19,11 @@ export const Route = createFileRoute("/overview")({
   component: OverviewPage,
 });
 
-// Every Section on the Overview needs admin or auditor, so without either the
-// screen shows one denied state and mounts none, rather than four failing
-// cards. The API still refuses; this only hides (ADR-017).
-//
-// Opening or closing the banner's approval adds a history entry, as on
-// /approvals. The close after a decision replaces it, so Back never reopens a
-// panel for an approval that's gone (design.md, decision 3).
+// A stand-in until the page is restyled. The real one is OverviewScreen, in
+// features/overview; its banner for the oldest pending approval is to be left out
+// when it returns. This loads nothing, so it checks the role itself, as /rules does.
 function OverviewPage() {
   const { data: me } = useMeQuery();
-  const search = validateOverviewSearch(Route.useSearch());
-  const navigate = Route.useNavigate();
   const canRead = me?.roles.some((role) => role === "admin" || role === "auditor");
   if (!canRead) {
     return (
@@ -38,12 +33,5 @@ function OverviewPage() {
       />
     );
   }
-  return (
-    <OverviewScreen
-      selectedApproval={search.approval}
-      onOpen={(approval) => navigate({ search: { approval }, resetScroll: false })}
-      onClose={() => navigate({ search: {}, resetScroll: false })}
-      onDecided={() => navigate({ search: {}, replace: true, resetScroll: false })}
-    />
-  );
+  return <OverviewSkeleton />;
 }
