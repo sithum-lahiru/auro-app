@@ -16,7 +16,7 @@ import type {
 } from "../services/policy-types";
 import { versionLabel } from "../utils/version-label";
 
-/** The status in the panel's heading, so a retired policy opened through a link doesn't read as in force (decision 8). */
+/** The status, in the table and in the panel's heading, so a retired policy opened through a link doesn't read as in force (decision 8). */
 export function PolicyStatusChip({ status }: { status: PolicyStatus }) {
   const { label, tone } = policyStatusLabels[status];
   return <Chip tone={tone}>{label}</Chip>;

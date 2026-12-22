@@ -3,9 +3,6 @@ import { oneOf } from "../../../shared/utils/search-params";
 export const PoliciesTab = { yours: "yours", library: "library" } as const;
 export type PoliciesTab = (typeof PoliciesTab)[keyof typeof PoliciesTab];
 
-export const StatusFilterValue = { on: "on", off: "off" } as const;
-export type StatusFilterValue = (typeof StatusFilterValue)[keyof typeof StatusFilterValue];
-
 export const SourceFilter = { all: "all", library: "library", own: "own" } as const;
 export type SourceFilter = (typeof SourceFilter)[keyof typeof SourceFilter];
 
@@ -14,12 +11,11 @@ export type LibraryFilter = (typeof LibraryFilter)[keyof typeof LibraryFilter];
 
 /**
  * The view state of /policies. A default stays out of the URL: the client's own
- * tab, policies that are on, every source, and library policies not added yet.
+ * tab, every source, and library policies not added yet.
  * `policy` is the one in the side panel.
  */
 export type PoliciesSearch = {
   tab?: "library";
-  status?: "off";
   source?: Exclude<SourceFilter, "all">;
   library?: "added";
   q?: string;
@@ -37,7 +33,6 @@ const keyPattern = /^[a-z0-9][a-z0-9._-]{0,127}$/;
 export function validatePoliciesSearch(raw: Record<string, unknown>): PoliciesSearch {
   const search: PoliciesSearch = {};
   if (raw.tab === PoliciesTab.library) search.tab = raw.tab;
-  if (raw.status === StatusFilterValue.off) search.status = raw.status;
   const source = oneOf(SourceFilter, raw.source);
   if (source && source !== "all") search.source = source;
   if (raw.library === LibraryFilter.added) search.library = raw.library;

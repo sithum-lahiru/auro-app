@@ -3,6 +3,7 @@ import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table"
 import { formatDate } from "../../../shared/utils/format";
 import { policySourceLabels } from "../constants/labels";
 import type { PolicyRow } from "../services/policy-types";
+import { PolicyStatusChip } from "./PolicyDetail";
 import { PolicyName } from "./PolicyName";
 
 export type PolicyTableProps = {
@@ -27,6 +28,11 @@ export function PolicyTable({ policies, emptyTitle, onOpen }: PolicyTableProps) 
       renderCell: (policy) => policySourceLabels[policy.origin],
     },
     { key: "ruleCount", header: "Rules" },
+    {
+      key: "status",
+      header: "Status",
+      renderCell: (policy) => <PolicyStatusChip status={policy.status} />,
+    },
     {
       key: "lastApply",
       header: "Last changed",

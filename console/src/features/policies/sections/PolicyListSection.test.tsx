@@ -36,10 +36,8 @@ function answer(resolve: (params: URLSearchParams) => Response) {
 }
 
 const noFilters: PolicyListSectionProps = {
-  status: "on",
   source: "all",
   q: "",
-  onStatusChange: () => {},
   onSourceChange: () => {},
   onSearchChange: () => {},
   onOpen: () => {},
@@ -65,7 +63,7 @@ describe("PolicyListSection", () => {
     expect(asked[0]?.getAll("status")).toEqual(["active", "not_applied"]);
   });
 
-  it("loads every page, so the counts and the search cover them all", async () => {
+  it("loads every page, so the count and the search cover them all", async () => {
     answer((params) =>
       params.get("cursor") === "c2"
         ? HttpResponse.json({ items: [policy("Northwind access")] })
@@ -75,7 +73,7 @@ describe("PolicyListSection", () => {
 
     expect(await screen.findByText("Northwind access")).toBeInTheDocument();
     expect(screen.getByText("Privacy Act starter")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^On ?2$/ })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "2 policies" })).toBeInTheDocument();
     expect(asked).toHaveLength(2);
     expect(asked[1]?.getAll("status")).toEqual(["active", "not_applied"]);
   });
@@ -114,26 +112,25 @@ describe("PolicyListSection", () => {
       answer(() =>
         HttpResponse.json({
           items: [
+            policy("Card data", { status: "not_applied" }),
             policy("Privacy Act starter"),
             policy("Case handling", { origin: "custom" }),
-            policy("Card data", { status: "not_applied" }),
           ],
         }),
       ),
     );
 
-    it("shows the policies that are off on that tab", async () => {
-      renderSection({ status: "off" });
+    it("lists the policies that are on, then the ones that are off", async () => {
+      renderSection();
 
-      expect(await screen.findByRole("region", { name: "1 off" })).toBeInTheDocument();
-      expect(names()).toEqual(["Card data"]);
+      expect(await screen.findByRole("region", { name: "3 policies" })).toBeInTheDocument();
+      expect(names()).toEqual(["Privacy Act starter", "Case handling", "Card data"]);
     });
 
     it("filters by source, and counts what's left", async () => {
       renderSection({ source: "own" });
 
-      expect(await screen.findByRole("button", { name: /^On ?1$/ })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: /^Off ?0$/ })).toBeInTheDocument();
+      expect(await screen.findByRole("region", { name: "1 policy" })).toBeInTheDocument();
       expect(names()).toEqual(["Case handling"]);
     });
 

@@ -36,12 +36,13 @@ function renderScreen(search: PoliciesSearch) {
 }
 
 describe("PoliciesScreen", () => {
-  it("opens on the client's policies that are on", async () => {
+  it("opens on the client's policies, on and off", async () => {
     renderScreen({});
 
     expect(await screen.findByRole("table", { name: "Policies" })).toBeInTheDocument();
     expect(screen.getByText("Privacy Act starter")).toBeInTheDocument();
-    expect(screen.queryByText("Card data")).not.toBeInTheDocument();
+    expect(screen.getByText("Card data")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Status" })).not.toBeInTheDocument();
   });
 
   it("shows the library's policies that aren't added on its own tab", async () => {
@@ -53,18 +54,18 @@ describe("PoliciesScreen", () => {
   });
 
   it("clears the filters when the tab changes", async () => {
-    const { onFilter, user } = renderScreen({ status: "off", q: "card" });
+    const { onFilter, user } = renderScreen({ source: "own", q: "card" });
 
     await user.click(screen.getByRole("button", { name: "Auro library" }));
 
     expect(onFilter).toHaveBeenCalledWith({ tab: "library" });
   });
 
-  it("keeps the search text when the status changes", async () => {
-    const { onFilter, user } = renderScreen({ q: "card" });
+  it("keeps the search text when the library's status changes", async () => {
+    const { onFilter, user } = renderScreen({ tab: "library", q: "card" });
 
-    await user.click(await screen.findByRole("button", { name: /^Off/ }));
+    await user.click(await screen.findByRole("button", { name: /^Added/ }));
 
-    expect(onFilter).toHaveBeenCalledWith({ q: "card", status: "off" });
+    expect(onFilter).toHaveBeenCalledWith({ tab: "library", q: "card", library: "added" });
   });
 });

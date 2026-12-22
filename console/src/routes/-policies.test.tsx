@@ -99,15 +99,15 @@ describe("/policies", () => {
 });
 
 describe("/policies filters", () => {
-  it("puts a filter in the URL with a replace, and leaves the default out", async () => {
+  it("puts a tab in the URL with a replace, and leaves the default out", async () => {
     roles = ["admin"];
     const user = userEvent.setup();
     const { router, history } = renderAt("/policies");
 
-    await user.click(await screen.findByRole("button", { name: /^Off/ }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ status: "off" }));
+    await user.click(await screen.findByRole("button", { name: "Auro library" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "library" }));
 
-    await user.click(screen.getByRole("button", { name: /^On/ }));
+    await user.click(screen.getByRole("button", { name: "Your policies" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     expect(history.length).toBe(1);
   });

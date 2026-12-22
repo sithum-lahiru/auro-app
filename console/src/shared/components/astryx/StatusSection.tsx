@@ -3,12 +3,12 @@ import type { ReactNode } from "react";
 export type StatusSectionProps = {
   /** What's listed, for screen readers: "4 not reviewed". */
   label: string;
-  /** The status tabs, along the top of the card. */
-  tabs: ReactNode;
+  /** The status tabs, along the top of the card. None when the status is a column. */
+  tabs?: ReactNode;
   children: ReactNode;
 };
 
-/** A list in a white card, with its status tabs along the top. */
+/** A list in a white card, with its status tabs, if any, along the top. */
 export function StatusSection({ label, tabs, children }: StatusSectionProps) {
   return (
     // Clipped, so the open tab's shadow stays inside the rounded corners. Not

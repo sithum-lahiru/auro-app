@@ -44,12 +44,8 @@ export function PoliciesScreen({ search, onFilter, onOpen }: PoliciesScreenProps
           />
         ) : (
           <PolicyListSection
-            status={search.status ?? "on"}
             source={search.source ?? "all"}
             q={search.q ?? ""}
-            onStatusChange={(status) =>
-              onFilter({ ...filters, status: status === "off" ? status : undefined })
-            }
             onSourceChange={(source) =>
               onFilter({ ...filters, source: source === "all" ? undefined : source })
             }
