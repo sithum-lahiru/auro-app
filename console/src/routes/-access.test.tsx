@@ -8,6 +8,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { routeTree } from "../generated/routeTree.gen";
 import { getGetSummaryResponseMock } from "../shared/api/mocks/index.msw";
 import { createAccessService } from "../shared/services/access/access-service";
+import { demoState } from "../shared/services/access/demo-data";
 import { createQueryClient } from "../shared/services/query-client";
 
 const people = {
@@ -138,6 +139,15 @@ describe("/access", () => {
   });
 
   it("needs an owner before going on, when it doesn't know who made the agent", async () => {
+    const { items, requests } = demoState();
+    holder.service = createAccessService({
+      initial: {
+        items: items.map((item) =>
+          item.id === "doc-scan-client" ? { ...item, createdBy: "Unknown" } : item,
+        ),
+        requests,
+      },
+    });
     const { user } = renderAt("/access");
     await row("doc-scan-client");
     await user.click(screen.getByRole("button", { name: "Approve doc-scan-client" }));
