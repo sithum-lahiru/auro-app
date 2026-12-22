@@ -22,8 +22,9 @@ const readers: Role[] = ["admin", "auditor"];
 /**
  * The sidebar's groups and items, in the prototype's order, and the roles that
  * see each. An item is hidden from anyone the API would refuse; it enforces
- * nothing. /approvals, /rules and /microsoft still open by address, but aren't
- * listed here.
+ * nothing. Audit trail and Evidence are set aside for now, so they show but have
+ * no `href`. They, /approvals, /rules and /microsoft still open by address, but the
+ * last three aren't listed here.
  */
 export const screenGroups: ScreenGroup[] = [
   {
@@ -37,7 +38,7 @@ export const screenGroups: ScreenGroup[] = [
         roles: ["admin", "approver", "auditor"],
         showsWaiting: true,
       },
-      { label: "Audit trail", icon: "audit-trail", href: "/decisions", roles: readers },
+      { label: "Audit trail", icon: "audit-trail", roles: readers },
     ],
   },
   {
@@ -50,6 +51,6 @@ export const screenGroups: ScreenGroup[] = [
   },
   {
     label: "Spend and proof",
-    screens: [{ label: "Evidence", icon: "evidence", href: "/evidence", roles: readers }],
+    screens: [{ label: "Evidence", icon: "evidence", roles: readers }],
   },
 ];

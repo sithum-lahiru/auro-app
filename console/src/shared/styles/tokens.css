@@ -271,6 +271,14 @@
     -webkit-font-smoothing: antialiased;
     min-height: 100dvh;
   }
+  /* Astryx's reset gives these a line height of its own while /access is open,
+     which would move the frame around it. */
+  h1,
+  h2,
+  h3,
+  p {
+    line-height: inherit;
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

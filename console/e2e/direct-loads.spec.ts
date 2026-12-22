@@ -400,9 +400,7 @@ test("/agents opens on the registry, beside the sidebar, with both groups", asyn
 
   await page.goto("/agents");
 
-  await expect(
-    page.getByRole("heading", { name: "Agents and MCP servers", exact: true }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Inventory", exact: true })).toBeVisible();
   const grid = page.getByRole("grid", { name: "Agents and MCP servers" });
   await expect(grid.getByRole("row", { name: /Applicant helper/ })).toBeVisible();
   await expect(grid.getByRole("row", { name: /Case system/ })).toBeVisible();

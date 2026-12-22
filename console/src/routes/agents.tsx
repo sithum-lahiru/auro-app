@@ -16,7 +16,7 @@ function AgentsPage() {
   if (!canRead) {
     return (
       <EmptyState
-        title="Agents and MCP servers needs the admin or auditor role."
+        title="Inventory needs the admin or auditor role."
         description="Your role doesn't include it. Ask an administrator if you need it."
       />
     );

@@ -110,7 +110,7 @@ export function Table<T>({
             id={column.id}
             isRowHeader={column.isRowHeader}
             className={cx(
-              "border-b border-hairline px-2.5 py-2 text-left text-sm font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
+              "border-b border-hairline px-2.5 py-2 first:pl-4.5 last:pr-4.5 text-left text-sm font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
               column.noWrap && "whitespace-nowrap",
             )}
           >
@@ -136,7 +136,7 @@ export function Table<T>({
               // It sits under the ring's bottom edge, so it takes the ring's colour while the row is ringed.
               <Cell
                 className={cx(
-                  "border-b border-hairline px-2.5 py-2.75 text-ink outline-none group-last:border-b-0 group-data-focus-visible-within:border-focus first:group-data-selected:shadow-[inset_4px_0_0_var(--color-accent)]",
+                  "border-b border-hairline px-2.5 py-2.75 first:pl-4.5 last:pr-4.5 text-ink outline-none group-last:border-b-0 group-data-focus-visible-within:border-focus first:group-data-selected:shadow-[inset_4px_0_0_var(--color-accent)]",
                   column.noWrap && "whitespace-nowrap",
                 )}
               >

@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import { type ScreenGroup, screenGroups } from "../constants/screens";
 import { Sidebar } from "./Sidebar";
 
-const live = ["Overview", "Access control", "Audit trail", "Policies", "Inventory", "Evidence"];
+const all = ["Overview", "Access control", "Audit trail", "Policies", "Inventory", "Evidence"];
+// Set aside for now, so they show but can't be opened.
+const setAside = ["Audit trail", "Evidence"];
+const live = all.filter((label) => !setAside.includes(label));
 
 function renderAdmin(currentPath = "/decisions") {
   render(<Sidebar groups={screenGroups} currentPath={currentPath} />);
@@ -12,7 +15,7 @@ function renderAdmin(currentPath = "/decisions") {
 }
 
 describe("Sidebar", () => {
-  it("shows an admin's four groups and six live links", () => {
+  it("shows an admin's four groups and six items, with only the live ones clickable", () => {
     const nav = renderAdmin();
 
     // "the sidebar has no headings": the groups' labels name their lists.
@@ -23,8 +26,15 @@ describe("Sidebar", () => {
       expect(lists[index]).toHaveAccessibleName(name);
     }
     const items = within(nav).getAllByRole("link");
-    expect(items.map((item) => item.textContent)).toEqual(live);
-    for (const item of items) expect(item).toHaveAttribute("href");
+    expect(items.map((item) => item.textContent)).toEqual(all);
+    for (const item of items) {
+      if (setAside.includes(item.textContent ?? "")) {
+        expect(item).toHaveAttribute("aria-disabled", "true");
+        expect(item).not.toHaveAttribute("href");
+      } else {
+        expect(item).toHaveAttribute("href");
+      }
+    }
   });
 
   it("puts each group's items in a list named by its label", () => {

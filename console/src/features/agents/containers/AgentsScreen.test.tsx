@@ -45,9 +45,7 @@ describe("AgentsScreen", () => {
   it("shows the heading, the registry grid and the found card, with no Register or Block action", async () => {
     renderScreen();
 
-    expect(
-      screen.getByRole("heading", { name: "Agents and MCP servers", level: 1 }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Inventory", level: 1 })).toBeInTheDocument();
     expect(await screen.findByText("Intake assistant")).toBeInTheDocument();
     expect(screen.getByRole("grid", { name: "Agents and MCP servers" })).toBeInTheDocument();
     expect(await screen.findByText("Every agent Auro has seen is registered.")).toBeInTheDocument();

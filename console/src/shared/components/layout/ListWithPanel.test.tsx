@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ListWithPanel } from "./ListWithPanel";
 
 describe("ListWithPanel", () => {
-  it("puts the panel after the list, in a box that stays in view", () => {
+  it("puts the panel after the list, beside it and in view where there's room", () => {
     render(
       <ListWithPanel panel={<p>Decision d4e5·f607</p>}>
         <p>Decisions</p>
@@ -12,8 +12,8 @@ describe("ListWithPanel", () => {
 
     const list = screen.getByText("Decisions").parentElement as HTMLElement;
     const box = screen.getByText("Decision d4e5·f607").parentElement as HTMLElement;
-    expect(list).toHaveClass("min-w-0", "flex-1");
-    expect(box).toHaveClass("sticky", "top-8", "w-96", "shrink-0");
+    expect(list).toHaveClass("min-w-0", "@4xl:flex-1");
+    expect(box).toHaveClass("w-full", "@4xl:sticky", "@4xl:top-8", "@4xl:w-88", "@5xl:w-96");
     expect(list.nextElementSibling).toBe(box);
   });
 
@@ -42,7 +42,14 @@ describe("ListWithPanel", () => {
 
     const list = screen.getByText("Overview").parentElement as HTMLElement;
     expect(slot).toBe(list.nextElementSibling);
-    expect(slot).toHaveClass("sticky", "top-8", "w-96", "shrink-0", "empty:hidden");
+    expect(slot).toHaveClass(
+      "w-full",
+      "@4xl:sticky",
+      "@4xl:top-8",
+      "@4xl:w-88",
+      "@5xl:w-96",
+      "empty:hidden",
+    );
   });
 
   it("adds layout classes to the list's column", () => {

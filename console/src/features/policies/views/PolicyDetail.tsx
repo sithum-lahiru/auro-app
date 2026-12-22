@@ -94,13 +94,13 @@ export function PolicyDetail({ policy }: PolicyDetailProps) {
         )}
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" isDisabled>
+        <Button variant="secondary" size="sm" isDisabled>
           Copy as custom
         </Button>
-        <Button variant="secondary" isDisabled>
+        <Button variant="secondary" size="sm" isDisabled>
           Compare
         </Button>
-        <Button variant="secondary" isDisabled>
+        <Button variant="secondary" size="sm" isDisabled>
           Open in Git
         </Button>
       </div>

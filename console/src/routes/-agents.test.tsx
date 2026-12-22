@@ -56,11 +56,7 @@ describe("/agents", () => {
 
     // The first wait also covers loading the route tree.
     expect(
-      await screen.findByText(
-        "Agents and MCP servers needs the admin or auditor role.",
-        {},
-        { timeout: 5000 },
-      ),
+      await screen.findByText("Inventory needs the admin or auditor role.", {}, { timeout: 5000 }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("grid")).not.toBeInTheDocument();
     expect(requested).toEqual([]);
@@ -70,9 +66,7 @@ describe("/agents", () => {
     roles = ["auditor"];
     renderAt("/agents");
 
-    expect(
-      await screen.findByRole("heading", { name: "Agents and MCP servers", level: 1 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Inventory", level: 1 })).toBeInTheDocument();
     expect(await screen.findByText("Intake assistant")).toBeInTheDocument();
   });
 });

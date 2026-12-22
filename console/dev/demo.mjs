@@ -1,12 +1,14 @@
-// Runs the console for looking at /access, without Go, Docker or a sign-in:
+// Runs the console without Go, Docker or a sign-in, to look at Overview,
+// Access control, Policies and Inventory with made-up data:
 //
 //   yarn demo
 //
-// It answers only what the page's frame asks for, and only on this computer.
-// Every other endpoint says 503, so the other screens show their error state.
-// To see the page as someone else, open /api/demo/as/admin, approver or auditor.
+// It answers only on this computer, from demo-data.mjs. An endpoint the demo
+// doesn't have says 503, so its screen shows the error state. To see a page as
+// someone else, open /api/demo/as/admin, approver or auditor.
 import { createServer } from "node:http";
 import { createServer as createVite } from "vite";
+import { answer } from "./demo-data.mjs";
 
 const people = {
   admin: { displayName: "Maya Chen", roles: ["admin"] },
@@ -15,26 +17,23 @@ const people = {
 };
 let me = people.admin;
 
-const answers = {
-  "/api/v1/me": () => me,
-  "/api/v1/deployment": () => ({ organisationName: "Northwind Housing Agency" }),
-  "/api/v1/approvals": () => ({ items: [] }),
-};
-
 const api = createServer((request, response) => {
-  const { pathname } = new URL(request.url ?? "/", "http://127.0.0.1");
+  const { pathname, searchParams } = new URL(request.url ?? "/", "http://127.0.0.1");
   const as = pathname.match(/^\/api\/demo\/as\/(\w+)$/)?.[1];
   if (as && Object.hasOwn(people, as)) {
     me = people[as];
     response.writeHead(303, { location: "/access" }).end();
     return;
   }
-  const answer = request.method === "GET" ? answers[pathname] : undefined;
+  const { status, body } = answer(request.method, pathname, searchParams, me) ?? {
+    status: 503,
+    body: { title: "Not in the demo", status: 503 },
+  };
   response
-    .writeHead(answer ? 200 : 503, {
-      "content-type": answer ? "application/json" : "application/problem+json",
+    .writeHead(status, {
+      "content-type": status < 400 ? "application/json" : "application/problem+json",
     })
-    .end(JSON.stringify(answer ? answer() : { title: "Not in the demo", status: 503 }));
+    .end(JSON.stringify(body));
 });
 
 api.listen(8080, "127.0.0.1");

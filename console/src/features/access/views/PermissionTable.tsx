@@ -96,11 +96,14 @@ function ReviewTable(props: PermissionTableProps) {
   );
 }
 
+/** Lets the review table fit a 1024px window with its buttons in view. */
+const narrow = proportional(1, { minWidth: 88 });
+
 function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
   const name: TableColumn<AccessItem> = {
     key: "name",
     header: "Name",
-    width: proportional(2, { minWidth: 220 }),
+    width: proportional(2, { minWidth: 160 }),
     renderCell: (item) => <ItemName item={item} onOpen={props.onOpen} />,
   };
   const owner: TableColumn<AccessItem> = {
@@ -114,22 +117,30 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
   if (props.status === "new") {
     const columns: TableColumn<AccessItem>[] = [
       name,
-      { key: "createdBy", header: "Created by" },
+      { key: "createdBy", header: "Created by", width: narrow },
       {
         key: "found",
         header: "First seen",
+        width: narrow,
         renderCell: (item) => (item.found ? formatDate(item.found.at) : "Not known"),
       },
       {
         key: "activity",
         header: "Last 7 days",
+        width: narrow,
         renderCell: (item) => item.found?.activity ?? "Not known",
       },
     ];
     if (props.canChange) {
       columns.push({
         key: "actions",
-        header: <span className="sr-only">Actions</span>,
+        // The hidden label is placed against this box. Placed against the page, it would
+        // escape the table's scroll area and widen the page.
+        header: (
+          <span className="relative block">
+            <span className="sr-only">Actions</span>
+          </span>
+        ),
         width: pixel(164),
         align: "end",
         renderCell: (item) => (

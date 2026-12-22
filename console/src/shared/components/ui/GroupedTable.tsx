@@ -91,7 +91,7 @@ export function GroupedTable({
             id={column.id}
             isRowHeader={column.isRowHeader}
             className={cx(
-              "border-b border-hairline px-2.5 py-2 text-left text-sm font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
+              "border-b border-hairline px-2.5 py-2 first:pl-4.5 last:pr-4.5 text-left text-sm font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
               column.noWrap && "whitespace-nowrap",
             )}
           >
@@ -174,4 +174,4 @@ const rowClass =
 
 // Rows can't take a border in the separate model, so the cells draw the divider.
 const cellClass =
-  "border-b border-hairline px-2.5 py-2.75 text-ink outline-none group-last:border-b-0 group-data-focus-visible-within:border-focus";
+  "border-b border-hairline px-2.5 py-2.75 first:pl-4.5 last:pr-4.5 text-ink outline-none group-last:border-b-0 group-data-focus-visible-within:border-focus";

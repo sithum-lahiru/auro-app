@@ -96,7 +96,7 @@ export function DetailPanel({
         <Heading key={itemKey} level={2} size="lg" id={titleId} ref={focusHeading} tabIndex={-1}>
           {title}
         </Heading>
-        <Button variant="secondary" isDisabled={isCloseDisabled} onPress={onClose}>
+        <Button variant="secondary" size="sm" isDisabled={isCloseDisabled} onPress={onClose}>
           Close
         </Button>
       </header>

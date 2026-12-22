@@ -33,7 +33,7 @@ async function linksFor(roles: Role[]) {
 }
 
 describe("ScreenNavSection", () => {
-  it.each<Role>(["admin", "auditor"])("links all six screens for %s", async (role) => {
+  it.each<Role>(["admin", "auditor"])("lists all six screens for %s", async (role) => {
     expect(await linksFor([role])).toEqual([
       "Overview",
       "Access control",
