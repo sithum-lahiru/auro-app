@@ -1,5 +1,6 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
+import { rowClick } from "../../../shared/components/astryx/row-click";
 import { formatDate } from "../../../shared/utils/format";
 import { policySourceLabels } from "../constants/labels";
 import type { PolicyRow } from "../services/policy-types";
@@ -13,7 +14,7 @@ export type PolicyTableProps = {
   onOpen: (key: string) => void;
 };
 
-/** The client's policies. A policy's name opens it. */
+/** The client's policies. A click anywhere on a row opens its policy, as its name does. */
 export function PolicyTable({ policies, emptyTitle, onOpen }: PolicyTableProps) {
   const columns: TableColumn<PolicyRow>[] = [
     {
@@ -47,6 +48,7 @@ export function PolicyTable({ policies, emptyTitle, onOpen }: PolicyTableProps) 
       columns={columns}
       idKey="id"
       hasHover
+      plugins={{ rowClick }}
       emptyState={<EmptyState title={emptyTitle} isCompact />}
     />
   );

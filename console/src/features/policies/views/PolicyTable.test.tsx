@@ -81,7 +81,18 @@ describe("PolicyTable", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Privacy Act starter" }));
 
-    expect(onOpen).toHaveBeenCalledWith("privacy-act-starter");
+    // Once, though the click also reaches the row.
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("privacy-act-starter");
+  });
+
+  it("opens a policy from anywhere on its row, and leaves focus on its name", async () => {
+    const onOpen = vi.fn();
+    render(<PolicyTable policies={[starter, retention]} {...rest} onOpen={onOpen} />);
+
+    await userEvent.click(screen.getByText("2 Nov 2026"));
+
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith("privacy-act-starter");
+    expect(screen.getByRole("button", { name: "Privacy Act starter" })).toHaveFocus();
   });
 });
 
