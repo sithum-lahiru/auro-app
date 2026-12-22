@@ -42,7 +42,7 @@ function SkeletonCard({ rows, columns }: { rows: number; columns: number }) {
         <Skeleton size="large" width="short" />
       </div>
       {range(rows).map((row) => (
-        <div key={row} className="flex gap-4 border-t border-line px-4.5 py-4">
+        <div key={row} className="flex gap-4 border-t border-line px-4.5 py-4.5">
           {range(columns).map((column) => (
             <div key={column} className="flex-1">
               <Skeleton width={widths[(row + column) % widths.length]} />

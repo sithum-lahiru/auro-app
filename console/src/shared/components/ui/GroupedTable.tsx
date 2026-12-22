@@ -179,4 +179,4 @@ const rowClass =
 
 // Rows can't take a border in the separate model, so the cells draw the divider.
 const cellClass =
-  "border-b border-hairline px-2.5 py-2.75 first:pl-4.5 last:pr-4.5 text-ink outline-none group-last:border-b-0 group-data-focus-visible-within:border-focus";
+  "border-b border-hairline px-2.5 py-3.25 first:pl-4.5 last:pr-4.5 text-ink outline-none group-last:border-b-0 group-data-focus-visible-within:border-focus";

@@ -64,6 +64,8 @@ export const auroTheme = defineTheme({
     },
     // The line is as under the console's own table headers.
     "table-header-cell": { base: { borderBottomWidth: "2px", color: "var(--color-ink-subtle)" } },
+    // 10px above and below, 2px more than Astryx's. The console's own tables have 13px.
+    "table-cell": { base: { paddingBlock: "10px" } },
     // A row's hover, at half the strength of Astryx's.
     "table-row": { base: { "--color-overlay-hover": "rgb(0 0 0 / 2.5%)" } },
     // 12px at the sides, as dropdowns have. Astryx's is 8px.
