@@ -51,6 +51,9 @@
   --color-row-hover: var(--color-violet-50); /* surface-subtle */
   --color-ink: var(--color-violet-950); /* ink: Midnight */
   --color-ink-muted: var(--color-neutral-700); /* ink-muted, 8.1:1 */
+  --color-ink-subtle: var(
+    --color-neutral-600
+  ); /* table headers, 4.9:1 on white: the lightest grey for text */
   --color-ink-inverse: var(--color-neutral-50);
 
   --color-accent: var(--color-violet-600); /* brand: FILL with accent-ink on it (8.6:1) */

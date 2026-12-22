@@ -62,8 +62,8 @@ export const auroTheme = defineTheme({
         ":active": { boxShadow: "none" },
       },
     },
-    // As under the console's own table headers.
-    "table-header-cell": { base: { borderBottomWidth: "2px" } },
+    // The line is as under the console's own table headers.
+    "table-header-cell": { base: { borderBottomWidth: "2px", color: "var(--color-ink-subtle)" } },
     // 12px at the sides, as dropdowns have. Astryx's is 8px.
     "text-input": { base: { paddingInline: "12px" } },
     "text-area-control": { base: { paddingInline: "12px" } },
