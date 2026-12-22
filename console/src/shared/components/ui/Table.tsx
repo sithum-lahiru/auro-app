@@ -42,8 +42,12 @@ export type TableProps<T> = {
   className?: string;
 };
 
+// The least a table takes up, so a short list doesn't leave a thin strip. It's a
+// box around the table, because a table given a height stretches its rows to fill it.
+const box = "min-h-100 w-full";
+
 const variants: Record<TableVariant, string> = {
-  framed: "rounded-panel border border-line bg-surface",
+  framed: "overflow-x-auto rounded-panel border border-line bg-surface",
   flush: "",
 };
 
@@ -84,68 +88,66 @@ export function Table<T>({
     for (const ending of endings) document.addEventListener(ending, end, true);
   };
   return (
-    <AriaTable
-      aria-label={ariaLabel}
-      onPointerDownCapture={trackPress}
-      selectionMode={onRowAction ? "single" : "none"}
-      selectedKeys={selectedKey ? [selectedKey] : []}
-      disallowEmptySelection
-      onSelectionChange={(keys) => {
-        if (keys === "all") return;
-        const [key] = keys;
-        if (key === undefined) return;
-        const open = () => onRowAction?.(String(key));
-        if (pressing.current) openOnRelease.current = open;
-        else open();
-      }}
-      className={cx(
-        "w-full border-separate border-spacing-0 overflow-hidden text-base",
-        variants[variant],
-        className,
-      )}
-    >
-      <TableHeader columns={columns}>
-        {(column) => (
-          <Column
-            id={column.id}
-            isRowHeader={column.isRowHeader}
-            className={cx(
-              "border-b border-hairline px-2.5 py-2 first:pl-4.5 last:pr-4.5 text-left text-sm font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
-              column.noWrap && "whitespace-nowrap",
-            )}
-          >
-            {column.name}
-          </Column>
-        )}
-      </TableHeader>
-      <TableBody items={items} renderEmptyState={emptyState ? () => emptyState : undefined}>
-        {(item) => (
-          <Row
-            id={item.id}
-            columns={columns}
-            // The ring is the row's, whether the row or one of its cells has keyboard focus.
-            // It's an outline, drawn inside the row, because WebKit paints no box shadow on a table row.
-            className={cx(
-              "group outline-none data-focus-visible:outline-2 data-focus-visible:-outline-offset-2 data-focus-visible:outline-focus data-focus-visible:outline-solid data-focus-visible-within:outline-2 data-focus-visible-within:-outline-offset-2 data-focus-visible-within:outline-focus data-focus-visible-within:outline-solid data-hovered:bg-row-hover data-selected:bg-accent-soft",
-              onRowAction ? "cursor-pointer" : "cursor-default",
-            )}
-          >
-            {(column) => (
-              // The open row's first cell carries an accent bar, so it isn't marked by the tint alone.
-              // Rows can't take a border in the separate model, so the cells draw the divider.
-              // It sits under the ring's bottom edge, so it takes the ring's colour while the row is ringed.
-              <Cell
-                className={cx(
-                  "border-b border-hairline px-2.5 py-2.75 first:pl-4.5 last:pr-4.5 text-ink outline-none group-last:border-b-0 group-data-focus-visible-within:border-focus first:group-data-selected:shadow-[inset_4px_0_0_var(--color-accent)]",
-                  column.noWrap && "whitespace-nowrap",
-                )}
-              >
-                {renderCell(item.row, column.id)}
-              </Cell>
-            )}
-          </Row>
-        )}
-      </TableBody>
-    </AriaTable>
+    <div className={cx(box, variants[variant], className)}>
+      <AriaTable
+        aria-label={ariaLabel}
+        onPointerDownCapture={trackPress}
+        selectionMode={onRowAction ? "single" : "none"}
+        selectedKeys={selectedKey ? [selectedKey] : []}
+        disallowEmptySelection
+        onSelectionChange={(keys) => {
+          if (keys === "all") return;
+          const [key] = keys;
+          if (key === undefined) return;
+          const open = () => onRowAction?.(String(key));
+          if (pressing.current) openOnRelease.current = open;
+          else open();
+        }}
+        className="w-full border-separate border-spacing-0 text-base"
+      >
+        <TableHeader columns={columns}>
+          {(column) => (
+            <Column
+              id={column.id}
+              isRowHeader={column.isRowHeader}
+              className={cx(
+                "border-b border-hairline px-2.5 py-2 first:pl-4.5 last:pr-4.5 text-left text-sm font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
+                column.noWrap && "whitespace-nowrap",
+              )}
+            >
+              {column.name}
+            </Column>
+          )}
+        </TableHeader>
+        <TableBody items={items} renderEmptyState={emptyState ? () => emptyState : undefined}>
+          {(item) => (
+            <Row
+              id={item.id}
+              columns={columns}
+              // The ring is the row's, whether the row or one of its cells has keyboard focus.
+              // It's an outline, drawn inside the row, because WebKit paints no box shadow on a table row.
+              className={cx(
+                "group outline-none data-focus-visible:outline-2 data-focus-visible:-outline-offset-2 data-focus-visible:outline-focus data-focus-visible:outline-solid data-focus-visible-within:outline-2 data-focus-visible-within:-outline-offset-2 data-focus-visible-within:outline-focus data-focus-visible-within:outline-solid data-hovered:bg-row-hover data-selected:bg-accent-soft",
+                onRowAction ? "cursor-pointer" : "cursor-default",
+              )}
+            >
+              {(column) => (
+                // The open row's first cell carries an accent bar, so it isn't marked by the tint alone.
+                // Rows can't take a border in the separate model, so the cells draw the divider.
+                // It sits under the ring's bottom edge, so it takes the ring's colour while the row is ringed.
+                <Cell
+                  className={cx(
+                    "border-b border-hairline px-2.5 py-2.75 first:pl-4.5 last:pr-4.5 text-ink outline-none group-last:border-b-0 group-data-focus-visible-within:border-focus first:group-data-selected:shadow-[inset_4px_0_0_var(--color-accent)]",
+                    column.noWrap && "whitespace-nowrap",
+                  )}
+                >
+                  {renderCell(item.row, column.id)}
+                </Cell>
+              )}
+            </Row>
+          )}
+        </TableBody>
+      </AriaTable>
+    </div>
   );
 }

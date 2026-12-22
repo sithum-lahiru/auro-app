@@ -218,17 +218,26 @@ describe("Table", () => {
 
   it("draws its own border unless it's flush", () => {
     const { unmount } = renderTable();
-    expect(screen.getByRole("grid", { name: "Decisions" })).toHaveClass("border", "rounded-panel");
+    expect(screen.getByRole("grid", { name: "Decisions" }).parentElement).toHaveClass(
+      "border",
+      "rounded-panel",
+      "min-h-100",
+    );
     unmount();
 
     renderTable({ variant: "flush" });
-    expect(screen.getByRole("grid", { name: "Decisions" })).not.toHaveClass("border");
+    const box = screen.getByRole("grid", { name: "Decisions" }).parentElement;
+    expect(box).not.toHaveClass("border");
+    expect(box).toHaveClass("min-h-100");
   });
 
   it("adds a layout className", () => {
     renderTable({ className: "mt-4" });
 
-    expect(screen.getByRole("grid", { name: "Decisions" })).toHaveClass("w-full", "mt-4");
+    expect(screen.getByRole("grid", { name: "Decisions" }).parentElement).toHaveClass(
+      "w-full",
+      "mt-4",
+    );
   });
 
   it("takes no style prop", () => {

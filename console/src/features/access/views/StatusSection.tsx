@@ -18,7 +18,7 @@ export function StatusSection({ label, tabs, children }: StatusSectionProps) {
       className="overflow-clip rounded-panel border border-line bg-surface"
     >
       {tabs}
-      <div className="flex flex-col gap-4 px-3 pt-3 pb-1">{children}</div>
+      <div className="flex min-h-100 flex-col gap-4 px-3 pt-3 pb-1">{children}</div>
     </section>
   );
 }

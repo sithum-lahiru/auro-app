@@ -76,79 +76,84 @@ export function GroupedTable({
 
   const span = columns.length;
   return (
-    <AriaTable
-      ref={tableRef}
-      aria-label={ariaLabel}
-      selectionMode="none"
+    // A box around the table takes the least height, as in `Table`.
+    <div
       className={cx(
-        "w-full border-separate border-spacing-0 overflow-hidden rounded-panel border border-line bg-surface text-base",
+        "min-h-100 w-full overflow-x-auto rounded-panel border border-line bg-surface",
         className,
       )}
     >
-      <TableHeader columns={columns}>
-        {(column) => (
-          <Column
-            id={column.id}
-            isRowHeader={column.isRowHeader}
-            className={cx(
-              "border-b border-hairline px-2.5 py-2 first:pl-4.5 last:pr-4.5 text-left text-sm font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
-              column.noWrap && "whitespace-nowrap",
-            )}
-          >
-            {column.name}
-          </Column>
-        )}
-      </TableHeader>
-      <TableBody>
-        {groups.flatMap((group) => [
-          <Row key={`${group.id}-heading`} id={`${group.id}-heading`} className={rowClass}>
-            <Cell
-              colSpan={span}
-              className={cx(cellClass, "bg-surface-2 py-2 text-sm font-medium text-ink-muted")}
+      <AriaTable
+        ref={tableRef}
+        aria-label={ariaLabel}
+        selectionMode="none"
+        className="w-full border-separate border-spacing-0 text-base"
+      >
+        <TableHeader columns={columns}>
+          {(column) => (
+            <Column
+              id={column.id}
+              isRowHeader={column.isRowHeader}
+              className={cx(
+                "border-b border-hairline px-2.5 py-2 first:pl-4.5 last:pr-4.5 text-left text-sm font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
+                column.noWrap && "whitespace-nowrap",
+              )}
             >
-              {group.heading}
-            </Cell>
-          </Row>,
-          ...(group.state !== undefined
-            ? [
-                <Row key={`${group.id}-state`} id={`${group.id}-state`} className={rowClass}>
-                  <Cell colSpan={span} className={cellClass}>
-                    {group.state}
-                  </Cell>
-                </Row>,
-              ]
-            : group.rows.map((row) => (
-                <Row
-                  key={rowKey(group.id, row.id)}
-                  id={rowKey(group.id, row.id)}
-                  columns={columns}
-                  className={rowClass}
-                >
-                  {(column) => (
-                    <Cell className={cx(cellClass, column.noWrap && "whitespace-nowrap")}>
-                      {row.cells[column.id]}
+              {column.name}
+            </Column>
+          )}
+        </TableHeader>
+        <TableBody>
+          {groups.flatMap((group) => [
+            <Row key={`${group.id}-heading`} id={`${group.id}-heading`} className={rowClass}>
+              <Cell
+                colSpan={span}
+                className={cx(cellClass, "bg-surface-2 py-2 text-sm font-medium text-ink-muted")}
+              >
+                {group.heading}
+              </Cell>
+            </Row>,
+            ...(group.state !== undefined
+              ? [
+                  <Row key={`${group.id}-state`} id={`${group.id}-state`} className={rowClass}>
+                    <Cell colSpan={span} className={cellClass}>
+                      {group.state}
                     </Cell>
-                  )}
-                </Row>
-              ))),
-          ...(group.state === undefined && group.loadMore
-            ? [
-                <Row key={`${group.id}-more`} id={`${group.id}-more`} className={rowClass}>
-                  <Cell colSpan={span} className={cellClass}>
-                    <LoadMore
-                      {...group.loadMore}
-                      onLoadMore={() => {
-                        firstNewRow.current = { groupId: group.id, index: group.rows.length };
-                        group.loadMore?.onLoadMore();
-                      }}
-                    />
-                  </Cell>
-                </Row>,
-              ]
-            : []),
-        ])}
-      </TableBody>
-    </AriaTable>
+                  </Row>,
+                ]
+              : group.rows.map((row) => (
+                  <Row
+                    key={rowKey(group.id, row.id)}
+                    id={rowKey(group.id, row.id)}
+                    columns={columns}
+                    className={rowClass}
+                  >
+                    {(column) => (
+                      <Cell className={cx(cellClass, column.noWrap && "whitespace-nowrap")}>
+                        {row.cells[column.id]}
+                      </Cell>
+                    )}
+                  </Row>
+                ))),
+            ...(group.state === undefined && group.loadMore
+              ? [
+                  <Row key={`${group.id}-more`} id={`${group.id}-more`} className={rowClass}>
+                    <Cell colSpan={span} className={cellClass}>
+                      <LoadMore
+                        {...group.loadMore}
+                        onLoadMore={() => {
+                          firstNewRow.current = { groupId: group.id, index: group.rows.length };
+                          group.loadMore?.onLoadMore();
+                        }}
+                      />
+                    </Cell>
+                  </Row>,
+                ]
+              : []),
+          ])}
+        </TableBody>
+      </AriaTable>
+    </div>
   );
 }
 
