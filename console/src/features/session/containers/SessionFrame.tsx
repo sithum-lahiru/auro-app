@@ -29,7 +29,7 @@ export function SessionFrame(props: SessionFrameProps) {
           </div>
         </div>
       </div>
-      <main className="rounded-panel border border-line bg-canvas px-8 py-8 xl:px-12">
+      <main className="rounded-frame border border-line bg-canvas px-8 py-8 xl:px-12">
         <AccessSection>{props.children}</AccessSection>
       </main>
     </div>

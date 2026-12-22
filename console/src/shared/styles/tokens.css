@@ -181,6 +181,7 @@
   --radius-tag: 6px;
   --radius-md: 8px;
   --radius-panel: 12px;
+  --radius-frame: 16px;
   --radius-pill: 80px;
   --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
   --shadow-md: 0 1px 2px rgb(16 24 40 / 0.06), 0 8px 26px rgb(16 24 40 / 0.1);
