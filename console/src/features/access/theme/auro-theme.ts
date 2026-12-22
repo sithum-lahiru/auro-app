@@ -1,5 +1,6 @@
 import { defineTheme } from "@astryxdesign/core/theme";
 import { neutralTheme } from "@astryxdesign/theme-neutral";
+import { astryxIcons } from "./icons";
 
 // Astryx's neutral theme with the console's tokens (shared/styles/tokens.css),
 // so this page matches the screens beside it. Those tokens already follow the
@@ -9,6 +10,7 @@ import { neutralTheme } from "@astryxdesign/theme-neutral";
 export const auroTheme = defineTheme({
   name: "auro",
   extends: neutralTheme,
+  icons: astryxIcons,
   tokens: {
     "--color-accent": ["#6c12ba", "#cc79fe"],
     "--color-accent-muted": "var(--color-accent-soft)",

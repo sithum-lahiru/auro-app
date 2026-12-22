@@ -10,7 +10,7 @@ describe("Icon", () => {
     const { container } = render(<Icon name="agents" />);
 
     expect(icon(container)).toHaveAttribute("aria-hidden", "true");
-    expect(icon(container).querySelector("rect")).not.toBeNull();
+    expect(icon(container).querySelector("path")).not.toBeNull();
   });
 
   it("draws the sidebar's clock and the panel's from one drawing", () => {
@@ -24,9 +24,18 @@ describe("Icon", () => {
     const current = render(<Icon name="check" />);
     const muted = render(<Icon name="agents" tone="muted" />);
 
-    expect(icon(current.container)).toHaveAttribute("stroke", "currentColor");
+    expect(icon(current.container).querySelector(".fill-current")).not.toBeNull();
     expect(icon(current.container)).not.toHaveClass("text-ink-muted");
     expect(icon(muted.container)).toHaveClass("text-ink-muted");
+  });
+
+  it("draws its second tone in the greyish purple token, or faintly on a fill", () => {
+    const { container } = render(<Icon name="policies" />);
+    const onFill = render(<Icon name="plus" tone="on-fill" />);
+
+    expect(icon(container).querySelector(".fill-duotone")).not.toBeNull();
+    expect(icon(onFill.container).querySelector(".fill-duotone")).toBeNull();
+    expect(icon(onFill.container).querySelector(".fill-current.opacity-30")).not.toBeNull();
   });
 
   it("adds a layout className after its own classes", () => {
@@ -35,7 +44,7 @@ describe("Icon", () => {
     expect(icon(container)).toHaveClass("flex-none", "mt-0.5");
   });
 
-  // "no copies": every line icon is drawn here. The Brand mark is a logo, not an icon.
+  // "no copies": every icon is drawn here. The Brand mark is a logo, not an icon.
   it("is the only place the console draws an svg, apart from the Brand mark", () => {
     const sources = import.meta.glob<string>("/src/**/*.tsx", {
       query: "?raw",

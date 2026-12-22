@@ -1,6 +1,6 @@
 import { Icon } from "../../../shared/components/ui/Icon";
 
-// The console's line icons, as components Astryx's Icon can take. Astryx's class
+// The console's icons, as components Astryx's Icon can take. Astryx's class
 // sets the size and colour.
 
 type IconProps = { className?: string };
@@ -38,5 +38,17 @@ export function EditIcon({ className }: IconProps) {
 }
 
 export function PlusIcon({ className }: IconProps) {
-  return <Icon name="plus" className={className} />;
+  return <Icon name="plus" tone="on-fill" className={className} />;
 }
+
+// Astryx's own icons, by the names its components ask for, sized by the text
+// size they set. Plain controls, such as chevrons and the close cross, stay Astryx's.
+export const astryxIcons = {
+  search: <Icon name="search" className="size-[1em]" />,
+  clock: <Icon name="clock" className="size-[1em]" />,
+  calendar: <Icon name="calendar" className="size-[1em]" />,
+  info: <Icon name="info" className="size-[1em]" />,
+  success: <Icon name="allowed" className="size-[1em]" />,
+  error: <Icon name="refused" className="size-[1em]" />,
+  warning: <Icon name="warning" className="size-[1em]" />,
+};
