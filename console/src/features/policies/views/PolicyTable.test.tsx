@@ -2,7 +2,6 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { PolicySummary } from "../services/policy-types";
-import { LibraryTable } from "./LibraryTable";
 import { PolicyTable } from "./PolicyTable";
 
 const rest = { emptyTitle: "Nothing here", onOpen: () => {} };
@@ -93,16 +92,5 @@ describe("PolicyTable", () => {
 
     expect(onOpen).toHaveBeenCalledExactlyOnceWith("privacy-act-starter");
     expect(screen.getByRole("button", { name: "Privacy Act starter" })).toHaveFocus();
-  });
-});
-
-describe("LibraryTable", () => {
-  it("shows the laws each policy maps to", () => {
-    render(<LibraryTable policies={[starter, retention]} {...rest} />);
-
-    const [, first, second] = screen.getAllByRole("row");
-    if (!first || !second) throw new Error("expected two rows");
-    expect(cells(first)).toEqual(["Privacy Act starterVersion 14", "12", "Privacy Act"]);
-    expect(cells(second)).toEqual(["records-retentionVersion 2", "5", "No law named"]);
   });
 });

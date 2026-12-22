@@ -33,15 +33,7 @@ export function PoliciesScreen({ search, onFilter, onOpen }: PoliciesScreenProps
           />
         </div>
         {search.tab === "library" ? (
-          <LibrarySection
-            filter={search.library ?? "available"}
-            q={search.q ?? ""}
-            onFilterChange={(library) =>
-              onFilter({ ...filters, library: library === "added" ? library : undefined })
-            }
-            onSearchChange={onSearchChange}
-            onOpen={onOpen}
-          />
+          <LibrarySection q={search.q ?? ""} onSearchChange={onSearchChange} onOpen={onOpen} />
         ) : (
           <PolicyListSection
             source={search.source ?? "all"}

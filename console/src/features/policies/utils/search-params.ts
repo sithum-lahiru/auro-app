@@ -6,18 +6,14 @@ export type PoliciesTab = (typeof PoliciesTab)[keyof typeof PoliciesTab];
 export const SourceFilter = { all: "all", library: "library", own: "own" } as const;
 export type SourceFilter = (typeof SourceFilter)[keyof typeof SourceFilter];
 
-export const LibraryFilter = { available: "available", added: "added" } as const;
-export type LibraryFilter = (typeof LibraryFilter)[keyof typeof LibraryFilter];
-
 /**
  * The view state of /policies. A default stays out of the URL: the client's own
- * tab, every source, and library policies not added yet.
+ * tab, and every source.
  * `policy` is the one in the side panel.
  */
 export type PoliciesSearch = {
   tab?: "library";
   source?: Exclude<SourceFilter, "all">;
-  library?: "added";
   q?: string;
   policy?: string;
 };
@@ -35,7 +31,6 @@ export function validatePoliciesSearch(raw: Record<string, unknown>): PoliciesSe
   if (raw.tab === PoliciesTab.library) search.tab = raw.tab;
   const source = oneOf(SourceFilter, raw.source);
   if (source && source !== "all") search.source = source;
-  if (raw.library === LibraryFilter.added) search.library = raw.library;
   // The router reads ?q=365 as a number.
   const q = typeof raw.q === "number" ? String(raw.q) : raw.q;
   if (typeof q === "string" && q.length > 0 && q.length <= 100) search.q = q;

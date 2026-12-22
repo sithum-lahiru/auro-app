@@ -33,6 +33,14 @@ export function EyeIcon({ className }: IconProps) {
   return <Icon name="eye" className={className} />;
 }
 
+export function HiddenIcon({ className }: IconProps) {
+  return <Icon name="hidden" className={className} />;
+}
+
+export function RouteIcon({ className }: IconProps) {
+  return <Icon name="route" className={className} />;
+}
+
 export function EditIcon({ className }: IconProps) {
   return <Icon name="edit" className={className} />;
 }

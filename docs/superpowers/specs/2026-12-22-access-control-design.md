@@ -24,7 +24,7 @@ The clickable prototype puts everything about what an agent may use in one place
 `/policies` has the same structure, on the real API: tabs under the title, then a card with a search and a table, and a side panel for the open policy.
 
 - **Your policies**: every policy, the ones that are on first, filtered by source. On or Off is a column rather than tabs. Off is an Auro policy the client hasn't applied (`not_applied`).
-- **Auro library**: Auro's own policies, in status tabs: not added or added.
+- **Auro library**: Auro's own policies, as cards with a search. Each shows what its rules do, its first rule's sentence, its rule count, and Added when it's on. The list only counts rules, so each card asks for its own policy. Add and Build can't be used yet, for the same reason as New Policy.
 - The prototype's **Record only** status is left out, because the API has no such status. Adding it is a contract change.
 - New Policy is shown but can't be used, because policies are written in Git.
 - The three number tiles are gone. The page loads every policy, so its search and counts cover them all.

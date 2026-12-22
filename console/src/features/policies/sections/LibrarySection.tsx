@@ -1,60 +1,56 @@
-import { StatusFilter } from "../../../shared/components/astryx/StatusFilter";
-import { StatusSection } from "../../../shared/components/astryx/StatusSection";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { usePolicyQuery } from "../hooks/use-policy-query";
+import type { PolicySummary } from "../services/policy-types";
 import { matchesName } from "../utils/matches-name";
-import type { LibraryFilter } from "../utils/search-params";
-import { LibraryTable } from "../views/LibraryTable";
+import { BuildCard, LibraryCard } from "../views/LibraryCard";
 import { PolicySearch } from "../views/PolicySearch";
 import { PoliciesLoader } from "./PoliciesLoader";
 
 export type LibrarySectionProps = {
-  filter: LibraryFilter;
   q: string;
-  onFilterChange: (filter: LibraryFilter) => void;
   onSearchChange: (q: string) => void;
   onOpen: (key: string) => void;
 };
 
-/** The ready-made policies from Auro, by whether the client has added them. */
-export function LibrarySection(props: LibrarySectionProps) {
+/** The ready-made policies from Auro, as cards, with a search. */
+export function LibrarySection({ q, onSearchChange, onOpen }: LibrarySectionProps) {
   return (
     <PoliciesLoader>
       {(all) => {
-        const library = all.filter((policy) => policy.origin === "auro_default");
-        const added = library.filter((policy) => policy.status === "active");
-        const available = library.filter((policy) => policy.status !== "active");
-        const shown = (props.filter === "added" ? added : available).filter((policy) =>
-          matchesName(policy, props.q),
+        const shown = all.filter(
+          (policy) => policy.origin === "auro_default" && matchesName(policy, q),
         );
+        const isSearching = q.trim() !== "";
         return (
-          <StatusSection
-            label={`${shown.length} ${props.filter === "added" ? "added" : "not added"}`}
-            tabs={
-              <StatusFilter
-                value={props.filter}
-                onChange={props.onFilterChange}
-                options={[
-                  {
-                    value: "available",
-                    label: "Not added",
-                    tone: "over",
-                    count: available.length,
-                  },
-                  { value: "added", label: "Added", tone: "allowed", count: added.length },
-                ]}
-              />
-            }
-          >
-            <div className="pt-4 pb-2">
-              <PolicySearch value={props.q} onChange={props.onSearchChange} />
-            </div>
-            <LibraryTable
-              policies={shown}
-              emptyTitle={props.q.trim() ? "Nothing matches that name" : "Nothing here"}
-              onOpen={props.onOpen}
-            />
-          </StatusSection>
+          <div className="flex flex-col gap-5">
+            <PolicySearch value={q} onChange={onSearchChange} />
+            {isSearching && shown.length === 0 ? (
+              <EmptyState title="Nothing matches that name" isCompact />
+            ) : (
+              // Three to a row at most, and fewer when a card would be under 260px.
+              <ul
+                aria-label="Auro library"
+                className="grid grid-cols-[repeat(auto-fill,minmax(min(max(--spacing(65),(100%-3rem)/3),100%),1fr))] gap-5"
+              >
+                {shown.map((policy) => (
+                  <LoadedCard key={policy.id} policy={policy} onOpen={onOpen} />
+                ))}
+                {isSearching ? null : <BuildCard />}
+              </ul>
+            )}
+          </div>
         );
       }}
     </PoliciesLoader>
   );
+}
+
+/**
+ * A card with its policy's rules. The list only counts them, so each card asks for
+ * its own policy, the same request the side panel makes. Without them, the card
+ * still shows what the list has.
+ */
+function LoadedCard({ policy, onOpen }: { policy: PolicySummary; onOpen: (key: string) => void }) {
+  const { data } = usePolicyQuery(policy.key);
+  return <LibraryCard policy={policy} rules={data?.rules} onOpen={onOpen} />;
 }

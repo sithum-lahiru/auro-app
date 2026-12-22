@@ -20,7 +20,7 @@ describe("validatePoliciesSearch", () => {
   });
 
   it("keeps the tab, the filters and the search text", () => {
-    const search = { tab: "library", source: "own", library: "added", q: "card" };
+    const search = { tab: "library", source: "own", q: "card" };
     expect(validatePoliciesSearch(search)).toEqual(search);
   });
 
@@ -30,7 +30,7 @@ describe("validatePoliciesSearch", () => {
         tab: "yours",
         status: "off",
         source: "all",
-        library: "available",
+        library: "added",
         q: "",
         cursor: "c2",
       }),
