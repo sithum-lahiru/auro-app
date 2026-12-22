@@ -31,6 +31,7 @@ export type IconName =
   | "eye"
   | "edit"
   | "plus"
+  | "cross"
   | "settings"
   | "log-out"
   | "search"
@@ -79,6 +80,7 @@ const drawings: Record<IconName, CoreName> = {
   eye: "visible",
   edit: "pencil",
   plus: "add-1",
+  cross: "delete-1",
   settings: "cog",
   "log-out": "logout-1",
   search: "magnifying-glass",

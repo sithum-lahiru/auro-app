@@ -1,5 +1,6 @@
 import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Icon } from "@astryxdesign/core/Icon";
 import {
   pixel,
   proportional,
@@ -13,6 +14,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
 import { formatDate } from "../../../shared/utils/format";
 import type { AccessItem, ItemStatus } from "../services/access-types";
+import { AllowedIcon, CrossIcon } from "../theme/icons";
 import { describeGrants } from "../utils/grants";
 import { ItemName } from "./ItemName";
 import { OwnerName } from "./OwnerName";
@@ -137,25 +139,28 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
             <span className="sr-only">Actions</span>
           </span>
         ),
-        width: pixel(164),
+        width: pixel(96),
         align: "end",
         renderCell: (item) => (
-          <span className="inline-flex gap-1">
+          <span className="inline-flex gap-2">
             <Button
               label={`Approve ${item.name}`}
+              tooltip="Approve"
+              icon={<Icon icon={AllowedIcon} size="xsm" />}
+              isIconOnly
               size="sm"
+              className="bg-positive-soft text-positive-text"
               onClick={() => props.onApprove([item.id])}
-            >
-              Approve
-            </Button>
+            />
             <Button
               label={`Reject ${item.name}`}
-              variant="ghost"
+              tooltip="Reject"
+              icon={<Icon icon={CrossIcon} size="xsm" />}
+              isIconOnly
               size="sm"
+              className="bg-danger-soft text-danger-text"
               onClick={() => props.onStop([item.id])}
-            >
-              Reject
-            </Button>
+            />
           </span>
         ),
       });

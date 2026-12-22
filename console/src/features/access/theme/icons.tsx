@@ -41,6 +41,10 @@ export function PlusIcon({ className }: IconProps) {
   return <Icon name="plus" className={className} />;
 }
 
+export function CrossIcon({ className }: IconProps) {
+  return <Icon name="cross" className={className} />;
+}
+
 // Astryx's own icons, by the names its components ask for, sized by the text
 // size they set. Plain controls, such as chevrons and the close cross, stay Astryx's.
 export const astryxIcons = {
