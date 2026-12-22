@@ -46,6 +46,12 @@ export function formatDate(isoDate: string) {
   return `${at.getUTCDate()} ${months[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
 }
 
+/** The day a timestamp from the API falls on, in the viewer's time zone, such as "1 Nov 2026". */
+export function formatDay(iso: string) {
+  const at = new Date(iso);
+  return `${at.getDate()} ${months[at.getMonth()]} ${at.getFullYear()}`;
+}
+
 /** A principal or resource by name, or by ID when the registry has no name for it. */
 export function refName(ref: PrincipalRef | ResourceRef) {
   return ref.displayName ?? ref.id;

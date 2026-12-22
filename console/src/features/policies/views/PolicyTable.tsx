@@ -1,7 +1,7 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
 import { rowClick } from "../../../shared/components/astryx/row-click";
-import { formatDate } from "../../../shared/utils/format";
+import { formatDay } from "../../../shared/utils/format";
 import { policySourceLabels } from "../constants/labels";
 import type { PolicyRow } from "../services/policy-types";
 import { PolicyStatusChip } from "./PolicyDetail";
@@ -38,7 +38,7 @@ export function PolicyTable({ policies, emptyTitle, onOpen }: PolicyTableProps) 
       key: "lastApply",
       header: "Last changed",
       renderCell: ({ lastApply }) =>
-        lastApply?.finishedAt ? formatDate(lastApply.finishedAt) : "Not yet",
+        lastApply?.finishedAt ? formatDay(lastApply.finishedAt) : "Not yet",
     },
   ];
   return (

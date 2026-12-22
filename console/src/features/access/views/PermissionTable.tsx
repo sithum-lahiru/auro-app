@@ -13,7 +13,7 @@ import {
 import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
 import { AllowedIcon, CrossIcon } from "../../../shared/components/astryx/icons";
-import { formatDate } from "../../../shared/utils/format";
+import { formatDay } from "../../../shared/utils/format";
 import type { AccessItem, ItemStatus } from "../services/access-types";
 import { describeGrants } from "../utils/grants";
 import { ItemName } from "./ItemName";
@@ -121,7 +121,7 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
         key: "found",
         header: "First seen",
         width: narrow,
-        renderCell: (item) => (item.found ? formatDate(item.found.at) : "Not known"),
+        renderCell: (item) => (item.found ? formatDay(item.found.at) : "Not known"),
       },
       {
         key: "activity",
@@ -183,7 +183,7 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
         header: "Blocked on",
         renderCell: (item) => {
           const entry = newestOf(item, "refused");
-          return entry ? formatDate(entry.at) : "Not known";
+          return entry ? formatDay(entry.at) : "Not known";
         },
       },
       {
@@ -215,7 +215,7 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
         if (!entry) return <Text color="secondary">Before Auro kept this</Text>;
         return (
           <span className="flex flex-col">
-            <Text>{formatDate(entry.at)}</Text>
+            <Text>{formatDay(entry.at)}</Text>
             <Text type="supporting" color="secondary">
               by {entry.who}
             </Text>
@@ -226,7 +226,7 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
     {
       key: "reviewed",
       header: "Last reviewed",
-      renderCell: (item) => (item.lastReviewed ? formatDate(item.lastReviewed) : "Not yet"),
+      renderCell: (item) => (item.lastReviewed ? formatDay(item.lastReviewed) : "Not yet"),
     },
   ];
 }

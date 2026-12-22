@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { formatDate, formatExpiresIn, formatRecent, formatSpan, formatTime } from "./format";
+import {
+  formatDate,
+  formatDay,
+  formatExpiresIn,
+  formatRecent,
+  formatSpan,
+  formatTime,
+} from "./format";
 
 // Local times, in the suite's own zone (vitest.config.ts), as a viewer sees them.
 const local = (y: number, month: number, d: number, h: number, m: number, s = 0) =>
@@ -106,6 +113,14 @@ describe("formatDate", () => {
   it("names the same day in every time zone", () => {
     expect(formatDate("2026-11-01")).toBe("1 Nov 2026");
     expect(formatDate("2026-11-30")).toBe("30 Nov 2026");
+  });
+});
+
+describe("formatDay", () => {
+  // The suite runs west of UTC, where a late evening is already the next day in UTC.
+  it("names the viewer's own day", () => {
+    expect(formatDay(iso(local(2026, 11, 1, 23, 30)))).toBe("1 Nov 2026");
+    expect(formatDay(iso(local(2026, 11, 2, 0, 5)))).toBe("2 Nov 2026");
   });
 });
 

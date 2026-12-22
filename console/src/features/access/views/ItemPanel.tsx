@@ -11,7 +11,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
 import { EditIcon, PersonIcon } from "../../../shared/components/astryx/icons";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
-import { formatDate, formatTime } from "../../../shared/utils/format";
+import { formatDay, formatTime } from "../../../shared/utils/format";
 import { itemStatusLabels, kindLabels } from "../constants/labels";
 import type { AccessItem } from "../services/access-types";
 import { agentsUsing, readGrant, sameGrants } from "../utils/grants";
@@ -170,7 +170,7 @@ function Details(props: ItemPanelProps & { canEdit: boolean }) {
         )}
         {item.found ? (
           <>
-            <MetadataListItem label="First seen">{formatDate(item.found.at)}</MetadataListItem>
+            <MetadataListItem label="First seen">{formatDay(item.found.at)}</MetadataListItem>
             <MetadataListItem label="Last 7 days">{item.found.activity}</MetadataListItem>
             <MetadataListItem label="Found through">{item.found.through}</MetadataListItem>
           </>
@@ -184,7 +184,7 @@ function Details(props: ItemPanelProps & { canEdit: boolean }) {
               {given ? given.who : "Before Auro kept this"}
             </MetadataListItem>
             <MetadataListItem label="Last reviewed">
-              {item.lastReviewed ? formatDate(item.lastReviewed) : "Not yet"}
+              {item.lastReviewed ? formatDay(item.lastReviewed) : "Not yet"}
             </MetadataListItem>
           </>
         )}
