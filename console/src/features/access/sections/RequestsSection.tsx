@@ -4,6 +4,7 @@ import { useActor } from "../hooks/use-actor";
 import { RequestStatus } from "../services/access-types";
 import { RequestTable } from "../views/RequestTable";
 import { StatusFilter } from "../views/StatusFilter";
+import { requestTones } from "../views/StatusMark";
 import { StatusSection } from "../views/StatusSection";
 import { LoadState } from "./LoadState";
 
@@ -30,6 +31,7 @@ export function RequestsSection(props: RequestsSectionProps) {
           options={Object.values(RequestStatus).map((status) => ({
             value: status,
             label: requestStatusLabels[status],
+            tone: requestTones[status],
             count: requests.filter((request) => request.status === status).length,
           }))}
         />

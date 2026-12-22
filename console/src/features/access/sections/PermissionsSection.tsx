@@ -10,6 +10,7 @@ import { AgentIcon, PlusIcon, ServerIcon } from "../theme/icons";
 import { KindFilter } from "../utils/search-params";
 import { PermissionTable } from "../views/PermissionTable";
 import { StatusFilter } from "../views/StatusFilter";
+import { itemTones } from "../views/StatusMark";
 import { StatusSection } from "../views/StatusSection";
 import { LoadState } from "./LoadState";
 
@@ -56,6 +57,7 @@ export function PermissionsSection(props: PermissionsSectionProps) {
           options={Object.values(ItemStatus).map((status) => ({
             value: status,
             label: itemStatusLabels[status],
+            tone: itemTones[status],
             count: ofKind.filter((item) => item.status === status).length,
           }))}
         />

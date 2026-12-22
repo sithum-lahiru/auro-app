@@ -1,7 +1,13 @@
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { cx } from "../../../shared/components/ui/class-names";
+import type { StatusTone } from "./StatusMark";
 
-export type StatusOption<T extends string> = { value: T; label: string; count: number };
+export type StatusOption<T extends string> = {
+  value: T;
+  label: string;
+  count: number;
+  tone: StatusTone;
+};
 
 export type StatusFilterProps<T extends string> = {
   options: StatusOption<T>[];
@@ -15,7 +21,28 @@ export type StatusFilterProps<T extends string> = {
 const tab =
   "rounded-t-panel rounded-b-none px-4 hover:text-ink [&_.astryx-tab-indicator]:hidden [&>span:first-child]:hidden";
 
-/** One folder tab per status, with its count. Choosing one changes the list below. */
+const circles: Record<StatusTone, string> = {
+  waiting: "text-warn-mark",
+  allowed: "text-positive-text",
+  refused: "text-danger-text",
+  over: "text-ink-muted",
+};
+
+/** The status's colour: a filled circle on the open tab, a dotted outline on the others. */
+function StatusCircle({ tone, isOpen }: { tone: StatusTone; isOpen: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cx(
+        "block size-3 rounded-full border-2 border-current",
+        isOpen ? "bg-current" : "border-dotted",
+        circles[tone],
+      )}
+    />
+  );
+}
+
+/** One folder tab per status, with its circle and count. Choosing one changes the list below. */
 export function StatusFilter<T extends string>(props: StatusFilterProps<T>) {
   return (
     <TabList
@@ -32,6 +59,7 @@ export function StatusFilter<T extends string>(props: StatusFilterProps<T>) {
           key={option.value}
           value={option.value}
           label={option.label}
+          icon={<StatusCircle tone={option.tone} isOpen={option.value === props.value} />}
           className={cx(tab, option.value === props.value && "bg-surface shadow-(--shadow-tab)")}
           endContent={<span className="text-sm font-medium">{option.count}</span>}
         />

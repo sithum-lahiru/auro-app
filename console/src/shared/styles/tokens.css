@@ -80,6 +80,7 @@
   --color-danger-hover: var(--color-red-600);
 
   --color-warn-text: #8f5600; /* not an Auro colour: see the top of the file */
+  --color-warn-mark: #c77700; /* a small amber mark on white, 3:1 or more */
   --color-warn-soft: #fff4e0;
   --color-warn-tint: #fff9ee; /* the amber badge, lighter than a notice */
   --color-info-text: var(--color-blue-500); /* info */
