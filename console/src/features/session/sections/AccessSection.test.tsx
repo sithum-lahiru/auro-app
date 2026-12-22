@@ -23,7 +23,7 @@ function renderSection() {
 
 describe("AccessSection", () => {
   it("shows the screen to a person with a role", async () => {
-    server.use(getGetMeMockHandler({ displayName: "Maya Chen", roles: ["admin"] }));
+    server.use(getGetMeMockHandler({ displayName: "Megan Carter", roles: ["admin"] }));
     renderSection();
 
     expect(await screen.findByText("The screen")).toBeInTheDocument();

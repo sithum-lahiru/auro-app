@@ -11,9 +11,9 @@ import { createServer as createVite } from "vite";
 import { answer } from "./demo-data.mjs";
 
 const people = {
-  admin: { displayName: "Maya Chen", roles: ["admin"] },
+  admin: { displayName: "Megan Carter", roles: ["admin"] },
   approver: { displayName: "Jordan Blake", roles: ["approver"] },
-  auditor: { displayName: "Priya Nair", roles: ["auditor"] },
+  auditor: { displayName: "Paige Nelson", roles: ["auditor"] },
 };
 let me = people.admin;
 

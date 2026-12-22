@@ -38,7 +38,7 @@ function pending(id: string, displayName: string) {
 // Newest first, as the contract lists them. An approve takes its row out.
 let waiting = [...pending(ten, "Second agent"), ...pending(nine, "First agent")];
 const server = setupServer(
-  http.get("*/api/v1/me", () => HttpResponse.json({ displayName: "Maya Chen", roles })),
+  http.get("*/api/v1/me", () => HttpResponse.json({ displayName: "Megan Carter", roles })),
   http.get("*/api/v1/deployment", () =>
     HttpResponse.json({ organisationName: "Northwind Housing Agency" }),
   ),

@@ -75,7 +75,7 @@ function Host({ selectedId, onOpen = () => {} }: Options) {
 
 /** Renders the Section for a person with these roles, loaded first, as the root route does. */
 async function renderSection(roles: Role[], options: Options = {}) {
-  server.use(getGetMeMockHandler({ displayName: "Maya Chen", roles }));
+  server.use(getGetMeMockHandler({ displayName: "Megan Carter", roles }));
   const client = createQueryClient();
   client.setDefaultOptions({ queries: { retry: false } });
   await client.prefetchQuery(meQueryOptions());

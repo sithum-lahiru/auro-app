@@ -12,7 +12,7 @@ const emptySummary = {
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/v1/me", (route) =>
-    route.fulfill({ json: { displayName: "Maya Chen", roles: ["admin"] } }),
+    route.fulfill({ json: { displayName: "Megan Carter", roles: ["admin"] } }),
   );
   await page.route("**/api/v1/deployment", (route) => route.fulfill({ json: {} }));
   await page.route(
@@ -43,8 +43,8 @@ test("the console loads at / and lands an admin on the Overview", async ({ page 
     "Inventory",
     "Evidence",
   ]);
-  await expect(page.getByText("Maya Chen")).toBeVisible();
-  await page.getByRole("button", { name: "Maya Chen" }).click();
+  await expect(page.getByText("Megan Carter")).toBeVisible();
+  await page.getByRole("button", { name: "Megan Carter" }).click();
   await expect(page.getByRole("menuitem", { name: "Log out" })).toBeVisible();
 });
 

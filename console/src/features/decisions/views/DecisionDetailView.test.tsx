@@ -11,7 +11,7 @@ function blocked(overrides: Parameters<typeof getDecisionsGetResponseMock>[0] = 
     entryPoint: "gateway",
     at: "2026-11-12T10:20:00Z",
     actor: { id: "a1", type: "agent", displayName: "Applicant helper" },
-    onBehalfOf: { id: "p1", type: "person", displayName: "Maya Chen" },
+    onBehalfOf: { id: "p1", type: "person", displayName: "Megan Carter" },
     action: "export",
     resource: { id: "r1", type: "data_source", displayName: "Applicant files" },
     identification: "signed",
@@ -41,7 +41,7 @@ describe("DecisionDetailView", () => {
     expect(labels).toEqual(["Request", "Identity checked", "Rule matched", "Answer", "Recorded"]);
     const request = row("Request");
     expect(request.getByText("Applicant helper")).toBeInTheDocument();
-    expect(request.getByText("for Maya Chen", { exact: false })).toBeInTheDocument();
+    expect(request.getByText("for Megan Carter", { exact: false })).toBeInTheDocument();
     expect(request.getByText("Tried to export Applicant files")).toBeInTheDocument();
     expect(request.getByText("Auro gateway")).toBeInTheDocument();
     expect(

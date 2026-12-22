@@ -21,7 +21,7 @@ describe("DecisionTable", () => {
       result: "deny",
       reason: "Personal information to an unapproved model",
       actor: { id: "a1", type: "agent", displayName: "Intake assistant" },
-      onBehalfOf: { id: "p1", type: "person", displayName: "Sam Ortiz" },
+      onBehalfOf: { id: "p1", type: "person", displayName: "Sam Osborne" },
     });
     render(
       <DecisionTable
@@ -34,7 +34,7 @@ describe("DecisionTable", () => {
     );
 
     expect(screen.getByText("Intake assistant")).toBeInTheDocument();
-    expect(screen.getByText("for Sam Ortiz", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("for Sam Osborne", { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Auro gateway")).toBeInTheDocument();
     expect(screen.getByText("Blocked")).toBeInTheDocument();
     expect(screen.getByText("Personal information to an unapproved model")).toBeInTheDocument();

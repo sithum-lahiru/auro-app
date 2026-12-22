@@ -29,12 +29,12 @@ const lineUnder = (title: string) => screen.getByText(title).nextElementSibling;
 describe("PendingBanner", () => {
   it("names who asked in its title, and only who it's for and when it expires under it", () => {
     const scene4 = call("Update a case", {
-      onBehalfOf: { id: "p1", type: "person", displayName: "Maya Chen" },
+      onBehalfOf: { id: "p1", type: "person", displayName: "Megan Carter" },
     });
     render(<PendingBanner approval={scene4} onReview={() => {}} />);
 
     expect(lineUnder("Applicant helper wants to update a case")).toHaveTextContent(
-      /^Acting for Maya Chen\. Expires in 23 hours\.$/,
+      /^Acting for Megan Carter\. Expires in 23 hours\.$/,
     );
   });
 

@@ -45,7 +45,7 @@ describe("ApprovalPanelView", () => {
       status: "pending",
       expiresAt: new Date(Date.now() + 23 * hour + 5 * minute).toISOString(),
       actor: { id: "a1", type: "agent", displayName: "Applicant helper" },
-      onBehalfOf: { id: "p1", type: "person", displayName: "Maya Chen" },
+      onBehalfOf: { id: "p1", type: "person", displayName: "Megan Carter" },
       action: "call",
       resource: { id: "r1", type: "tool", displayName: "Update a case" },
       rule: { id: "u1", key: "case-updates-need-approval" },
@@ -59,7 +59,7 @@ describe("ApprovalPanelView", () => {
     expect(screen.getByText(/the next try opens a new approval/)).toBeInTheDocument();
     // A call's tool goes in Action, and there's no Resource row.
     expect(listed()).toEqual({
-      "Acting for": "Maya Chen",
+      "Acting for": "Megan Carter",
       Action: "Call · Update a case",
       Approver: "Finance leads",
     });

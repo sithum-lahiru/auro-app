@@ -26,7 +26,7 @@ const scene4: ApprovalSummary = {
   onBehalfOf: {
     id: "2b3c4d5e-6f70-4182-93a4-b5c6d7e8f901",
     type: "person",
-    displayName: "Maya Chen",
+    displayName: "Megan Carter",
   },
   action: "call",
   resource: {

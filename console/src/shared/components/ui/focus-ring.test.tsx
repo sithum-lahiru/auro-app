@@ -48,7 +48,7 @@ const menu = (
     label="Your account"
     options={[{ id: "log-out", label: "Log out", icon: "log-out", onAction: () => {} }]}
   >
-    Maya Chen
+    Megan Carter
   </Menu>
 );
 

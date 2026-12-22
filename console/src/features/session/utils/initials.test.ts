@@ -3,9 +3,9 @@ import { initials } from "./initials";
 
 describe("initials", () => {
   it.each([
-    ["Maya Chen", "MC"],
+    ["Megan Carter", "MC"],
     ["Ana Maria de Souza", "AS"],
-    ["  priya  ", "P"],
+    ["  paige  ", "P"],
     ["Élodie Őry", "ÉŐ"],
     ["", ""],
   ])("turns %j into %j", (name, expected) => {

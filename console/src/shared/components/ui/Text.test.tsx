@@ -32,11 +32,11 @@ describe("Text", () => {
   it("leaves the tone off every other variant", () => {
     render(
       <Text variant="muted" tone="danger">
-        for Maya Chen
+        for Megan Carter
       </Text>,
     );
 
-    expect(screen.getByText("for Maya Chen")).not.toHaveClass("text-danger-text");
+    expect(screen.getByText("for Megan Carter")).not.toHaveClass("text-danger-text");
   });
 
   it("is a span unless told otherwise", () => {

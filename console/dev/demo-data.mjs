@@ -16,11 +16,11 @@ const monthDay = (months, date) => {
 const uuid = (group, n) => `${group}0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 
 const person = (n, displayName) => ({ id: uuid("a", n), type: "person", displayName });
-const maya = person(1, "Maya Chen");
+const megan = person(1, "Megan Carter");
 const jordan = person(2, "Jordan Blake");
-const lena = person(3, "Lena Ortiz");
-const sam = person(4, "Sam Okafor");
-const rosa = person(5, "Rosa Lind");
+const laura = person(3, "Laura Bennett");
+const sam = person(4, "Sam Oakley");
+const rose = person(5, "Rose Lindley");
 
 const agent = (n, type, key, displayName, owner) => ({
   id: uuid("b", n),
@@ -32,11 +32,11 @@ const agent = (n, type, key, displayName, owner) => ({
   firstSeenAt: ago(200 * day),
 });
 const agents = [
-  agent(1, "agent", "intake-agent", "Intake agent", maya),
-  agent(2, "agent", "repairs-triage", "Repairs triage", rosa),
+  agent(1, "agent", "intake-agent", "Intake agent", megan),
+  agent(2, "agent", "repairs-triage", "Repairs triage", rose),
   agent(3, "vendor_agent", "applicant-helper", "Applicant helper", jordan),
-  agent(4, "vendor_agent", "m365-copilot", "Microsoft 365 Copilot", maya),
-  agent(5, "vendor_agent", "waitlist-letters", "Waitlist letter drafter", lena),
+  agent(4, "vendor_agent", "m365-copilot", "Microsoft 365 Copilot", megan),
+  agent(5, "vendor_agent", "waitlist-letters", "Waitlist letter drafter", laura),
   agent(6, "agent", "rent-estimator", "Rent estimator", sam),
 ];
 const found = (n, type, name, days) => ({
@@ -62,7 +62,7 @@ const server = (n, key, displayName, owner, toolCount) => ({
 });
 const servers = [
   server(1, "case-system", "Case system", jordan, 3),
-  server(2, "housing-register", "Housing register", rosa, 2),
+  server(2, "housing-register", "Housing register", rose, 2),
 ];
 
 const lastApply = {
@@ -162,7 +162,7 @@ const request = (n, minutes, pool) => ({
   requestedAt: ago(minutes * minute),
   expiresAt: ago(minutes * minute - 4 * hour),
   actor: intake,
-  onBehalfOf: lena,
+  onBehalfOf: laura,
   action: "call",
   resource: resource(1, "tool", "Update a case"),
   rule: ruleRef("case.update-needs-approval"),
@@ -170,7 +170,7 @@ const request = (n, minutes, pool) => ({
   pendingDecisionId: uuid("8", n),
   pool,
 });
-const approvals = [request(1, 40, [jordan, lena]), request(2, 80, [maya, jordan])];
+const approvals = [request(1, 40, [jordan, laura]), request(2, 80, [megan, jordan])];
 
 const decision = (n, minutes, actor, action, on, result, ruleKey, from, more) => ({
   id: uuid("8", n),
@@ -197,7 +197,7 @@ const decisions = [
     "deny",
     "pi.no-external-email",
     privacy,
-    { entryPoint: "hook", onBehalfOf: maya, dataClasses: ["pii"] },
+    { entryPoint: "hook", onBehalfOf: megan, dataClasses: ["pii"] },
   ),
   decision(
     12,
@@ -208,7 +208,7 @@ const decisions = [
     "allow",
     "case.read-allowed",
     cases,
-    { onBehalfOf: lena },
+    { onBehalfOf: laura },
   ),
   decision(
     1,
@@ -219,7 +219,7 @@ const decisions = [
     "pending",
     "case.update-needs-approval",
     cases,
-    { onBehalfOf: lena, approvalId: uuid("7", 1) },
+    { onBehalfOf: laura, approvalId: uuid("7", 1) },
   ),
   decision(
     13,
@@ -230,7 +230,7 @@ const decisions = [
     "allow",
     "letters.approved-templates",
     cases,
-    { entryPoint: "hook", onBehalfOf: lena },
+    { entryPoint: "hook", onBehalfOf: laura },
   ),
   decision(
     14,
@@ -251,7 +251,7 @@ const decisions = [
     "pending",
     "case.update-needs-approval",
     cases,
-    { onBehalfOf: lena, approvalId: uuid("7", 2) },
+    { onBehalfOf: laura, approvalId: uuid("7", 2) },
   ),
   decision(
     15,
@@ -326,7 +326,7 @@ function decide(id, choice, me) {
   if (!showApproval(one, me).canDecide) return problem(403, "You can't decide this one.");
   one.status = choice === "approve" ? "approved" : "denied";
   one.decidedAt = ago(0);
-  one.decidedBy = { ...maya, displayName: me.displayName };
+  one.decidedBy = { ...megan, displayName: me.displayName };
   return ok(showApproval(one, me));
 }
 

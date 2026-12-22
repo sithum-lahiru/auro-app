@@ -12,7 +12,7 @@ import { createQueryClient } from "../../../shared/services/query-client";
 import { SessionFrame } from "./SessionFrame";
 
 const server = setupServer(
-  getGetMeMockHandler({ displayName: "Maya Chen", roles: ["admin"] }),
+  getGetMeMockHandler({ displayName: "Megan Carter", roles: ["admin"] }),
   getGetSummaryMockHandler(getGetSummaryResponseMock({ approvalsWaiting: 0 })),
 );
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -30,7 +30,7 @@ describe("SessionFrame", () => {
       </QueryClientProvider>,
     );
 
-    expect(await screen.findByRole("button", { name: "Maya Chen" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Megan Carter" })).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("The screen");
   });

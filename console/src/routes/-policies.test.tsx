@@ -16,7 +16,7 @@ import { createQueryClient } from "../shared/services/query-client";
 let roles: string[] = [];
 const requested: string[] = [];
 const server = setupServer(
-  http.get("*/api/v1/me", () => HttpResponse.json({ displayName: "Priya Nair", roles })),
+  http.get("*/api/v1/me", () => HttpResponse.json({ displayName: "Paige Nelson", roles })),
   http.get("*/api/v1/summary", ({ request }) => {
     requested.push(new URL(request.url).pathname);
     return HttpResponse.json(getGetSummaryResponseMock());

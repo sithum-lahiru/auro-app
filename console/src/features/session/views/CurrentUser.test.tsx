@@ -5,24 +5,24 @@ import { CurrentUser } from "./CurrentUser";
 
 async function openMenu() {
   const user = userEvent.setup();
-  const { container } = render(<CurrentUser displayName="Maya Chen" />);
-  await user.click(screen.getByRole("button", { name: "Maya Chen" }));
+  const { container } = render(<CurrentUser displayName="Megan Carter" />);
+  await user.click(screen.getByRole("button", { name: "Megan Carter" }));
   return { user, form: container.querySelector("form") as HTMLFormElement };
 }
 
 describe("CurrentUser", () => {
   it("shows the person's initials and name, with the menu closed", () => {
-    render(<CurrentUser displayName="Maya Chen" />);
+    render(<CurrentUser displayName="Megan Carter" />);
 
-    expect(screen.getByRole("button", { name: "Maya Chen" })).toHaveTextContent("MC");
+    expect(screen.getByRole("button", { name: "Megan Carter" })).toHaveTextContent("MC");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
 
   it("keeps the person's name for screen readers when collapsed", () => {
-    render(<CurrentUser displayName="Maya Chen" isCollapsed />);
+    render(<CurrentUser displayName="Megan Carter" isCollapsed />);
 
-    expect(screen.getByRole("button", { name: "Maya Chen" })).toHaveTextContent("MC");
-    expect(screen.getByText("Maya Chen")).toHaveClass("sr-only");
+    expect(screen.getByRole("button", { name: "Megan Carter" })).toHaveTextContent("MC");
+    expect(screen.getByText("Megan Carter")).toHaveClass("sr-only");
   });
 
   it("opens Settings and Account, which have no screens yet, and Log out", async () => {
@@ -52,6 +52,6 @@ describe("CurrentUser", () => {
 
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     // React Aria gives focus back a frame later.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Maya Chen" })).toHaveFocus());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Megan Carter" })).toHaveFocus());
   });
 });

@@ -11,9 +11,9 @@ import { getGetSummaryResponseMock } from "../shared/api/mocks/index.msw";
 import { createQueryClient } from "../shared/services/query-client";
 
 const people = {
-  admin: { displayName: "Maya Chen", roles: ["admin"] },
+  admin: { displayName: "Megan Carter", roles: ["admin"] },
   approver: { displayName: "Jordan Blake", roles: ["approver"] },
-  auditor: { displayName: "Priya Nair", roles: ["auditor"] },
+  auditor: { displayName: "Paige Nelson", roles: ["auditor"] },
 };
 let me = people.admin;
 
@@ -86,7 +86,7 @@ describe("/access", () => {
     await user.click(dialog.getByRole("button", { name: "Next" }));
     await user.click(dialog.getByRole("switch", { name: /Model Y/ }));
     await user.click(dialog.getByRole("button", { name: "Next" }));
-    expect(dialog.getByText("Owner: Arjun Mehta")).toBeInTheDocument();
+    expect(dialog.getByText("Owner: Adam Miller")).toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: "Approve" }));
 
     await waitFor(() =>
@@ -158,7 +158,7 @@ describe("/access", () => {
     await user.type(dialog.getByLabelText(/Server address/), "https://new.northwind.example/mcp");
     await user.type(dialog.getByLabelText(/API key/), "not-a-real-key");
     for (const [field, choice] of [
-      [/^Owner/, "Lena Ortiz"],
+      [/^Owner/, "Laura Bennett"],
       [/Where its data is kept/, "Canada"],
     ] as const) {
       await user.click(dialog.getByRole("combobox", { name: field }));

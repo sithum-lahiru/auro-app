@@ -4,12 +4,12 @@ import type { AccessChange, AccessState, Actor, ServerDraft } from "./access-typ
 import { demoState } from "./demo-data";
 
 const now = new Date("2026-12-22T10:00:00Z");
-const maya: Actor = { name: "Maya Chen", roles: ["admin"] };
+const megan: Actor = { name: "Megan Carter", roles: ["admin"] };
 const jordan: Actor = { name: "Jordan Blake", roles: ["approver"] };
-const priya: Actor = { name: "Priya Nair", roles: ["auditor"] };
+const paige: Actor = { name: "Paige Nelson", roles: ["auditor"] };
 
 const start = () => demoState(now.getTime());
-const change = (one: AccessChange, actor = maya, state = start()) =>
+const change = (one: AccessChange, actor = megan, state = start()) =>
   applyChange(state, one, actor, now);
 
 function item(state: AccessState, id: string) {
@@ -28,7 +28,7 @@ const documents: ServerDraft = {
   url: "https://documents.northwind.example/mcp",
   signIn: "None",
   headerName: "",
-  owner: "Lena Ortiz",
+  owner: "Laura Bennett",
   country: "Canada",
 };
 
@@ -44,18 +44,18 @@ describe("who can change access", () => {
     {
       type: "approve",
       ids: ["finance-faq-bot"],
-      owners: { "finance-faq-bot": "Sam Okafor" },
+      owners: { "finance-faq-bot": "Sam Oakley" },
       grants: [],
     },
     { type: "stop", ids: ["intake-agent"], reason: "No" },
     { type: "unblock", id: "rent-estimator" },
     { type: "set-grants", id: "intake-agent", grants: [] },
-    { type: "set-owner", id: "intake-agent", owner: "Sam Okafor" },
+    { type: "set-owner", id: "intake-agent", owner: "Sam Oakley" },
     { type: "decide", id: "request-2", decision: "approved" },
     { type: "add-server", id: "s1", draft: documents, tools: [{ name: "Read", data: "Public" }] },
     { type: "edit-server", id: "case-system", draft: documents, tools: [], keyReplaced: false },
   ])("refuses an auditor's $type", (one) => {
-    expect(() => change(one, priya)).toThrow("Your role can read access, but not change it.");
+    expect(() => change(one, paige)).toThrow("Your role can read access, but not change it.");
   });
 });
 
@@ -66,21 +66,21 @@ describe("approve", () => {
       {
         type: "approve",
         ids: ["doc-scan-client"],
-        owners: { "doc-scan-client": "Sam Okafor" },
+        owners: { "doc-scan-client": "Sam Oakley" },
         grants: ["models:Model Y"],
         note: " Checked. ",
       },
-      maya,
+      megan,
       before,
     );
     expect(item(after, "doc-scan-client")).toMatchObject({
       status: "active",
-      owner: "Sam Okafor",
+      owner: "Sam Oakley",
       grants: ["models:Model Y"],
     });
     expect(item(after, "doc-scan-client").history[0]).toMatchObject({
       what: "Approved, with Model Y",
-      who: "Maya Chen",
+      who: "Megan Carter",
       why: "Checked.",
     });
     expect(item(before, "doc-scan-client").status).toBe("new");
@@ -91,7 +91,7 @@ describe("approve", () => {
     const after = change({
       type: "approve",
       ids,
-      owners: { "finance-faq-bot": "Sam Okafor", "renewals-helper": "Lena Ortiz" },
+      owners: { "finance-faq-bot": "Sam Oakley", "renewals-helper": "Laura Bennett" },
       grants: ["models:Model Y"],
     });
     for (const id of ids) expect(item(after, id)).toMatchObject({ status: "active", grants: [] });
@@ -102,7 +102,7 @@ describe("approve", () => {
       change({
         type: "approve",
         ids: ["finance-faq-bot", "renewals-helper"],
-        owners: { "finance-faq-bot": "Sam Okafor" },
+        owners: { "finance-faq-bot": "Sam Oakley" },
         grants: [],
       }),
     ).toThrow("Renewals helper needs an owner.");
@@ -111,7 +111,7 @@ describe("approve", () => {
   it("refuses one that's already approved, or blocked with an owner", () => {
     for (const id of ["intake-agent", "rent-estimator"]) {
       expect(() =>
-        change({ type: "approve", ids: [id], owners: { [id]: "Maya Chen" }, grants: [] }),
+        change({ type: "approve", ids: [id], owners: { [id]: "Megan Carter" }, grants: [] }),
       ).toThrow("has already been reviewed.");
     }
   });
@@ -140,17 +140,17 @@ describe("stop and unblock", () => {
 
   it("sends a rejected agent back through approval, since it has no owner", () => {
     const rejected = change({ type: "stop", ids: ["finance-faq-bot"], reason: "Why" });
-    expect(() => change({ type: "unblock", id: "finance-faq-bot" }, maya, rejected)).toThrow(
+    expect(() => change({ type: "unblock", id: "finance-faq-bot" }, megan, rejected)).toThrow(
       "needs an owner first.",
     );
     const approved = change(
       {
         type: "approve",
         ids: ["finance-faq-bot"],
-        owners: { "finance-faq-bot": "Sam Okafor" },
+        owners: { "finance-faq-bot": "Sam Oakley" },
         grants: [],
       },
-      maya,
+      megan,
       rejected,
     );
     expect(item(approved, "finance-faq-bot").status).toBe("active");
@@ -172,7 +172,7 @@ describe("tools and owner", () => {
   it("records nothing when nothing changed", () => {
     const before = start();
     const { grants } = item(before, "intake-agent");
-    expect(change({ type: "set-grants", id: "intake-agent", grants }, maya, before)).toBe(before);
+    expect(change({ type: "set-grants", id: "intake-agent", grants }, megan, before)).toBe(before);
   });
 
   it("refuses new tools for a blocked agent", () => {
@@ -182,9 +182,9 @@ describe("tools and owner", () => {
   });
 
   it("clears the warning once an owner who left is replaced", () => {
-    const after = change({ type: "set-owner", id: "repairs-triage", owner: "Sam Okafor" });
+    const after = change({ type: "set-owner", id: "repairs-triage", owner: "Sam Oakley" });
     expect(item(after, "repairs-triage")).toMatchObject({
-      owner: "Sam Okafor",
+      owner: "Sam Oakley",
       ownerHasLeft: false,
     });
   });
@@ -193,15 +193,15 @@ describe("tools and owner", () => {
 describe("decide", () => {
   it("lets only a person it was sent to decide, whatever their role", () => {
     expect(canDecideRequest(request(start(), "request-1"), jordan, now)).toBe(true);
-    expect(canDecideRequest(request(start(), "request-1"), maya, now)).toBe(false);
+    expect(canDecideRequest(request(start(), "request-1"), megan, now)).toBe(false);
     expect(() => change({ type: "decide", id: "request-1", decision: "approved" })).toThrow(
       "You can't decide this request.",
     );
   });
 
   it("refuses an auditor, even one it was sent to", () => {
-    const one = { ...request(start(), "request-1"), askedOf: ["Priya Nair"] };
-    expect(canDecideRequest(one, priya, now)).toBe(false);
+    const one = { ...request(start(), "request-1"), askedOf: ["Paige Nelson"] };
+    expect(canDecideRequest(one, paige, now)).toBe(false);
   });
 
   it("records who decided, and can't be decided twice", () => {
@@ -226,7 +226,7 @@ describe("servers", () => {
 
   it("adds one that no agent can use yet", () => {
     const after = change({ type: "add-server", id: "s1", draft: documents, tools: [read] });
-    expect(item(after, "s1")).toMatchObject({ status: "active", owner: "Lena Ortiz" });
+    expect(item(after, "s1")).toMatchObject({ status: "active", owner: "Laura Bennett" });
     expect(item(after, "s1").history[0]?.what).toBe("MCP server connected, with 1 tool");
   });
 
@@ -274,7 +274,7 @@ describe("servers", () => {
         tools: connection.tools.filter((tool) => tool.name !== "Update a case"),
         keyReplaced: false,
       },
-      maya,
+      megan,
       withBlocked,
     );
     expect(item(after, "intake-agent").grants).toEqual([

@@ -29,7 +29,7 @@ describe("ApprovalTable", () => {
       status: "pending",
       requestedAt: new Date(Date.now() - 9 * minute - 5_000).toISOString(),
       actor: { id: "a1", type: "agent", displayName: "Applicant helper" },
-      onBehalfOf: { id: "p1", type: "person", displayName: "Maya Chen" },
+      onBehalfOf: { id: "p1", type: "person", displayName: "Megan Carter" },
       action: "call",
       resource: { id: "r1", type: "tool", displayName: "Update a case" },
     });
@@ -43,9 +43,9 @@ describe("ApprovalTable", () => {
     ]);
     const [, body] = screen.getAllByRole("row");
     if (!body) throw new Error("the table has no row");
-    expect(body).toHaveTextContent("Applicant helper for Maya Chen");
+    expect(body).toHaveTextContent("Applicant helper for Megan Carter");
     // The person acted for is a line of its own, as in the mockup.
-    expect(within(body).getByText("for Maya Chen")).toBeInTheDocument();
+    expect(within(body).getByText("for Megan Carter")).toBeInTheDocument();
     // An agent has the mockup's mark before its name, hidden from screen readers.
     expect(body.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
     expect(within(body).getByText("Update a case")).toBeInTheDocument();
@@ -66,7 +66,7 @@ describe("ApprovalTable", () => {
 
   // The mark means an agent, so a person or an app that asked gets none.
   it.each([["person"], ["app"]] as const)("gives a %s that asked no agent mark", (type) => {
-    const row = approval({ actor: { id: "p1", type, displayName: "Sam Ortiz" } });
+    const row = approval({ actor: { id: "p1", type, displayName: "Sam Osborne" } });
     render(<ApprovalTable approvals={[row]} {...paging} />);
 
     const [, body] = screen.getAllByRole("row");

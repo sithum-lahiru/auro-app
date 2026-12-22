@@ -15,7 +15,7 @@ const approvalId = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
 let approved = false;
 const server = setupServer(
   http.get("*/api/v1/me", () =>
-    HttpResponse.json({ displayName: "Priya Nair", roles: ["approver"] }),
+    HttpResponse.json({ displayName: "Paige Nelson", roles: ["approver"] }),
   ),
   http.post("*/api/v1/approvals/:id/approve", () => {
     approved = true;
