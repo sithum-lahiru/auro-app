@@ -51,7 +51,7 @@ describe("TextArea", () => {
   it("borders the field in the control line, at 3:1", () => {
     render(<Note />);
 
-    expect(screen.getByRole("textbox")).toHaveClass("border-control-line");
+    expect(screen.getByRole("textbox")).toHaveClass("border-field-line");
   });
 
   // "typing in a read-only field"

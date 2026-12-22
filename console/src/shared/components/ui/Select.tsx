@@ -35,7 +35,7 @@ export function Select({ label, options, value, onChange, isDisabled, className 
       className={cx("flex flex-col gap-1", className)}
     >
       <Label className="text-xs font-medium text-ink-muted">{label}</Label>
-      <AriaButton className="inline-flex cursor-pointer items-center justify-between gap-2 rounded-md border border-control-line bg-surface px-3 py-2 text-sm text-ink outline-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas">
+      <AriaButton className="inline-flex cursor-pointer items-center justify-between gap-2 rounded-md border border-field-line bg-surface px-3 py-2 text-sm text-ink outline-none data-disabled:cursor-not-allowed data-disabled:opacity-50 data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas">
         <SelectValue />
         <span aria-hidden="true">▾</span>
       </AriaButton>

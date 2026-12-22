@@ -33,7 +33,7 @@ describe("Select", () => {
   it("borders its trigger in the control line, at 3:1", () => {
     render(<Select label="Result" options={results} value="all" onChange={() => {}} />);
 
-    expect(screen.getByRole("button", { name: /Result/ })).toHaveClass("border-control-line");
+    expect(screen.getByRole("button", { name: /Result/ })).toHaveClass("border-field-line");
   });
 
   // "an enabled control".

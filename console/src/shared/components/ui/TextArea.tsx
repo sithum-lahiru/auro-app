@@ -38,7 +38,7 @@ export function TextArea({
       <Label className="text-xs font-medium text-ink-muted">{label}</Label>
       <AriaTextArea
         rows={3}
-        className="resize-y rounded-md border border-control-line bg-surface px-3 py-2 text-sm text-ink outline-none read-only:bg-canvas read-only:text-ink-muted data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas"
+        className="resize-y rounded-md border border-field-line bg-surface px-3 py-2 text-sm text-ink outline-none read-only:bg-canvas read-only:text-ink-muted data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas"
       />
       {description || maxLength !== undefined ? (
         <div className="flex justify-between gap-4 text-xs text-ink-muted">

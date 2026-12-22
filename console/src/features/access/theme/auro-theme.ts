@@ -48,4 +48,10 @@ export const auroTheme = defineTheme({
     "--font-family-heading": "var(--font-sans)",
     "--font-family-code": "var(--font-mono)",
   },
+  // Text boxes and dropdowns have a softer outline than checkboxes.
+  components: {
+    "text-input": { base: { "--color-border-control": "var(--color-field-line)" } },
+    "text-area": { base: { "--color-border-control": "var(--color-field-line)" } },
+    selector: { base: { "--color-border-control": "var(--color-field-line)" } },
+  },
 });
