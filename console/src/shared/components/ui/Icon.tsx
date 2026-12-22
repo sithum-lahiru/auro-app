@@ -54,7 +54,7 @@ export type IconProps = {
 
 // Which Core drawing each name is.
 const drawings: Record<IconName, CoreName> = {
-  overview: "dashboard-3",
+  overview: "dashboard-circle",
   insights: "graph-dot",
   access: "key",
   requests: "inbox-tray-1",

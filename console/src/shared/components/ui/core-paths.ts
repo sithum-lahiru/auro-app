@@ -6,9 +6,9 @@
 export type IconPath = { d: string; evenOdd?: true };
 
 export const corePaths = {
-  "dashboard-3": [
+  "dashboard-circle": [
     {
-      d: "M1 0a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h4a1 1 0 0 0 1-1V1a1 1 0 0 0-1-1zm7 1a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2.01a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1zm0 6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1zm-8 3.99a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H1a1 1 0 0 1-1-1z",
+      d: "M6 3a3 3 0 1 1-6 0a3 3 0 0 1 6 0m8 0a3 3 0 1 1-6 0a3 3 0 0 1 6 0M3 14a3 3 0 1 0 0-6a3 3 0 0 0 0 6m11-3a3 3 0 1 1-6 0a3 3 0 0 1 6 0",
       evenOdd: true,
     },
   ],
