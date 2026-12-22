@@ -20,7 +20,7 @@ describe("Chip", () => {
 
   it.each<[ChipTone, string, string, string]>([
     ["success", "Allowed", "bg-positive-soft", "text-positive-text"],
-    ["warning", "Pending", "bg-warn-soft", "text-warn-text"],
+    ["warning", "Pending", "bg-warn-tint", "text-warn-text"],
     ["danger", "Blocked", "bg-danger-soft", "text-danger-text"],
     ["neutral", "Logged", "bg-surface-2", "text-ink-muted"],
   ])("maps the %s tone onto Auro's roles", (tone, text, fill, ink) => {

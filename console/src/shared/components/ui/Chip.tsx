@@ -20,7 +20,7 @@ const base =
 const tones: Record<ChipTone, string> = {
   neutral: "bg-surface-2 text-ink-muted",
   success: "bg-positive-soft text-positive-text",
-  warning: "bg-warn-soft text-warn-text",
+  warning: "bg-warn-tint text-warn-text",
   danger: "bg-danger-soft text-danger-text",
 };
 

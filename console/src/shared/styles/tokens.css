@@ -58,7 +58,7 @@
     var(--color-violet-100) 45%,
     var(--color-neutral-50)
   ); /* panel, lightened */
-  --color-accent-tint: var(--color-violet-100); /* quiet badges, with accent-text on it, 5:1 */
+  --color-accent-tint: #eee6f6; /* count badges: violet-100 at half strength, accent-text on it 6:1 */
   --color-accent-hover: var(--color-violet-700); /* brand-hover */
   --color-accent-press: var(--color-violet-800);
 
@@ -78,6 +78,7 @@
 
   --color-warn-text: #8f5600; /* not an Auro colour: see the top of the file */
   --color-warn-soft: #fff4e0;
+  --color-warn-tint: #fff9ee; /* the amber badge, lighter than a notice */
   --color-info-text: var(--color-blue-500); /* info */
   --color-info-soft: var(--color-blue-50);
 
