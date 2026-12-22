@@ -1,7 +1,6 @@
 /* The Auro Design System in Claude (Brand Core 1.0), version 1797506757-4e8b:
    its colours, font, radii and gradient, under the names the console already
    used. What it doesn't cover, and the console adds:
-   - a greyish purple, for the icons' second tone (--color-duotone).
    - amber, for warnings (--color-warn-*): it has no warning colour.
    - DM Mono, for ids and figures, and a dense type scale: its own sizes are for
      1920px slides and a landing page.
@@ -50,7 +49,6 @@
   --color-ink: var(--color-violet-950); /* ink: Midnight */
   --color-ink-muted: var(--color-neutral-700); /* ink-muted, 8.1:1 */
   --color-ink-inverse: var(--color-neutral-50);
-  --color-duotone: #ccc1da; /* an icon's second tone: greyish purple, 3:1 under the status colours */
 
   --color-accent: var(--color-violet-600); /* brand: FILL with accent-ink on it (8.6:1) */
   --color-accent-ink: var(--color-neutral-50); /* on-brand */
@@ -233,7 +231,6 @@
     --color-ink: var(--color-neutral-50);
     --color-ink-muted: var(--color-neutral-400);
     --color-ink-inverse: var(--color-violet-950);
-    --color-duotone: #5b4f6b;
 
     --color-accent: var(--color-violet-300);
     --color-accent-ink: var(--color-violet-950);

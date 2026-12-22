@@ -1,5 +1,5 @@
 import { cx } from "./class-names";
-import { type SolarName, type SolarPath, solarPaths } from "./solar-paths";
+import { type CoreName, corePaths, type IconPath } from "./core-paths";
 
 /** A sidebar item's icon, by its screen. */
 export type ScreenIconName =
@@ -36,81 +36,71 @@ export type IconName =
   | "info"
   | "calendar"
   | "warning";
-export type IconTone = "current" | "muted" | "on-fill";
+export type IconTone = "current" | "muted";
 
 /**
- * One of the console's icons, by name, in two tones: the main one, and a greyish
- * purple behind it. It's decoration, hidden from screen readers: the text beside it carries the meaning.
+ * One of the console's solid icons, by name. It's decoration, hidden from screen
+ * readers: the text beside it carries the meaning.
  */
 export type IconProps = {
   name: IconName;
-  /**
-   * The main tone. "current" takes the text's colour, and "muted" is
-   * `text-ink-muted`. "on-fill" is for an icon on an accent fill, where the
-   * greyish purple wouldn't show: its second tone is a faint text colour.
-   */
+  /** "current" takes the text's colour, and "muted" is `text-ink-muted`. */
   tone?: IconTone;
   className?: string;
 };
 
-// Which Solar drawing each name is.
-const drawings: Record<IconName, SolarName> = {
-  overview: "pulse",
-  insights: "chart-square",
+// Which Core drawing each name is.
+const drawings: Record<IconName, CoreName> = {
+  overview: "dashboard-3",
+  insights: "graph-dot",
   approvals: "check-square",
-  requests: "inbox",
-  "audit-trail": "clock-circle",
-  assist: "plain",
+  requests: "inbox-tray-1",
+  "audit-trail": "circle-clock",
+  assist: "mail-send-email-message",
   policies: "shield-check",
-  rules: "book-2",
-  models: "stars",
-  catalogue: "widget",
-  agents: "bot",
-  microsoft: "plug-circle",
-  "vendor-drift": "graph-new-up",
-  costs: "dollar-minimalistic",
-  evidence: "file-check",
-  clock: "clock-circle",
-  check: "check-circle",
-  dot: "record",
-  refused: "forbidden-circle",
-  allowed: "check-circle",
-  person: "user",
-  eye: "eye",
-  edit: "pen",
-  plus: "add-circle",
-  settings: "settings",
-  "log-out": "logout-2",
-  search: "magnifer",
-  info: "info-circle",
-  calendar: "calendar",
-  warning: "danger-triangle",
+  rules: "open-book",
+  models: "ai-generate-variation-spark",
+  catalogue: "module-three",
+  agents: "ai-chip-spark",
+  microsoft: "database-server-1",
+  "vendor-drift": "graph-arrow-increase",
+  costs: "dollar-coin",
+  evidence: "clipboard-check",
+  clock: "circle-clock",
+  check: "check",
+  dot: "circle",
+  allowed: "check",
+  refused: "subtract-circle",
+  person: "user-circle-single",
+  eye: "visible",
+  edit: "pencil",
+  plus: "add-1",
+  settings: "cog",
+  "log-out": "logout-1",
+  search: "magnifying-glass",
+  info: "information-circle",
+  calendar: "blank-calendar",
+  warning: "warning-triangle",
 };
 
 const tones: Record<IconTone, string | false> = {
   current: false,
   muted: "text-ink-muted",
-  "on-fill": false,
 };
 
 export function Icon({ name, tone = "current", className }: IconProps) {
-  const paths: SolarPath[] = solarPaths[drawings[name]];
-  const second = tone === "on-fill" ? "fill-current opacity-30" : "fill-duotone";
+  const paths: IconPath[] = corePaths[drawings[name]];
   return (
     <svg
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
+      viewBox="0 0 14 14"
+      width="14"
+      height="14"
+      fill="currentColor"
       aria-hidden="true"
       className={cx("flex-none", tones[tone], className)}
     >
       {paths.map((path) => (
-        <path
-          key={path.d}
-          d={path.d}
-          fillRule={path.evenOdd ? "evenodd" : undefined}
-          className={path.soft ? second : "fill-current"}
-        />
+        <path key={path.d} d={path.d} fillRule={path.evenOdd ? "evenodd" : undefined} />
       ))}
     </svg>
   );

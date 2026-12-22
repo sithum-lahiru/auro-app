@@ -23,7 +23,7 @@ export function Sidebar({ screens, currentPath, waiting }: SidebarProps) {
           <li key={screen.label}>
             {screen.href ? (
               <Link href={screen.href} variant="sidebar" isCurrent={currentPath === screen.href}>
-                <Icon name={screen.icon} className="size-5" />
+                <Icon name={screen.icon} className="size-4" />
                 {screen.showsWaiting && waiting ? (
                   <>
                     <span className="flex-1">
@@ -43,7 +43,7 @@ export function Sidebar({ screens, currentPath, waiting }: SidebarProps) {
               </Link>
             ) : (
               <Link variant="sidebar" isDisabled>
-                <Icon name={screen.icon} className="size-5" />
+                <Icon name={screen.icon} className="size-4" />
                 {screen.label}
               </Link>
             )}

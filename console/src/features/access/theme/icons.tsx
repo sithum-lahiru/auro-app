@@ -38,7 +38,7 @@ export function EditIcon({ className }: IconProps) {
 }
 
 export function PlusIcon({ className }: IconProps) {
-  return <Icon name="plus" tone="on-fill" className={className} />;
+  return <Icon name="plus" className={className} />;
 }
 
 // Astryx's own icons, by the names its components ask for, sized by the text

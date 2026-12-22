@@ -55,7 +55,7 @@ export function Menu({ label, options, children, className }: MenuProps) {
               onAction={option.onAction}
               className="flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-md text-ink outline-none data-disabled:cursor-default data-disabled:text-ink-muted data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset data-focused:bg-row-hover"
             >
-              <Icon name={option.icon} className="size-5" />
+              <Icon name={option.icon} className="size-4" />
               {option.label}
             </MenuItem>
           )}

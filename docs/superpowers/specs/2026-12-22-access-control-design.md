@@ -39,7 +39,7 @@ The clickable prototype puts everything about what an agent may use in one place
 - **The layout follows a reference screenshot**: the screen sits on a rounded panel, the sidebar is a plain list on the grey behind it with white only under the open item, and each list on this page has a strip tinted for its status above a white card. Status is a row of pills, not large cards, and Approve and Reject are words, not icons.
 - For now the work is on Overview, Access control, Policies and Inventory, in light mode. Audit trail and Evidence stay in the sidebar but can't be clicked. They still open by address.
 - `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access control's own data is separate, but both start with two approvals waiting.
-- Icons are Solar's Bold Duotone set, with a greyish purple second tone (`--color-duotone`). Astryx's plain controls, such as chevrons and the close cross, keep Astryx's icons. The credit is in `third_party/solar-icons/README.md`.
+- Icons are from the free part of Streamline's Core Solid set, in the text's colour. Astryx's plain controls, such as chevrons and the close cross, keep Astryx's icons. The credit is in `third_party/streamline-core/README.md`.
 - Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top (`--background-image-aurora`), in light mode only.
 - No page has a line of description under its title. Access control no longer has a notice that its data is made up, though it still is.
 - Buttons, tabs and inputs on Access control are as tall as the console's own buttons: 40px, or 32px where small.

@@ -24,18 +24,9 @@ describe("Icon", () => {
     const current = render(<Icon name="check" />);
     const muted = render(<Icon name="agents" tone="muted" />);
 
-    expect(icon(current.container).querySelector(".fill-current")).not.toBeNull();
+    expect(icon(current.container)).toHaveAttribute("fill", "currentColor");
     expect(icon(current.container)).not.toHaveClass("text-ink-muted");
     expect(icon(muted.container)).toHaveClass("text-ink-muted");
-  });
-
-  it("draws its second tone in the greyish purple token, or faintly on a fill", () => {
-    const { container } = render(<Icon name="policies" />);
-    const onFill = render(<Icon name="plus" tone="on-fill" />);
-
-    expect(icon(container).querySelector(".fill-duotone")).not.toBeNull();
-    expect(icon(onFill.container).querySelector(".fill-duotone")).toBeNull();
-    expect(icon(onFill.container).querySelector(".fill-current.opacity-30")).not.toBeNull();
   });
 
   it("adds a layout className after its own classes", () => {
