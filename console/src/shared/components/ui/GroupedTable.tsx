@@ -95,7 +95,7 @@ export function GroupedTable({
               id={column.id}
               isRowHeader={column.isRowHeader}
               className={cx(
-                "border-b-2 border-hairline px-2.5 py-2 first:pl-4.5 last:pr-4.5 text-left text-sm font-medium text-ink-muted outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
+                "border-b-2 border-hairline px-2.5 py-2 first:pl-4.5 last:pr-4.5 text-left text-sm font-medium text-ink-subtle outline-none data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-inset",
                 column.noWrap && "whitespace-nowrap",
               )}
             >

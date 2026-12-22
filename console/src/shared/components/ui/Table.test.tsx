@@ -148,6 +148,7 @@ describe("Table", () => {
 
     expect(screen.getByRole("columnheader", { name: "Agent" })).toHaveClass(
       "border-b-2",
+      "text-ink-subtle",
       "border-hairline",
     );
     expect(screen.getByRole("columnheader", { name: "Agent" })).not.toHaveClass("bg-surface-2");
