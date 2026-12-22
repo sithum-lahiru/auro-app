@@ -85,13 +85,13 @@ describe("/policies", () => {
     expect(requested).toEqual([]);
   });
 
-  it("shows an auditor the screen, with New policy disabled", async () => {
+  it("shows an auditor the screen, with New Policy disabled", async () => {
     roles = ["auditor"];
     renderAt("/policies");
 
     expect(await screen.findByRole("heading", { name: "Policies", level: 1 })).toBeInTheDocument();
     // Astryx's disabled button stays reachable, so a keyboard finds it.
-    expect(await screen.findByRole("button", { name: "New policy" })).toHaveAttribute(
+    expect(await screen.findByRole("button", { name: "New Policy" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );

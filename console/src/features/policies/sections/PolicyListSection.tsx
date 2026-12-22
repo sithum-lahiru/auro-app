@@ -78,7 +78,7 @@ export function PolicyListSection(props: PolicyListSectionProps) {
               </div>
               {/* Policies are written in Git for now, so this can't be used yet. */}
               <Button
-                label="New policy"
+                label="New Policy"
                 variant="primary"
                 isDisabled
                 icon={<Icon icon={PlusIcon} size="xsm" />}
