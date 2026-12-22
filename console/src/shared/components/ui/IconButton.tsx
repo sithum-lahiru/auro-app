@@ -22,7 +22,7 @@ export function IconButton({ label, icon, onPress, className }: IconButtonProps)
           className,
         )}
       >
-        <Icon name={icon} className="size-4" />
+        <Icon name={icon} className="size-4.5" />
       </AriaButton>
     </Tooltip>
   );

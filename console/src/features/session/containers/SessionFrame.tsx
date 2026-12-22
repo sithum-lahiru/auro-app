@@ -21,7 +21,7 @@ export function SessionFrame(props: SessionFrameProps) {
       className={`grid min-h-dvh bg-ground bg-aurora bg-fixed p-2 text-ink transition-[grid-template-columns] duration-200 ease-out ${isCollapsed ? "grid-cols-[60px_minmax(0,1fr)]" : "grid-cols-[256px_minmax(0,1fr)]"}`}
     >
       <div>
-        <div className="sticky top-2 flex h-[calc(100dvh-1rem)] flex-col overflow-x-hidden overflow-y-auto pt-4 pr-3 pb-3 pl-1 whitespace-nowrap">
+        <div className="group/side sticky top-2 flex h-[calc(100dvh-1rem)] flex-col overflow-x-hidden overflow-y-auto pt-4 pr-3 pb-3 pl-1 whitespace-nowrap">
           <Brand isCollapsed={isCollapsed} onToggle={toggle} />
           <ScreenNavSection currentPath={props.currentPath} isCollapsed={isCollapsed} />
           <div className="mt-auto pt-3">
