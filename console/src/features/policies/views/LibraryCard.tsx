@@ -19,10 +19,10 @@ function CardFrame({ icon, title, description, footer }: CardFrameProps) {
   return (
     <li className="flex flex-col rounded-frame border border-line bg-surface-2 p-1">
       <div className="flex flex-1 flex-col rounded-panel border border-line bg-surface p-4">
-        <span className="mb-5 flex size-14 items-center justify-center rounded-panel bg-accent text-accent-ink">
-          <Icon icon={icon} size="lg" color="inherit" />
+        <span className="mb-5 flex size-10 items-center justify-center rounded-md bg-accent-soft text-accent-text">
+          <Icon icon={icon} size="md" color="inherit" />
         </span>
-        <Heading level={2} size="base">
+        <Heading level={2} size="lg">
           {title}
         </Heading>
         {/* Two lines tall, so a card doesn't move when its rule loads. */}
@@ -65,14 +65,20 @@ export function LibraryCard({ policy, rules, onOpen }: LibraryCardProps) {
             onClick={() => onOpen(policy.key)}
           />
           {/* Policies are added through Git for now, so Add can't be used yet. */}
-          <Button
-            label={policy.status === "active" ? `${name} is added` : `Add ${name}`}
-            className={white}
-            isDisabled
-            icon={policy.status === "active" ? undefined : <Icon icon={PlusIcon} size="xsm" />}
-          >
-            {policy.status === "active" ? "Added" : "Add"}
-          </Button>
+          {policy.status === "active" ? (
+            <Button label={`${name} is added`} className={white} isDisabled>
+              Added
+            </Button>
+          ) : (
+            <Button
+              label={`Add ${name}`}
+              variant="primary"
+              isDisabled
+              icon={<Icon icon={PlusIcon} size="xsm" />}
+            >
+              Add
+            </Button>
+          )}
         </>
       }
     />
