@@ -58,7 +58,7 @@ const drawings: Record<IconName, CoreName> = {
   insights: "graph-dot",
   access: "key",
   requests: "inbox-tray-1",
-  "audit-trail": "bullet-list",
+  "audit-trail": "script-2",
   assist: "mail-send-email-message",
   policies: "justice-scale-1",
   rules: "open-book",
