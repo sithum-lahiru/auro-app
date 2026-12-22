@@ -78,7 +78,7 @@ const drawings: Record<IconName, CoreName> = {
   person: "user-circle-single",
   eye: "visible",
   edit: "pencil",
-  plus: "add-circle",
+  plus: "add-1",
   settings: "cog",
   "log-out": "logout-1",
   search: "magnifying-glass",

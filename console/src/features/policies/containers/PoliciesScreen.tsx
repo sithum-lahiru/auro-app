@@ -1,6 +1,6 @@
 import { ListWithPanel } from "../../../shared/components/layout/ListWithPanel";
 import { PageHeader } from "../../../shared/components/layout/PageHeader";
-import { Button } from "../../../shared/components/ui";
+import { Button, Icon } from "../../../shared/components/ui";
 import { PolicyDetailSection } from "../sections/PolicyDetailSection";
 import { PolicyListSection } from "../sections/PolicyListSection";
 import { PolicyTilesSection } from "../sections/PolicyTilesSection";
@@ -27,7 +27,10 @@ export function PoliciesScreen({ search, onOpen, onClose }: PoliciesScreenProps)
             <Button variant="secondary" isDisabled>
               Browse Auro library
             </Button>
-            <Button isDisabled>New policy</Button>
+            <Button isDisabled>
+              <Icon name="plus" />
+              New policy
+            </Button>
           </>
         }
       />

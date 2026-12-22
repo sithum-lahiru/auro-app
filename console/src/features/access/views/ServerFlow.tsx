@@ -2,11 +2,13 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Card } from "@astryxdesign/core/Card";
 import { CheckboxInput } from "@astryxdesign/core/CheckboxInput";
+import { Icon } from "@astryxdesign/core/Icon";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { TextInput } from "@astryxdesign/core/TextInput";
 import { useState } from "react";
 import type { AccessItem, ServerDraft, SignIn, Tool } from "../services/access-types";
+import { PlusIcon } from "../theme/icons";
 import { PanelLayout } from "./PanelLayout";
 
 export type ServerFlowProps = {
@@ -78,6 +80,7 @@ export function ServerFlow(props: ServerFlowProps) {
         footer={
           <Button
             label={server ? "Save" : "Add"}
+            icon={server ? undefined : <Icon icon={PlusIcon} />}
             variant="primary"
             isDisabled={tools.length === 0 || tools.some((tool) => !tool.data)}
             isLoading={props.isBusy}
