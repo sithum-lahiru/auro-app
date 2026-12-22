@@ -44,15 +44,17 @@ export function PermissionsSection(props: PermissionsSectionProps) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <StatusFilter
-          value={props.status}
-          onChange={props.onStatusChange}
-          options={Object.values(ItemStatus).map((status) => ({
-            value: status,
-            label: itemStatusLabels[status],
-            count: ofKind.filter((item) => item.status === status).length,
-          }))}
-        />
+        <div className="min-w-0 flex-1">
+          <StatusFilter
+            value={props.status}
+            onChange={props.onStatusChange}
+            options={Object.values(ItemStatus).map((status) => ({
+              value: status,
+              label: itemStatusLabels[status],
+              count: ofKind.filter((item) => item.status === status).length,
+            }))}
+          />
+        </div>
         {canChange ? (
           <Button
             label="Add MCP server"
