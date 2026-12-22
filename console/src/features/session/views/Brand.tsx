@@ -1,7 +1,7 @@
-/** Auro's monogram on its gradient, and "Auro by Type B", at the top of the sidebar. */
+/** Auro's monogram on its gradient, and its name, at the top of the sidebar. */
 export function Brand() {
   return (
-    <div className="flex items-center gap-2.5 px-2.5 pb-3">
+    <div className="flex items-center gap-2.5 px-2.5 pb-6">
       <span className="flex size-7 flex-none items-center justify-center rounded-md bg-logo text-neutral-50">
         <svg viewBox="89 -1 34 34" width="18" height="18" aria-hidden="true" fill="currentColor">
           <path d="M119.639 8.5686C120.06 8.94046 121.051 11.2526 121.261 11.8609C123.978 19.7225 118.882 28.4082 111.24 31.0995C107.279 32.4942 103.42 32.2637 99.6257 30.4439C98.5319 29.932 97.411 29.1406 96.4742 28.3859C100.136 29.5631 102.935 28.8573 106.235 27.2141C108.485 26.0862 110.575 24.6869 112.461 23.0543C114.367 21.4049 116.065 19.5173 117.509 17.4309C119.517 14.5501 120.272 12.0604 119.639 8.5686Z" />
@@ -9,10 +9,7 @@ export function Brand() {
           <path d="M105.838 8.59653C105.903 8.71357 105.931 9.28197 105.948 9.44846C106.101 10.9383 106.246 12.5602 107.217 13.7614C108.535 15.3904 111.1 15.4498 113.001 15.641C107.663 16.0385 106.234 16.9501 105.871 22.6636C105.811 22.5933 105.816 22.34 105.809 22.2372C105.706 20.7198 105.51 18.9688 104.624 17.7113C103.546 16.1821 101.646 15.9626 99.9567 15.778C99.598 15.7389 99.2309 15.7285 98.8755 15.6688C98.8901 15.649 100.119 15.5357 100.239 15.5252C104.891 15.1212 105.489 12.8995 105.838 8.59653Z" />
         </svg>
       </span>
-      <p className="flex items-baseline gap-1.5">
-        <span className="text-lg font-medium text-ink">Auro</span>
-        <span className="text-sm text-ink-muted">by Type B</span>
-      </p>
+      <p className="text-lg font-medium text-ink">Auro</p>
     </div>
   );
 }
