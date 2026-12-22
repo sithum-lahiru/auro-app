@@ -94,9 +94,16 @@
   --color-chart-5: var(--color-violet-400);
   --color-chart-6: var(--color-neutral-600);
 
-  /* Over the ground, behind the sidebar and around the screen: the monogram's
-     violet and pink, as light tints. Dark has none, and shows the plain ground. */
-  --background-image-dawn: linear-gradient(180deg, #e8def8 0%, #f0e2fa 45%, #fad9ff 100%);
+  /* Over the ground, behind the sidebar and around the screen: an aurora, of soft
+     glows in the monogram's violet and pink, and a little blue, over a pale top.
+     The glows are placed in pixels across, because the sidebar's width is fixed.
+     Dark has none, and shows the plain ground. */
+  --background-image-aurora:
+    radial-gradient(260px 24% at 250px 46%, rgb(177 150 255 / 0.5), transparent),
+    radial-gradient(300px 26% at 0px 64%, rgb(241 150 255 / 0.5), transparent),
+    radial-gradient(280px 22% at 270px 82%, rgb(150 170 255 / 0.45), transparent),
+    radial-gradient(340px 26% at 40px 102%, rgb(236 130 255 / 0.55), transparent),
+    linear-gradient(180deg, #f5f1fd 0%, #f0e8fc 35%, #f6e2fd 100%);
 
   /* Behind the monogram. Only white goes on it. */
   --background-image-logo: linear-gradient(180deg, #6704d2 0%, #f196ff 100%);
@@ -217,7 +224,7 @@
     --color-surface: var(--color-neutral-950);
     --color-surface-2: var(--color-neutral-900);
     --color-ground: var(--color-violet-950);
-    --background-image-dawn: none;
+    --background-image-aurora: none;
     --color-raised: var(--color-neutral-900);
     --color-line: var(--color-neutral-800);
     --color-hairline: var(--color-neutral-800);
