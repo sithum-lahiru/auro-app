@@ -71,6 +71,13 @@ describe("/access", () => {
     expect(screen.queryByRole("button", { name: "Intake agent" })).not.toBeInTheDocument();
   });
 
+  it("says on the Approvals tab how many requests are waiting", async () => {
+    renderAt("/access");
+    expect(
+      await screen.findByRole("button", { name: /^Approvals\s?, 2 waiting$/ }, slow),
+    ).toBeInTheDocument();
+  });
+
   it("drops a bad value from the URL", async () => {
     const { router } = renderAt("/access?status=nonsense&kind=agents");
     await row("Finance FAQ bot");
