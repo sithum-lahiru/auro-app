@@ -10,7 +10,6 @@ import { AgentIcon, PlusIcon, ServerIcon } from "../theme/icons";
 import { KindFilter } from "../utils/search-params";
 import { PermissionTable } from "../views/PermissionTable";
 import { StatusFilter } from "../views/StatusFilter";
-import { itemTones } from "../views/StatusMark";
 import { StatusSection } from "../views/StatusSection";
 import { LoadState } from "./LoadState";
 
@@ -48,71 +47,70 @@ export function PermissionsSection(props: PermissionsSectionProps) {
   );
 
   return (
-    <div className="flex flex-col gap-8">
-      <StatusFilter
-        value={props.status}
-        onChange={props.onStatusChange}
-        options={Object.values(ItemStatus).map((status) => ({
-          value: status,
-          label: itemStatusLabels[status],
-          count: ofKind.filter((item) => item.status === status).length,
-        }))}
-      />
-      <StatusSection
-        tone={itemTones[props.status]}
-        title={`${shown.length} ${itemStatusLabels[props.status].toLowerCase()}`}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <TextInput
-              label="Search by name"
-              isLabelHidden
-              type="search"
-              placeholder="Search by name"
-              startIcon="search"
-              hasClear
-              width={260}
-              value={props.q}
-              onChange={props.onSearchChange}
-            />
-            <Selector
-              label="Type"
-              isLabelHidden
-              width={170}
-              options={kinds}
-              value={props.kind}
-              onChange={(value) => {
-                const kind = Object.values(KindFilter).find((one) => one === value);
-                if (kind) props.onKindChange(kind);
-              }}
-            />
-          </div>
-          {canChange ? (
-            <Button
-              label="Add MCP server"
-              variant="primary"
-              icon={<Icon icon={PlusIcon} size="xsm" />}
-              onClick={props.onAdd}
-            />
-          ) : null}
-        </div>
-        <PermissionTable
-          status={props.status}
-          items={shown}
-          allItems={items}
-          canChange={canChange}
-          emptyTitle={
-            needle
-              ? "Nothing matches that name"
-              : props.status === "new"
-                ? "Nothing to review"
-                : "Nothing here"
-          }
-          onOpen={props.onOpen}
-          onApprove={props.onApprove}
-          onStop={props.onStop}
+    <StatusSection
+      label={`${shown.length} ${itemStatusLabels[props.status].toLowerCase()}`}
+      tabs={
+        <StatusFilter
+          value={props.status}
+          onChange={props.onStatusChange}
+          options={Object.values(ItemStatus).map((status) => ({
+            value: status,
+            label: itemStatusLabels[status],
+            count: ofKind.filter((item) => item.status === status).length,
+          }))}
         />
-      </StatusSection>
-    </div>
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <TextInput
+            label="Search by name"
+            isLabelHidden
+            type="search"
+            placeholder="Search by name"
+            startIcon="search"
+            hasClear
+            width={260}
+            value={props.q}
+            onChange={props.onSearchChange}
+          />
+          <Selector
+            label="Type"
+            isLabelHidden
+            width={170}
+            options={kinds}
+            value={props.kind}
+            onChange={(value) => {
+              const kind = Object.values(KindFilter).find((one) => one === value);
+              if (kind) props.onKindChange(kind);
+            }}
+          />
+        </div>
+        {canChange ? (
+          <Button
+            label="Add MCP server"
+            variant="primary"
+            icon={<Icon icon={PlusIcon} size="xsm" />}
+            onClick={props.onAdd}
+          />
+        ) : null}
+      </div>
+      <PermissionTable
+        status={props.status}
+        items={shown}
+        allItems={items}
+        canChange={canChange}
+        emptyTitle={
+          needle
+            ? "Nothing matches that name"
+            : props.status === "new"
+              ? "Nothing to review"
+              : "Nothing here"
+        }
+        onOpen={props.onOpen}
+        onApprove={props.onApprove}
+        onStop={props.onStop}
+      />
+    </StatusSection>
   );
 }

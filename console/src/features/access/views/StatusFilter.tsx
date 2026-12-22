@@ -13,6 +13,8 @@ export function StatusFilter<T extends string>(props: StatusFilterProps<T>) {
   return (
     <SegmentedControl
       label="Status"
+      // The strip it sits in is the grey behind the pills.
+      className="bg-transparent"
       value={props.value}
       onChange={(value) => {
         const option = props.options.find((one) => one.value === value);

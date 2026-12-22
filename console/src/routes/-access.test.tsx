@@ -71,6 +71,15 @@ describe("/access", () => {
     expect(screen.queryByRole("button", { name: "Intake agent" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["/access", "4 not reviewed", "Not reviewed 4"],
+    ["/access?tab=approvals", "2 waiting", "Waiting 2"],
+  ])("holds the status tabs with the list they change, at %s", async (url, list, tab) => {
+    renderAt(url);
+    const section = await screen.findByRole("region", { name: list }, slow);
+    expect(within(section).getByRole("radio", { name: tab })).toBeChecked();
+  });
+
   it("says on the Approvals tab how many requests are waiting", async () => {
     renderAt("/access");
     expect(

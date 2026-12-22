@@ -25,7 +25,7 @@ const icons = {
   over: { icon: "clock", color: "secondary" },
 } as const;
 
-export function StatusIcon({ tone }: { tone: StatusTone }) {
+function StatusIcon({ tone }: { tone: StatusTone }) {
   return <Icon {...icons[tone]} size="sm" />;
 }
 

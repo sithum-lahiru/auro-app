@@ -4,7 +4,6 @@ import { useActor } from "../hooks/use-actor";
 import { RequestStatus } from "../services/access-types";
 import { RequestTable } from "../views/RequestTable";
 import { StatusFilter } from "../views/StatusFilter";
-import { requestTones } from "../views/StatusMark";
 import { StatusSection } from "../views/StatusSection";
 import { LoadState } from "./LoadState";
 
@@ -22,27 +21,26 @@ export function RequestsSection(props: RequestsSectionProps) {
   const { requests } = query.data;
   const shown = requests.filter((request) => request.status === props.status);
   return (
-    <div className="flex flex-col gap-8">
-      <StatusFilter
-        value={props.status}
-        onChange={props.onStatusChange}
-        options={Object.values(RequestStatus).map((status) => ({
-          value: status,
-          label: requestStatusLabels[status],
-          count: requests.filter((request) => request.status === status).length,
-        }))}
-      />
-      <StatusSection
-        tone={requestTones[props.status]}
-        title={`${shown.length} ${requestStatusLabels[props.status].toLowerCase()}`}
-      >
-        <RequestTable
-          status={props.status}
-          requests={shown}
-          viewer={actor.name}
-          onOpen={props.onOpen}
+    <StatusSection
+      label={`${shown.length} ${requestStatusLabels[props.status].toLowerCase()}`}
+      tabs={
+        <StatusFilter
+          value={props.status}
+          onChange={props.onStatusChange}
+          options={Object.values(RequestStatus).map((status) => ({
+            value: status,
+            label: requestStatusLabels[status],
+            count: requests.filter((request) => request.status === status).length,
+          }))}
         />
-      </StatusSection>
-    </div>
+      }
+    >
+      <RequestTable
+        status={props.status}
+        requests={shown}
+        viewer={actor.name}
+        onOpen={props.onOpen}
+      />
+    </StatusSection>
   );
 }
