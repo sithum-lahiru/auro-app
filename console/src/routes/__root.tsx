@@ -6,7 +6,6 @@ import {
   useRouter,
   useRouterState,
 } from "@tanstack/react-router";
-import { useWaitingForMe } from "../features/access";
 import { SessionFrame } from "../features/session";
 import { EmptyState } from "../shared/components/layout/EmptyState";
 import { Button, RouterBridge } from "../shared/components/ui";
@@ -29,13 +28,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootPage() {
   const router = useRouter();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
-  const waiting = useWaitingForMe();
   return (
     <RouterBridge
       navigate={(href) => router.navigate({ to: href })}
       useHref={(href) => router.buildLocation({ to: href }).href}
     >
-      <SessionFrame currentPath={currentPath} waiting={waiting}>
+      <SessionFrame currentPath={currentPath}>
         <Outlet />
       </SessionFrame>
     </RouterBridge>

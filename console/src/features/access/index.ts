@@ -5,5 +5,4 @@ export const AccessScreen = lazy(async () => {
   const { AccessScreen } = await import("./containers/AccessScreen");
   return { default: AccessScreen };
 });
-export { useWaitingForMe } from "./hooks/use-waiting-for-me";
 export { type AccessSearch, validateAccessSearch } from "./utils/search-params";

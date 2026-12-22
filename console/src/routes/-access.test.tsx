@@ -7,6 +7,7 @@ import { setupServer } from "msw/node";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createAccessService } from "../features/access/services/access-service";
 import { routeTree } from "../generated/routeTree.gen";
+import { getGetSummaryResponseMock } from "../shared/api/mocks/index.msw";
 import { createQueryClient } from "../shared/services/query-client";
 
 const people = {
@@ -25,7 +26,10 @@ vi.mock("../features/access/services/access-service", async (original) => ({
   },
 }));
 
-const server = setupServer(http.get("*/api/v1/me", () => HttpResponse.json(me)));
+const server = setupServer(
+  http.get("*/api/v1/me", () => HttpResponse.json(me)),
+  http.get("*/api/v1/summary", () => HttpResponse.json(getGetSummaryResponseMock())),
+);
 beforeAll(() => {
   server.listen({ onUnhandledRequest: "error" });
   // jsdom has <dialog> but not these, which the side panel opens and closes with.
@@ -61,26 +65,6 @@ const row = async (name: string) =>
   (await screen.findByRole("button", { name }, slow)).closest("tr") as HTMLElement;
 
 describe("/access", () => {
-  it("counts what waits for the person in the sidebar, and counts again after a decision", async () => {
-    me = people.approver;
-    const { user } = renderAt("/access?tab=approvals&open=request-1");
-    expect(
-      await screen.findByRole(
-        "link",
-        { name: "Access control, 6 waiting for you", hidden: true },
-        slow,
-      ),
-    ).toBeInTheDocument();
-    await user.click(within(await panel()).getByRole("button", { name: "Deny" }));
-    expect(
-      await screen.findByRole(
-        "link",
-        { name: "Access control, 5 waiting for you", hidden: true },
-        slow,
-      ),
-    ).toBeInTheDocument();
-  });
-
   it("opens on what nobody has reviewed, and says it's a demo", async () => {
     renderAt("/access");
     expect(await row("Finance FAQ bot")).toBeInTheDocument();

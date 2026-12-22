@@ -73,7 +73,7 @@ describe("Sidebar", () => {
   it("shows the waiting count beside Access control, hidden from screen readers", () => {
     render(<Sidebar groups={screenGroups} currentPath="/decisions" waiting={3} />);
 
-    const access = screen.getByRole("link", { name: "Access control, 3 waiting for you" });
+    const access = screen.getByRole("link", { name: "Access control, 3 waiting" });
     expect(within(access).getByText("3")).toHaveAttribute("aria-hidden", "true");
   });
 

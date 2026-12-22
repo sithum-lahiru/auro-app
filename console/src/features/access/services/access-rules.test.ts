@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChange, canChangeAccess, canDecideRequest, countWaiting } from "./access-rules";
+import { applyChange, canChangeAccess, canDecideRequest } from "./access-rules";
 import type { AccessChange, AccessState, Actor, ServerDraft } from "./access-types";
 import { demoState } from "./demo-data";
 
@@ -218,19 +218,6 @@ describe("decide", () => {
   it("refuses one past its expiry", () => {
     const late = new Date(now.getTime() + 25 * 3_600_000);
     expect(canDecideRequest(request(start(), "request-1"), jordan, late)).toBe(false);
-  });
-});
-
-describe("what waits for a person", () => {
-  it("counts new items and the requests sent to them, and nothing for an auditor", () => {
-    expect(countWaiting(start(), maya, now)).toBe(5);
-    expect(countWaiting(start(), jordan, now)).toBe(6);
-    expect(countWaiting(start(), priya, now)).toBe(0);
-  });
-
-  it("goes down once something is decided", () => {
-    const after = change({ type: "stop", ids: ["finance-faq-bot"], reason: "Why" });
-    expect(countWaiting(after, maya, now)).toBe(4);
   });
 });
 

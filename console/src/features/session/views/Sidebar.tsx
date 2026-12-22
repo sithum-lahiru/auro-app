@@ -6,7 +6,7 @@ import type { ScreenGroup } from "../constants/screens";
 export type SidebarProps = {
   groups: ScreenGroup[];
   currentPath: string;
-  /** How many things wait for this person, beside the item that shows it. None, or 0, shows no count. */
+  /** Approvals waiting, beside the item that shows it. None, or 0, shows no count. */
   waiting?: number;
 };
 
@@ -16,7 +16,7 @@ export type SidebarProps = {
  * `h1` (AURO-191). An item with an `href` is a live link; the rest are
  * disabled links. The count is
  * hidden from screen readers and spoken as part of the link's name instead, as
- * "Access control, 3 waiting for you". Each item's icon is hidden too. The
+ * "Access control, 3 waiting". Each item's icon is hidden too. The
  * first group, with the daily screens, sits on a raised card.
  */
 export function Sidebar({ groups, currentPath, waiting }: SidebarProps) {
@@ -50,7 +50,7 @@ export function Sidebar({ groups, currentPath, waiting }: SidebarProps) {
                         <>
                           <span className="flex-1">
                             {screen.label}
-                            <span className="sr-only">, {waiting} waiting for you</span>
+                            <span className="sr-only">, {waiting} waiting</span>
                           </span>
                           <span
                             aria-hidden="true"

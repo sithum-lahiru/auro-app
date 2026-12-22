@@ -33,12 +33,12 @@ The clickable prototype puts everything about what an agent may use in one place
 - The page, filters and open item are in the URL (ADR-017).
 
 - Astryx names two tokens `--color-success` and `--color-warning`, which `tokens.test.ts` bans from the build. That check now skips this page's stylesheet.
-- The sidebar follows the prototype: six items, and a count on Access control of what waits for the person (new items they can review and requests sent to them). That count is demo data too. It replaces the real waiting count on Approvals.
+- The sidebar follows the prototype: six items, and a count on Access control. The count is the real number of approvals waiting, the same one Overview shows, so the two always match. It doesn't include this page's demo data, so approving or denying here doesn't change it. An approver sees no count, because the API refuses them the summary.
 - `/approvals`, `/rules` and `/microsoft` left the sidebar but still open by address. The console spec (`openspec/specs/console`) still describes the old sidebar.
 - **The look is the Auro Design System** (the "Auro Design System" artifact in Claude, Brand Core 1.0), in place of the Type B one. `tokens.css` takes its colours, Funnel Display, radii and logo gradient under the token names the console already used, so every screen changes, not only this one. Amber for warnings, DM Mono and the small type scale are the console's own, because the system has none. `@fontsource/funnel-display` replaces `@fontsource/funnel-sans`.
 - **The layout follows a reference screenshot**: the app sits on one rounded panel, the sidebar is soft grey with its first group on a raised card, and each list on this page has a strip tinted for its status above a white card. Status is a row of pills, not large cards, and Approve and Reject are words, not icons.
 - For now the work is on Overview, Access control, Policies and Inventory, in light mode. Audit trail and Evidence stay in the sidebar but can't be clicked. They still open by address.
-- `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access control's own data is separate, so its counts don't match Overview's.
+- `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access control's own data is separate, but both start with two approvals waiting.
 - Where a list and its detail panel don't fit side by side, the panel goes under the list.
 
 ## To settle before merging

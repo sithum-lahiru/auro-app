@@ -3,8 +3,8 @@ import type { Role } from "../services/session-types";
 
 /**
  * A sidebar item. With an `href` it's a live link; without one it's disabled.
- * `showsWaiting` puts the count of what
- * is waiting for the signed-in person beside it.
+ * `showsWaiting` puts the number of
+ * approvals waiting beside it, the same number as the Overview's tile.
  */
 export type Screen = {
   label: string;

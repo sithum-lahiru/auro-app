@@ -196,4 +196,16 @@ describe("/overview", () => {
     expect(router.state.location.search).toEqual({});
     expect(history.length).toBe(1);
   });
+
+  it("shows the same waiting count in the menu as in the tile", async () => {
+    server.use(
+      http.get("*/api/v1/summary", () =>
+        HttpResponse.json(getGetSummaryResponseMock({ approvalsWaiting: 7 })),
+      ),
+    );
+    renderAt("/overview");
+    expect(await screen.findByRole("link", { name: "Access control, 7 waiting" })).toBeVisible();
+    const label = await screen.findByText("Waiting for a person");
+    expect(label.closest("p")).toHaveTextContent(/^7Waiting for a person/);
+  });
 });

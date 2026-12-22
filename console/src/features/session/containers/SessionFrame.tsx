@@ -5,11 +5,7 @@ import { OrganisationSection } from "../sections/OrganisationSection";
 import { ScreenNavSection } from "../sections/ScreenNavSection";
 import { Brand } from "../views/Brand";
 
-export type SessionFrameProps = PropsWithChildren<{
-  currentPath: string;
-  /** How many things wait for this person, for the sidebar. */
-  waiting?: number;
-}>;
+export type SessionFrameProps = PropsWithChildren<{ currentPath: string }>;
 
 /**
  * The frame around every screen: the sidebar, with the screens, and the
@@ -23,7 +19,7 @@ export function SessionFrame(props: SessionFrameProps) {
         <div className="rounded-l-panel border-r border-line bg-sidebar text-ink">
           <div className="sticky top-2 flex h-[calc(100dvh-1.125rem)] flex-col overflow-y-auto px-3 pt-4 pb-3">
             <Brand />
-            <ScreenNavSection currentPath={props.currentPath} waiting={props.waiting} />
+            <ScreenNavSection currentPath={props.currentPath} />
             <div className="mt-auto flex flex-col gap-2 border-t border-line px-2.5 pt-3">
               <OrganisationSection />
               <CurrentUserSection />
