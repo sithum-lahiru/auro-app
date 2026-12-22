@@ -20,20 +20,12 @@ const demo: Plugin = {
     ],
   },
   generateBundle() {
-    // For Vercel: every address opens the console, and search engines stay out.
+    // For Netlify: every address opens the console, and search engines stay out.
+    this.emitFile({ type: "asset", fileName: "_redirects", source: "/* /index.html 200\n" });
     this.emitFile({
       type: "asset",
-      fileName: "vercel.json",
-      source: JSON.stringify(
-        {
-          rewrites: [{ source: "/(.*)", destination: "/index.html" }],
-          headers: [
-            { source: "/(.*)", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
-          ],
-        },
-        null,
-        2,
-      ),
+      fileName: "_headers",
+      source: "/*\n  X-Robots-Tag: noindex, nofollow\n",
     });
   },
 };
