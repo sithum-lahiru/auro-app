@@ -1,5 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { DecisionsScreen, validateDecisionsSearch } from "../features/decisions";
+import { validateDecisionsSearch } from "../features/decisions";
+import { SkeletonScreen } from "../features/placeholders";
+import { EmptyState } from "../shared/components/layout/EmptyState";
+import { useMeQuery } from "../shared/hooks/use-me-query";
 import { droppedSearchParams } from "../shared/utils/search-params";
 
 // A bad value falls back to the default, and the URL loses it, so a shared
@@ -17,25 +20,24 @@ export const Route = createFileRoute("/decisions")({
   component: DecisionsPage,
 });
 
-// A filter change replaces the history entry; opening or closing a decision adds
-// one, and keeps the scroll position, so the open row stays in view.
-// The router merges validated params over the raw ones, so a dropped value is
-// still in useSearch; validating again keeps it away from the screen.
+// A stand-in until the page is restyled. The real one is DecisionsScreen, in
+// features/decisions; the URL already takes its filters, so shared links keep working.
+// It loads nothing, so it checks the role itself, as /rules does.
 function DecisionsPage() {
-  const search = validateDecisionsSearch(Route.useSearch());
-  const navigate = Route.useNavigate();
+  const { data: me } = useMeQuery();
+  const canRead = me?.roles.some((role) => role === "admin" || role === "auditor");
+  if (!canRead) {
+    return (
+      <EmptyState
+        title="Audit trail needs the admin or auditor role."
+        description="Your role doesn't include it. Ask an administrator if you need it."
+      />
+    );
+  }
   return (
-    <DecisionsScreen
-      search={search}
-      onFilterChange={(filter) =>
-        navigate({ search: { ...filter, decision: search.decision }, replace: true })
-      }
-      onOpen={(decision) =>
-        navigate({ search: (prev) => ({ ...prev, decision }), resetScroll: false })
-      }
-      onClose={() =>
-        navigate({ search: (prev) => ({ ...prev, decision: undefined }), resetScroll: false })
-      }
+    <SkeletonScreen
+      title="Audit trail"
+      columns={["Time", "Who", "Did what", "Entry point", "Rule", "Result"]}
     />
   );
 }

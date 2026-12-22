@@ -10,7 +10,7 @@ import { createQueryClient } from "../shared/services/query-client";
 
 let roles: string[] = [];
 const server = setupServer(
-  http.get("*/api/v1/me", () => HttpResponse.json({ displayName: "Priya Nair", roles })),
+  http.get("*/api/v1/me", () => HttpResponse.json({ displayName: "Paige Nelson", roles })),
   http.get("*/api/v1/summary", () => HttpResponse.json(getGetSummaryResponseMock())),
 );
 beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
@@ -30,6 +30,8 @@ function renderAt(url: string) {
 // The placeholder pages (AURO-213), each with its heading and first table.
 const pages = [
   { path: "/rules", title: "Rules", table: "Rules" },
+  { path: "/decisions", title: "Audit trail", table: "Audit trail" },
+  { path: "/evidence", title: "Evidence", table: "Evidence" },
   { path: "/microsoft", title: "Microsoft", table: "Copilot Studio · live decisions" },
 ];
 

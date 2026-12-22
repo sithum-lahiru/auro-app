@@ -39,6 +39,7 @@ export {
   type SegmentedOption,
 } from "./SegmentedControl";
 export { Select, type SelectOption, type SelectProps } from "./Select";
+export { Skeleton, type SkeletonProps, type SkeletonWidth } from "./Skeleton";
 export { Spinner, type SpinnerProps } from "./Spinner";
 export { StatTile, type StatTileProps } from "./StatTile";
 export { Table, type TableColumn, type TableProps, type TableVariant } from "./Table";
