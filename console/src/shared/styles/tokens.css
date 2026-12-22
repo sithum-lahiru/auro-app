@@ -61,6 +61,7 @@
     var(--color-violet-100) 45%,
     var(--color-neutral-50)
   ); /* panel, lightened */
+  --color-accent-tint: #eee6f6; /* count badges: violet-100 at half strength, accent-text on it 6:1 */
   --color-accent-hover: var(--color-violet-700); /* brand-hover */
   --color-accent-press: var(--color-violet-800);
 

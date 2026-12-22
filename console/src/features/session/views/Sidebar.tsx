@@ -1,5 +1,4 @@
 import { Icon, Link, Tooltip } from "../../../shared/components/ui";
-import { cx } from "../../../shared/components/ui/class-names";
 import type { Screen } from "../constants/screens";
 
 export type SidebarProps = {
@@ -43,13 +42,11 @@ export function Sidebar({ screens, currentPath, waiting, isCollapsed = false }: 
                       <span className="sr-only">, {waiting} waiting</span>
                     ) : null}
                   </span>
+                  {/* The open item is white, so its count is tinted. The others' is white on the lavender. */}
                   {screen.showsWaiting && waiting ? (
                     <span
                       aria-hidden="true"
-                      className={cx(
-                        "font-medium text-accent-text",
-                        isCollapsed ? "absolute top-0.5 right-1 text-2xs leading-4" : "text-sm",
-                      )}
+                      className={`rounded-full text-center font-medium text-accent-text ${currentPath === screen.href ? "bg-accent-tint" : "bg-raised"} ${isCollapsed ? "absolute top-0.5 right-1 min-w-4 px-1 text-2xs leading-4" : "min-w-5 px-1.5 text-sm leading-5"}`}
                     >
                       {waiting}
                     </span>

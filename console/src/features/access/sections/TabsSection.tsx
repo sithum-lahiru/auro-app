@@ -27,7 +27,10 @@ export function TabsSection(props: { tab: AccessTab; onChange: (tab: AccessTab) 
             waiting ? (
               <>
                 <span className="sr-only">, {waiting} waiting</span>
-                <span aria-hidden="true" className="text-sm font-medium text-accent-text">
+                <span
+                  aria-hidden="true"
+                  className="min-w-5 rounded-full bg-accent-tint px-1.5 text-center text-sm leading-5 font-medium text-accent-text"
+                >
                   {waiting}
                 </span>
               </>
