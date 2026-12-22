@@ -34,6 +34,9 @@ export type PanelSectionProps = {
   onServerAdded: (id: string) => void;
 };
 
+// The side panel's two widths: narrow for a plain form, wide for details and tools.
+const widths = { narrow: 440, wide: 620 };
+
 export function PanelSection(props: PanelSectionProps) {
   const { data } = useAccessQuery();
   const [isDirty, setDirty] = useState(false);
@@ -54,7 +57,7 @@ export function PanelSection(props: PanelSectionProps) {
         if (!open) props.onClose();
       }}
       label="Access details"
-      width={620}
+      width={shown.target?.type === "server" ? widths.narrow : widths.wide}
       // A click outside doesn't throw away what's been filled in.
       purpose={isForm ? "form" : "info"}
     >

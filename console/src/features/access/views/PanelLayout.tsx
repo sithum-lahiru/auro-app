@@ -53,7 +53,7 @@ export function PanelLayout(props: PanelLayoutProps) {
       footer={
         props.footer ? (
           <LayoutFooter hasDivider>
-            <div className="flex flex-wrap gap-2">{props.footer}</div>
+            <div className="flex flex-wrap justify-end gap-2">{props.footer}</div>
           </LayoutFooter>
         ) : undefined
       }

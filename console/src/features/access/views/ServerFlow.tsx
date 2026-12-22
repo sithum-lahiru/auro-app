@@ -110,17 +110,19 @@ export function ServerFlow(props: ServerFlowProps) {
                   }}
                 />
                 {data === undefined ? null : (
-                  <Selector
-                    label={`Data in ${tool.name}`}
-                    isLabelHidden
-                    placeholder="Kind of data"
-                    width={170}
-                    options={props.dataKinds}
-                    value={data || undefined}
-                    onChange={(kind) => {
-                      if (kind) setPicked({ ...picked, [tool.name]: kind });
-                    }}
-                  />
+                  <div className="shrink-0">
+                    <Selector
+                      label={`Data in ${tool.name}`}
+                      isLabelHidden
+                      placeholder="Kind of data"
+                      width={170}
+                      options={props.dataKinds}
+                      value={data || undefined}
+                      onChange={(kind) => {
+                        if (kind) setPicked({ ...picked, [tool.name]: kind });
+                      }}
+                    />
+                  </div>
                 )}
               </li>
             );

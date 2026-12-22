@@ -50,6 +50,7 @@ The clickable prototype puts everything about what an agent may use in one place
 - The console is light only, whatever the device is set to. Its dark values are gone, so `openspec/specs/console-design-system`, which still describes a dark mode, is out of date.
 - A button beside the logo collapses the sidebar to a 60px strip of icons, and the screen takes the width. Collapsed, the button fades in over the logo while the mouse or the keyboard is in the strip. The names show as tooltips, and the browser remembers the choice (`auro.side-menu` in `localStorage`).
 - Text boxes and dropdowns have a soft outline (`--color-field-line`). Checkboxes and outlined buttons keep the stronger one.
+- The side panel has two widths: 440px for adding or editing an MCP server, and 620px for everything else. Its buttons sit at the right end of the footer.
 - The waiting count is quiet: purple on a pale circle, or on a white one while its item isn't open. The person's initials are purple on a translucent white circle.
 - The sidebar's footer is the person's initials and name, which open a menu: Settings, Account and Log out. Settings and Account have no pages yet, so they can't be chosen. The person's role and the organisation's name no longer show.
 - Where a list and its detail panel don't fit side by side, the panel goes under the list.
