@@ -96,8 +96,11 @@
   /* Over the ground, behind the sidebar and around the screen: an aurora, of soft
      glows in the monogram's violet and pink, and a little blue, over a pale top.
      The glows are placed in pixels across, because the sidebar's width is fixed.
-     Dark has none, and shows the plain ground. */
+     On top is a fine grain, a 256px tile of violet and white specks. Both, so it
+     doesn't dull the colours. To change its strength, scale the last row of each
+     feColorMatrix. Dark has none of this, and shows the plain ground. */
   --background-image-aurora:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4' stitchTiles='stitch' result='t'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .1 0 0 0 0 .5 .5 0 0 0 -.25' result='d'/%3E%3CfeColorMatrix in='t' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -1.2 0 0 0 .6'/%3E%3CfeMerge%3E%3CfeMergeNode/%3E%3CfeMergeNode in='d'/%3E%3C/feMerge%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E"),
     radial-gradient(260px 24% at 250px 46%, rgb(177 150 255 / 0.5), transparent),
     radial-gradient(300px 26% at 0px 64%, rgb(241 150 255 / 0.5), transparent),
     radial-gradient(280px 22% at 270px 82%, rgb(150 170 255 / 0.45), transparent),

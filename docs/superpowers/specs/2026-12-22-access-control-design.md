@@ -40,7 +40,7 @@ The clickable prototype puts everything about what an agent may use in one place
 - For now the work is on Overview, Access control, Policies and Inventory, in light mode. Audit trail and Evidence open from the sidebar, but haven't been restyled or checked yet.
 - `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access control's own data is separate, but both start with two approvals waiting.
 - Icons are from the free part of Streamline's Core Solid set, in the text's colour. Astryx's plain controls, such as chevrons and the close cross, keep Astryx's icons. The credit is in `third_party/streamline-core/README.md`.
-- Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top (`--background-image-aurora`), in light mode only.
+- Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top, with a fine grain (`--background-image-aurora`), in light mode only.
 - Every page fills the content panel, with 60px of padding at the sides (32px in windows under 1280px) and 32px above and below, from `SessionFrame`. No page sets a width of its own.
 - No page has a line of description under its title. Access control no longer has a notice that its data is made up, though it still is.
 - Buttons, tabs and inputs on Access control are as tall as the console's own buttons: 40px, or 32px where small.
