@@ -3,16 +3,15 @@ import { neutralTheme } from "@astryxdesign/theme-neutral";
 import { astryxIcons } from "./icons";
 
 // Astryx's neutral theme with the console's tokens (shared/styles/tokens.css),
-// so this page matches the screens beside it. Those tokens already follow the
-// operating system's light or dark setting. The accent is the exception: both
+// so this page matches the screens beside it. The accent is the exception: both
 // systems call it --color-accent, so reading ours here would read itself, and
-// it's given as the light and dark values instead.
+// it's given as its value instead.
 export const auroTheme = defineTheme({
   name: "auro",
   extends: neutralTheme,
   icons: astryxIcons,
   tokens: {
-    "--color-accent": ["#6c12ba", "#cc79fe"],
+    "--color-accent": "#6c12ba",
     "--color-accent-muted": "var(--color-accent-soft)",
     "--color-on-accent": "var(--color-accent-ink)",
     "--color-text-accent": "var(--color-accent-text)",

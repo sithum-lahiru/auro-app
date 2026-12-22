@@ -4,7 +4,7 @@
    - amber, for warnings (--color-warn-*): it has no warning colour.
    - DM Mono, for ids and figures, and a dense type scale: its own sizes are for
      1920px slides and a landing page.
-   Dark follows the operating system, under prefers-color-scheme. */
+   Light only: there is no dark mode, whatever the device is set to. */
 /* The cascade order, lowest first. The two astryx layers are the /access page's
    (features/access). They're named here, before Tailwind names its own, because
    a layer first named later would outrank every utility. */
@@ -27,7 +27,7 @@
    nine earlier names (canvas, surface, line, ink, ink-muted, accent,
    accent-ink, danger, danger-ink) are kept, with Auro's values. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   /* Astryx, once /access has loaded it, sets a --color-accent of its own on
      :root, above the theme layer. Outside any layer, ours wins again. */
   --color-accent: var(--color-violet-600);
@@ -98,7 +98,7 @@
      The glows are placed in pixels across, because the sidebar's width is fixed.
      On top is a fine grain, a 256px tile of violet and white specks. Both, so it
      doesn't dull the colours. To change its strength, scale the last row of each
-     feColorMatrix. Dark has none of this, and shows the plain ground. */
+     feColorMatrix. */
   --background-image-aurora:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4' stitchTiles='stitch' result='t'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .1 0 0 0 0 .5 .5 0 0 0 -.25' result='d'/%3E%3CfeColorMatrix in='t' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -1.2 0 0 0 .6'/%3E%3CfeMerge%3E%3CfeMergeNode/%3E%3CfeMergeNode in='d'/%3E%3C/feMerge%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E"),
     radial-gradient(260px 24% at 250px 46%, rgb(177 150 255 / 0.5), transparent),
@@ -215,62 +215,6 @@
       opacity: 0;
       transform: translateY(8px);
     }
-  }
-}
-
-/* Dark: Auro's own dark values. Every utility reads the variable, so screens
-   need no dark: classes. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-canvas: var(--color-violet-950);
-    --color-surface: var(--color-neutral-950);
-    --color-surface-2: var(--color-neutral-900);
-    --color-ground: var(--color-violet-950);
-    --background-image-aurora: none;
-    --color-raised: var(--color-neutral-900);
-    --color-line: var(--color-neutral-800);
-    --color-hairline: var(--color-neutral-800);
-    --color-control-line: var(--color-neutral-600);
-    --color-row-hover: var(--color-neutral-900);
-    --color-ink: var(--color-neutral-50);
-    --color-ink-muted: var(--color-neutral-400);
-    --color-ink-inverse: var(--color-violet-950);
-
-    --color-accent: var(--color-violet-300);
-    --color-accent-ink: var(--color-violet-950);
-    --color-accent-text: var(--color-violet-200);
-    --color-accent-soft: var(--color-violet-800);
-    --color-accent-tint: var(--color-violet-800);
-    --color-accent-hover: var(--color-violet-200);
-    --color-accent-press: var(--color-violet-100);
-
-    --color-brand: var(--color-violet-300);
-    --color-brand-ink: var(--color-violet-950);
-    --color-brand-soft: var(--color-violet-900);
-
-    --color-positive-text: var(--color-green-300);
-    --color-positive-soft: var(--color-green-800);
-    --color-danger: var(--color-red-300);
-    --color-danger-ink: var(--color-red-950);
-    --color-danger-text: var(--color-red-300);
-    --color-danger-soft: var(--color-red-900);
-    --color-danger-hover: var(--color-red-200);
-    --color-warn-text: #f0b45a;
-    --color-warn-soft: #33220a;
-    --color-info-text: var(--color-blue-300);
-    --color-info-soft: var(--color-blue-900);
-    --color-focus: var(--color-violet-300);
-    --color-scrim: rgb(0 0 0 / 0.7);
-
-    --color-chart-1: var(--color-violet-300);
-    --color-chart-2: var(--color-blue-300);
-    --color-chart-3: var(--color-red-300);
-    --color-chart-4: var(--color-green-300);
-    --color-chart-5: var(--color-violet-500);
-    --color-chart-6: var(--color-neutral-500);
-
-    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-md: 0 2px 6px rgb(0 0 0 / 0.4), 0 10px 34px rgb(0 0 0 / 0.55);
   }
 }
 

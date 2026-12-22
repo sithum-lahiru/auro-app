@@ -119,7 +119,7 @@ describe("the built bundle", () => {
     expect(names.filter((n) => !css.includes(`${n}:`))).toEqual([]);
   });
 
-  it("reads --shadow-md in the popover, so dark mode's value applies", () => {
+  it("reads --shadow-md in the popover, so a change to the token applies", () => {
     expect(css).toMatch(/--tw-shadow:\s*var\(--shadow-md\)/);
   });
 

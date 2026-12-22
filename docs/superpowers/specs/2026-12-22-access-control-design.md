@@ -29,7 +29,7 @@ The clickable prototype puts everything about what an agent may use in one place
 ## How
 
 - `services/access-rules.ts` holds the rules as one pure function, `applyChange(state, change, actor, now)`. `services/access-service.ts` wraps it in an async, in-memory store. Real endpoints would replace the service, and the hooks and screens would stay.
-- Astryx's CSS loads with this page's code only. Its theme takes the console's own tokens, so colours, fonts and dark mode match. `tokens.css` fixes the cascade layer order, and restates `--color-accent`, the one token name both systems use.
+- Astryx's CSS loads with this page's code only. Its theme takes the console's own tokens, so colours and fonts match. `tokens.css` fixes the cascade layer order, and restates `--color-accent`, the one token name both systems use.
 - The page, filters and open item are in the URL (ADR-017).
 
 - Astryx names two tokens `--color-success` and `--color-warning`, which `tokens.test.ts` bans from the build. That check now skips this page's stylesheet.
@@ -37,13 +37,14 @@ The clickable prototype puts everything about what an agent may use in one place
 - `/approvals`, `/rules` and `/microsoft` left the sidebar but still open by address. The console spec (`openspec/specs/console`) still describes the old sidebar.
 - **The look is the Auro Design System** (the "Auro Design System" artifact in Claude, Brand Core 1.0), in place of the Type B one. `tokens.css` takes its colours, Funnel Display, radii and logo gradient under the token names the console already used, so every screen changes, not only this one. Amber for warnings, DM Mono and the small type scale are the console's own, because the system has none. `@fontsource/funnel-display` replaces `@fontsource/funnel-sans`.
 - **The layout follows a reference screenshot**: the screen sits on a rounded panel, the sidebar is a plain list on the grey behind it with white only under the open item, and each list on this page has a strip tinted for its status above a white card. Status is a row of pills, not large cards, and Approve and Reject are words, not icons.
-- For now the work is on Overview, Access control, Policies and Inventory, in light mode. Audit trail and Evidence open from the sidebar, but haven't been restyled or checked yet.
+- For now the work is on Overview, Access control, Policies and Inventory. Audit trail and Evidence open from the sidebar, but haven't been restyled or checked yet.
 - `yarn demo` in `console/` runs those four pages on made-up data, without Go, Docker or a sign-in. Access control's own data is separate, but both start with two approvals waiting.
 - Icons are from the free part of Streamline's Core Solid set, in the text's colour. Astryx's plain controls, such as chevrons and the close cross, keep Astryx's icons. The credit is in `third_party/streamline-core/README.md`.
-- Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top, with a fine grain (`--background-image-aurora`), in light mode only.
+- Behind the sidebar and around the screen is an aurora: soft glows in the logo's violet and pink, with a little blue, over a pale top, with a fine grain (`--background-image-aurora`).
 - Every page fills the content panel, with 60px of padding at the sides (32px in windows under 1280px) and 32px above and below, from `SessionFrame`. No page sets a width of its own.
 - No page has a line of description under its title. Access control no longer has a notice that its data is made up, though it still is.
 - Buttons, tabs and inputs on Access control are as tall as the console's own buttons: 40px, or 32px where small.
+- The console is light only, whatever the device is set to. Its dark values are gone, so `openspec/specs/console-design-system`, which still describes a dark mode, is out of date.
 - A button beside the logo collapses the sidebar to a 60px strip of icons, and the screen takes the width. The names show as tooltips, and the browser remembers the choice (`auro.side-menu` in `localStorage`).
 - The waiting count is quiet: purple on a pale circle. The person's initials are purple on a translucent white circle.
 - The sidebar's footer is the person's initials and name, which open a menu: Settings, Account and Log out. Settings and Account have no pages yet, so they can't be chosen. The person's role and the organisation's name no longer show.

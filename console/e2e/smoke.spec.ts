@@ -78,23 +78,23 @@ test("without a session, the console sends the browser to sign in and back", asy
   expect(new URL(page.url()).searchParams.get("return_to")).toBe("/decisions?status=denied&page=2");
 });
 
-// The Auro tokens and fonts. Computed colours come back as rgb().
-for (const [scheme, ground, ink] of [
-  ["light", "rgb(255, 255, 255)", "rgb(5, 0, 6)"], // white under Midnight
-  ["dark", "rgb(5, 0, 6)", "rgb(255, 255, 255)"], // Midnight under white
-] as const) {
-  test.describe(`in a ${scheme} colour scheme`, () => {
+// The Auro tokens and fonts. Computed colours come back as rgb(). The console is
+// light only, so a device set to dark sees the same page.
+for (const scheme of ["light", "dark"] as const) {
+  test.describe(`on a device set to ${scheme}`, () => {
     test.use({ colorScheme: scheme });
 
-    test("the page takes the token ground and text", async ({ page }) => {
-      await page.goto("/");
-      await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+    for (const path of ["/overview", "/access"]) {
+      test(`${path} is light: white under Midnight`, async ({ page }) => {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
-      const body = page.locator("body");
-      await expect(body).toHaveCSS("background-color", ground);
-      await expect(body).toHaveCSS("color", ink);
-      await expect(page.locator(":root")).toHaveCSS("color-scheme", "light dark");
-    });
+        const body = page.locator("body");
+        await expect(body).toHaveCSS("background-color", "rgb(255, 255, 255)");
+        await expect(body).toHaveCSS("color", "rgb(5, 0, 6)");
+        await expect(page.locator(":root")).toHaveCSS("color-scheme", "light");
+      });
+    }
   });
 }
 
