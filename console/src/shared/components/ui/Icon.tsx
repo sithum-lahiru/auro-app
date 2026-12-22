@@ -29,8 +29,6 @@ export type IconName =
   | "refused"
   | "person"
   | "eye"
-  | "hidden"
-  | "route"
   | "edit"
   | "plus"
   | "cross"
@@ -80,8 +78,6 @@ const drawings: Record<IconName, CoreName> = {
   refused: "subtract-circle",
   person: "user-circle-single",
   eye: "visible",
-  hidden: "invisible-1",
-  route: "arrow-roadmap",
   edit: "pencil",
   plus: "add-1",
   cross: "delete-1",

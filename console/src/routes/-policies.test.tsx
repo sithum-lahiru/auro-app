@@ -104,10 +104,10 @@ describe("/policies filters", () => {
     const user = userEvent.setup();
     const { router, history } = renderAt("/policies");
 
-    await user.click(await screen.findByRole("button", { name: "Auro library" }));
+    await user.click(await screen.findByRole("button", { name: "Auro Library" }));
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "library" }));
 
-    await user.click(screen.getByRole("button", { name: "Your policies" }));
+    await user.click(screen.getByRole("button", { name: "Your Policies" }));
     await waitFor(() => expect(router.state.location.search).toEqual({}));
     expect(history.length).toBe(1);
   });

@@ -66,7 +66,7 @@ describe("PoliciesScreen", () => {
   it("shows every library policy as a card, added or not, with one to build your own", async () => {
     renderScreen({ tab: "library" });
 
-    const cards = within(await screen.findByRole("list", { name: "Auro library" }));
+    const cards = within(await screen.findByRole("list", { name: "Auro Library" }));
     expect(cards.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
       "Privacy Act starter",
       "Card data",
@@ -82,7 +82,7 @@ describe("PoliciesScreen", () => {
 
   it("searches the library by name, and says when nothing matches", async () => {
     renderScreen({ tab: "library", q: "card" });
-    const cards = within(await screen.findByRole("list", { name: "Auro library" }));
+    const cards = within(await screen.findByRole("list", { name: "Auro Library" }));
     expect(cards.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
       "Card data",
     ]);
@@ -95,7 +95,7 @@ describe("PoliciesScreen", () => {
   it("clears the filters when the tab changes", async () => {
     const { onFilter, user } = renderScreen({ source: "own", q: "card" });
 
-    await user.click(screen.getByRole("button", { name: "Auro library" }));
+    await user.click(screen.getByRole("button", { name: "Auro Library" }));
 
     expect(onFilter).toHaveBeenCalledWith({ tab: "library" });
   });

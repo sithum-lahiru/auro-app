@@ -25,8 +25,8 @@ export function PoliciesScreen({ search, onFilter, onOpen }: PoliciesScreenProps
           <PageHeader title="Policies" />
           <PageTabs
             tabs={[
-              { value: PoliciesTab.yours, label: "Your policies" },
-              { value: PoliciesTab.library, label: "Auro library" },
+              { value: PoliciesTab.yours, label: "Your Policies" },
+              { value: PoliciesTab.library, label: "Auro Library" },
             ]}
             value={search.tab ?? PoliciesTab.yours}
             onChange={(tab) => onFilter(tab === "library" ? { tab } : {})}

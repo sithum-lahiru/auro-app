@@ -14,30 +14,20 @@ const policy: PolicySummary = {
   ruleCount: 3,
 };
 
-const rule = (key: string, effect: PolicyRule["effect"]): PolicyRule => ({
+const rule = (key: string): PolicyRule => ({
   id: key,
   key,
   description: `The rule ${key}.`,
-  effect,
   activePolicyCount: 1,
 });
 
 describe("LibraryCard", () => {
-  it("shows each effect once, the first rule, and how many there are", () => {
-    render(
-      <LibraryCard
-        policy={policy}
-        rules={[rule("one", "deny"), rule("two", "redact"), rule("three", "deny")]}
-        onOpen={() => {}}
-      />,
-    );
+  it("shows the first rule, and how many there are", () => {
+    render(<LibraryCard policy={policy} rules={[rule("one"), rule("two")]} onOpen={() => {}} />);
 
-    expect(screen.getAllByRole("img").map((icon) => icon.getAttribute("aria-label"))).toEqual([
-      "Blocks",
-      "Redacts",
-    ]);
     expect(screen.getByText("The rule one.")).toBeInTheDocument();
-    expect(screen.getByText("3 rules. Maps to Privacy Act")).toBeInTheDocument();
+    expect(screen.queryByText("The rule two.")).not.toBeInTheDocument();
+    expect(screen.getByText("3 rules")).toBeInTheDocument();
   });
 
   it("says a policy is added, with nothing left to add", () => {
@@ -49,10 +39,7 @@ describe("LibraryCard", () => {
 
   it("offers Add on one that isn't added, though it can't be used yet", () => {
     render(
-      <LibraryCard
-        policy={{ ...policy, status: "not_applied", mapsTo: [], ruleCount: 1 }}
-        onOpen={() => {}}
-      />,
+      <LibraryCard policy={{ ...policy, status: "not_applied", ruleCount: 1 }} onOpen={() => {}} />,
     );
 
     expect(screen.queryByText("Added")).not.toBeInTheDocument();

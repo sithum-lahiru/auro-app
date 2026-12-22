@@ -1,57 +1,39 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Tooltip } from "@astryxdesign/core/Tooltip";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import type { ComponentType, ReactNode } from "react";
-import {
-  AllowedIcon,
-  HiddenIcon,
-  PersonIcon,
-  RefusedIcon,
-  RouteIcon,
-} from "../../../shared/components/astryx/icons";
-import { Chip, Heading, Text } from "../../../shared/components/ui";
-import { cx } from "../../../shared/components/ui/class-names";
-import { effectLabels } from "../constants/labels";
-import { Effect, type PolicyRule, type PolicySummary } from "../services/policy-types";
+import { LibraryIcon, PlusIcon, PolicyIcon } from "../../../shared/components/astryx/icons";
+import { Heading } from "../../../shared/components/ui";
+import type { PolicyRule, PolicySummary } from "../services/policy-types";
 
-const effectIcons: Record<Effect, { icon: ComponentType<{ className?: string }>; colour: string }> =
-  {
-    allow: { icon: AllowedIcon, colour: "text-positive-text" },
-    deny: { icon: RefusedIcon, colour: "text-danger-text" },
-    require_approval: { icon: PersonIcon, colour: "text-warn-text" },
-    route: { icon: RouteIcon, colour: "text-ink" },
-    redact: { icon: HiddenIcon, colour: "text-ink" },
-  };
+type CardFrameProps = {
+  icon: ComponentType<{ className?: string }>;
+  title: string;
+  description?: string;
+  /** What's under the white part: a fact on the left, and the actions on the right. */
+  footer: ReactNode;
+};
 
-/** What a policy's rules do, one icon for each effect. Its name shows on hover. */
-function EffectIcons({ rules }: { rules: PolicyRule[] }) {
-  return Object.values(Effect)
-    .filter((effect) => rules.some((rule) => rule.effect === effect))
-    .map((effect) => (
-      <Tooltip key={effect} content={effectLabels[effect].label}>
-        <span
-          role="img"
-          aria-label={effectLabels[effect].label}
-          className={cx(
-            "flex size-8 items-center justify-center rounded-md bg-surface-2",
-            effectIcons[effect].colour,
-          )}
-        >
-          <Icon icon={effectIcons[effect].icon} size="sm" color="inherit" />
-        </span>
-      </Tooltip>
-    ));
-}
-
-/** A card's frame. Its actions line up along the bottom, however long its text. */
-function CardFrame({ children, actions }: { children: ReactNode; actions: ReactNode }) {
+/** A white card on a grey one, whose lower edge holds the actions. */
+function CardFrame({ icon, title, description, footer }: CardFrameProps) {
   return (
-    <li className="flex flex-col gap-5 rounded-panel border border-line bg-surface p-5">
-      <div className="flex flex-1 flex-col gap-2">{children}</div>
-      <div className="flex flex-wrap justify-end gap-2">{actions}</div>
+    <li className="flex flex-col rounded-frame border border-line bg-surface-2 p-1">
+      <div className="flex flex-1 flex-col rounded-panel border border-line bg-surface p-4">
+        <span className="mb-5 flex size-14 items-center justify-center rounded-panel bg-accent text-accent-ink">
+          <Icon icon={icon} size="lg" color="inherit" />
+        </span>
+        <Heading level={2} size="base">
+          {title}
+        </Heading>
+        {/* Two lines tall, so a card doesn't move when its rule loads. */}
+        <p className="mt-1 line-clamp-2 min-h-10 text-md text-ink-muted">{description}</p>
+      </div>
+      <div className="flex items-center gap-2 px-1.5 py-2">{footer}</div>
     </li>
   );
 }
+
+const white = "border border-line bg-surface";
 
 export type LibraryCardProps = {
   policy: PolicySummary;
@@ -60,45 +42,40 @@ export type LibraryCardProps = {
   onOpen: (key: string) => void;
 };
 
-/** One of Auro's ready-made policies: what its rules do, its first rule, and whether it's added. */
-export function LibraryCard({ policy, rules = [], onOpen }: LibraryCardProps) {
+/** One of Auro's ready-made policies: its first rule, how many it has, and whether it's added. */
+export function LibraryCard({ policy, rules, onOpen }: LibraryCardProps) {
   const name = policy.name ?? policy.key;
-  const count = `${policy.ruleCount} ${policy.ruleCount === 1 ? "rule" : "rules"}`;
-  const isAdded = policy.status === "active";
   return (
     <CardFrame
-      actions={
+      icon={LibraryIcon}
+      title={name}
+      description={rules?.[0]?.description}
+      footer={
         <>
-          <Button label={`Details of ${name}`} onClick={() => onOpen(policy.key)}>
-            Details
+          {/* Flat, unlike the buttons beside it, since it can't be pressed. */}
+          <span className="mr-auto flex h-10 items-center gap-2 rounded-md border border-line bg-surface px-3 text-md text-ink">
+            <Icon icon={PolicyIcon} size="xsm" color="inherit" />
+            {`${policy.ruleCount} ${policy.ruleCount === 1 ? "rule" : "rules"}`}
+          </span>
+          <IconButton
+            label={`Details of ${name}`}
+            tooltip="Details"
+            className={white}
+            icon={<Icon icon="info" />}
+            onClick={() => onOpen(policy.key)}
+          />
+          {/* Policies are added through Git for now, so Add can't be used yet. */}
+          <Button
+            label={policy.status === "active" ? `${name} is added` : `Add ${name}`}
+            className={white}
+            isDisabled
+            icon={policy.status === "active" ? undefined : <Icon icon={PlusIcon} size="xsm" />}
+          >
+            {policy.status === "active" ? "Added" : "Add"}
           </Button>
-          {/* Policies are added through Git for now, so this can't be used yet. */}
-          {isAdded ? null : (
-            <Button label={`Add ${name}`} variant="primary" isDisabled>
-              Add
-            </Button>
-          )}
         </>
       }
-    >
-      {/* As tall as the icons, so the card doesn't move when they load. */}
-      <div className="mb-1 flex min-h-8 items-center gap-2">
-        <EffectIcons rules={rules} />
-        {isAdded ? (
-          <Chip tone="success" className="ml-auto">
-            Added
-          </Chip>
-        ) : null}
-      </div>
-      <Heading level={2} size="base">
-        {name}
-      </Heading>
-      {/* Two lines tall, for the same reason. */}
-      <p className="line-clamp-2 min-h-10 text-md text-ink-muted">{rules[0]?.description}</p>
-      <Text as="p" variant="caption">
-        {policy.mapsTo.length > 0 ? `${count}. Maps to ${policy.mapsTo.join(", ")}` : count}
-      </Text>
-    </CardFrame>
+    />
   );
 }
 
@@ -106,15 +83,18 @@ export function LibraryCard({ policy, rules = [], onOpen }: LibraryCardProps) {
 export function BuildCard() {
   return (
     <CardFrame
-      // The same action as New Policy, which can't be used yet either.
-      actions={<Button label="Build" variant="primary" isDisabled />}
-    >
-      <Heading level={2} size="base">
-        Build your own
-      </Heading>
-      <p className="text-md text-ink-muted">
-        Choose who it applies to, then build each rule as a sentence.
-      </p>
-    </CardFrame>
+      icon={PolicyIcon}
+      title="Build your own"
+      description="Choose who it applies to, then build each rule as a sentence."
+      footer={
+        // The same action as New Policy, which can't be used yet either.
+        <Button
+          label="Build"
+          className={`ml-auto ${white}`}
+          isDisabled
+          icon={<Icon icon={PlusIcon} size="xsm" />}
+        />
+      }
+    />
   );
 }

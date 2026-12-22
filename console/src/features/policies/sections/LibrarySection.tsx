@@ -29,7 +29,7 @@ export function LibrarySection({ q, onSearchChange, onOpen }: LibrarySectionProp
             ) : (
               // Three to a row at most, and fewer when a card would be under 260px.
               <ul
-                aria-label="Auro library"
+                aria-label="Auro Library"
                 className="grid grid-cols-[repeat(auto-fill,minmax(min(max(--spacing(65),(100%-3rem)/3),100%),1fr))] gap-5"
               >
                 {shown.map((policy) => (
