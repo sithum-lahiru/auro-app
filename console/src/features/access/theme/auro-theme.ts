@@ -62,5 +62,9 @@ export const auroTheme = defineTheme({
         ":active": { boxShadow: "none" },
       },
     },
+    // 12px at the sides, as dropdowns have. Astryx's is 8px.
+    "text-input": { base: { paddingInline: "12px" } },
+    "text-area-control": { base: { paddingInline: "12px" } },
+    "text-area-counter": { base: { insetInlineEnd: "12px" } },
   },
 });
