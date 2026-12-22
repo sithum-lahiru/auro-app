@@ -1,5 +1,6 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { SearchBox } from "../../../shared/components/astryx/SearchBox";
+import { useAddPolicyMutation, useCanAddPolicy } from "../hooks/use-add-policy-mutation";
 import { usePolicyQuery } from "../hooks/use-policy-query";
 import type { PolicySummary } from "../services/policy-types";
 import { matchesName } from "../utils/matches-name";
@@ -52,5 +53,16 @@ export function LibrarySection({ q, onSearchChange, onOpen }: LibrarySectionProp
  */
 function LoadedCard({ policy, onOpen }: { policy: PolicySummary; onOpen: (key: string) => void }) {
   const { data } = usePolicyQuery(policy.key);
-  return <LibraryCard policy={policy} rules={data?.rules} onOpen={onOpen} />;
+  const canAdd = useCanAddPolicy();
+  const add = useAddPolicyMutation();
+  return (
+    <LibraryCard
+      policy={policy}
+      rules={data?.rules}
+      onOpen={onOpen}
+      onAdd={canAdd ? () => add.mutate(policy.key) : undefined}
+      isAdding={add.isPending}
+      problem={add.isError ? "It couldn't be added. Try again." : undefined}
+    />
+  );
 }

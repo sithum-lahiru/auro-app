@@ -37,7 +37,7 @@ describe("LibraryCard", () => {
     expect(screen.queryByRole("button", { name: /^Add / })).not.toBeInTheDocument();
   });
 
-  it("offers Add on one that isn't added, though it can't be used yet", () => {
+  it("shows Add on one that isn't added, off where nothing can add it", () => {
     render(
       <LibraryCard policy={{ ...policy, status: "not_applied", ruleCount: 1 }} onOpen={() => {}} />,
     );
@@ -48,6 +48,23 @@ describe("LibraryCard", () => {
       "aria-disabled",
       "true",
     );
+  });
+
+  it("adds a policy, and says when it couldn't", async () => {
+    const onAdd = vi.fn();
+    render(
+      <LibraryCard
+        policy={{ ...policy, status: "not_applied" }}
+        onOpen={() => {}}
+        onAdd={onAdd}
+        problem="It couldn't be added. Try again."
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Add Privacy Act starter" }));
+
+    expect(onAdd).toHaveBeenCalledOnce();
+    expect(screen.getByRole("alert")).toHaveTextContent("It couldn't be added. Try again.");
   });
 
   it("opens the policy from Details, by its key", async () => {

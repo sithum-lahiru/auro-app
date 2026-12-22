@@ -10,12 +10,13 @@ type CardFrameProps = {
   icon: ComponentType<{ className?: string }>;
   title: string;
   description?: string;
+  problem?: string;
   /** What's under the white part: a fact on the left, and the actions on the right. */
   footer: ReactNode;
 };
 
 /** A white card on a grey one, whose lower edge holds the actions. */
-function CardFrame({ icon, title, description, footer }: CardFrameProps) {
+function CardFrame({ icon, title, description, problem, footer }: CardFrameProps) {
   return (
     <li className="flex flex-col rounded-frame border border-line bg-surface-2 p-1">
       <div className="flex flex-1 flex-col rounded-panel border border-line bg-surface p-4">
@@ -27,6 +28,11 @@ function CardFrame({ icon, title, description, footer }: CardFrameProps) {
         </Heading>
         {/* Two lines tall, so a card doesn't move when its rule loads. */}
         <p className="mt-1 line-clamp-2 min-h-10 text-md text-ink-muted">{description}</p>
+        {problem ? (
+          <p role="alert" className="mt-2 text-sm text-danger-text">
+            {problem}
+          </p>
+        ) : null}
       </div>
       <div className="flex items-center gap-2 px-1.5 py-2">{footer}</div>
     </li>
@@ -40,16 +46,24 @@ export type LibraryCardProps = {
   /** The policy's rules, once they've loaded. */
   rules?: PolicyRule[];
   onOpen: (key: string) => void;
+  /** Adds the policy. Without it, Add shows but can't be used. */
+  onAdd?: () => void;
+  isAdding?: boolean;
+  /** Why the policy couldn't be added. */
+  problem?: string;
 };
 
 /** One of Auro's ready-made policies: its first rule, how many it has, and whether it's added. */
-export function LibraryCard({ policy, rules, onOpen }: LibraryCardProps) {
+export function LibraryCard(props: LibraryCardProps) {
+  const { policy, rules, onOpen, onAdd, isAdding, problem } = props;
   const name = policy.name ?? policy.key;
+  const isAdded = policy.status === "active";
   return (
     <CardFrame
       icon={LibraryIcon}
       title={name}
       description={rules?.[0]?.description}
+      problem={problem}
       footer={
         <>
           {/* Flat, unlike the buttons beside it, since it can't be pressed. */}
@@ -64,21 +78,18 @@ export function LibraryCard({ policy, rules, onOpen }: LibraryCardProps) {
             icon={<Icon icon="info" />}
             onClick={() => onOpen(policy.key)}
           />
-          {/* Policies are added through Git for now, so Add can't be used yet. */}
-          {policy.status === "active" ? (
-            <Button label={`${name} is added`} className={white} isDisabled>
-              Added
-            </Button>
-          ) : (
-            <Button
-              label={`Add ${name}`}
-              variant="primary"
-              isDisabled
-              icon={<Icon icon={PlusIcon} size="xsm" />}
-            >
-              Add
-            </Button>
-          )}
+          {/* One button for both, so focus stays on it when the policy is added. */}
+          <Button
+            label={isAdded ? `${name} is added` : `Add ${name}`}
+            variant={isAdded ? "secondary" : "primary"}
+            className={isAdded ? white : undefined}
+            icon={isAdded ? undefined : <Icon icon={PlusIcon} size="xsm" />}
+            isDisabled={isAdded || !onAdd}
+            isLoading={isAdding}
+            onClick={onAdd}
+          >
+            {isAdded ? "Added" : "Add"}
+          </Button>
         </>
       }
     />

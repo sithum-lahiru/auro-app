@@ -32,6 +32,8 @@ const demo: Plugin = {
 
 export default defineConfig({
   plugins: [demo, ...(base.plugins ?? [])],
+  // The console offers Add on a library policy only here (policies/services/demo-add.ts).
+  define: { "import.meta.env.VITE_DEMO": '"true"' },
   build: { outDir: "dist/demo", emptyOutDir: true },
   // No proxy: nothing here may reach a real API.
   preview: { host: "127.0.0.1", port: 4173, strictPort: true, proxy: {} },

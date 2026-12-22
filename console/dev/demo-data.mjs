@@ -131,8 +131,9 @@ const policies = [
     baseVersion: "4",
   }),
 ];
-const activePolicies = policies.filter((one) => one.status === "active");
-const holders = (key) => activePolicies.filter((one) => one.ruleKeys.includes(key)).length;
+// Read each time, since adding one from the library changes them.
+const activePolicies = () => policies.filter((one) => one.status === "active");
+const holders = (key) => activePolicies().filter((one) => one.ruleKeys.includes(key)).length;
 const summarize = ({ ruleKeys, ...one }) => ({ ...one, ruleCount: ruleKeys.length });
 const detail = (one) => ({
   ...summarize(one),
@@ -278,11 +279,11 @@ const packs = [
 ];
 
 const pending = () => approvals.filter((one) => one.status === "pending");
-const rulesInUse = Object.keys(rules).filter((key) => holders(key) > 0);
 
 function summary(query) {
   // The Overview also asks for yesterday, to show the change.
   const to = Date.parse(query.get("to") ?? "") || Date.now();
+  const rulesInUse = Object.keys(rules).filter((key) => holders(key) > 0);
   const isToday = to > Date.now() - 12 * hour;
   return {
     decisions: isToday
@@ -295,8 +296,8 @@ function summary(query) {
       vendorAgents: agents.filter((one) => one.type === "vendor_agent").length,
     },
     policies: {
-      activeAuroDefault: activePolicies.filter((one) => one.origin === "auro_default").length,
-      activeCustom: activePolicies.filter((one) => one.origin === "custom").length,
+      activeAuroDefault: activePolicies().filter((one) => one.origin === "auro_default").length,
+      activeCustom: activePolicies().filter((one) => one.origin === "custom").length,
       notApplied: policies.filter((one) => one.status === "not_applied").length,
       rulesInUse: rulesInUse.length,
       rulesShared: rulesInUse.filter((key) => holders(key) > 1).length,
@@ -330,9 +331,20 @@ function decide(id, choice, me) {
   return ok(showApproval(one, me));
 }
 
+// Not in the API: the demo's own way to switch a library policy on.
+function addPolicy(key, me) {
+  if (!me.roles.includes("admin")) return problem(403, "You can't add a policy.");
+  const one = policies.find((entry) => entry.key === key && entry.origin === "auro_default");
+  if (!one) return problem(404, "The library has no policy with that key.");
+  Object.assign(one, { status: "active", lastApply: { ...lastApply, finishedAt: ago(0) } });
+  return ok(summarize(one));
+}
+
 /** The demo's answer to an API request, or undefined for one it doesn't have. */
 export function answer(method, pathname, query, me) {
   const decided = pathname.match(/^\/api\/v1\/approvals\/([^/]+)\/(approve|deny)$/);
+  const added = pathname.match(/^\/api\/demo\/policies\/([^/]+)\/add$/);
+  if (method === "POST" && added) return addPolicy(added[1], me);
   if (method === "POST") return decided ? decide(decided[1], decided[2], me) : undefined;
   if (method !== "GET") return undefined;
   const [, name, id] = pathname.match(/^\/api\/v1\/([\w-]+)(?:\/([^/]+))?$/) ?? [];

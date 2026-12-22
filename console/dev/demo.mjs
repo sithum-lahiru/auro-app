@@ -42,6 +42,7 @@ const api = createServer((request, response) => {
 });
 
 api.listen(8080, "127.0.0.1");
-const vite = await createVite();
+// The console offers Add on a library policy only here (policies/services/demo-add.ts).
+const vite = await createVite({ define: { "import.meta.env.VITE_DEMO": '"true"' } });
 await vite.listen();
 vite.printUrls();
