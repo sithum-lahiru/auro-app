@@ -1,0 +1,6 @@
+# Netlify hosts the console's demo: made-up data, answered in the browser, with
+# no server behind it. Not the product's build, which needs Auro's API to sign
+# anyone in. These settings win over the ones in Netlify's own pages.
+[build]
+  command = "yarn workspace auro-console demo:build"
+  publish = "console/dist/demo"
