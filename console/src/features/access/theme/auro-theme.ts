@@ -40,6 +40,11 @@ export const auroTheme = defineTheme({
     "--color-on-success-muted": "var(--color-ink)",
     "--color-on-error-muted": "var(--color-ink)",
     "--color-on-warning-muted": "var(--color-ink)",
+    // The height of buttons, tabs and inputs, as the console's own Button: 32px
+    // small and 40px otherwise. Astryx's are 28, 32 and 36.
+    "--size-element-sm": "32px",
+    "--size-element-md": "40px",
+    "--size-element-lg": "44px",
     "--font-family-body": "var(--font-sans)",
     "--font-family-heading": "var(--font-sans)",
     "--font-family-code": "var(--font-mono)",

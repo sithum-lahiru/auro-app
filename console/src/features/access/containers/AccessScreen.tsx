@@ -1,4 +1,3 @@
-import { Banner } from "@astryxdesign/core/Banner";
 import { useState } from "react";
 import { PageHeader } from "../../../shared/components/layout/PageHeader";
 import { PanelSection, type PanelTarget } from "../sections/PanelSection";
@@ -43,11 +42,6 @@ export function AccessScreen({ search, onFilter, onOpen }: AccessScreenProps) {
     <AccessTheme>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
         <PageHeader title="Access control" />
-        <Banner
-          status="info"
-          title="This page is a demo"
-          description="The data is made up. Changes stay in this tab, block nothing for real, and reset when you reload."
-        />
         <TabsSection
           tab={search.tab ?? "permissions"}
           onChange={(tab) => onFilter(tab === "approvals" ? { tab } : {})}

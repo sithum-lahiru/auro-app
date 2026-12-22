@@ -65,11 +65,10 @@ const row = async (name: string) =>
   (await screen.findByRole("button", { name }, slow)).closest("tr") as HTMLElement;
 
 describe("/access", () => {
-  it("opens on what nobody has reviewed, and says it's a demo", async () => {
+  it("opens on what nobody has reviewed", async () => {
     renderAt("/access");
     expect(await row("Finance FAQ bot")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Intake agent" })).not.toBeInTheDocument();
-    expect(screen.getByText("This page is a demo")).toBeInTheDocument();
   });
 
   it("drops a bad value from the URL", async () => {
