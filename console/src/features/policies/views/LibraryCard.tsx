@@ -19,20 +19,22 @@ type CardFrameProps = {
 function CardFrame({ icon, title, description, problem, footer }: CardFrameProps) {
   return (
     <li className="flex flex-col rounded-frame border border-line bg-surface-2 p-1">
-      <div className="flex flex-1 flex-col rounded-panel border border-line bg-surface p-4">
-        <span className="mb-5 flex size-10 items-center justify-center rounded-md bg-accent-soft text-accent-text">
+      <div className="flex flex-1 items-start gap-3 rounded-panel border border-line bg-surface p-4">
+        <span className="flex size-10 flex-none items-center justify-center rounded-md bg-accent-soft text-accent-text">
           <Icon icon={icon} size="md" color="inherit" />
         </span>
-        <Heading level={2} size="lg">
-          {title}
-        </Heading>
-        {/* Two lines tall, so a card doesn't move when its rule loads. */}
-        <p className="mt-1 line-clamp-2 min-h-10 text-md text-ink-muted">{description}</p>
-        {problem ? (
-          <p role="alert" className="mt-2 text-sm text-danger-text">
-            {problem}
-          </p>
-        ) : null}
+        <div className="min-w-0 flex-1">
+          <Heading level={2} size="lg">
+            {title}
+          </Heading>
+          {/* At least two lines tall, so a card rarely moves when its rule loads. */}
+          <p className="mt-1 line-clamp-3 min-h-10 text-md text-ink-muted">{description}</p>
+          {problem ? (
+            <p role="alert" className="mt-2 text-sm text-danger-text">
+              {problem}
+            </p>
+          ) : null}
+        </div>
       </div>
       <div className="flex items-center gap-2 px-1.5 py-2">{footer}</div>
     </li>
