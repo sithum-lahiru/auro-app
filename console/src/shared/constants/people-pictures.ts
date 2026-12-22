@@ -1,14 +1,15 @@
-import adamMiller from "../assets/people/adam-miller.svg";
-import jordanBlake from "../assets/people/jordan-blake.svg";
-import lauraBennett from "../assets/people/laura-bennett.svg";
-import meganCarter from "../assets/people/megan-carter.svg";
-import paigeNelson from "../assets/people/paige-nelson.svg";
-import roseLindley from "../assets/people/rose-lindley.svg";
-import samOakley from "../assets/people/sam-oakley.svg";
+import adamMiller from "../assets/people/adam-miller.jpg";
+import jordanBlake from "../assets/people/jordan-blake.jpg";
+import lauraBennett from "../assets/people/laura-bennett.jpg";
+import meganCarter from "../assets/people/megan-carter.jpg";
+import paigeNelson from "../assets/people/paige-nelson.jpg";
+import roseLindley from "../assets/people/rose-lindley.jpg";
+import samOakley from "../assets/people/sam-oakley.jpg";
 
 /**
- * The made-up people's profile pictures: drawings, since none of them is real.
- * The API sends no pictures yet. When it does, this file goes.
+ * The made-up people's profile pictures, AI-generated and from uifaces.co. Its free
+ * licence covers mockups and prototypes, not a live, public app. The API sends no
+ * pictures yet. When it does, this file goes.
  */
 export const peoplePictures = new Map([
   ["Adam Miller", adamMiller],

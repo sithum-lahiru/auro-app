@@ -15,7 +15,7 @@ import { useState } from "react";
 import { ItemName } from "../../../shared/components/astryx/ItemName";
 import { AllowedIcon, CrossIcon } from "../../../shared/components/astryx/icons";
 import { OwnerName } from "../../../shared/components/astryx/OwnerName";
-import { PersonName } from "../../../shared/components/astryx/PersonName";
+import { PersonPicture } from "../../../shared/components/astryx/PersonPicture";
 import type { AccessItem, ItemStatus } from "../../../shared/services/access/access-types";
 import { formatDay } from "../../../shared/utils/format";
 import { describeGrants } from "../../../shared/utils/grants";
@@ -98,8 +98,6 @@ function ReviewTable(props: PermissionTableProps) {
 
 /** Lets the review table fit a 1024px window with its buttons in view. */
 const narrow = proportional(1, { minWidth: 88 });
-/** Room for a picture beside the longest part of a name. */
-const person = proportional(1, { minWidth: 120 });
 
 function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
   const name: TableColumn<AccessItem> = {
@@ -111,7 +109,7 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
   const owner: TableColumn<AccessItem> = {
     key: "owner",
     header: "Owner",
-    renderCell: (item) => <OwnerName item={item} />,
+    renderCell: (item) => <OwnerName item={item} hasPicture />,
   };
   const newestOf = (item: AccessItem, kind: "allowed" | "refused") =>
     item.history.find((entry) => entry.kind === kind);
@@ -122,8 +120,8 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
       {
         key: "createdBy",
         header: "Created by",
-        width: person,
-        renderCell: (item) => <PersonName name={item.createdBy} />,
+        width: narrow,
+        renderCell: (item) => <PersonPicture name={item.createdBy} />,
       },
       {
         key: "found",
@@ -184,7 +182,9 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
       {
         key: "by",
         header: "Blocked by",
-        renderCell: (item) => <PersonName name={newestOf(item, "refused")?.who ?? "Not known"} />,
+        renderCell: (item) => (
+          <PersonPicture name={newestOf(item, "refused")?.who ?? "Not known"} />
+        ),
       },
       {
         key: "on",
@@ -224,11 +224,12 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
         return (
           <span className="flex flex-col">
             <Text>{formatDay(entry.at)}</Text>
-            <Text type="supporting" color="secondary">
-              <PersonName name={entry.who} size="small">
-                by {entry.who}
-              </PersonName>
-            </Text>
+            <span className="flex items-center gap-1.5">
+              <Text type="supporting" color="secondary">
+                by
+              </Text>
+              <PersonPicture name={entry.who} size="small" />
+            </span>
           </span>
         );
       },
