@@ -91,7 +91,7 @@ export function PermissionsSection(props: PermissionsSectionProps) {
             <Button
               label="Add MCP server"
               variant="primary"
-              icon={<Icon icon={PlusIcon} />}
+              icon={<Icon icon={PlusIcon} size="xsm" />}
               onClick={props.onAdd}
             />
           ) : null}

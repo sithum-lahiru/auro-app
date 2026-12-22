@@ -80,7 +80,7 @@ export function ServerFlow(props: ServerFlowProps) {
         footer={
           <Button
             label={server ? "Save" : "Add"}
-            icon={server ? undefined : <Icon icon={PlusIcon} />}
+            icon={server ? undefined : <Icon icon={PlusIcon} size="xsm" />}
             variant="primary"
             isDisabled={tools.length === 0 || tools.some((tool) => !tool.data)}
             isLoading={props.isBusy}

@@ -28,7 +28,7 @@ export function PoliciesScreen({ search, onOpen, onClose }: PoliciesScreenProps)
               Browse Auro library
             </Button>
             <Button isDisabled>
-              <Icon name="plus" />
+              <Icon name="plus" className="size-3" />
               New policy
             </Button>
           </>
