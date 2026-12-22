@@ -2,11 +2,11 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Selector } from "@astryxdesign/core/Selector";
 import { LibraryIcon, PlusIcon, PolicyIcon } from "../../../shared/components/astryx/icons";
+import { SearchBox } from "../../../shared/components/astryx/SearchBox";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
 import type { PolicySummary } from "../services/policy-types";
 import { matchesName } from "../utils/matches-name";
 import { SourceFilter } from "../utils/search-params";
-import { PolicySearch } from "../views/PolicySearch";
 import { PolicyTable } from "../views/PolicyTable";
 import { PoliciesLoader } from "./PoliciesLoader";
 
@@ -46,7 +46,11 @@ export function PolicyListSection(props: PolicyListSectionProps) {
           <StatusSection label={`${shown.length} ${shown.length === 1 ? "policy" : "policies"}`}>
             <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
               <div className="flex flex-wrap items-center gap-3">
-                <PolicySearch value={props.q} onChange={props.onSearchChange} />
+                <SearchBox
+                  label="Search policies"
+                  value={props.q}
+                  onChange={props.onSearchChange}
+                />
                 <Selector
                   label="Source"
                   isLabelHidden

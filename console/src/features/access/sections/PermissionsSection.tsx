@@ -1,8 +1,8 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Selector } from "@astryxdesign/core/Selector";
-import { TextInput } from "@astryxdesign/core/TextInput";
 import { AgentIcon, PlusIcon, ServerIcon } from "../../../shared/components/astryx/icons";
+import { SearchBox } from "../../../shared/components/astryx/SearchBox";
 import { StatusFilter } from "../../../shared/components/astryx/StatusFilter";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
 import { itemStatusLabels } from "../constants/labels";
@@ -65,17 +65,7 @@ export function PermissionsSection(props: PermissionsSectionProps) {
     >
       <div className="flex flex-wrap items-center justify-between gap-3 pt-4 pb-2">
         <div className="flex flex-wrap items-center gap-3">
-          <TextInput
-            label="Search by name"
-            isLabelHidden
-            type="search"
-            placeholder="Search by name"
-            startIcon="search"
-            hasClear
-            width={260}
-            value={props.q}
-            onChange={props.onSearchChange}
-          />
+          <SearchBox label="Search by name" value={props.q} onChange={props.onSearchChange} />
           <Selector
             label="Type"
             isLabelHidden

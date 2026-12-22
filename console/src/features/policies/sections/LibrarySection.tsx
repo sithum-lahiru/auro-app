@@ -1,9 +1,9 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { SearchBox } from "../../../shared/components/astryx/SearchBox";
 import { usePolicyQuery } from "../hooks/use-policy-query";
 import type { PolicySummary } from "../services/policy-types";
 import { matchesName } from "../utils/matches-name";
 import { BuildCard, LibraryCard } from "../views/LibraryCard";
-import { PolicySearch } from "../views/PolicySearch";
 import { PoliciesLoader } from "./PoliciesLoader";
 
 export type LibrarySectionProps = {
@@ -23,7 +23,7 @@ export function LibrarySection({ q, onSearchChange, onOpen }: LibrarySectionProp
         const isSearching = q.trim() !== "";
         return (
           <div className="flex flex-col gap-5">
-            <PolicySearch value={q} onChange={onSearchChange} />
+            <SearchBox label="Search policies" value={q} onChange={onSearchChange} />
             {isSearching && shown.length === 0 ? (
               <EmptyState title="Nothing matches that name" isCompact />
             ) : (

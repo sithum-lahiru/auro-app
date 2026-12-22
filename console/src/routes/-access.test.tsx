@@ -40,6 +40,11 @@ beforeAll(() => {
     this.open = false;
   };
 });
+// The page loads on its own, and Astryx with it. Loaded here, so the first test
+// doesn't spend its own time on that when the whole suite is running.
+beforeAll(async () => {
+  await import("../features/access/containers/AccessScreen");
+}, 30_000);
 beforeEach(() => {
   me = people.admin;
   holder.service = createAccessService();
