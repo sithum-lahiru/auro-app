@@ -9,19 +9,13 @@ export type PersonPictureProps = {
   label?: string;
   /** Something wrong with them, such as having left. It marks the picture, and shows on hover. */
   warning?: string;
-  size?: "normal" | "small";
 };
 
 /**
  * A person's picture, for a table. Their name shows on hover, and a screen reader
  * reads it. A name with no picture, such as a company's, shows as words.
  */
-export function PersonPicture({
-  name,
-  label = name,
-  warning,
-  size = "normal",
-}: PersonPictureProps) {
+export function PersonPicture({ name, label = name, warning }: PersonPictureProps) {
   const picture = peoplePictures.get(name);
   if (!picture) {
     if (!warning) return label;
@@ -39,13 +33,7 @@ export function PersonPicture({
       {/* Around the mark too, since part of it is outside the picture's circle. */}
       <Tooltip content={text}>
         <span className="relative flex">
-          <Avatar
-            src={picture}
-            name={name}
-            alt={text}
-            size={size === "small" ? 20 : 28}
-            tooltip={false}
-          />
+          <Avatar src={picture} name={name} alt={text} size={28} tooltip={false} />
           {warning ? (
             <span className="absolute -top-1 -right-1 rounded-full bg-surface p-px text-warn-mark">
               <CautionIcon className="size-3" />

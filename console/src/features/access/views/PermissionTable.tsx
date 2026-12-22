@@ -224,12 +224,9 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
         return (
           <span className="flex flex-col">
             <Text>{formatDay(entry.at)}</Text>
-            <span className="flex items-center gap-1.5">
-              <Text type="supporting" color="secondary">
-                by
-              </Text>
-              <PersonPicture name={entry.who} size="small" />
-            </span>
+            <Text type="supporting" color="secondary">
+              by {entry.who}
+            </Text>
           </span>
         );
       },
