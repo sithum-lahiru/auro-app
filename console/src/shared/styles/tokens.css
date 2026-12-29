@@ -1,10 +1,9 @@
-/* The Auro Design System in Claude (Brand Core 1.0), version 1797506757-4e8b:
-   its colours, font, radii and gradient, under the names the console already
-   used. What it doesn't cover, and the console adds:
-   - amber, for warnings (--color-warn-*): it has no warning colour.
-   - DM Mono, for ids and figures, and a dense type scale: its own sizes are for
-     1920px slides and a landing page.
-   Light only: there is no dark mode, whatever the device is set to. */
+/* The Auro Design System (aurogovern.com) in Claude, version 1798551670-76e4: its
+   colours, fonts and radii, under the names the console already used. The console's
+   own choices, where it differs:
+   - a dense type scale: the system's own sizes are for a website and 1920px slides.
+   - softer outlines on text boxes (field-line) and lighter table headers (ink-subtle).
+   Light only: the system's dark theme is a proposal. */
 /* The cascade order, lowest first. The two astryx layers are the /access page's
    (features/access). They're named here, before Tailwind names its own, because
    a layer first named later would outrank every utility. */
@@ -14,12 +13,13 @@
 
 /* Fonts are npm packages (@fontsource), bundled and served from the console's
    own origin. Nothing is fetched from outside the client's boundary. */
+@import "@fontsource/funnel-display/300.css";
 @import "@fontsource/funnel-display/400.css";
-@import "@fontsource/funnel-display/500.css";
-@import "@fontsource/funnel-display/600.css";
-@import "@fontsource/funnel-display/700.css";
-@import "@fontsource/dm-mono/400.css";
-@import "@fontsource/dm-mono/500.css";
+@import "@fontsource/funnel-sans/400.css";
+@import "@fontsource/funnel-sans/500.css";
+@import "@fontsource/funnel-sans/600.css";
+@import "@fontsource/geist-mono/400.css";
+@import "@fontsource/geist-mono/500.css";
 
 /* The one token file (ADR-016), on the Auro design system. Tailwind's
    default palette is removed, so a class like bg-blue-500 does not exist:
@@ -30,152 +30,165 @@
   color-scheme: light;
   /* Astryx, once /access has loaded it, sets a --color-accent of its own on
      :root, above the theme layer. Outside any layer, ours wins again. */
-  --color-accent: var(--color-violet-600);
+  --color-accent: var(--color-teal-600);
 }
 
 @theme static {
   --color-*: initial;
 
-  /* ── Roles: what screens use. The Auro token each one takes is on the right. ── */
-  --color-canvas: var(--color-neutral-50); /* bg: the page */
-  --color-surface: var(--color-neutral-50); /* surface: cards, tables, dialogs */
-  --color-surface-2: var(--color-neutral-100); /* chips, group rows */
-  --color-ground: var(--color-neutral-200); /* behind the sidebar and around the screen */
-  --color-raised: var(--color-neutral-50); /* the sidebar's open item */
-  --color-line: var(--color-neutral-200); /* border: decorative separators only */
-  --color-hairline: var(--color-neutral-200); /* row dividers inside a surface */
-  --color-control-line: var(--color-neutral-500); /* border-strong: outlined buttons, 3.3:1 */
+  /* ── Roles: what screens use. The system's name for each is on the right. ── */
+  --color-ground: var(
+    --color-neutral-200
+  ); /* bg, paper: behind the sidebar, the status tabs' strip */
+  --color-canvas: var(
+    --color-neutral-100
+  ); /* surface: the page behind everything, and read-only text boxes */
+  --color-surface: var(
+    --color-neutral-50
+  ); /* raised: the panel each screen sits on, cards, tables, fields, dialogs */
+  --color-surface-2: var(--color-neutral-300); /* panel: switchers, neutral chips, group rows */
+  --color-raised: var(--color-neutral-50); /* raised: the sidebar's open item */
+  --color-line: var(--color-neutral-400); /* border: decorative separators only */
+  --color-hairline: var(--color-neutral-400); /* border: row dividers inside a surface */
+  --color-control-line: var(--color-neutral-500); /* border-strong: outlined buttons */
   --color-field-line: var(
-    --color-neutral-300
-  ); /* text boxes, dropdowns, checkboxes: soft by choice, 1.4:1 */
-  --color-row-hover: var(--color-violet-50); /* surface-subtle */
-  --color-ink: var(--color-violet-950); /* ink: Midnight */
-  --color-ink-muted: var(--color-neutral-700); /* ink-muted, 8.1:1 */
-  --color-ink-subtle: var(
-    --color-neutral-600
-  ); /* table headers, 4.9:1 on white: the lightest grey for text */
+    --color-neutral-500
+  ); /* text boxes, dropdowns, checkboxes: soft by choice, 1.6:1. The system has neutral-600 */
+  --color-row-hover: var(--color-neutral-200); /* surface-subtle, a step lighter */
+  --color-ink: var(--color-neutral-950); /* ink */
+  --color-ink-muted: var(--color-neutral-700); /* ink-muted, 6:1 or more on every ground */
+  --color-ink-subtle: var(--color-neutral-600); /* table headers, 4.6:1, and only on white */
   --color-ink-inverse: var(--color-neutral-50);
 
-  --color-accent: var(--color-violet-600); /* brand: FILL with accent-ink on it (8.6:1) */
-  --color-accent-ink: var(--color-neutral-50); /* on-brand */
-  --color-accent-text: #732cbf; /* accent-text, 7.4:1 */
-  --color-accent-soft: color-mix(
-    in srgb,
-    var(--color-violet-100) 45%,
-    var(--color-neutral-50)
-  ); /* panel, lightened */
-  --color-accent-tint: #eee6f6; /* count badges: violet-100 at half strength, accent-text on it 6:1 */
-  --color-accent-hover: var(--color-violet-700); /* brand-hover */
-  --color-accent-press: var(--color-violet-800);
+  --color-accent: var(--color-teal-600); /* accent: FILL with accent-ink on it (7.9:1) */
+  --color-accent-ink: var(--color-neutral-50); /* on-accent */
+  --color-accent-text: var(--color-teal-600); /* accent, 7.1:1 on paper */
+  --color-accent-soft: var(--color-teal-100); /* accent-bg */
+  --color-accent-hover: var(--color-teal-700); /* accent-hover */
+  --color-accent-press: var(--color-teal-800);
 
-  --color-brand: var(--color-violet-600);
-  --color-brand-ink: var(--color-neutral-50);
-  --color-brand-text: var(--color-accent-text);
-  --color-brand-soft: var(--color-violet-50); /* "needs review" tint */
+  /* Copper means a person is needed. It's never a main button here. */
+  --color-brand: var(--color-copper-400); /* brand: FILL with brand-ink on it, never white */
+  --color-brand-ink: var(--color-neutral-950); /* on-brand */
+  --color-brand-text: var(--color-copper-700); /* accent-text */
+  --color-brand-soft: var(--color-copper-100); /* "needs review" tint */
+  --color-lit: var(--color-copper-600); /* lit: the line under the open page tab */
 
-  --color-positive-text: var(--color-green-500); /* positive, 5.2:1 */
-  --color-positive-soft: var(--color-green-50);
-  --color-positive-strong: var(--color-green-100); /* a small button's fill, under positive-text */
+  --color-positive: var(--color-jade-600); /* positive: FILL with positive-ink on it */
+  --color-positive-ink: var(--color-neutral-50);
+  --color-positive-text: var(--color-jade-600); /* positive */
+  --color-positive-soft: var(--color-jade-50); /* positive-bg */
+  --color-positive-strong: var(--color-jade-200); /* a small button's fill, under positive-text */
 
   --color-danger: var(--color-red-500); /* negative: FILL with danger-ink on it */
   --color-danger-ink: var(--color-neutral-50);
-  --color-danger-text: var(--color-red-500);
-  --color-danger-soft: var(--color-red-50);
-  --color-danger-strong: var(--color-red-100); /* a small button's fill, under danger-text */
+  --color-danger-text: var(--color-red-500); /* negative */
+  --color-danger-soft: var(--color-red-100); /* negative-bg */
+  --color-danger-strong: var(--color-red-200); /* a small button's fill, under an icon */
   --color-danger-hover: var(--color-red-600);
 
-  --color-warn-text: #8f5600; /* not an Auro colour: see the top of the file */
-  --color-warn-mark: #c77700; /* a small amber mark on white, 3:1 or more */
-  --color-warn-soft: #fff4e0;
-  --color-warn-tint: #fff9ee; /* the amber badge, lighter than a notice */
+  --color-warn-text: var(--color-copper-700); /* warning */
+  --color-warn-mark: var(--color-copper-600); /* a small mark, 3:1 or more on every ground */
+  --color-warn-soft: var(--color-copper-100); /* warning-bg */
+  --color-warn-tint: var(--color-copper-100); /* warning-bg */
   --color-info-text: var(--color-blue-500); /* info */
-  --color-info-soft: var(--color-blue-50);
+  --color-info-soft: var(--color-blue-100); /* info-bg */
 
-  --color-scrim: rgb(5 0 6 / 0.5); /* behind a modal: Midnight at 50% */
-  --color-toast: var(--color-neutral-900);
-  --color-toast-ink: var(--color-neutral-50);
-  --color-focus: var(--color-violet-500);
+  --color-scrim: rgb(20 41 45 / 0.5); /* behind a modal: ink at 50% */
+  --color-toast: var(--color-neutral-950);
+  --color-toast-ink: var(--color-neutral-200);
+  --color-focus: var(--color-copper-600); /* focus */
 
-  --color-chart-1: var(--color-violet-600);
-  --color-chart-2: var(--color-blue-400);
+  --color-chart-1: var(--color-teal-600);
+  --color-chart-2: var(--color-copper-500);
   --color-chart-3: var(--color-red-400);
-  --color-chart-4: var(--color-green-400);
-  --color-chart-5: var(--color-violet-400);
+  --color-chart-4: var(--color-jade-400);
+  --color-chart-5: var(--color-blue-400);
   --color-chart-6: var(--color-neutral-600);
 
-  /* Over the ground, behind the sidebar and around the screen: an aurora, of soft
-     glows in the monogram's violet and pink, and a little blue, over a pale top.
-     The glows are placed in pixels across, because the sidebar's width is fixed. */
-  --background-image-aurora:
-    radial-gradient(260px 24% at 250px 46%, rgb(177 150 255 / 0.5), transparent),
-    radial-gradient(300px 26% at 0px 64%, rgb(241 150 255 / 0.5), transparent),
-    radial-gradient(280px 22% at 270px 82%, rgb(150 170 255 / 0.45), transparent),
-    radial-gradient(340px 26% at 40px 102%, rgb(236 130 255 / 0.55), transparent),
-    linear-gradient(180deg, #f5f1fd 0%, #f0e8fc 35%, #f6e2fd 100%);
+  /* Over the ground, behind the sidebar and around the screen: slight warm glows in the
+     system's copper and rose, strongest at the bottom. They're placed in pixels
+     across, because the sidebar's width is fixed. */
+  --background-image-glow:
+    radial-gradient(300px 30% at 290px 40%, rgb(255 243 224 / 0.9), transparent),
+    radial-gradient(340px 34% at -20px 62%, rgb(238 183 135 / 0.32), transparent),
+    radial-gradient(320px 30% at 290px 80%, rgb(235 192 200 / 0.38), transparent),
+    radial-gradient(380px 32% at 20px 104%, rgb(227 160 106 / 0.42), transparent);
 
-  /* Behind the monogram. Only white goes on it. */
-  --background-image-logo: linear-gradient(180deg, #6704d2 0%, #f196ff 100%);
-
-  /* ── Auro's ramps, light to dark. For roles and charts; avoid in screens. ── */
-  --color-violet-50: #fcf7fe;
-  --color-violet-100: #dcccec;
-  --color-violet-200: #e1aafd;
-  --color-violet-300: #cc79fe;
-  --color-violet-400: #b14ae8;
-  --color-violet-500: #8823dc;
-  --color-violet-600: #6c12ba;
-  --color-violet-700: #4f0097;
-  --color-violet-800: #360068;
-  --color-violet-900: #1f003e;
-  --color-violet-950: #050006;
-  --color-blue-50: #f6faff;
-  --color-blue-100: #d7e8ff;
-  --color-blue-200: #9bc6ff;
-  --color-blue-300: #60a5fa;
-  --color-blue-400: #3883e8;
-  --color-blue-500: #1a65c8;
-  --color-blue-600: #1250a5;
-  --color-blue-700: #103c7c;
-  --color-blue-800: #0a2755;
-  --color-blue-900: #020b21;
-  --color-blue-950: #000207;
+  /* ── The system's ramps, light to dark. For roles and charts; avoid in screens. ── */
+  --color-teal-50: #eff7f7;
+  --color-teal-100: #dceeef;
+  --color-teal-200: #b3d5d7;
+  --color-teal-300: #7fb4b8;
+  --color-teal-400: #4a8e94;
+  --color-teal-500: #2b7379;
+  --color-teal-600: #165a60;
+  --color-teal-700: #0f474c;
+  --color-teal-800: #16303a;
+  --color-teal-900: #0f2023;
+  --color-teal-950: #021518;
+  --color-copper-50: #fff3e0;
+  --color-copper-100: #fbebd8;
+  --color-copper-200: #ebcdb5;
+  --color-copper-300: #eeb787;
+  --color-copper-400: #e3a06a;
+  --color-copper-500: #cd7d2e;
+  --color-copper-600: #b0612a;
+  --color-copper-700: #8a4b12;
+  --color-copper-800: #7a3f0c;
+  --color-copper-900: #5a3219;
+  --color-copper-950: #33291f;
   --color-neutral-50: #ffffff;
-  --color-neutral-100: #f7f5f8;
-  --color-neutral-200: #ece8ee;
-  --color-neutral-300: #dcd7df;
-  --color-neutral-400: #c2bac6;
-  --color-neutral-500: #948b99;
-  --color-neutral-600: #766d7c;
-  --color-neutral-700: #554d5a;
-  --color-neutral-800: #39313d;
-  --color-neutral-900: #201a23;
-  --color-neutral-950: #120d15;
-  --color-green-50: #f0fdf7;
-  --color-green-100: #c7f2e0;
-  --color-green-200: #74dab6;
-  --color-green-300: #00c094;
-  --color-green-400: #009c77;
-  --color-green-500: #007c5f;
-  --color-green-600: #00634b;
-  --color-green-700: #004b38;
-  --color-green-800: #003225;
-  --color-green-900: #00110a;
-  --color-green-950: #000302;
-  --color-red-50: #fff7f8;
-  --color-red-100: #ffdddf;
-  --color-red-200: #ffa7b0;
-  --color-red-300: #fb7084;
-  --color-red-400: #e6375c;
-  --color-red-500: #c11342;
-  --color-red-600: #9c0e33;
-  --color-red-700: #770824;
-  --color-red-800: #500a17;
-  --color-red-900: #1d0305;
-  --color-red-950: #060001;
+  --color-neutral-100: #fbfaf6;
+  --color-neutral-200: #f6f3ec;
+  --color-neutral-300: #efeae0;
+  --color-neutral-400: #e1e3dc;
+  --color-neutral-500: #c9cdc6;
+  --color-neutral-600: #6c7878;
+  --color-neutral-700: #4c5959;
+  --color-neutral-800: #3e4b4b;
+  --color-neutral-900: #1f3b40;
+  --color-neutral-950: #14292d;
+  --color-jade-50: #ddefe7;
+  --color-jade-100: #d6e9e1;
+  --color-jade-200: #a9d6c2;
+  --color-jade-300: #8fcdb6;
+  --color-jade-400: #6fb79c;
+  --color-jade-500: #2f7a63;
+  --color-jade-600: #1f5e4b;
+  --color-jade-700: #1f4b3f;
+  --color-jade-800: #16382f;
+  --color-jade-900: #0e2620;
+  --color-jade-950: #061511;
+  --color-red-50: #fbf1f3;
+  --color-red-100: #f6e1e7;
+  --color-red-200: #ebc0c8;
+  --color-red-300: #e58e9c;
+  --color-red-400: #c95c70;
+  --color-red-500: #a8324f;
+  --color-red-600: #8b2a38;
+  --color-red-700: #6e1f2a;
+  --color-red-800: #4c1a20;
+  --color-red-900: #2f0f13;
+  --color-red-950: #160708;
+  --color-blue-50: #f2f6fa;
+  --color-blue-100: #e2ecf4;
+  --color-blue-200: #bcd3e5;
+  --color-blue-300: #8bb3d2;
+  --color-blue-400: #5690b9;
+  --color-blue-500: #26689b;
+  --color-blue-600: #1e557f;
+  --color-blue-700: #184463;
+  --color-blue-800: #123349;
+  --color-blue-900: #0b2130;
+  --color-blue-950: #050f17;
 
   /* ── Type: a dense console scale, 13px body ── */
-  --font-sans: "Funnel Display", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "DM Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    "Funnel Display", ui-sans-serif, system-ui, sans-serif; /* page titles, large figures */
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --tracking-display: -0.02em;
   --text-*: initial;
   --text-2xs: 10px;
   --text-xs: 11px;
@@ -186,23 +199,22 @@
   --text-xl: 20px;
   --text-2xl: 27px;
 
-  /* ── Shape and depth: detail / tag / component / panel / pill. Don't add a sixth. ── */
+  /* ── Shape and depth: detail / tag / control / card / panel / pill. Don't add a seventh. ── */
   --radius-sm: 4px;
-  --radius-tag: 6px;
-  --radius-md: 8px;
-  --radius-panel: 12px;
-  --radius-frame: 16px;
-  --radius-pill: 80px;
-  --shadow-tab: 0 0 14px rgb(16 24 40 / 0.14); /* the open folder tab, over the grey ones */
-  /* A button's edges, lit along the top and shaded along the bottom. No shadow under it. */
-  --shadow-button: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -2px 0 rgb(5 0 6 / 0.22);
-  --shadow-button-soft: inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -2px 0 rgb(5 0 6 / 0.07);
-  /* Glass: a bright upper rim, a glow along the bottom, and a soft purple shadow below. */
+  --radius-tag: 6px; /* tooltips, the chosen option in a switcher */
+  --radius-md: 8px; /* buttons, text boxes, dropdowns, menu rows, icon tiles, the sidebar's items */
+  --radius-panel: 12px; /* cards, tables, menus, the status tabs */
+  --radius-frame: 16px; /* the panel behind each screen */
+  --radius-pill: 9999px; /* chips, counts */
+  /* Cards have a hairline and no shadow. Only what floats has one, tinted with ink. */
+  --shadow-tab: 0 0 14px rgb(20 41 45 / 0.14); /* the open folder tab, over the others */
+  /* Glass, for the account circle only: a bright upper rim, a glow along the bottom,
+     and a soft shadow below. */
   --shadow-glass:
-    inset 0 1px 1px rgb(255 255 255 / 0.95), inset 0 -3px 5px rgb(255 255 255 / 0.45),
-    0 3px 8px rgb(80 30 140 / 0.18);
-  --shadow-sm: 0 1px 2px rgb(16 24 40 / 0.05);
-  --shadow-md: 0 1px 2px rgb(16 24 40 / 0.06), 0 8px 26px rgb(16 24 40 / 0.1);
+    inset 0 1px 1px rgb(255 255 255 / 0.95), inset 0 -3px 5px rgb(255 255 255 / 0.4),
+    0 2px 6px rgb(20 41 45 / 0.14);
+  --shadow-sm: 0 1px 2px rgb(20 41 45 / 0.06);
+  --shadow-md: 0 1px 2px rgb(20 41 45 / 0.06), 0 16px 40px -12px rgb(20 41 45 / 0.28);
 
   --animate-fade-in: fade-in 0.14s ease-out;
   --animate-pop-in: pop-in 0.14s ease-out;
@@ -240,8 +252,6 @@
     font-family: var(--font-sans);
     font-size: var(--text-base);
     line-height: 1.5;
-    letter-spacing: -0.01em;
-    font-feature-settings: "ss01", "cv11";
     -webkit-font-smoothing: antialiased;
     min-height: 100dvh;
   }

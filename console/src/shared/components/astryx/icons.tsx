@@ -53,6 +53,10 @@ export function LibraryIcon({ className }: IconProps) {
   return <Icon name="rules" className={className} />;
 }
 
+export function EvidenceIcon({ className }: IconProps) {
+  return <Icon name="evidence" className={className} />;
+}
+
 export function CautionIcon({ className }: IconProps) {
   return <Icon name="caution" className={className} />;
 }

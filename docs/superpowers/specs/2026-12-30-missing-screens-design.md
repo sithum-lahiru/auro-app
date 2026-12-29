@@ -1,0 +1,37 @@
+# The console's missing screens
+
+Sithum approved this on 30 Dec 2026 ("Build all four"). The source is the "Auro prototype v2" file.
+
+## What and why
+
+Overview, Audit Trail and Evidence were skeletons, and Policies had no way to write a policy. These screens fill the gap, so the whole console can be shown and clicked through.
+
+| Screen | What it has |
+|---|---|
+| Overview | Four tiles, Waiting for you, recent decisions, active policies, latest policy changes, evidence |
+| Audit Trail | Result tabs with counts, search, entry point, time range, a record's panel, people's changes, CSV and Excel export |
+| Evidence | The packs, creating one, its report in 8 sections, its files with previews, and a real ZIP |
+| Policies | The builder (library, own, file), On, Record only and Off, change, copy, export, and each policy's audit log |
+| Inventory | Who used an item, over 7, 14 or 30 days, and its review log |
+
+## Decisions
+
+- **Look:** the First Light design as it stands. The prototype gives layout and wording, not styling.
+- **Data:** Northwind Housing Agency, not the prototype's Halden Mutual.
+- **Demo only where the API falls short:** `isDemo()` decides. The demo reads `shared/services/demo`, which is in memory like Access Control's data, and starts again on a reload. In the product, Overview, Audit Trail and Evidence keep today's stand-ins until they're wired to the API, and Policies keeps its page over the API. So nothing there says it saved when it didn't.
+- **One set of records:** every page counts from the same list, so their numbers agree. A change made on one page shows in Audit Trail.
+- **Files:** the ZIP, Excel, PDF and JSON files are made in the browser with no new dependency.
+- **Metadata only (ADR-022):** no record holds a prompt, an answer or a file's contents.
+
+## Approaches
+
+1. **Build all of it, with made-up data where the API falls short.** Picked. It matches how Access Control and the library's Add already work.
+2. **Only what the API has.** Smaller, but with no builder, pack creation or report.
+
+## Left out
+
+The Teams messages page, the "MVP scope" page and the prototype's top bar. They explain the prototype.
+
+## Before it merges
+
+It needs a Plane ticket, an approved plan, a delta to `openspec/specs/console`, and splitting into PRs under 600 lines.

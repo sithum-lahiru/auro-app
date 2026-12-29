@@ -25,10 +25,10 @@ export type HeadingProps = PropsWithChildren<{
 }>;
 
 const sizes: Record<HeadingSize, string> = {
-  page: "text-2xl font-medium text-ink",
-  lg: "text-lg font-semibold text-ink",
-  base: "text-base font-semibold text-ink",
-  sm: "text-sm font-semibold text-ink",
+  page: "font-display text-2xl font-normal tracking-display text-ink",
+  lg: "text-lg font-medium text-ink",
+  base: "text-base font-medium text-ink",
+  sm: "text-sm font-medium text-ink",
 };
 
 const elements = { 1: "h1", 2: "h2", 3: "h3" } as const;

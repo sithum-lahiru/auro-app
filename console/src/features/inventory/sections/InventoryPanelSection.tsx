@@ -2,7 +2,7 @@ import { Drawer } from "@astryxdesign/core/Drawer";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { useState } from "react";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
-import { useAccessQuery } from "../../../shared/hooks/use-access-query";
+import { useInventoryQuery } from "../hooks/use-inventory-query";
 import { InventoryPanel } from "../views/InventoryPanel";
 
 export type InventoryPanelSectionProps = {
@@ -15,7 +15,7 @@ export type InventoryPanelSectionProps = {
 /** The open item, in the side panel. */
 export function InventoryPanelSection(props: InventoryPanelSectionProps) {
   const { openId, onClose } = props;
-  const { data } = useAccessQuery();
+  const { data } = useInventoryQuery();
   // The last item stays while the panel slides out, so it doesn't empty first.
   const [shown, setShown] = useState(openId);
   if (openId && openId !== shown) setShown(openId);
@@ -33,6 +33,7 @@ export function InventoryPanelSection(props: InventoryPanelSectionProps) {
         <InventoryPanel
           item={item}
           items={data.items}
+          uses={data.uses?.get(item.id)}
           onClose={onClose}
           onOpenAccess={() => props.onOpenAccess(item.id)}
         />

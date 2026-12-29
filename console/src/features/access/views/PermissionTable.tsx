@@ -20,6 +20,12 @@ import type { AccessItem, ItemStatus } from "../../../shared/services/access/acc
 import { formatDay } from "../../../shared/utils/format";
 import { describeGrants } from "../../../shared/utils/grants";
 
+// Pale at rest. Under the mouse or the keyboard, the solid colour with a white icon.
+const approveLook =
+  "bg-positive-strong text-positive-text shadow-none hover:bg-positive hover:text-positive-ink focus-visible:bg-positive focus-visible:text-positive-ink";
+const rejectLook =
+  "bg-danger-strong text-danger-text shadow-none hover:bg-danger hover:text-danger-ink focus-visible:bg-danger focus-visible:text-danger-ink";
+
 export type PermissionTableProps = {
   status: ItemStatus;
   /** The items to show, already filtered. */
@@ -156,7 +162,7 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
               icon={<Icon icon={AllowedIcon} size="xsm" />}
               isIconOnly
               size="sm"
-              className="bg-positive-strong text-positive-text shadow-none"
+              className={approveLook}
               onClick={() => props.onApprove([item.id])}
             />
             <Button
@@ -165,7 +171,7 @@ function columnsFor(props: PermissionTableProps): TableColumn<AccessItem>[] {
               icon={<Icon icon={CrossIcon} size="xsm" />}
               isIconOnly
               size="sm"
-              className="bg-danger-strong text-danger-text shadow-none"
+              className={rejectLook}
               onClick={() => props.onStop([item.id])}
             />
           </span>

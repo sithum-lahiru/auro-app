@@ -14,7 +14,7 @@ export type ChipProps = {
 
 // A chip never breaks onto two lines, however narrow its cell.
 const base =
-  "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-sm font-medium whitespace-nowrap";
+  "inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 font-mono text-sm font-medium whitespace-nowrap";
 
 // Soft tints with their text colour, from Auro's roles.
 const tones: Record<ChipTone, string> = {

@@ -47,7 +47,7 @@ export function TabList({ "aria-label": label, children, className }: TabListPro
   return (
     <AriaTabList
       aria-label={label}
-      className={cx("inline-flex gap-0.5 rounded-md bg-hairline p-0.5", className)}
+      className={cx("inline-flex gap-0.5 rounded-md bg-surface-2 p-0.5", className)}
     >
       {children}
     </AriaTabList>
