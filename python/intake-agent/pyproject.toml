@@ -5,7 +5,7 @@ description = "The Northwind intake agent's demo client: Demo 1's three beats th
 requires-python = "==3.13.*"
 # The same exact pins as connect's, so uv.lock gains no package (AURO-150).
 dependencies = [
-  "azure-identity==1.27.0",
+  "azure-identity==1.27.1",
   "httpx==0.28.1",
 ]
 
