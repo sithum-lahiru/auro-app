@@ -5,7 +5,7 @@ description = "Auro Connect: vendor compliance API adapters, Microsoft 365 Copil
 requires-python = "==3.13.*"
 dependencies = [
   "auro-models",
-  "azure-identity==1.27.0",
+  "azure-identity==1.27.1",
   "fastapi==0.162.5",
   "httpx==0.28.1",
   "microsoft-agents-m365copilot==1.11.0",

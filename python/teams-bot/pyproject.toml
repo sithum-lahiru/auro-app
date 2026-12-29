@@ -8,7 +8,7 @@ dependencies = [
   "fastapi==0.162.5",
   "httpx==0.28.1",
   # The SDK's HTTP client, whose errors teams.py catches. The workspace's version.
-  "httpx2==2.16.0",
+  "httpx2==2.18.2",
   "microsoft-teams-apps==2.2.1",
   "uvicorn==0.54.0",
 ]
