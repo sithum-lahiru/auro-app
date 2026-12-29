@@ -8,7 +8,7 @@ describe("Text", () => {
     ["muted", ["text-ink-muted"]],
     ["caption", ["text-sm", "text-ink-muted"]],
     ["mono", ["font-mono"]],
-    ["number", ["font-mono", "text-2xl", "font-medium", "tracking-tight", "text-ink"]],
+    ["number", ["font-display", "text-2xl", "font-light", "tracking-display", "text-ink"]],
   ])("draws the %s variant", (variant, classes) => {
     render(<Text variant={variant}>30</Text>);
 

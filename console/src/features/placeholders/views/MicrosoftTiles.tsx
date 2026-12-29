@@ -7,9 +7,9 @@ export type MicrosoftTilesProps = { figures: typeof microsoftFigures };
 type Tone = "plain" | "danger" | "brand";
 
 const numberClasses: Record<Tone, string> = {
-  plain: "font-mono text-2xl font-medium tracking-tight text-ink",
-  danger: "font-mono text-2xl font-medium tracking-tight text-danger-text",
-  brand: "font-mono text-2xl font-medium tracking-tight text-brand-text",
+  plain: "font-display text-2xl font-light tracking-display text-ink",
+  danger: "font-display text-2xl font-light tracking-display text-danger-text",
+  brand: "font-display text-2xl font-light tracking-display text-brand-text",
 };
 
 const numbers = new Intl.NumberFormat();

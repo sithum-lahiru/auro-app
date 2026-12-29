@@ -4,10 +4,10 @@ import { LoadState } from "../../../shared/components/astryx/LoadState";
 import { SearchBox } from "../../../shared/components/astryx/SearchBox";
 import { StatusFilter, type StatusTone } from "../../../shared/components/astryx/StatusFilter";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
-import { useAccessQuery } from "../../../shared/hooks/use-access-query";
 import type { AccessItem } from "../../../shared/services/access/access-types";
+import { useInventoryQuery } from "../hooks/use-inventory-query";
 import { isOnPlatform, isOnTab } from "../utils/describe";
-import { ExportFormat, exportText, saveFile } from "../utils/export-file";
+import { ExportFormat, exportText, saveInventory } from "../utils/export-file";
 import { hasStatus } from "../utils/review";
 import { InventoryStatus, InventoryTab, Platform } from "../utils/search-params";
 import { InventoryTable } from "../views/InventoryTable";
@@ -39,7 +39,7 @@ export type InventorySectionProps = {
 };
 
 export function InventorySection(props: InventorySectionProps) {
-  const query = useAccessQuery();
+  const query = useInventoryQuery();
   if (!query.data) {
     return <LoadState what="inventory" isError={query.isError} onRetry={() => query.refetch()} />;
   }
@@ -51,7 +51,7 @@ export function InventorySection(props: InventorySectionProps) {
   const needle = props.q.trim().toLowerCase();
   const matches = (item: AccessItem) => item.name.toLowerCase().includes(needle);
   const shown = onPage.filter((item) => hasStatus(item, props.status) && matches(item));
-  const save = (format: ExportFormat) => saveFile(format, exportText(format, shown, items));
+  const save = (format: ExportFormat) => saveInventory(format, exportText(format, shown, items));
 
   return (
     <StatusSection

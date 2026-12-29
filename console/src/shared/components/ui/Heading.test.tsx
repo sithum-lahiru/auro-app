@@ -25,10 +25,10 @@ describe("Heading", () => {
   });
 
   it.each<[HeadingSize, string, string]>([
-    ["page", "text-2xl", "font-medium"],
-    ["lg", "text-lg", "font-semibold"],
-    ["base", "text-base", "font-semibold"],
-    ["sm", "text-sm", "font-semibold"],
+    ["page", "text-2xl", "font-normal"],
+    ["lg", "text-lg", "font-medium"],
+    ["base", "text-base", "font-medium"],
+    ["sm", "text-sm", "font-medium"],
   ])("draws the %s size", (size, text, weight) => {
     render(
       <Heading level={2} size={size}>

@@ -35,8 +35,9 @@ describe("Icon", () => {
     expect(icon(container)).toHaveClass("flex-none", "mt-0.5");
   });
 
-  // "no copies": every icon is drawn here. The Brand mark is a logo, not an icon.
-  it("is the only place the console draws an svg, apart from the Brand mark", () => {
+  // "no copies": every icon is drawn here. The others are pictures, not icons: the
+  // Brand mark, and in evidence, a chart and a page of the report.
+  it("is the only place the console draws an icon", () => {
     const sources = import.meta.glob<string>("/src/**/*.tsx", {
       query: "?raw",
       import: "default",
@@ -48,6 +49,8 @@ describe("Icon", () => {
       .sort();
 
     expect(drawing).toEqual([
+      "/src/features/demo-evidence/views/MonthBars.tsx",
+      "/src/features/demo-evidence/views/PageView.tsx",
       "/src/features/session/views/Brand.tsx",
       "/src/shared/components/ui/Icon.tsx",
     ]);

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { AccessItem } from "../../../shared/services/access/access-types";
+import { reviewState } from "../../../shared/utils/review";
 import { canReach, modelOf } from "./describe";
 import { exportText } from "./export-file";
-import { hasStatus, reviewState } from "./review";
+import { hasStatus } from "./review";
 import { validateInventorySearch } from "./search-params";
 
 const agent: AccessItem = {

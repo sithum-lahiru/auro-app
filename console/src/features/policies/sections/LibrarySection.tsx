@@ -1,8 +1,8 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { SearchBox } from "../../../shared/components/astryx/SearchBox";
+import { isDemo } from "../../../shared/services/demo/is-demo";
 import { useAddPolicyMutation, useCanAddPolicy } from "../hooks/use-add-policy-mutation";
 import { usePolicyQuery } from "../hooks/use-policy-query";
-import { isDemo } from "../services/demo-add";
 import type { PolicySummary } from "../services/policy-types";
 import { matchesName } from "../utils/matches-name";
 import { BuildCard, LibraryCard } from "../views/LibraryCard";

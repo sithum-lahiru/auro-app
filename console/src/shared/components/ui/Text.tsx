@@ -26,7 +26,7 @@ const variants: Record<Exclude<TextVariant, "number">, string> = {
 };
 
 // A stat tile's large number.
-const number = "font-mono text-2xl font-medium tracking-tight";
+const number = "font-display text-2xl font-light tracking-display";
 const numberTones: Record<TextTone, string> = {
   plain: "text-ink",
   danger: "text-danger-text",

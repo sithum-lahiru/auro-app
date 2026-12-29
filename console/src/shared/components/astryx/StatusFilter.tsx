@@ -49,7 +49,7 @@ export function StatusFilter<T extends string>(props: StatusFilterProps<T>) {
   return (
     <TabList
       aria-label="Status"
-      className="overflow-clip bg-surface-2"
+      className="overflow-clip bg-ground"
       value={props.value}
       onChange={(value) => {
         const option = props.options.find((one) => one.value === value);
@@ -63,7 +63,9 @@ export function StatusFilter<T extends string>(props: StatusFilterProps<T>) {
           label={option.label}
           icon={<StatusCircle tone={option.tone} isOpen={option.value === props.value} />}
           className={cx(tab, option.value === props.value && "bg-surface shadow-(--shadow-tab)")}
-          endContent={<span className="ml-0.5 text-sm font-medium">{option.count}</span>}
+          endContent={
+            <span className="ml-0.5 text-sm font-medium">{option.count.toLocaleString("en")}</span>
+          }
         />
       ))}
     </TabList>

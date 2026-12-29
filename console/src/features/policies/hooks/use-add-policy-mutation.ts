@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMeQuery } from "../../../shared/hooks/use-me-query";
-import { addPolicyInDemo, isDemo } from "../services/demo-add";
+import { isDemo } from "../../../shared/services/demo/is-demo";
+import { addPolicyInDemo } from "../services/demo-add";
 
 /** Whether to offer Add: only in the demo, and only to an admin. */
 export function useCanAddPolicy() {

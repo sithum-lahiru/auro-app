@@ -12,8 +12,8 @@ import { PersonPicture } from "../../../shared/components/astryx/PersonPicture";
 import { rowClick } from "../../../shared/components/astryx/row-click";
 import type { AccessItem } from "../../../shared/services/access/access-types";
 import { formatDay } from "../../../shared/utils/format";
+import { reviewDue } from "../../../shared/utils/review";
 import { canReach, lastUsed, modelOf } from "../utils/describe";
-import { reviewDue } from "../utils/review";
 import { InventoryTab } from "../utils/search-params";
 import { ReviewDate } from "./ReviewDate";
 

@@ -18,7 +18,7 @@ export type SegmentedControlProps = {
 
 // The chosen segment is heavier and bordered, so it isn't marked by colour alone.
 const segment =
-  "cursor-pointer rounded-md border border-transparent px-3 py-1 text-sm font-medium text-ink-muted outline-none data-hovered:text-ink data-selected:border-line data-selected:bg-surface data-selected:font-semibold data-selected:text-ink data-selected:shadow-(--shadow-sm) data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
+  "cursor-pointer rounded-tag border border-transparent px-3 py-1 text-sm font-medium text-ink-muted outline-none data-hovered:text-ink data-selected:border-line data-selected:bg-surface data-selected:font-semibold data-selected:text-ink data-selected:shadow-(--shadow-sm) data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
 
 export function SegmentedControl({
   label,
@@ -35,7 +35,7 @@ export function SegmentedControl({
       className={cx("inline-flex", className)}
     >
       <Label className="sr-only">{label}</Label>
-      <div className="inline-flex gap-0.5 rounded-lg bg-hairline p-0.5">
+      <div className="inline-flex gap-0.5 rounded-md bg-surface-2 p-0.5">
         {options.map((option) => (
           <Radio key={option.id} value={option.id} className={segment}>
             {option.label}

@@ -52,6 +52,12 @@ export function formatDay(iso: string) {
   return `${at.getDate()} ${months[at.getMonth()]} ${at.getFullYear()}`;
 }
 
+/** A timestamp in UTC, as evidence writes it, such as "1 Nov 2026, 10:39 UTC". */
+export function formatUtc(iso: string) {
+  const at = new Date(iso);
+  return `${formatDate(iso)}, ${twoDigits(at.getUTCHours())}:${twoDigits(at.getUTCMinutes())} UTC`;
+}
+
 /** A principal or resource by name, or by ID when the registry has no name for it. */
 export function refName(ref: PrincipalRef | ResourceRef) {
   return ref.displayName ?? ref.id;

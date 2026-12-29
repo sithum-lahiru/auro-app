@@ -13,11 +13,14 @@ const consoleDir = fileURLToPath(new URL("../../../", import.meta.url));
 const componentsDir = join(consoleDir, "src/shared/components");
 
 const fonts = [
-  ...["400", "500", "600", "700"].flatMap((w) =>
-    ["latin", "latin-ext"].map((s) => `funnel-display-${s}-${w}-normal`),
-  ),
-  ...["400", "500"].flatMap((w) => ["latin", "latin-ext"].map((s) => `dm-mono-${s}-${w}-normal`)),
-];
+  ["funnel-display", "300"],
+  ["funnel-display", "400"],
+  ["funnel-sans", "400"],
+  ["funnel-sans", "500"],
+  ["funnel-sans", "600"],
+  ["geist-mono", "400"],
+  ["geist-mono", "500"],
+].flatMap(([family, w]) => ["latin", "latin-ext"].map((s) => `${family}-${s}-${w}-normal`));
 
 // Utilities that read a --color-*, --radius-* or --shadow-* token. Tailwind
 // emits nothing for one whose token is missing, and jsdom never applies the
@@ -133,6 +136,16 @@ describe("the built bundle", () => {
     "data-focus-visible:ring-focus",
   ])("has a rule for %s, which the spec names", (className) => {
     expect(hasRule(css, className)).toBe(true);
+  });
+
+  // The look before Auro First Light. Only the console's own stylesheet.
+  it("has nothing left of the purple look", () => {
+    const own = assets
+      .filter((f) => f.endsWith(".css") && f.startsWith("index-"))
+      .map((f) => readFileSync(join(outDir, "assets", f), "utf8"))
+      .join("\n");
+    expect(own).toContain("--color-teal-600");
+    expect(own.match(/violet|aurora|#6c12ba|#732cbf|dm-mono/gi)).toBeNull();
   });
 
   // Only the console's own stylesheet. Astryx's is a separate file, and has tokens by these names.

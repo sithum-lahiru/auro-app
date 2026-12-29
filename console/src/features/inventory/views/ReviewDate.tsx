@@ -1,6 +1,6 @@
 import { Text } from "@astryxdesign/core/Text";
 import type { AccessItem } from "../../../shared/services/access/access-types";
-import { type ReviewState, reviewState, reviewText } from "../utils/review";
+import { type ReviewState, reviewState, reviewText } from "../../../shared/utils/review";
 
 const colors: Record<ReviewState, string | undefined> = {
   overdue: "text-danger-text",

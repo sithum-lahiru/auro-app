@@ -1,13 +1,8 @@
 import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
-import {
-  AllowedIcon,
-  EditIcon,
-  EyeIcon,
-  RefusedIcon,
-} from "../../../shared/components/astryx/icons";
-import type { HistoryEntry, HistoryKind } from "../../../shared/services/access/access-types";
-import { formatTime } from "../../../shared/utils/format";
+import type { HistoryEntry, HistoryKind } from "../../services/access/access-types";
+import { formatTime } from "../../utils/format";
+import { AllowedIcon, EditIcon, EyeIcon, RefusedIcon } from "./icons";
 
 const icons = {
   seen: { icon: EyeIcon, color: "secondary" },

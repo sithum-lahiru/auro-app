@@ -9,6 +9,7 @@ import { Selector } from "@astryxdesign/core/Selector";
 import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
+import { HistoryList } from "../../../shared/components/astryx/HistoryList";
 import { EditIcon, PersonIcon } from "../../../shared/components/astryx/icons";
 import { OwnerName } from "../../../shared/components/astryx/OwnerName";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
@@ -17,7 +18,6 @@ import { itemStatusLabels, kindLabels } from "../../../shared/constants/access-l
 import type { AccessItem } from "../../../shared/services/access/access-types";
 import { formatDay, formatTime } from "../../../shared/utils/format";
 import { agentsUsing, readGrant, sameGrants } from "../../../shared/utils/grants";
-import { HistoryList } from "./HistoryList";
 import { ToolSwitches } from "./ToolSwitches";
 import { VendorNote } from "./VendorNote";
 
