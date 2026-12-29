@@ -4,7 +4,7 @@
 # image serves the API and the console and the runtime has no Node. Base
 # images are pinned by digest; Dependabot moves them. VERSION and COMMIT are
 # build information, not configuration: nothing here varies by environment.
-FROM docker.io/library/node:24.22.2-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c AS console
+FROM docker.io/library/node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS console
 WORKDIR /src
 # corepack installs the Yarn that package.json's packageManager field names.
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
@@ -16,7 +16,7 @@ RUN --mount=type=cache,target=/root/.yarn/berry/cache yarn install --immutable
 COPY console console
 RUN yarn workspace auro-console run build
 
-FROM docker.io/library/golang:1.27.4-bookworm@sha256:4fa7c968ba93f1635670522dbb01a2c78150443e1385746924566079f36570ea AS build
+FROM docker.io/library/golang:1.27.5-bookworm@sha256:d545147393d9f53226bb60624f0f53a6173493c9d3eb456ec800e15b9152036e AS build
 WORKDIR /src
 ENV CGO_ENABLED=0
 COPY go.mod go.sum ./
