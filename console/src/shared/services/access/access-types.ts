@@ -1,4 +1,5 @@
 import type { Role } from "../../api/model";
+import { RefusedError } from "../../utils/refusal";
 
 export const ItemStatus = { new: "new", active: "active", blocked: "blocked" } as const;
 export type ItemStatus = (typeof ItemStatus)[keyof typeof ItemStatus];
@@ -29,10 +30,10 @@ export type HistoryEntry = {
   why?: string;
 };
 
-/** A tool an MCP server offers, and the kind of data it touches. */
+/** A tool an MCP server offers, and the kinds of data it touches. */
 export type Tool = {
   name: string;
-  data: string;
+  data: string[];
   /** The policy that asks a person before each use, when one does. */
   askPolicy?: string;
 };
@@ -116,7 +117,7 @@ export type AccessChange =
   | { type: "add-server"; id: string; draft: ServerDraft; tools: Tool[] }
   | { type: "edit-server"; id: string; draft: ServerDraft; tools: Tool[]; keyReplaced: boolean };
 
-/** A change that was refused, with a reason written for the person who tried it. */
-export class AccessError extends Error {
+/** A change to access that was refused. */
+export class AccessError extends RefusedError {
   override name = "AccessError";
 }

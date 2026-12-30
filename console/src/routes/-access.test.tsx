@@ -119,6 +119,10 @@ describe("/access", () => {
     await user.click(dialog.getByRole("switch", { name: /Model Y/ }));
     await user.click(dialog.getByRole("button", { name: "Next" }));
     expect(dialog.getByText("Owner: Adam Miller")).toBeInTheDocument();
+    // Back is beside the main button, and keeps what was chosen.
+    await user.click(dialog.getByRole("button", { name: "Back" }));
+    expect(dialog.getByRole("switch", { name: /Model Y/ })).toBeChecked();
+    await user.click(dialog.getByRole("button", { name: "Next" }));
     await user.click(dialog.getByRole("button", { name: "Approve" }));
 
     await waitFor(() =>
@@ -170,6 +174,62 @@ describe("/access", () => {
     expect(within(await row("Intake agent")).getByText("Read too much")).toBeInTheDocument();
   });
 
+  it("goes back to the agent when blocking it is cancelled", async () => {
+    const { user } = renderAt("/access?status=active&open=intake-agent");
+    await user.click(within(await panel()).getByRole("button", { name: "Block" }));
+    const dialog = within(await panel());
+    expect(dialog.getByText(/Nobody can use it through Auro/)).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
+
+    expect(dialog.getByRole("button", { name: "Audit log" })).toBeInTheDocument();
+    expect(dialog.queryByRole("textbox", { name: /Reason/ })).not.toBeInTheDocument();
+  });
+
+  it("says how many agents a server's block would affect", async () => {
+    const { user } = renderAt("/access?status=active&open=housing-register");
+    await user.click(within(await panel()).getByRole("button", { name: "Block" }));
+    expect(within(await panel()).getByText("1 agent in use")).toBeInTheDocument();
+  });
+
+  it("keeps the main button at the right end", async () => {
+    const { user } = renderAt("/access?open=finance-faq-bot");
+    const after = (first: HTMLElement, second: HTMLElement) =>
+      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING;
+    const isLast = async (other: string, main: string) => {
+      const dialog = within(await panel());
+      const button = (name: string) => dialog.getByRole("button", { name });
+      expect(after(button(other), button(main))).toBeTruthy();
+    };
+    await isLast("Reject", "Approve");
+    await user.click(within(await panel()).getByRole("button", { name: "Reject" }));
+    await isLast("Cancel", "Reject");
+  });
+
+  it("keeps a server's connection on its own tab, with the button to edit it", async () => {
+    const { user } = renderAt("/access?status=active&open=case-system");
+    const dialog = within(await panel());
+    expect(dialog.queryByText("Server address")).not.toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: "Edit connection" })).not.toBeInTheDocument();
+
+    await user.click(dialog.getByRole("button", { name: "Connection" }));
+    expect(dialog.getByText("https://cases.northwind.example/mcp")).toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: "Block" })).not.toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Edit connection" }));
+    expect(await dialog.findByLabelText(/Server address/)).toHaveValue(
+      "https://cases.northwind.example/mcp",
+    );
+  });
+
+  it("titles a server's tools, and the agents that may use it", async () => {
+    const { user } = renderAt("/access?status=active&open=case-system");
+    const dialog = within(await panel());
+    await user.click(dialog.getByRole("button", { name: "Tools" }));
+    expect(dialog.getByRole("heading", { name: "Available tools" })).toBeInTheDocument();
+    expect(dialog.getByRole("heading", { name: "Agents that may use it" })).toBeInTheDocument();
+    expect(dialog.getByText("Personal info. A person approves each use")).toBeInTheDocument();
+    expect(dialog.getByText("2 of 3 tools")).toBeInTheDocument();
+  });
+
   it("lets a person decide a request sent to them", async () => {
     me = people.approver;
     const { user } = renderAt("/access?tab=approvals&open=request-1");
@@ -201,6 +261,11 @@ describe("/access", () => {
     await row("Case system");
     await user.click(screen.getByRole("button", { name: "New Connector" }));
     const dialog = within(await panel());
+    // It asks what to add first, and shows no form until that's chosen.
+    expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(dialog.queryByRole("button", { name: "Connect" })).not.toBeInTheDocument();
+    await user.click(dialog.getByRole("combobox", { name: "What do you want to add?" }));
+    await user.click(await screen.findByRole("option", { name: "MCP server" }));
     expect(dialog.getByRole("button", { name: "Connect" })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -216,8 +281,58 @@ describe("/access", () => {
       await user.click(await screen.findByRole("option", { name: choice }));
     }
     await user.click(dialog.getByRole("button", { name: "Connect" }));
-    expect(await dialog.findByRole("alert")).toHaveTextContent(
-      "An MCP server called Case system already exists.",
+    const alert = await dialog.findByRole("alert");
+    expect(alert).toHaveTextContent("This name is taken");
+    expect(alert).toHaveTextContent("An MCP server called Case system already exists.");
+    expect(dialog.getByRole("button", { name: "Failed" })).toHaveAttribute("aria-disabled", "true");
+    // It types a whole form, which is slow while the full suite is running.
+  }, 15_000);
+
+  it("fills in made-up details that connect", async () => {
+    const { user } = renderAt("/access?status=active&kind=servers");
+    await row("Case system");
+    await user.click(screen.getByRole("button", { name: "New Connector" }));
+    const dialog = within(await panel());
+    await user.click(dialog.getByRole("combobox", { name: "What do you want to add?" }));
+    await user.click(await screen.findByRole("option", { name: "MCP server" }));
+    expect(dialog.getByLabelText("API key")).toHaveAccessibleDescription(
+      "This demo doesn't send or keep it. Don't type a real one.",
     );
+    await user.click(dialog.getByRole("button", { name: "Fill dummy data" }));
+    await user.click(dialog.getByRole("button", { name: "Connect" }));
+    expect(await dialog.findByText("Connected. 3 tools found.")).toBeInTheDocument();
+
+    // A tool can touch several kinds of data. They're kept in the order they're listed.
+    const tool = dialog.getByRole("checkbox", { name: "Read a document" });
+    await user.click(dialog.getByText("Opens one document"));
+    expect(tool).toBeChecked();
+    expect(dialog.getByRole("button", { name: "Finish" })).toHaveAttribute("aria-disabled", "true");
+    const kinds = within(dialog.getByRole("group", { name: "Kinds of data in Read a document" }));
+    await user.click(kinds.getByRole("checkbox", { name: "Internal" }));
+    await user.click(kinds.getByRole("checkbox", { name: "Personal info" }));
+    expect(tool).toBeChecked();
+    await user.click(dialog.getByRole("button", { name: "Finish" }));
+    // Its own panel opens once it's added.
+    await user.click(await dialog.findByRole("button", { name: "Tools" }));
+    expect(dialog.getByText("Personal info, Internal")).toBeInTheDocument();
+  });
+
+  it("closes a form on a click outside, and keeps what was typed", async () => {
+    const { router, user } = renderAt("/access?status=active&kind=servers");
+    await row("Case system");
+    await user.click(screen.getByRole("button", { name: "New Connector" }));
+    const drawer = await panel();
+    const dialog = within(drawer);
+    expect(dialog.getByRole("heading", { name: "Add Connector" })).toBeInTheDocument();
+    await user.click(dialog.getByRole("combobox", { name: "What do you want to add?" }));
+    await user.click(await screen.findByRole("option", { name: "MCP server" }));
+    await user.type(dialog.getByRole("textbox", { name: /^Name/ }), "Lease files");
+    // A press on the dimmed page lands on the dialog itself, not on what's in it.
+    await user.click(drawer);
+    await waitFor(() => expect(drawer).not.toHaveAttribute("open"));
+    expect(router.state.location.pathname).toBe("/access");
+    await user.click(screen.getByRole("button", { name: "New Connector" }));
+    const again = within(await panel());
+    expect(again.getByRole("textbox", { name: /^Name/ })).toHaveValue("Lease files");
   });
 });

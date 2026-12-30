@@ -210,9 +210,13 @@ export function doingNow(items: AccessItem[]): Doing[] {
       const server = servers.find((one) => one.id === source);
       const tool = server?.tools.find((one) => one.name === name);
       if (!server || !tool) return [];
-      return [
-        { agent: item.name, trigger: "tool", target: `${server.name}|${name}`, data: tool.data },
-      ];
+      // Once for each kind of data, as for models, so a rule on any one of them applies.
+      return tool.data.map((data) => ({
+        agent: item.name,
+        trigger: "tool",
+        target: `${server.name}|${name}`,
+        data,
+      }));
     }),
   );
   const reads = vendorReads.flatMap(([id, source]): Doing[] => {
@@ -294,7 +298,7 @@ export function effectOf(
 }
 
 export function doingText({ agent, trigger, target, data }: Doing) {
-  if (trigger === "tool") return `${agent} uses ${toolText(target)}`;
+  if (trigger === "tool") return `${agent} uses ${toolText(target)}, with ${data}`;
   if (trigger === "model") return `${agent} sends ${data} to ${target}`;
   return `${agent} reads ${data} from ${target}`;
 }

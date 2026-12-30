@@ -1,10 +1,10 @@
 import { Heading } from "@astryxdesign/core/Heading";
-import { Icon } from "@astryxdesign/core/Icon";
 import { Switch } from "@astryxdesign/core/Switch";
-import { Text } from "@astryxdesign/core/Text";
-import { ModelIcon, PersonIcon, ServerIcon } from "../../../shared/components/astryx/icons";
+import { itemTones, StatusBadge } from "../../../shared/components/astryx/StatusBadge";
+import { itemStatusLabels } from "../../../shared/constants/access-labels";
 import type { AccessItem, Tool } from "../../../shared/services/access/access-types";
 import { grantId, MODELS } from "../../../shared/utils/grants";
+import { toolNote } from "../utils/tool-note";
 
 export type ToolSwitchesProps = {
   models: string[];
@@ -21,14 +21,12 @@ export function ToolSwitches({ models, servers, grants, onChange }: ToolSwitches
     {
       id: MODELS,
       name: "Models",
-      icon: ModelIcon,
       isBlocked: false,
-      tools: models.map((name): Tool => ({ name, data: "" })),
+      tools: models.map((name): Tool => ({ name, data: [] })),
     },
     ...servers.map((server) => ({
       id: server.id,
       name: server.name,
-      icon: ServerIcon,
       isBlocked: server.status !== "active",
       tools: server.connection?.tools ?? [],
     })),
@@ -38,25 +36,23 @@ export function ToolSwitches({ models, servers, grants, onChange }: ToolSwitches
       {groups.map((group) => (
         <section key={group.id} className="flex flex-col gap-1" aria-label={group.name}>
           <span className="flex items-center gap-2 pb-1">
-            <Icon icon={group.icon} size="sm" color="secondary" />
-            <Heading level={3}>{group.name}</Heading>
-            {group.isBlocked ? <Text className="text-danger-text">Blocked</Text> : null}
+            <Heading level={4} accessibilityLevel={3}>
+              {group.name}
+            </Heading>
+            {group.isBlocked ? (
+              <StatusBadge tone={itemTones.blocked} label={itemStatusLabels.blocked} />
+            ) : null}
           </span>
-          <ul className="flex flex-col divide-y divide-line">
+          <ul className="flex flex-col">
             {group.tools.map((tool) => {
               const id = grantId(group.id, tool.name);
               const isOn = grants.includes(id);
               return (
                 <li key={id} className="py-2.5">
                   <Switch
+                    size="sm"
                     label={tool.name}
-                    description={[tool.data, tool.askPolicy ? "A person approves each use" : ""]
-                      .filter(Boolean)
-                      .join(". ")}
-                    labelIcon={tool.askPolicy ? PersonIcon : undefined}
-                    labelPosition="start"
-                    labelSpacing="spread"
-                    width="100%"
+                    description={toolNote(tool)}
                     value={isOn}
                     isDisabled={!onChange || group.isBlocked}
                     onChange={() =>

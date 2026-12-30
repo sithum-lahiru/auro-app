@@ -1,3 +1,4 @@
+import { RefusedError } from "../../utils/refusal";
 import type { AccessItem } from "../access/access-types";
 import { demoState } from "../access/demo-data";
 import { demoPacks } from "./demo-packs";
@@ -31,8 +32,8 @@ export type NewPolicy = PolicyContent & {
   copyOf?: string;
 };
 
-/** A change that was refused, with a reason written for the person who tried it. */
-export class DemoError extends Error {
+/** A change to the demo's records that was refused. */
+export class DemoError extends RefusedError {
   override name = "DemoError";
 }
 
@@ -74,7 +75,11 @@ export function createDemoService(now = Date.now()) {
   });
   const policyWith = (id: string) => {
     const policy = state.policies.find((one) => one.id === id);
-    if (!policy) throw new DemoError("That policy isn't in Auro any more.");
+    if (!policy)
+      throw new DemoError(
+        "This policy is gone",
+        "Close this panel to see the policies that are left.",
+      );
     return policy;
   };
   const replacePolicy = (next: DemoPolicy) => {
@@ -106,7 +111,8 @@ export function createDemoService(now = Date.now()) {
       const isTaken = state.policies.some(
         (one) => one.name.toLowerCase() === draft.name.toLowerCase(),
       );
-      if (isTaken) throw new DemoError("Another policy already has this name.");
+      if (isTaken)
+        throw new DemoError("Another policy already has this name.", "Choose another name.");
       const { copyOf: _, ...content } = draft;
       const policy: DemoPolicy = {
         ...content,
@@ -124,10 +130,14 @@ export function createDemoService(now = Date.now()) {
       const isTaken = state.policies.some(
         (one) => one.id !== id && one.name.toLowerCase() === content.name.toLowerCase(),
       );
-      if (isTaken) throw new DemoError("Another policy already has this name.");
+      if (isTaken)
+        throw new DemoError("Another policy already has this name.", "Choose another name.");
       const diff = diffOf(policy, content);
       if (diff.length === 0) {
-        throw new DemoError("Nothing has changed, so there is nothing to save.");
+        throw new DemoError(
+          "Nothing has changed, so there is nothing to save.",
+          "Change something first.",
+        );
       }
       replacePolicy({
         ...policy,

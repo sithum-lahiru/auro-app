@@ -1,4 +1,10 @@
-import type { AccessState, HistoryEntry, HistoryKind } from "./access-types";
+import type {
+  AccessItem,
+  AccessState,
+  HistoryEntry,
+  HistoryKind,
+  ServerDraft,
+} from "./access-types";
 
 // Made-up data for the fictional Northwind Housing Agency. Nothing here is real,
 // and nothing here comes from the API. Times count back from now, as the
@@ -22,6 +28,26 @@ export const models = ["Model X", "Model Y"];
 export const dataKinds = ["Health info", "Personal info", "Card data", "Internal", "Public"];
 
 export const countries = ["Canada", "Germany", "Ireland", "United Kingdom", "United States"];
+
+/** Made-up details for a new server, with a name and address nothing else has. */
+export function dummyServer(items: AccessItem[]): ServerDraft {
+  for (let number = 1; ; number++) {
+    const name = number === 1 ? "Policy documents" : `Policy documents ${number}`;
+    const url = `https://policies${number === 1 ? "" : number}.northwind.example/mcp`;
+    const isTaken = items.some(
+      (item) => item.name.toLowerCase() === name.toLowerCase() || item.connection?.url === url,
+    );
+    if (isTaken) continue;
+    return {
+      name,
+      url,
+      signIn: "API key",
+      headerName: "Authorization",
+      owner: "Laura Bennett",
+      country: "Canada",
+    };
+  }
+}
 
 const askPolicy = "Case updates need approval";
 
@@ -193,9 +219,9 @@ export function demoState(now = Date.now()): AccessState {
           headerName: "Authorization",
           country: "Canada",
           tools: [
-            { name: "Search cases", data: "Personal info" },
-            { name: "Update a case", data: "Personal info", askPolicy },
-            { name: "Send a case file", data: "Personal info" },
+            { name: "Search cases", data: ["Personal info"] },
+            { name: "Update a case", data: ["Personal info"], askPolicy },
+            { name: "Send a case file", data: ["Personal info"] },
           ],
         },
         history: [
@@ -220,8 +246,8 @@ export function demoState(now = Date.now()): AccessState {
           headerName: "",
           country: "Canada",
           tools: [
-            { name: "Search homes", data: "Internal" },
-            { name: "Read a home's record", data: "Internal" },
+            { name: "Search homes", data: ["Internal"] },
+            { name: "Read a home's record", data: ["Internal"] },
           ],
         },
         history: [

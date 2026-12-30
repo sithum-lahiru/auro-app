@@ -88,4 +88,7 @@ export const settingLabels: Record<SettingName, { label: string; short: string }
 
 export const strictestWins =
   "Auro changes the model first. After that the strictest rule wins: block it, then ask a person.";
-export const whenItApplies = "It takes effect within 5 minutes. The other admins will be told.";
+export const whenItApplies = {
+  status: "info",
+  title: "It takes effect within 5 minutes. The other admins will be told.",
+} as const;

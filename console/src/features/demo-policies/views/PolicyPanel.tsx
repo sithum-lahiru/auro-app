@@ -1,7 +1,8 @@
 import { Heading } from "@astryxdesign/core/Heading";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
-import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { Tab } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
+import { PanelTabs } from "../../../shared/components/astryx/PanelTabs";
 import { DescriptionList } from "../../../shared/components/ui";
 import { modeLabels } from "../../../shared/services/demo/demo-service";
 import { capitalize, whoText } from "../../../shared/services/demo/policy-rules";
@@ -25,8 +26,6 @@ export type PolicyPanelProps = {
   onModeChange?: (mode: PolicyMode) => void;
 };
 
-const applyingMs = 5 * 60_000;
-
 function originText({ libraryId, isFromFile }: DemoPolicy, hasSettings: boolean) {
   if (!libraryId) return isFromFile ? "Added from a policy file" : "Written by your organization";
   return hasSettings
@@ -38,7 +37,6 @@ function originText({ libraryId, isFromFile }: DemoPolicy, hasSettings: boolean)
 export function PolicyPanel(props: PolicyPanelProps) {
   const { policy, agentCount, hasSettings, view, onViewChange, onModeChange } = props;
   const last = policy.history[0]?.at;
-  const isNew = last !== undefined && Date.now() - Date.parse(last) < applyingMs;
   return (
     <>
       <Text as="p">{policy.purpose}</Text>
@@ -61,18 +59,16 @@ export function PolicyPanel(props: PolicyPanelProps) {
         ) : null}
         <Text as="p" color="secondary">
           {modeMeanings[policy.mode]}
-          {isNew ? " The last change takes effect within 5 minutes." : ""}
         </Text>
       </div>
-      <TabList
+      <PanelTabs
         aria-label="Policy"
         value={view}
-        hasDivider
         onChange={(value) => onViewChange(value === "log" ? PolicyView.log : PolicyView.rules)}
       >
         <Tab value={PolicyView.rules} label="Rules" />
         <Tab value={PolicyView.log} label="Audit log" />
-      </TabList>
+      </PanelTabs>
       {view === "log" ? (
         <ChangeList history={policy.history} />
       ) : (

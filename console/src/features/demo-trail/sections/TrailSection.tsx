@@ -1,9 +1,9 @@
 import { Button } from "@astryxdesign/core/Button";
-import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { useMemo, useState } from "react";
+import { ExportMenu } from "../../../shared/components/astryx/ExportMenu";
 import { LoadState } from "../../../shared/components/astryx/LoadState";
 import { PageTabs } from "../../../shared/components/astryx/PageTabs";
 import { SearchBox } from "../../../shared/components/astryx/SearchBox";
@@ -161,8 +161,8 @@ export function TrailSection({ filters, onFilter, onOpen }: TrailSectionProps) {
                 }}
               />
             </div>
-            <DropdownMenu
-              button={{ label: "Export", isDisabled: listed.length === 0 }}
+            <ExportMenu
+              isDisabled={listed.length === 0}
               items={[
                 { label: "CSV file", onClick: () => void save(TrailFormat.csv) },
                 { label: "Excel file", onClick: () => void save(TrailFormat.excel) },

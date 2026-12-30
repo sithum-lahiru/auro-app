@@ -1,13 +1,18 @@
-import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Text } from "@astryxdesign/core/Text";
 import { DiffLines } from "../../../shared/components/astryx/DiffLines";
+import { CopyIcon } from "../../../shared/components/astryx/icons";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
-import { ResultMark } from "../../../shared/components/astryx/ResultMark";
-import { Link } from "../../../shared/components/ui";
+import { Chip, Link } from "../../../shared/components/ui";
 import { requestStatusLabels } from "../../../shared/constants/access-labels";
-import { trailEntryLabels } from "../../../shared/constants/trail-labels";
+import {
+  trailEntryLabels,
+  trailResultLabels,
+  trailResultTones,
+} from "../../../shared/constants/trail-labels";
 import type { AccessState } from "../../../shared/services/access/access-types";
 import type { DemoPolicy } from "../../../shared/services/demo/policy-types";
 import type { TrailEntry, TrailRecord } from "../../../shared/services/demo/trail-types";
@@ -32,6 +37,9 @@ export type TrailPanelProps = {
   onClose: () => void;
 };
 
+/** A part with a line above it in place of a heading, 24px from what's on either side. */
+const separated = "mt-1 border-t border-line pt-6";
+
 /** One record in full: who, what and when, then why. */
 export function TrailPanel(props: TrailPanelProps) {
   const { record, access, policy, rulesVersion } = props;
@@ -41,9 +49,8 @@ export function TrailPanel(props: TrailPanelProps) {
   return (
     <PanelLayout
       title={record.did}
-      subtitle={<ResultMark record={record} />}
+      badge={<Chip tone={trailResultTones[record.result]}>{trailResultLabels[record.result]}</Chip>}
       onClose={props.onClose}
-      footer={<Button label="Copy record ID" onClick={props.onCopyId} />}
     >
       <MetadataList columns={2}>
         <MetadataListItem label="When">
@@ -63,14 +70,29 @@ export function TrailPanel(props: TrailPanelProps) {
         <MetadataListItem label="Entry point">{trailEntryLabels[record.entry]}</MetadataListItem>
         <MetadataListItem label="Identity">{identities[record.entry]}</MetadataListItem>
         <MetadataListItem label="Record ID">
-          <span className="font-mono select-all">{record.id}</span>
+          <span className="flex items-center gap-1">
+            <span className="font-mono select-all">{record.id}</span>
+            {/* Taller than the line, so it's drawn over the space around it. */}
+            <IconButton
+              label="Copy record ID"
+              tooltip="Copy record ID"
+              size="sm"
+              variant="ghost"
+              className="-my-1.5"
+              icon={<Icon icon={CopyIcon} size="sm" />}
+              onClick={props.onCopyId}
+            />
+          </span>
         </MetadataListItem>
       </MetadataList>
 
-      <section className="flex flex-col gap-3">
-        <Heading level={3}>Why</Heading>
+      <section aria-label="Why" className={separated}>
         {isChange ? (
-          <Text as="p">{record.reason || "No reason was given."}</Text>
+          <MetadataList columns={2}>
+            <MetadataListItem label="Reason">
+              {record.reason || "No reason was given."}
+            </MetadataListItem>
+          </MetadataList>
         ) : (
           <MetadataList columns={2}>
             <MetadataListItem label="Policy">
@@ -92,8 +114,7 @@ export function TrailPanel(props: TrailPanelProps) {
       ) : null}
 
       {approval ? (
-        <section className="flex flex-col gap-3">
-          <Heading level={3}>Approval</Heading>
+        <section aria-label="Approval" className={separated}>
           <MetadataList columns={2}>
             <MetadataListItem label="Answer">
               {requestStatusLabels[approval.status]}

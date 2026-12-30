@@ -1,12 +1,7 @@
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { CardButton, CardFrame } from "../../../shared/components/astryx/CardFrame";
-import {
-  AllowedIcon,
-  LibraryIcon,
-  PlusIcon,
-  PolicyIcon,
-} from "../../../shared/components/astryx/icons";
+import { AllowedIcon, LibraryIcon, PlusIcon } from "../../../shared/components/astryx/icons";
 import type { PolicyRule, PolicySummary } from "../services/policy-types";
 
 export type LibraryCardProps = {
@@ -55,25 +50,6 @@ export function LibraryCard(props: LibraryCardProps) {
             {isAdded ? "Added" : "Add"}
           </CardButton>
         </>
-      }
-    />
-  );
-}
-
-/** The last card, for a policy the library doesn't have. */
-export function BuildCard({ isDisabled }: { isDisabled: boolean }) {
-  return (
-    <CardFrame
-      icon={PolicyIcon}
-      title="Build your own"
-      description="Choose who it applies to, then build each rule as a sentence."
-      footer={
-        // There's no form behind it yet, so a press does nothing.
-        <CardButton
-          label="Build"
-          isDisabled={isDisabled}
-          icon={<Icon icon={PlusIcon} size="xsm" />}
-        />
       }
     />
   );

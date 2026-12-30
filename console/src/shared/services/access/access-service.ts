@@ -12,33 +12,38 @@ import { demoState } from "./demo-data";
 export const connectionProblems = {
   unreachable: {
     label: "Nothing answers",
-    message:
-      "Auro can't reach this address. Check it, and check that Auro's network is allowed to call it.",
+    title: "Can't reach the server",
+    help: "Check the address, and that Auro's network is allowed to call it.",
   },
   slow: {
     label: "Takes too long",
-    message: "The server took too long to answer. Try again, or check with whoever runs it.",
+    title: "The server took too long",
+    help: "Try again. If it keeps happening, ask whoever runs the server.",
   },
   certificate: {
     label: "Certificate not valid",
-    message: "This server's certificate isn't valid, so Auro won't connect to it.",
+    title: "The certificate isn't valid",
+    help: "Auro can't be sure this is the right server. Ask whoever runs it to fix the certificate.",
   },
   key: {
     label: "Wrong key",
-    message: "The server refused the sign-in. Check the API key and the header name.",
+    title: "The sign-in was refused",
+    help: "Check the API key and the header name, then connect again.",
   },
   oauth: {
     label: "Each person must sign in",
-    message: "This server needs people to sign in one by one. Auro can't connect to that kind yet.",
+    title: "This sign-in isn't supported yet",
+    help: "The server wants each person to sign in. Auro can only use one API key, or no sign-in.",
   },
   notMcp: {
     label: "Not an MCP server",
-    message:
-      "Something answers at this address, but it isn't an MCP server. The address often ends in /mcp.",
+    title: "This isn't an MCP server",
+    help: "Something else answers at this address. The right one often ends in /mcp.",
   },
   noTools: {
     label: "Has no tools",
-    message: "Connected, but the server offers no tools, so there is nothing to allow.",
+    title: "No tools found",
+    help: "Auro connected, but this server has no tools to give agents. Ask whoever runs it to add some.",
   },
 } as const;
 export type ConnectionProblem = keyof typeof connectionProblems;
@@ -84,7 +89,10 @@ export function createAccessService({ initial = demoState(), delayMs = 0 } = {})
     async testConnection({ draft, editing, pretend }: ConnectionTest): Promise<FoundTool[]> {
       checkAddress(state.items, draft, editing);
       await wait();
-      if (pretend) throw new AccessError(connectionProblems[pretend].message);
+      if (pretend) {
+        const { title, help } = connectionProblems[pretend];
+        throw new AccessError(title, help);
+      }
       const server = state.items.find((item) => item.id === editing);
       return server?.connection?.tools.map(({ name }) => ({ name })) ?? foundOnNewServer;
     },

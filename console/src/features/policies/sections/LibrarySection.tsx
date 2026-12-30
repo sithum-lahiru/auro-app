@@ -1,11 +1,10 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { SearchBox } from "../../../shared/components/astryx/SearchBox";
-import { isDemo } from "../../../shared/services/demo/is-demo";
 import { useAddPolicyMutation, useCanAddPolicy } from "../hooks/use-add-policy-mutation";
 import { usePolicyQuery } from "../hooks/use-policy-query";
 import type { PolicySummary } from "../services/policy-types";
 import { matchesName } from "../utils/matches-name";
-import { BuildCard, LibraryCard } from "../views/LibraryCard";
+import { LibraryCard } from "../views/LibraryCard";
 import { PoliciesLoader } from "./PoliciesLoader";
 
 export type LibrarySectionProps = {
@@ -26,8 +25,11 @@ export function LibrarySection({ q, onSearchChange, onOpen }: LibrarySectionProp
         return (
           <div className="flex flex-col gap-5">
             <SearchBox label="Search policies" value={q} onChange={onSearchChange} />
-            {isSearching && shown.length === 0 ? (
-              <EmptyState title="Nothing matches that name" isCompact />
+            {shown.length === 0 ? (
+              <EmptyState
+                title={isSearching ? "Nothing matches that name" : "No policies in the library"}
+                isCompact
+              />
             ) : (
               // Three to a row at most, and fewer when a card would be under 260px.
               <ul
@@ -37,7 +39,6 @@ export function LibrarySection({ q, onSearchChange, onOpen }: LibrarySectionProp
                 {shown.map((policy) => (
                   <LoadedCard key={policy.id} policy={policy} onOpen={onOpen} />
                 ))}
-                {isSearching ? null : <BuildCard isDisabled={!isDemo()} />}
               </ul>
             )}
           </div>

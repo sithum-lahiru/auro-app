@@ -38,7 +38,7 @@ export type RuleCardProps = {
 const anyData = "any";
 
 const dataNotes: Record<Trigger, string> = {
-  tool: "Uses the kind of data set on each tool in Access Control.",
+  tool: "Uses the kinds of data set on each tool in Access Control.",
   model: "Uses the kind of data the agent says its prompt holds.",
   read: "Uses the kind of data the source is set to hold, or a label on the file.",
   send: "Uses the kind of data the source is set to hold, or a label on the file.",

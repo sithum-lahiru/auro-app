@@ -1,12 +1,7 @@
 import { Icon } from "@astryxdesign/core/Icon";
 import { IconButton } from "@astryxdesign/core/IconButton";
 import { CardButton, CardFrame } from "../../../shared/components/astryx/CardFrame";
-import {
-  AllowedIcon,
-  LibraryIcon,
-  PlusIcon,
-  PolicyIcon,
-} from "../../../shared/components/astryx/icons";
+import { AllowedIcon, LibraryIcon, PlusIcon } from "../../../shared/components/astryx/icons";
 import { emptySettings } from "../../../shared/services/demo/policy-library";
 import type { LibraryPolicy } from "../../../shared/services/demo/policy-types";
 import { countOf } from "../../../shared/utils/plural";
@@ -49,20 +44,6 @@ export function ReadyCard({ policy, isAdded, onOpen, onAdd }: ReadyCardProps) {
             </CardButton>
           ) : null}
         </>
-      }
-    />
-  );
-}
-
-/** The last card, for a policy the library doesn't have. */
-export function BuildOwnCard({ onBuild }: { onBuild: () => void }) {
-  return (
-    <CardFrame
-      icon={PolicyIcon}
-      title="Build your own"
-      description="Choose who it applies to, then build each rule as a sentence."
-      footer={
-        <CardButton label="Build" icon={<Icon icon={PlusIcon} size="xsm" />} onClick={onBuild} />
       }
     />
   );

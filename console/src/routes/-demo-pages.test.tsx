@@ -84,6 +84,12 @@ describe("the demo's pages", { timeout: 20_000 }, () => {
     const panel = await screen.findByRole("dialog", {}, slow);
     expect(within(panel).getByRole("link", { name: "Case updates need approval" })).toBeVisible();
     expect(router.state.location.search).toMatchObject({ result: "pending" });
+
+    expect(within(panel).getByText("Sent for approval")).toBeVisible();
+    await user.click(within(panel).getByRole("button", { name: "Copy record ID" }));
+    const { record } = router.state.location.search as { record?: string };
+    expect(record).toBeTruthy();
+    expect(await navigator.clipboard.readText()).toBe(record);
   });
 
   it("splits each of Audit Trail's tabs by what it lists", async () => {
@@ -104,8 +110,15 @@ describe("the demo's pages", { timeout: 20_000 }, () => {
     expect(rows).toHaveLength(2);
     for (const row of rows) expect(row).toHaveTextContent("Waiting");
 
-    await user.click(bar("Records").getByRole("button", { name: "Allowed" }));
-    expect(screen.queryByRole("navigation", { name: "Status" })).not.toBeInTheDocument();
+    // The other results have a tab each, and nothing to split.
+    for (const name of ["Allowed", "Blocked", "Flagged", "Changed"]) {
+      await user.click(bar("Records").getByRole("button", { name }));
+      expect(router.state.location.search).toEqual({ tab: name.toLowerCase(), range: "7d" });
+      expect(screen.queryByRole("navigation", { name: "Status" })).not.toBeInTheDocument();
+      for (const row of within(screen.getByRole("table")).getAllByRole("row").slice(1)) {
+        expect(row).toHaveTextContent(name);
+      }
+    }
   });
 
   it("lets an auditor read a pack, and not make one", async () => {

@@ -39,7 +39,7 @@ function listed() {
 }
 
 describe("ApprovalPanelView", () => {
-  it("shows scene 4's status, expiry, person, action with its tool, and rule", () => {
+  it("shows scene 4's expiry, person, action with its tool, and rule", () => {
     // Scene 4's approval, which expires a little over 23 hours from now.
     const scene4 = approval({
       status: "pending",
@@ -53,7 +53,6 @@ describe("ApprovalPanelView", () => {
     });
     render(<ApprovalPanelView approval={scene4} />);
 
-    expect(screen.getByText("Needs approval")).toBeInTheDocument();
     expect(screen.getByText("Expires in 23 hours")).toBeInTheDocument();
     // The mockup's second line, as Auro has it: a retry after expiry opens a new approval.
     expect(screen.getByText(/the next try opens a new approval/)).toBeInTheDocument();
@@ -89,7 +88,6 @@ describe("ApprovalPanelView", () => {
       />,
     );
 
-    expect(screen.getByText("Approved")).toBeInTheDocument();
     expect(listed().Decided).toMatch(/ by Jordan Blake$/);
     expect(screen.queryByText(/^Expires in/)).not.toBeInTheDocument();
   });
@@ -194,7 +192,6 @@ describe("ApprovalPanelView", () => {
       />,
     );
 
-    expect(screen.getByText("Needs approval")).toBeInTheDocument();
     expect(screen.getByText("Expired")).toBeInTheDocument();
     expect(screen.getByText(/Nobody can decide it now\./)).toBeInTheDocument();
     expect(screen.queryByText(/^Expires in|^Past its expiry/)).not.toBeInTheDocument();

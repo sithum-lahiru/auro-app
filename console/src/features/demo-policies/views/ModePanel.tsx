@@ -6,6 +6,7 @@ import { useState } from "react";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
 import type { Effect } from "../../../shared/services/demo/policy-rules";
 import type { DemoPolicy, PolicyMode } from "../../../shared/services/demo/policy-types";
+import type { Refusal } from "../../../shared/utils/refusal";
 import { modeMeanings, whenItApplies } from "../constants/choices";
 import { EffectList } from "./EffectList";
 
@@ -17,7 +18,7 @@ export type ModePanelProps = {
   problems: string[];
   effects: Effect[];
   isSaving: boolean;
-  error?: string;
+  error?: Refusal;
   onBack: () => void;
   onClose: () => void;
   onSave: (why: string) => void;
@@ -38,26 +39,24 @@ export function ModePanel(props: ModePanelProps) {
         title={title}
         onBack={onBack}
         onClose={onClose}
-        footer={<Button label="Go back" onClick={onBack} />}
+        notices={[
+          {
+            status: "error",
+            title: "Auro can't switch this on yet.",
+            description: problems.join(" "),
+            role: "alert",
+          },
+        ]}
       >
-        <div role="alert" className="flex flex-col gap-1">
-          <Text as="p" weight="semibold">
-            Auro can't switch this on yet.
-          </Text>
-          {problems.map((problem) => (
-            <Text as="p" key={problem}>
-              {problem}
-            </Text>
-          ))}
-        </div>
+        <Text as="p">{policy.purpose}</Text>
       </PanelLayout>
     );
   }
   return (
     <PanelLayout
       title={title}
-      onBack={onBack}
       onClose={onClose}
+      notices={[whenItApplies]}
       error={error}
       footer={
         <>
@@ -97,9 +96,6 @@ export function ModePanel(props: ModePanelProps) {
             : undefined
         }
       />
-      <Text as="p" color="secondary">
-        {whenItApplies}
-      </Text>
     </PanelLayout>
   );
 }

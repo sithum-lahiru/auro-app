@@ -15,6 +15,7 @@ import { matchKey, matchName, namesToMatch } from "../utils/draft";
 import { sampleFile } from "../utils/policy-file";
 import { toolOptions } from "../utils/tool-options";
 import type { StepProps } from "./StepBody";
+import { StepNotes } from "./StepNotes";
 
 const maxBytes = 200_000;
 
@@ -97,9 +98,15 @@ export function MatchStep({ draft, records, onChange }: StepProps) {
         />
       ))}
       {names.length > 0 ? (
-        <Text as="p" color="secondary">
-          You can skip this and match them later. The policy stays off until every name is matched.
-        </Text>
+        <StepNotes
+          notes={[
+            {
+              status: "info",
+              title: "You can skip this and match them later.",
+              description: "The policy stays off until every name is matched.",
+            },
+          ]}
+        />
       ) : null}
     </>
   );

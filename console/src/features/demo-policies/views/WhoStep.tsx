@@ -1,10 +1,10 @@
 import { CheckboxList, CheckboxListItem } from "@astryxdesign/core/CheckboxList";
 import { Heading } from "@astryxdesign/core/Heading";
 import { RadioList, RadioListItem } from "@astryxdesign/core/RadioList";
-import { Text } from "@astryxdesign/core/Text";
 import { agentsIn } from "../../../shared/services/demo/policy-rules";
 import { scopes } from "../constants/choices";
 import type { StepProps } from "./StepBody";
+import { StepNotes } from "./StepNotes";
 
 export function WhoStep({ draft, records, onChange }: StepProps) {
   const { scope, agents } = draft;
@@ -48,10 +48,15 @@ export function WhoStep({ draft, records, onChange }: StepProps) {
         </div>
       ) : null}
       {coversVendors ? (
-        <Text as="p" color="secondary">
-          Vendor agents: Auro applies the policy live to what passes through the Auro gateway. What
-          they do inside their own product is checked afterwards.
-        </Text>
+        <StepNotes
+          notes={[
+            {
+              status: "info",
+              title: "What vendor agents do inside their own product is checked afterwards.",
+              description: "Auro applies the policy live to what passes through the Auro gateway.",
+            },
+          ]}
+        />
       ) : null}
     </>
   );

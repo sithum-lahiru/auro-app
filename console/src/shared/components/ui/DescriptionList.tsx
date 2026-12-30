@@ -19,11 +19,13 @@ export type DescriptionListProps = {
 
 export function DescriptionList({ items, className }: DescriptionListProps) {
   return (
-    <dl className={cx("grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm", className)}>
+    <dl className={cx("grid grid-cols-[max-content_1fr] gap-x-6 gap-y-4 text-sm", className)}>
       {items.map((item) => (
         <Fragment key={item.id ?? item.label}>
           <dt className="text-ink-muted">{item.label}</dt>
-          <dd className={item.mono ? "font-mono break-all text-ink" : "text-ink"}>{item.value}</dd>
+          <dd className={cx("font-medium text-ink", item.mono && "font-mono break-all")}>
+            {item.value}
+          </dd>
         </Fragment>
       ))}
     </dl>

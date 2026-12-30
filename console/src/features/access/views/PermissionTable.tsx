@@ -82,20 +82,28 @@ function ReviewTable(props: PermissionTableProps) {
           tick the wrong agent. It sticks to the window's bottom under a long list. */}
       {ids.length > 0 ? (
         <div className="sticky bottom-2 bg-surface py-2">
-          <TableSelectionToolbar
-            selection={{ ...selectionState, selectedCount: ids.length }}
-            startContent={
-              <>
-                <Button
-                  label="Approve"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => props.onApprove(ids)}
-                />
-                <Button label="Reject" size="sm" onClick={() => props.onStop(ids)} />
-              </>
-            }
-          />
+          {/* The bar keeps its own right end for the count, so the buttons go after it. */}
+          <div className="flex items-center gap-2 rounded-md bg-surface-2 pr-2">
+            <TableSelectionToolbar
+              variant="transparent"
+              className="flex-1"
+              selection={{ ...selectionState, selectedCount: ids.length }}
+            />
+            <Button
+              label="Reject"
+              variant="destructive"
+              size="sm"
+              icon={<Icon icon={CrossIcon} size="xsm" />}
+              onClick={() => props.onStop(ids)}
+            />
+            <Button
+              label="Approve"
+              variant="primary"
+              size="sm"
+              icon={<Icon icon={AllowedIcon} size="xsm" />}
+              onClick={() => props.onApprove(ids)}
+            />
+          </div>
         </div>
       ) : null}
     </div>

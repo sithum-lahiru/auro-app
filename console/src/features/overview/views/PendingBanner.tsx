@@ -24,7 +24,7 @@ export function PendingBanner({ approval, onReview, reviewRef, now }: PendingBan
     <section aria-label="Waiting for a decision">
       <Card tone="review">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <div className="flex min-w-0 flex-1 flex-col">
             <p className="font-semibold text-ink">{askedSentence(approval)}</p>
             <Text as="p" variant="caption">
               {approval.onBehalfOf ? `Acting for ${refName(approval.onBehalfOf)}. ` : null}

@@ -1,5 +1,5 @@
-import { DropdownMenu } from "@astryxdesign/core/DropdownMenu";
 import { Selector } from "@astryxdesign/core/Selector";
+import { ExportMenu } from "../../../shared/components/astryx/ExportMenu";
 import { LoadState } from "../../../shared/components/astryx/LoadState";
 import { SearchBox } from "../../../shared/components/astryx/SearchBox";
 import { StatusFilter, type StatusTone } from "../../../shared/components/astryx/StatusFilter";
@@ -84,8 +84,8 @@ export function InventorySection(props: InventorySectionProps) {
           />
         </div>
         {/* It saves what's listed, so there's nothing to save from an empty list. */}
-        <DropdownMenu
-          button={{ label: "Export", isDisabled: shown.length === 0 }}
+        <ExportMenu
+          isDisabled={shown.length === 0}
           items={[
             { label: "CSV file", onClick: () => save(ExportFormat.csv) },
             { label: "Markdown file", onClick: () => save(ExportFormat.markdown) },

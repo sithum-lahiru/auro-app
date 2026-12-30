@@ -7,6 +7,7 @@ import { blankRule } from "../../../shared/services/demo/policy-library";
 import { strictestWins } from "../constants/choices";
 import { RuleCard } from "./RuleCard";
 import type { StepProps } from "./StepBody";
+import { StepNotes } from "./StepNotes";
 
 export function RulesStep({ draft, records, onChange, isTried }: StepProps & { isTried: boolean }) {
   const { rules } = draft;
@@ -51,9 +52,11 @@ export function RulesStep({ draft, records, onChange, isTried }: StepProps & { i
         onClick={() => onChange({ ...draft, rules: [...rules, blankRule(nextId())] })}
       />
       {rules.length > 1 ? (
-        <Text as="p" color="secondary">
-          If more than one rule applies: {strictestWins}
-        </Text>
+        <StepNotes
+          notes={[
+            { status: "info", title: "If more than one rule applies", description: strictestWins },
+          ]}
+        />
       ) : null}
     </>
   );

@@ -7,6 +7,7 @@ import type { DemoPolicy, PolicyContent } from "../../../shared/services/demo/po
 import { strictestWins } from "../constants/choices";
 import { EffectList } from "./EffectList";
 import type { StepProps } from "./StepBody";
+import { type StepNote, StepNotes } from "./StepNotes";
 
 const card = "flex flex-col gap-3 rounded-panel border border-line p-4";
 
@@ -30,6 +31,21 @@ export function CheckStep({ draft, records }: StepProps) {
     draft,
     records.policies.filter((policy) => policy.mode === "on" && policy.id !== draft.changing),
   );
+  const notes: StepNote[] = [];
+  if (!passes) {
+    notes.push({
+      status: "warning",
+      title: "This policy can't be switched on yet.",
+      description: "Go back and fix it, or save it as Off.",
+    });
+  }
+  if (overlaps.length > 0) {
+    notes.push({
+      status: "info",
+      title: `${overlaps.map((policy) => policy.name).join(", ")} already covers some of the same actions.`,
+      description: strictestWins,
+    });
+  }
   return (
     <>
       <Heading level={2}>Check</Heading>
@@ -61,17 +77,8 @@ export function CheckStep({ draft, records }: StepProps) {
             rules={draft.rules}
           />
         </section>
-      ) : (
-        <Text as="p">
-          This policy can't be switched on yet. Go back and fix it, or save it as Off.
-        </Text>
-      )}
-      {overlaps.length > 0 ? (
-        <Text as="p" color="secondary">
-          {overlaps.map((policy) => policy.name).join(", ")} already covers some of the same
-          actions. {strictestWins}
-        </Text>
       ) : null}
+      <StepNotes notes={notes} />
     </>
   );
 }

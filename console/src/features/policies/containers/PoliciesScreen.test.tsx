@@ -63,14 +63,13 @@ describe("PoliciesScreen", () => {
     expect(screen.queryByRole("navigation", { name: "Status" })).not.toBeInTheDocument();
   });
 
-  it("shows every library policy as a card, added or not, with one to build your own", async () => {
+  it("shows every library policy as a card, added or not", async () => {
     renderScreen({ tab: "library" });
 
     const cards = within(await screen.findByRole("list", { name: "Auro Library" }));
     expect(cards.getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
       "Privacy Act starter",
       "Card data",
-      "Build your own",
     ]);
     expect(cards.getAllByText("Added")).toHaveLength(1);
     // The rules come from each policy's own request.
