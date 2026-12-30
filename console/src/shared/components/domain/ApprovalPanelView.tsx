@@ -3,7 +3,6 @@ import { askedActionLabels, identificationLabels } from "../../constants/approva
 import type { ApprovalSummary, Identification } from "../../services/approval-types";
 import { formatExpiresIn, refName } from "../../utils/format";
 import { type DescriptionItem, DescriptionList, Heading, Icon, Text, Time } from "../ui";
-import { ApprovalStatusChip } from "./ApprovalStatusChip";
 
 export type ApprovalPanelViewProps = {
   approval: ApprovalSummary;
@@ -56,7 +55,7 @@ function items(approval: ApprovalSummary): DescriptionItem[] {
 }
 
 /**
- * One approval in the panel, laid out as the mockup's screen 02: its status,
+ * One approval in the panel, laid out as the mockup's screen 02:
  * when a pending one expires, what was asked, and the decision chain, which is
  * how the actor was identified, when that's known, and the rule that asked for
  * a person. The expiry's second line says what Auro does, not the mockup's
@@ -70,16 +69,13 @@ export function ApprovalPanelView({ approval, identification, now }: ApprovalPan
   const pastExpiry = Date.parse(approval.expiresAt) <= (now ?? Date.now());
   return (
     <div className="flex flex-col gap-4">
-      <div>
-        <ApprovalStatusChip status={approval.status} />
-      </div>
       {approval.status === "pending" ? (
         <div className="flex gap-2.5 rounded-panel bg-warn-soft px-3.5 py-3 text-sm">
           <span className="text-warn-text">
             <Icon name="clock" className="mt-0.5" />
           </span>
           {pastExpiry ? (
-            <p className="flex flex-col gap-0.5">
+            <p className="flex flex-col">
               <span className="font-semibold text-ink">Expired</span>
               <Text variant="muted">
                 <Time at={approval.expiresAt} />. Nobody can decide it now. The next try opens a new
@@ -87,7 +83,7 @@ export function ApprovalPanelView({ approval, identification, now }: ApprovalPan
               </Text>
             </p>
           ) : (
-            <p className="flex flex-col gap-0.5">
+            <p className="flex flex-col">
               <span className="font-semibold text-ink">
                 {formatExpiresIn(approval.expiresAt, now)}
               </span>

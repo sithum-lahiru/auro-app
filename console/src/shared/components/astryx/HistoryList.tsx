@@ -22,20 +22,20 @@ export function HistoryList({ history }: { history: HistoryEntry[] }) {
     );
   }
   return (
-    <ol className="flex flex-col divide-y divide-line">
+    <ol className="flex flex-col gap-5">
       {history.map((entry) => (
-        <li key={`${entry.at} ${entry.what}`} className="flex gap-3 py-3 first:pt-0">
-          <span className="pt-0.5">
-            <Icon {...icons[entry.kind]} size="sm" />
+        <li key={`${entry.at} ${entry.what}`} className="flex gap-3">
+          <span className="flex h-5 items-center">
+            <Icon {...icons[entry.kind]} size="xsm" />
           </span>
           <div className="flex min-w-0 flex-col">
             <Text>
               <Text weight="semibold">{entry.what}</Text> by {entry.who}
             </Text>
+            {entry.why ? <Text>{entry.why}</Text> : null}
             <Text type="supporting" color="secondary">
               {formatTime(entry.at)}
             </Text>
-            {entry.why ? <Text>{entry.why}</Text> : null}
           </div>
         </li>
       ))}

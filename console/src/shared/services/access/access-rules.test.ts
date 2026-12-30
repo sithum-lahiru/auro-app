@@ -52,10 +52,10 @@ describe("who can change access", () => {
     { type: "set-grants", id: "intake-agent", grants: [] },
     { type: "set-owner", id: "intake-agent", owner: "Sam Oakley" },
     { type: "decide", id: "request-2", decision: "approved" },
-    { type: "add-server", id: "s1", draft: documents, tools: [{ name: "Read", data: "Public" }] },
+    { type: "add-server", id: "s1", draft: documents, tools: [{ name: "Read", data: ["Public"] }] },
     { type: "edit-server", id: "case-system", draft: documents, tools: [], keyReplaced: false },
   ])("refuses an auditor's $type", (one) => {
-    expect(() => change(one, paige)).toThrow("Your role can read access, but not change it.");
+    expect(() => change(one, paige)).toThrow("You can't make changes");
   });
 });
 
@@ -105,14 +105,14 @@ describe("approve", () => {
         owners: { "finance-faq-bot": "Sam Oakley" },
         grants: [],
       }),
-    ).toThrow("Renewals helper needs an owner.");
+    ).toThrow("Renewals helper needs an owner");
   });
 
   it("refuses one that's already approved, or blocked with an owner", () => {
     for (const id of ["intake-agent", "rent-estimator"]) {
       expect(() =>
         change({ type: "approve", ids: [id], owners: { [id]: "Megan Carter" }, grants: [] }),
-      ).toThrow("has already been reviewed.");
+      ).toThrow("is already reviewed");
     }
   });
 });
@@ -126,7 +126,7 @@ describe("stop and unblock", () => {
 
   it("needs a reason", () => {
     expect(() => change({ type: "stop", ids: ["intake-agent"], reason: "  " })).toThrow(
-      "Give a reason.",
+      "Give a reason",
     );
   });
 
@@ -141,7 +141,7 @@ describe("stop and unblock", () => {
   it("sends a rejected agent back through approval, since it has no owner", () => {
     const rejected = change({ type: "stop", ids: ["finance-faq-bot"], reason: "Why" });
     expect(() => change({ type: "unblock", id: "finance-faq-bot" }, megan, rejected)).toThrow(
-      "needs an owner first.",
+      "needs an owner",
     );
     const approved = change(
       {
@@ -178,7 +178,7 @@ describe("tools and owner", () => {
   it("refuses new tools for a blocked agent", () => {
     expect(() =>
       change({ type: "set-grants", id: "rent-estimator", grants: ["models:Model Y"] }),
-    ).toThrow("Rent estimator isn't approved.");
+    ).toThrow("Rent estimator isn't approved");
   });
 
   it("clears the warning once an owner who left is replaced", () => {
@@ -195,7 +195,7 @@ describe("decide", () => {
     expect(canDecideRequest(request(start(), "request-1"), jordan, now)).toBe(true);
     expect(canDecideRequest(request(start(), "request-1"), megan, now)).toBe(false);
     expect(() => change({ type: "decide", id: "request-1", decision: "approved" })).toThrow(
-      "You can't decide this request.",
+      "You can't decide this request",
     );
   });
 
@@ -212,7 +212,7 @@ describe("decide", () => {
     });
     expect(() =>
       change({ type: "decide", id: "request-2", decision: "approved" }, jordan, after),
-    ).toThrow("You can't decide this request.");
+    ).toThrow("You can't decide this request");
   });
 
   it("refuses one past its expiry", () => {
@@ -222,7 +222,7 @@ describe("decide", () => {
 });
 
 describe("servers", () => {
-  const read = { name: "Read a document", data: "Internal" };
+  const read = { name: "Read a document", data: ["Internal"] };
 
   it("adds one that no agent can use yet", () => {
     const after = change({ type: "add-server", id: "s1", draft: documents, tools: [read] });
@@ -231,13 +231,9 @@ describe("servers", () => {
   });
 
   it.each([
-    ["http://documents.example/mcp", "Docs", "The address must start with https://."],
-    [
-      "https://documents.example/mcp",
-      "case SYSTEM",
-      "An MCP server called Case system already exists.",
-    ],
-    ["https://cases.northwind.example/mcp", "Docs", "Case system already uses this address."],
+    ["http://documents.example/mcp", "Docs", "Check the address"],
+    ["https://documents.example/mcp", "case SYSTEM", "This name is taken"],
+    ["https://cases.northwind.example/mcp", "Docs", "This address is taken"],
   ])("refuses %s as %s", (url, name, message) => {
     expect(() =>
       change({ type: "add-server", id: "s1", draft: { ...documents, url, name }, tools: [read] }),
@@ -250,9 +246,9 @@ describe("servers", () => {
         type: "add-server",
         id: "s1",
         draft: documents,
-        tools: [{ name: "Read", data: "" }],
+        tools: [{ name: "Read", data: [] }],
       }),
-    ).toThrow("Say what kind of data each tool touches.");
+    ).toThrow("Choose the kinds of data");
   });
 
   it("takes a removed tool away from the agents that had it, blocked ones too", () => {

@@ -40,7 +40,7 @@ export function RuleList({ policy }: RuleListProps) {
         return (
           <li key={rule.id} className="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
             <Text color="secondary">{index + 1}</Text>
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span className="flex min-w-0 flex-1 flex-col">
               <Text>{ruleText(rule, policy)}</Text>
               {note ? (
                 <Text type="supporting" color="secondary">

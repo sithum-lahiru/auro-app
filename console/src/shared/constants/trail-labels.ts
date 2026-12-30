@@ -9,6 +9,14 @@ export const trailResultLabels: Record<TrailResult, string> = {
   changed: "Changed",
 };
 
+export const trailResultTones: Record<TrailResult, "success" | "danger" | "warning" | "neutral"> = {
+  allowed: "success",
+  blocked: "danger",
+  flagged: "warning",
+  pending: "warning",
+  changed: "neutral",
+};
+
 /** How a record reached Auro, named by what it is and never by vendor (ADR-009). */
 export const trailEntryLabels: Record<TrailEntry, string> = {
   gateway: "Auro gateway",

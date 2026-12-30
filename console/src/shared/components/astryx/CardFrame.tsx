@@ -36,7 +36,7 @@ export function CardFrame({ icon, title, description, problem, footer }: CardFra
   );
 }
 
-/** A card's main action. One width for all, so Add, Added and Build line up. */
+/** A card's main action. One width for all, so Add and Added line up. */
 export function CardButton(props: Omit<ButtonProps, "variant" | "size" | "className">) {
   return <Button {...props} variant="primary" className="w-24" />;
 }

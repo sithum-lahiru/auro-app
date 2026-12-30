@@ -1,17 +1,34 @@
 import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
 import { DrawerHeader } from "@astryxdesign/core/Drawer";
-import { Icon } from "@astryxdesign/core/Icon";
-import { IconButton } from "@astryxdesign/core/IconButton";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
 import type { ReactNode } from "react";
+import type { Refusal } from "../../utils/refusal";
+
+export type PanelNotice = {
+  status: "info" | "success" | "warning" | "error";
+  title: string;
+  description?: string;
+  /** To have a screen reader say it at once. */
+  role?: "alert";
+};
 
 export type PanelLayoutProps = {
   title: string;
-  subtitle?: ReactNode;
+  /** Its status, as a Chip, just before the close button. */
+  badge?: ReactNode;
   onClose: () => void;
+  /** Goes back a step, from a Back button to the left of the other actions. */
   onBack?: () => void;
-  /** Why the last change was refused. */
-  error?: string;
+  /** While something is being saved. */
+  isBackDisabled?: boolean;
+  /** What just worked, or what to know first. They stay in view, under the header. */
+  notices?: (PanelNotice | undefined)[];
+  /** What the choices so far will do. Above the actions, so it doesn't move what's being ticked. */
+  caution?: Omit<PanelNotice, "status" | "role">;
+  /** Why the last change was refused. It stays in view, above the actions. */
+  error?: Refusal;
+  /** The actions, with the main one last, so it's at the right end. */
   footer?: ReactNode;
   children: ReactNode;
 };
@@ -21,40 +38,53 @@ export function PanelLayout(props: PanelLayoutProps) {
   return (
     <Layout
       header={
-        <DrawerHeader
-          title={props.title}
-          subtitle={props.subtitle}
-          onOpenChange={() => props.onClose()}
-          startContent={
-            props.onBack ? (
-              <IconButton
-                label="Back"
-                variant="ghost"
-                icon={<Icon icon="chevronLeft" />}
-                onClick={props.onBack}
-              />
-            ) : undefined
-          }
-          hasDivider
-        />
+        <>
+          <DrawerHeader
+            title={props.title}
+            endContent={props.badge}
+            onOpenChange={() => props.onClose()}
+            hasDivider
+          />
+          {props.notices?.map((notice) =>
+            notice ? <Banner key={notice.title} container="section" {...notice} /> : null,
+          )}
+        </>
       }
       content={
-        <LayoutContent>
-          <div className="flex flex-col gap-5">
-            {props.error ? (
-              <div role="alert">
-                <Banner status="error" title={props.error} description="Nothing was saved." />
-              </div>
-            ) : null}
-            {props.children}
-          </div>
+        // 24px on every side, as at the header's and footer's sides.
+        <LayoutContent padding={6}>
+          <div className="flex flex-col gap-5">{props.children}</div>
         </LayoutContent>
       }
       footer={
-        props.footer ? (
-          <LayoutFooter hasDivider>
-            <div className="flex flex-wrap justify-end gap-2">{props.footer}</div>
-          </LayoutFooter>
+        props.error || props.caution || props.onBack || props.footer ? (
+          <>
+            {props.caution ? (
+              <div role="status">
+                <Banner container="section" status="warning" {...props.caution} />
+              </div>
+            ) : null}
+            {props.error ? (
+              <div role="alert">
+                <Banner
+                  container="section"
+                  status="error"
+                  title={props.error.title}
+                  description={props.error.help}
+                />
+              </div>
+            ) : null}
+            {props.onBack || props.footer ? (
+              <LayoutFooter hasDivider>
+                <div className="flex flex-wrap justify-end gap-2">
+                  {props.onBack ? (
+                    <Button label="Back" isDisabled={props.isBackDisabled} onClick={props.onBack} />
+                  ) : null}
+                  {props.footer}
+                </div>
+              </LayoutFooter>
+            ) : null}
+          </>
         ) : undefined
       }
     />

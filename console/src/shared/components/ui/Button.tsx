@@ -24,10 +24,12 @@ const base =
   "inline-flex cursor-pointer items-center justify-center gap-2 rounded-md transition-colors outline-none data-pending:cursor-wait data-disabled:cursor-not-allowed data-disabled:opacity-50 data-focus-visible:ring-2 data-focus-visible:ring-focus data-focus-visible:ring-offset-2 data-focus-visible:ring-offset-canvas";
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-accent-ink data-hovered:bg-accent-hover data-pressed:bg-accent-press",
+  primary:
+    "min-w-15 bg-accent text-accent-ink data-hovered:bg-accent-hover data-pressed:bg-accent-press",
   secondary:
     "border border-control-line bg-transparent text-ink data-hovered:bg-row-hover data-pressed:bg-line",
-  danger: "bg-danger text-danger-ink data-hovered:bg-danger-hover data-pressed:bg-danger-hover",
+  danger:
+    "min-w-15 bg-danger text-danger-ink data-hovered:bg-danger-hover data-pressed:bg-danger-hover",
 };
 
 const sizes: Record<ButtonSize, string> = {

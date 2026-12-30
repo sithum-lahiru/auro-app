@@ -19,6 +19,7 @@ import { countOf } from "../../../shared/utils/plural";
 import { modeMeanings, whenItApplies } from "../constants/choices";
 import { type Step, savedMode, stepsOf } from "../utils/draft";
 import type { StepProps } from "./StepBody";
+import { StepNotes } from "./StepNotes";
 
 // Record only comes first, since a new policy starts there.
 const modes = [PolicyMode.record, PolicyMode.on, PolicyMode.off];
@@ -107,9 +108,7 @@ export function ReviewStep({ draft, records, before, onChange, onEdit }: ReviewS
         value={draft.why}
         onChange={(why) => onChange({ ...draft, why })}
       />
-      <Text as="p" color="secondary">
-        {whenItApplies}
-      </Text>
+      <StepNotes notes={[whenItApplies]} />
     </>
   );
 }

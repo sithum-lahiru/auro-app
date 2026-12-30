@@ -9,6 +9,7 @@ import { useDemoMutation, useIsAdmin, useTrailQuery } from "../../../shared/hook
 import { library } from "../../../shared/services/demo/policy-library";
 import { checksOf, coveredAgents, effectOf } from "../../../shared/services/demo/policy-rules";
 import type { DemoPolicy, PolicyMode } from "../../../shared/services/demo/policy-types";
+import { refusalOf } from "../../../shared/utils/refusal";
 import { saveText } from "../../../shared/utils/save-file";
 import { policyFile } from "../utils/policy-file";
 import type { Build, PolicyView } from "../utils/search-params";
@@ -45,6 +46,8 @@ export function PolicyPanelSection(props: PolicyPanelSectionProps) {
   );
 }
 
+const applyingMs = 5 * 60_000;
+
 /** What the panel shows in place of the policy: a change of status, or its file. */
 type Aside = { kind: "mode"; mode: PolicyMode } | { kind: "export" };
 
@@ -75,6 +78,8 @@ function PanelBody(props: PolicyPanelSectionProps & { policyId: string }) {
     );
   }
   const { items } = data.access;
+  const last = policy.history[0]?.at;
+  const isNew = last !== undefined && Date.now() - Date.parse(last) < applyingMs;
   const source = library.find((one) => one.id === policy.libraryId);
 
   if (aside?.kind === "mode") {
@@ -88,7 +93,7 @@ function PanelBody(props: PolicyPanelSectionProps & { policyId: string }) {
         }
         effects={effectOf(policy, mode === "on", { policies: data.policies, items })}
         isSaving={setMode.isPending}
-        error={setMode.error?.message}
+        error={refusalOf(setMode.error)}
         onBack={() => setAside(undefined)}
         onClose={onClose}
         onSave={(why) =>
@@ -125,8 +130,13 @@ function PanelBody(props: PolicyPanelSectionProps & { policyId: string }) {
   return (
     <PanelLayout
       title={policy.name}
-      subtitle={<ModeChip mode={policy.mode} />}
+      badge={<ModeChip mode={policy.mode} />}
       onClose={onClose}
+      notices={[
+        isNew
+          ? { status: "info", title: "The last change takes effect within 5 minutes." }
+          : undefined,
+      ]}
       footer={
         <>
           <Button label="Export" onClick={() => setAside({ kind: "export" })} />

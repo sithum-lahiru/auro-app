@@ -8,6 +8,7 @@ import {
   checksOf,
   coveredAgents,
   diffOf,
+  doingText,
   effectOf,
   missingFrom,
   ruleText,
@@ -129,6 +130,31 @@ describe("the demo service", () => {
     const off = policies.find((one) => one.id === "no-case-files-sent");
     if (!off) throw new Error("the demo has no such policy");
     expect(effectOf(off, false, { policies, items })).toEqual([]);
+  });
+
+  it("applies to a tool when any of its kinds of data match", () => {
+    const both = items.map((item) =>
+      item.connection
+        ? {
+            ...item,
+            connection: {
+              ...item.connection,
+              tools: item.connection.tools.map((tool) =>
+                tool.name === "Update a case"
+                  ? { ...tool, data: ["Personal info", "Internal"] }
+                  : tool,
+              ),
+            },
+          }
+        : item,
+    );
+    const block = policy([rule({ data: "Internal" })]);
+    const lines = effectOf(block, true, { policies: [], items: both }).map((one) =>
+      doingText(one.doing),
+    );
+    expect(lines).toContain("Intake agent uses Update a case in Case system, with Internal");
+    expect(lines.filter((line) => line.includes("Personal info"))).toEqual([]);
+    expect(effectOf(block, true, { policies: [], items })).toEqual([]);
   });
 });
 

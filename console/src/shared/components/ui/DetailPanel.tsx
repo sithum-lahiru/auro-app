@@ -22,6 +22,8 @@ import { Heading } from "./Heading";
 export type DetailPanelProps = PropsWithChildren<{
   /** Text, or text with a chip beside it. */
   title: ReactNode;
+  /** The record's status, as a Chip, just before the close button. */
+  badge?: ReactNode;
   itemKey: string;
   onClose: () => void;
   /** Shows Close disabled. Escape still calls onClose, and the host decides. */
@@ -31,6 +33,7 @@ export type DetailPanelProps = PropsWithChildren<{
 
 export function DetailPanel({
   title,
+  badge,
   itemKey,
   onClose,
   isCloseDisabled,
@@ -96,9 +99,12 @@ export function DetailPanel({
         <Heading key={itemKey} level={2} size="lg" id={titleId} ref={focusHeading} tabIndex={-1}>
           {title}
         </Heading>
-        <Button variant="secondary" size="sm" isDisabled={isCloseDisabled} onPress={onClose}>
-          Close
-        </Button>
+        <div className="flex flex-none items-center gap-3">
+          {badge}
+          <Button variant="secondary" size="sm" isDisabled={isCloseDisabled} onPress={onClose}>
+            Close
+          </Button>
+        </div>
       </header>
       <div className="px-4.5 pb-4.5">{children}</div>
     </section>

@@ -1,3 +1,4 @@
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { Step as StepMark, Stepper } from "@astryxdesign/core/Stepper";
 import { type ReactNode, useEffect, useRef } from "react";
@@ -59,15 +60,15 @@ export function BuilderFrame(props: BuilderFrameProps) {
           ref={body}
           tabIndex={-1}
           aria-label={`Step ${at + 1} of ${steps.length}: ${name}`}
-          className="flex min-h-90 max-w-220 flex-col gap-5 px-6 py-6 outline-none"
+          className="flex min-h-90 flex-col gap-5 px-6 py-6 outline-none *:max-w-208"
         >
           {props.children}
-          {problem ? (
-            <p role="alert" className="font-medium text-danger-text">
-              {problem}
-            </p>
-          ) : null}
         </section>
+        {problem ? (
+          <div role="alert">
+            <Banner container="section" status="error" title={problem} />
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2 border-t border-line px-6 py-4">
           <Button label="Cancel" variant="ghost" className="mr-auto" onClick={onCancel} />
           <Button label="Back" isDisabled={!onBack} onClick={onBack} />

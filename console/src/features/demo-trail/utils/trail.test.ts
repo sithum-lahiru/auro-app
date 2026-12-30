@@ -49,4 +49,5 @@ it("keeps only the filters the page has", () => {
     answer: "denied",
   });
   expect(validateTrailSearch({ tab: "all", answer: "denied" })).toEqual({});
+  expect(validateTrailSearch({ tab: "flagged", result: "blocked" })).toEqual({ tab: "flagged" });
 });

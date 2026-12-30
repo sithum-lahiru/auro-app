@@ -9,7 +9,7 @@ Overview, Audit Trail and Evidence were skeletons, and Policies had no way to wr
 | Screen | What it has |
 |---|---|
 | Overview | Four tiles, Waiting for you, recent decisions, active policies, latest policy changes, evidence |
-| Audit Trail | Result tabs with counts, search, entry point, time range, a record's panel, people's changes, CSV and Excel export |
+| Audit Trail | A tab for each result, counts in the table's own tabs, search, entry point, time range, a record's panel with a copy button beside its ID, people's changes, CSV and Excel export |
 | Evidence | The packs, creating one, its report in 8 sections, its files with previews, and a real ZIP |
 | Policies | The builder (library, own, file), On, Record only and Off, change, copy, export, and each policy's audit log |
 | Inventory | Who used an item, over 7, 14 or 30 days, and its review log |

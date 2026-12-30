@@ -11,8 +11,8 @@ export const TrailRange = {
 } as const;
 export type TrailRange = (typeof TrailRange)[keyof typeof TrailRange];
 
-/** The page's tabs. */
-export const TrailTab = { all: "all", allowed: "allowed", pending: "pending" } as const;
+/** The page's tabs: every result there is, after All. */
+export const TrailTab = { all: "all", ...TrailResult } as const;
 export type TrailTab = (typeof TrailTab)[keyof typeof TrailTab];
 
 /**

@@ -41,6 +41,7 @@ Sithum chose the full look over colours and fonts only. A is the builder's call 
 | `row-hover` | neutral-200 | Astryx's rows use this too, in place of 2.5% black |
 | `ink`, `ink-muted` | neutral-950, neutral-700 | `ink-muted` is 6:1 or more on every ground |
 | `ink-subtle` | neutral-600 | Table headers on white only, 4.6:1. It fails on paper |
+| `ink-placeholder` | neutral-600 | The hint in an empty box or dropdown, on white only, 4.6:1 |
 | `accent`, `-hover`, `-press` | teal-600, teal-700, teal-800 | White text, 7.9:1 |
 | `accent-text` | teal-600 | Links and selected items |
 | `accent-soft` | teal-100 | |
@@ -67,6 +68,7 @@ Sithum chose the full look over colours and fonts only. A is the builder's call 
 - Large figures move from mono to Funnel Display, including the ones `MicrosoftTiles` sets itself.
 - Small headings (12 to 16px) are Funnel Sans 500. Light type is too thin at that size.
 - The size scale stays: 13px body, 27px page titles. The letter spacing and font features set for Funnel Display come off body text.
+- A label and the smaller line under it have no gap between them, everywhere. Their line heights are the space.
 - `@fontsource/funnel-sans` and `@fontsource/geist-mono` are added at `5.3.1`, beside the current `funnel-display` `5.3.1`. `@fontsource/dm-mono` is removed.
 
 ## Shape and depth
@@ -90,6 +92,8 @@ The lit button edges go. Cards have a hairline and no shadow. Menus and dialogs 
 - **Account circle:** teal initials on clear glass (`--shadow-glass`), so the glow shows through. Nothing else has this finish.
 - **Status tabs:** still folder tabs with a circle and a count. Waiting is copper, approved jade, blocked red.
 - **Approve and reject in rows:** still a tick and a cross on green and red. Under the mouse or the keyboard, the solid colour with a white icon.
+- **Buttons side by side:** the main one is always at the right end, with the secondary ones to its left. A main button, red ones included, is at least 60px wide.
+- **Notes:** one that says what someone can't do, or what happens next, is a full-width banner. In a side panel it's under the header, and in the policy builder it's at the foot of the step. Hints that explain a field, and captions under a table, stay as text.
 - **Chips:** the system's colours in Geist Mono 500, with their words always shown.
 - **Icons:** Streamline's free Core Solid set, filled, as before this redesign. Core Line was tried first and dropped at Sithum's request, though the system draws its icons as lines.
 - **Astryx's theme** (`auro-theme.ts`): the new accent value, 8px buttons with no raised edges, and the display font for page-level headings. Its secondary and destructive buttons change to match the console's own: outlined, and solid red with white text. Today they're a grey fill and a pale red one. It keeps taking everything else from our tokens.
@@ -118,7 +122,8 @@ The work is on `sithum/Auro-First-Light`, cut from `sithum/Access-Control-Astryx
 - **Table header text stays light**, for the same reason.
 - **Status tabs keep their folder shape**, which the system doesn't have.
 
-- **Reject, Block and Deny on Access Control** become outlined, and the button that confirms a block becomes solid red, so the console has one set of buttons.
+- **Toggles** are Astryx's small ones, 32 by 20px, 12px from their text and level with its first line.
+- **Reject and Deny on Access Control** are solid red with a cross, beside Approve with a tick. Block, and the button that confirms it, are solid red with the no-entry icon that marks a blocked result.
 
 ## Settled while building
 

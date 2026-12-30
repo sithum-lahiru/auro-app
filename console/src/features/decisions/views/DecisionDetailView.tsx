@@ -20,7 +20,7 @@ import { shortHash } from "../utils/short-id";
 
 export type DecisionDetailViewProps = { decision: DecisionDetail };
 
-const lines = "flex flex-col gap-0.5";
+const lines = "flex flex-col";
 
 /** Who asked, for whom, what they did, and the way in it came by. */
 function Request({ decision }: DecisionDetailViewProps) {

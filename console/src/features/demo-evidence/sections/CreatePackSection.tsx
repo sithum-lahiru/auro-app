@@ -1,4 +1,5 @@
 import { Drawer } from "@astryxdesign/core/Drawer";
+import { useState } from "react";
 import { useDemoMutation } from "../../../shared/hooks/use-demo-query";
 import type { AccessItem } from "../../../shared/services/access/access-types";
 import type { DemoPolicy } from "../../../shared/services/demo/policy-types";
@@ -23,6 +24,9 @@ export function CreatePackSection(props: CreatePackSectionProps) {
   const create = useDemoMutation((service, pack: Pick<DemoPack, "from" | "to" | "policy">, who) =>
     service.addPack({ ...pack, items }, who),
   );
+  // A new form each time it opens, kept while the panel slides out.
+  const [form, setForm] = useState({ isOpen, key: isOpen ? 1 : 0 });
+  if (form.isOpen !== isOpen) setForm({ isOpen, key: isOpen ? form.key + 1 : form.key });
   return (
     <Drawer
       isOpen={isOpen}
@@ -32,8 +36,9 @@ export function CreatePackSection(props: CreatePackSectionProps) {
       label="Create evidence pack"
       width={480}
     >
-      {isOpen ? (
+      {form.key > 0 ? (
         <CreatePackForm
+          key={form.key}
           policies={policies}
           limits={daysToChoose(oldestRecord)}
           initial={lastMonth()}

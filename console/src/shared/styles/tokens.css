@@ -58,6 +58,9 @@
   --color-ink: var(--color-neutral-950); /* ink */
   --color-ink-muted: var(--color-neutral-700); /* ink-muted, 6:1 or more on every ground */
   --color-ink-subtle: var(--color-neutral-600); /* table headers, 4.6:1, and only on white */
+  --color-ink-placeholder: var(
+    --color-neutral-600
+  ); /* ink-placeholder: an empty box's hint, 4.6:1, and only on white */
   --color-ink-inverse: var(--color-neutral-50);
 
   --color-accent: var(--color-teal-600); /* accent: FILL with accent-ink on it (7.9:1) */
@@ -255,6 +258,21 @@
     -webkit-font-smoothing: antialiased;
     min-height: 100dvh;
   }
+  /* An open side panel, and the dimming, reach the window's edge, over the page's
+     scrollbar. The page is held in by the scrollbar's width, so it doesn't move. */
+  html:has(dialog:modal) {
+    /* biome-ignore lint/complexity/noImportantStyles: Astryx sets these two on the element itself */
+    overflow: hidden !important;
+    /* biome-ignore lint/complexity/noImportantStyles: as above */
+    scrollbar-gutter: auto !important;
+    & body {
+      padding-right: var(--scrollbar-width, 0);
+    }
+  }
+  ::placeholder {
+    color: var(--color-ink-placeholder);
+    opacity: 1;
+  }
   /* Astryx's reset gives these a line height of its own while /access is open,
      which would move the frame around it. */
   h1,
@@ -272,5 +290,21 @@
       /* biome-ignore lint/complexity/noImportantStyles: as above */
       transition-duration: 1ms !important;
     }
+  }
+}
+
+/* 8px more between the rows of a list of details than Astryx's 16px, or 8px where the
+   labels are beside the values. A layer over Astryx's own, as it sets the gap on the list. */
+@layer components {
+  .astryx-metadata-list > dl {
+    row-gap: 24px;
+  }
+  .astryx-metadata-list[data-columns="single"] > dl {
+    row-gap: 16px;
+  }
+  /* A small toggle is as tall as its title's line, so it's level with it, not with
+     the middle of the title and the line under it. */
+  .astryx-switch-field > :first-child {
+    align-items: flex-start;
   }
 }

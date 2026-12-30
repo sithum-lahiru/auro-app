@@ -39,6 +39,7 @@ export type IconName =
   | "calendar"
   | "warning"
   | "caution"
+  | "copy"
   | "collapse"
   | "expand";
 export type IconTone = "current" | "muted";
@@ -89,6 +90,7 @@ const drawings: Record<IconName, CoreName> = {
   calendar: "blank-calendar",
   warning: "warning-triangle",
   caution: "warning-octagon",
+  copy: "copy-paste",
   collapse: "move-left",
   expand: "move-right",
 };

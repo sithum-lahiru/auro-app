@@ -425,6 +425,8 @@ describe("ApprovalPanel: time", () => {
     const expiresAt = new Date(Date.now() - 60_000).toISOString();
     await renderPanel(["approver"], { approval: scene4({ expiresAt }) });
 
+    // The badge follows the registry, and the box follows the clock.
+    expect(screen.getByText("Needs approval")).toBeInTheDocument();
     expect(screen.getByText("Expired")).toBeInTheDocument();
     expect(screen.getByText(/Nobody can decide it now\./)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();

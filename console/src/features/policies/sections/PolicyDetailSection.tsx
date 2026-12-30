@@ -44,7 +44,7 @@ function PanelBody({ policyKey, onClose }: { policyKey: string; onClose: () => v
       // The key until the detail loads, so a screen reader hears which policy it
       // is, and the not-found state names it.
       title={query.data?.name ?? policyKey}
-      subtitle={query.data ? <PolicyStatusChip status={query.data.status} /> : undefined}
+      badge={query.data ? <PolicyStatusChip status={query.data.status} /> : undefined}
       onClose={onClose}
     >
       {query.isPending ? (

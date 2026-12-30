@@ -3,7 +3,7 @@
 // Microsoft screen replaces this page.
 export function CopilotChatNote() {
   return (
-    <div className="flex flex-col gap-0.5 rounded-panel bg-info-soft px-4.5 py-3 text-sm">
+    <div className="flex flex-col rounded-panel bg-info-soft px-4.5 py-3 text-sm">
       <p className="font-semibold text-info-text">
         Plain Copilot chat has no third-party blocking hook
       </p>

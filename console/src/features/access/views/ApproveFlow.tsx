@@ -1,15 +1,18 @@
 import { Button } from "@astryxdesign/core/Button";
+import { Icon } from "@astryxdesign/core/Icon";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
 import { Selector } from "@astryxdesign/core/Selector";
 import { Step, Stepper } from "@astryxdesign/core/Stepper";
 import { Text } from "@astryxdesign/core/Text";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useState } from "react";
+import { AllowedIcon } from "../../../shared/components/astryx/icons";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
 import type { AccessItem } from "../../../shared/services/access/access-types";
 import { describeGrants } from "../../../shared/utils/grants";
+import type { Refusal } from "../../../shared/utils/refusal";
+import { vendorNotice } from "../utils/vendor-notice";
 import { ToolSwitches } from "./ToolSwitches";
-import { VendorNote } from "./VendorNote";
 
 export type ApproveFlowProps = {
   items: AccessItem[];
@@ -17,7 +20,7 @@ export type ApproveFlowProps = {
   people: string[];
   models: string[];
   isSaving: boolean;
-  error?: string;
+  error?: Refusal;
   onClose: () => void;
   onApprove: (approval: { owners: Record<string, string>; grants: string[]; note: string }) => void;
 };
@@ -48,13 +51,16 @@ export function ApproveFlow(props: ApproveFlowProps) {
     <PanelLayout
       title={only ? `Approve ${only.name}` : `Approve ${items.length} agents`}
       onClose={props.onClose}
-      onBack={step > 0 && !props.isSaving ? () => setStep(step - 1) : undefined}
+      onBack={step > 0 ? () => setStep(step - 1) : undefined}
+      isBackDisabled={props.isSaving}
+      notices={[vendorNotice(items)]}
       error={props.error}
       footer={
         isLast ? (
           <Button
             label="Approve"
             variant="primary"
+            icon={<Icon icon={AllowedIcon} size="xsm" />}
             isLoading={props.isSaving}
             onClick={() => props.onApprove({ owners, grants, note })}
           />
@@ -95,7 +101,6 @@ export function ApproveFlow(props: ApproveFlowProps) {
               }}
             />
           ))}
-          <VendorNote items={items} />
         </>
       ) : isLast ? (
         <>

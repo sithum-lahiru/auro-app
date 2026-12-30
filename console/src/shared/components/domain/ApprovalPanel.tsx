@@ -10,6 +10,7 @@ import { askedLabel } from "../../utils/asked";
 import { DetailPanel } from "../ui";
 import { ApprovalDecideView } from "./ApprovalDecideView";
 import { ApprovalPanelView } from "./ApprovalPanelView";
+import { ApprovalStatusChip } from "./ApprovalStatusChip";
 
 export type ApprovalPanelProps = {
   /** From the host's own list. Once the host has found it, it keeps passing this copy until it drops the selection, whatever takes the row out of the list. */
@@ -65,6 +66,7 @@ export function ApprovalPanel({ approval, onClose, onDecided }: ApprovalPanelPro
   return (
     <DetailPanel
       title={askedLabel(approval)}
+      badge={<ApprovalStatusChip status={approval.status} />}
       itemKey={approval.id}
       onClose={close}
       isCloseDisabled={decide.isPending}

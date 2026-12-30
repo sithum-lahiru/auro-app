@@ -1,6 +1,6 @@
 import { LoadState } from "../../../shared/components/astryx/LoadState";
+import { requestTones } from "../../../shared/components/astryx/StatusBadge";
 import { StatusFilter } from "../../../shared/components/astryx/StatusFilter";
-import { requestTones } from "../../../shared/components/astryx/StatusMark";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
 import { requestStatusLabels } from "../../../shared/constants/access-labels";
 import { useAccessQuery } from "../../../shared/hooks/use-access-query";

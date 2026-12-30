@@ -64,11 +64,27 @@ export const auroTheme = defineTheme({
         backgroundColor: "transparent",
         boxShadow: "inset 0 0 0 1px var(--color-control-line)",
       },
+      // At least 60px wide, so a short word doesn't make a small target.
+      "variant:primary": { minWidth: "60px" },
       "variant:destructive": {
+        minWidth: "60px",
         backgroundColor: "var(--color-danger)",
         color: "var(--color-danger-ink)",
       },
     },
+    // 16px, and as tall with its margins as the title's line, so they stay level.
+    "banner-icon": {
+      base: { width: "16px", height: "16px", fontSize: "16px", marginBlock: "2px" },
+    },
+    // The full-width one is in side panels, so it has their padding.
+    banner: { "container:section": { paddingInline: "24px" } },
+    // In a list of details the values stand out, not their labels. Astryx has it the
+    // other way round. A label reads the first token, and Text in a value the second.
+    "metadata-list": {
+      base: { "--font-weight-medium": "400", "--text-body-weight": "500", fontWeight: "500" },
+    },
+    // Between a toggle and its text. Astryx's is 8px.
+    "switch-field": { base: { gap: "12px" } },
     // The line under the open tab is copper.
     "tab-indicator": { selected: { backgroundColor: "var(--color-lit)" } },
     // The line is as under the console's own table headers.
@@ -78,11 +94,33 @@ export const auroTheme = defineTheme({
     // be painted over with it.
     "table-cell": { base: { paddingBlock: "10px", "--color-overlay-hover": "rgb(0 0 0 / 5%)" } },
     "table-row": { base: { "--color-overlay-hover": "var(--color-row-hover)" } },
+    // Side panels slide in and out, and the page behind dims with them. Astryx's curve
+    // is mostly over in the first 0.1s, too quick to notice. Set as tokens, so the
+    // panel still doesn't slide for people who ask for less motion.
+    drawer: {
+      base: {
+        "--duration-medium": "400ms",
+        "--ease-standard": "cubic-bezier(0.4, 0, 0.2, 1)",
+        // For the header, body and footer alike. Astryx's is 16px.
+        paddingInline: "24px",
+      },
+    },
     // An open dropdown's list has the corners of its box, so it covers the box's own.
     "selector-popup": { base: { borderRadius: "var(--radius-md)" } },
+    // A menu's list looks like a dropdown's.
+    popover: { base: { borderRadius: "var(--radius-md)" } },
+    "dropdown-menu": {
+      base: { borderRadius: "var(--radius-md)", gap: "0px", padding: "4px 5px" },
+    },
+    // An empty dropdown's hint. Astryx draws it, and the ones below, in text-secondary.
+    selector: { base: { "--color-text-secondary": "var(--color-ink-placeholder)" } },
     // 12px at the sides, as dropdowns have. Astryx's is 8px.
-    "text-input": { base: { paddingInline: "12px" } },
-    "text-area-control": { base: { paddingInline: "12px" } },
+    "text-input": {
+      base: { paddingInline: "12px", "--color-text-secondary": "var(--color-ink-placeholder)" },
+    },
+    "text-area-control": {
+      base: { paddingInline: "12px", "--color-text-secondary": "var(--color-ink-placeholder)" },
+    },
     "text-area-counter": { base: { insetInlineEnd: "12px" } },
   },
 });

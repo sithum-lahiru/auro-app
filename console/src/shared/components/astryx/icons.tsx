@@ -13,10 +13,6 @@ export function ServerIcon({ className }: IconProps) {
   return <Icon name="microsoft" className={className} />;
 }
 
-export function ModelIcon({ className }: IconProps) {
-  return <Icon name="models" className={className} />;
-}
-
 export function AllowedIcon({ className }: IconProps) {
   return <Icon name="allowed" className={className} />;
 }
@@ -43,6 +39,10 @@ export function PlusIcon({ className }: IconProps) {
 
 export function CrossIcon({ className }: IconProps) {
   return <Icon name="cross" className={className} />;
+}
+
+export function CopyIcon({ className }: IconProps) {
+  return <Icon name="copy" className={className} />;
 }
 
 export function PolicyIcon({ className }: IconProps) {

@@ -14,11 +14,19 @@ import type {
   AccessItem,
   AccessState,
 } from "../../../shared/services/access/access-types";
-import { countries, dataKinds, models, people } from "../../../shared/services/access/demo-data";
+import {
+  countries,
+  dataKinds,
+  dummyServer,
+  models,
+  people,
+} from "../../../shared/services/access/demo-data";
 import { grantNames } from "../../../shared/utils/grants";
+import { refusalOf } from "../../../shared/utils/refusal";
 import { useAccessChangeMutation } from "../hooks/use-access-change-mutation";
 import { useActor } from "../hooks/use-actor";
 import { useConnectionTestMutation } from "../hooks/use-connection-test-mutation";
+import { useRecentFailure } from "../hooks/use-recent-failure";
 import { ApproveFlow } from "../views/ApproveFlow";
 import { ItemPanel } from "../views/ItemPanel";
 import { StopFlow, UnblockFlow } from "../views/NoteFlow";
@@ -37,6 +45,8 @@ export type PanelSectionProps = {
   target: PanelTarget | undefined;
   onTarget: (target: PanelTarget) => void;
   onClose: () => void;
+  /** Leaves a step, back to what was open under it, if anything was. */
+  onCancel: () => void;
   /** A server was added, so the page should show where it is. */
   onServerAdded: (id: string) => void;
 };
@@ -46,16 +56,14 @@ const widths = { narrow: 440, wide: 620 };
 
 export function PanelSection(props: PanelSectionProps) {
   const { data } = useAccessQuery();
-  const [isDirty, setDirty] = useState(false);
   const targetKey = props.target ? JSON.stringify(props.target) : "";
-  // The last target stays while the panel slides out, so it doesn't empty first.
+  // The last target stays while the panel slides out, so it doesn't empty first. What
+  // was typed stays with it, so opening the same one again carries on from there.
   const [shown, setShown] = useState({ key: "", target: props.target });
   if (props.target && shown.key !== targetKey) {
     setShown({ key: targetKey, target: props.target });
-    setDirty(false);
   }
   const isOpen = props.target !== undefined && data !== undefined;
-  const isForm = isDirty || (shown.target !== undefined && shown.target.type !== "open");
 
   return (
     <Drawer
@@ -65,17 +73,9 @@ export function PanelSection(props: PanelSectionProps) {
       }}
       label="Access details"
       width={shown.target?.type === "server" ? widths.narrow : widths.wide}
-      // A click outside doesn't throw away what's been filled in.
-      purpose={isForm ? "form" : "info"}
     >
       {data && shown.target ? (
-        <PanelBody
-          key={shown.key}
-          {...props}
-          target={shown.target}
-          state={data}
-          onDirtyChange={setDirty}
-        />
+        <PanelBody key={shown.key} {...props} target={shown.target} state={data} />
       ) : null}
     </Drawer>
   );
@@ -87,15 +87,15 @@ function PanelBody(
   props: PanelSectionProps & {
     target: PanelTarget;
     state: AccessState;
-    onDirtyChange: (isDirty: boolean) => void;
   },
 ) {
-  const { target, state, onClose, onTarget } = props;
+  const { target, state, onClose, onCancel, onTarget } = props;
   const { items, requests } = state;
   const { actor, canChange } = useActor();
   const showToast = useToast();
   const change = useAccessChangeMutation();
   const test = useConnectionTestMutation();
+  const connecting = useRecentFailure();
 
   function make(one: AccessChange, done: string, then: () => void = onClose) {
     change.mutate(one, {
@@ -105,7 +105,7 @@ function PanelBody(
       },
     });
   }
-  const saving = { isSaving: change.isPending, error: change.error?.message, onClose };
+  const saving = { isSaving: change.isPending, error: refusalOf(change.error), onClose };
   const byId = (id: string | undefined) => items.find((item) => item.id === id);
   const missing = (
     <PanelLayout title="Not found" onClose={onClose}>
@@ -141,7 +141,6 @@ function PanelBody(
         people={people}
         models={models}
         canChange={canChange}
-        onDirtyChange={props.onDirtyChange}
         onOpen={(id) => onTarget({ type: "open", id })}
         onApprove={() => onTarget({ type: "approve", ids: [item.id] })}
         onStop={() => onTarget({ type: "stop", ids: [item.id] })}
@@ -153,9 +152,7 @@ function PanelBody(
         }
         onEditServer={() => onTarget({ type: "server", id: item.id })}
         onSaveGrants={(grants) =>
-          make({ type: "set-grants", id: item.id, grants }, "Saved.", () =>
-            props.onDirtyChange(false),
-          )
+          make({ type: "set-grants", id: item.id, grants }, "Saved.", () => {})
         }
         onSaveOwner={(owner) =>
           make({ type: "set-owner", id: item.id, owner }, "Owner changed.", () => {})
@@ -170,6 +167,7 @@ function PanelBody(
     return (
       <UnblockFlow
         {...saving}
+        onCancel={onCancel}
         item={item}
         onConfirm={(note) =>
           make({ type: "unblock", id: item.id, note }, `${item.name} is approved again.`)
@@ -187,6 +185,7 @@ function PanelBody(
         people={people}
         countries={countries}
         dataKinds={dataKinds}
+        dummy={dummyServer(items)}
         problems={Object.entries(connectionProblems).map(([value, { label }]) => ({
           value,
           label,
@@ -199,15 +198,20 @@ function PanelBody(
           }))
         }
         isBusy={test.isPending || change.isPending}
-        error={change.error?.message ?? test.error?.message}
+        error={refusalOf(change.error ?? test.error)}
+        hasJustFailed={connecting.hasFailed}
         onClose={onClose}
         onBack={() => {
           test.reset();
           change.reset();
         }}
-        onConnect={(draft, problem) =>
-          test.mutate({ draft, editing: server?.id, pretend: problemOf(problem) })
-        }
+        onConnect={(draft, problem) => {
+          connecting.clear();
+          test.mutate(
+            { draft, editing: server?.id, pretend: problemOf(problem) },
+            { onError: connecting.fail },
+          );
+        }}
         onSave={(draft, tools, keyReplaced) => {
           if (server) {
             make({ type: "edit-server", id: server.id, draft, tools, keyReplaced }, "Saved.");
@@ -230,6 +234,7 @@ function PanelBody(
     return (
       <StopFlow
         {...saving}
+        onCancel={onCancel}
         items={chosen}
         allItems={items}
         onConfirm={(reason) =>

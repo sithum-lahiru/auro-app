@@ -1,5 +1,5 @@
+import { requestTones } from "../../../shared/components/astryx/StatusBadge";
 import type { StatusTone } from "../../../shared/components/astryx/StatusFilter";
-import { requestTones } from "../../../shared/components/astryx/StatusMark";
 import { requestStatusLabels } from "../../../shared/constants/access-labels";
 import { trailResultLabels } from "../../../shared/constants/trail-labels";
 import { RequestStatus } from "../../../shared/services/access/access-types";
@@ -8,8 +8,10 @@ import { TrailTab } from "./search-params";
 
 export const pageTabs: { value: TrailTab; label: string }[] = [
   { value: TrailTab.all, label: "All" },
-  { value: TrailTab.allowed, label: trailResultLabels.allowed },
-  { value: TrailTab.pending, label: trailResultLabels.pending },
+  ...Object.values(TrailResult).map((result) => ({
+    value: result,
+    label: trailResultLabels[result],
+  })),
 ];
 
 /** The records on one of the page's tabs. */
@@ -22,7 +24,7 @@ export type TableTab = {
   tone: StatusTone;
 };
 
-/** The table's own tabs, which split what the page's tab lists. Allowed has nothing to split. */
+/** The table's own tabs, which split what the page's tab lists. Most have nothing to split. */
 export const tableTabs: Record<TrailTab, TableTab[]> = {
   all: [
     { value: "all", label: "All", tone: "over" },
@@ -33,6 +35,9 @@ export const tableTabs: Record<TrailTab, TableTab[]> = {
     { value: TrailResult.changed, label: trailResultLabels.changed, tone: "over" },
   ],
   allowed: [],
+  blocked: [],
+  flagged: [],
+  changed: [],
   pending: [
     { value: "all", label: "All", tone: "over" },
     ...Object.values(RequestStatus).map((status) => ({

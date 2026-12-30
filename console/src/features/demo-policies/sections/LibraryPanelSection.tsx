@@ -4,6 +4,7 @@ import { Heading } from "@astryxdesign/core/Heading";
 import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
+import { Chip } from "../../../shared/components/ui";
 import { useDemoQuery, useIsAdmin } from "../../../shared/hooks/use-demo-query";
 import { emptySettings, library } from "../../../shared/services/demo/policy-library";
 import { whoText } from "../../../shared/services/demo/policy-rules";
@@ -37,8 +38,13 @@ export function LibraryPanelSection({ libraryId, onClose, onBuild }: LibraryPane
       {shown ? (
         <PanelLayout
           title={shown.name}
-          subtitle={<Text color="secondary">Auro library</Text>}
+          badge={<Chip>Auro library</Chip>}
           onClose={onClose}
+          notices={[
+            isAdded
+              ? { status: "info", title: "This is one of your policies already." }
+              : undefined,
+          ]}
           footer={
             isAdmin && data && !isAdded ? (
               <Button label="Add this policy" variant="primary" onClick={() => onBuild(shown.id)} />
@@ -51,7 +57,6 @@ export function LibraryPanelSection({ libraryId, onClose, onBuild }: LibraryPane
             {shown.needs.length > 0
               ? ` Asks for ${shown.needs.map((need) => settingLabels[need].short).join(", ")}.`
               : ""}
-            {isAdded ? " It is one of your policies already." : ""}
           </Text>
           <section className="flex flex-col gap-3">
             <Heading level={3}>Rules</Heading>

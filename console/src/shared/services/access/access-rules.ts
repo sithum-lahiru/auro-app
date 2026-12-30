@@ -39,7 +39,10 @@ export function applyChange(
   now: Date,
 ): AccessState {
   if (!canChangeAccess(actor.roles)) {
-    throw new AccessError("Your role can read access, but not change it.");
+    throw new AccessError(
+      "You can't make changes",
+      "Your role can read access, but not change it. Ask an admin to make this change.",
+    );
   }
   const log = (kind: HistoryKind, what: string, why?: string) => ({
     kind,
@@ -55,9 +58,16 @@ export function applyChange(
       for (const item of items) {
         const wasRejected = item.status === "blocked" && !item.owner;
         if (item.status !== "new" && !wasRejected) {
-          throw new AccessError(`${item.name} has already been reviewed.`);
+          throw new AccessError(
+            `${item.name} is already reviewed`,
+            "Its audit log says who decided, and when.",
+          );
         }
-        if (!change.owners[item.id]) throw new AccessError(`${item.name} needs an owner.`);
+        if (!change.owners[item.id])
+          throw new AccessError(
+            `${item.name} needs an owner`,
+            "Choose the person who answers for what it does.",
+          );
       }
       // Several approved at once start with nothing, so nobody grants tools unread.
       const grants = items.length === 1 ? change.grants : [];
@@ -80,10 +90,18 @@ export function applyChange(
     }
 
     case "stop": {
-      if (!change.reason.trim()) throw new AccessError("Give a reason.");
+      if (!change.reason.trim())
+        throw new AccessError(
+          "Give a reason",
+          "It's kept in the audit log, so others can see why this was blocked.",
+        );
       for (const id of change.ids) {
         const item = itemOf(state, id);
-        if (item.status === "blocked") throw new AccessError(`${item.name} is already blocked.`);
+        if (item.status === "blocked")
+          throw new AccessError(
+            `${item.name} is already blocked`,
+            "Its audit log says who blocked it, and why.",
+          );
       }
       return updateItems(state, change.ids, (item) => ({
         ...item,
@@ -97,8 +115,16 @@ export function applyChange(
 
     case "unblock": {
       const item = itemOf(state, change.id);
-      if (item.status !== "blocked") throw new AccessError(`${item.name} isn't blocked.`);
-      if (!item.owner) throw new AccessError(`${item.name} needs an owner first.`);
+      if (item.status !== "blocked")
+        throw new AccessError(
+          `${item.name} isn't blocked`,
+          "Its audit log says what changed, and who changed it.",
+        );
+      if (!item.owner)
+        throw new AccessError(
+          `${item.name} needs an owner`,
+          "It was rejected before it had one. Approve it instead, and choose an owner there.",
+        );
       return updateItems(state, [item.id], () => ({
         ...item,
         status: "active",
@@ -124,7 +150,8 @@ export function applyChange(
 
     case "set-owner": {
       const item = activeItemOf(state, change.id);
-      if (!change.owner) throw new AccessError("Choose an owner.");
+      if (!change.owner)
+        throw new AccessError("Choose an owner", "Someone has to answer for what it does.");
       if (change.owner === item.owner) return state;
       return updateItems(state, [item.id], () => ({
         ...item,
@@ -139,9 +166,16 @@ export function applyChange(
 
     case "decide": {
       const request = state.requests.find((one) => one.id === change.id);
-      if (!request) throw new AccessError("That request isn't here any more.");
+      if (!request)
+        throw new AccessError(
+          "This request is gone",
+          "Close this panel to see the requests that are left.",
+        );
       if (!canDecideRequest(request, actor, now)) {
-        throw new AccessError("You can't decide this request.");
+        throw new AccessError(
+          "You can't decide this request",
+          "It has expired, was already decided, or was sent to someone else.",
+        );
       }
       const approved = change.decision === "approved";
       const decided: AccessRequest = {
@@ -161,9 +195,10 @@ export function applyChange(
 
     case "add-server": {
       checkServer(state, change.draft, change.tools);
-      if (!change.draft.owner) throw new AccessError("Choose an owner.");
+      if (!change.draft.owner)
+        throw new AccessError("Choose an owner", "Someone has to answer for what it does.");
       if (state.items.some((item) => item.id === change.id)) {
-        throw new AccessError("That server has already been added.");
+        throw new AccessError("This server is already added", "Find it on the Approved tab.");
       }
       const server: AccessItem = {
         id: change.id,
@@ -188,7 +223,11 @@ export function applyChange(
     case "edit-server": {
       const server = activeItemOf(state, change.id);
       const before = server.connection;
-      if (!before) throw new AccessError(`${server.name} isn't an MCP server.`);
+      if (!before)
+        throw new AccessError(
+          `${server.name} isn't an MCP server`,
+          "Only MCP servers have a connection to change.",
+        );
       checkServer(state, change.draft, change.tools, server.id);
       const after = connectionOf(change.draft, change.tools);
       const changed = [
@@ -251,23 +290,46 @@ export function grantsLost(items: AccessItem[], serverId: string, tools: Tool[])
 /** Checks the address and that nothing else has this name or address. */
 export function checkAddress(items: AccessItem[], draft: ServerDraft, editing?: string) {
   if (!/^https:\/\/[^\s/]+\.\S+$/.test(draft.url.trim())) {
-    throw new AccessError("The address must start with https://.");
+    throw new AccessError(
+      "Check the address",
+      "It must start with https://, such as https://tools.example.com/mcp.",
+    );
   }
   const others = items.filter((item) => item.connection && item.id !== editing);
   const name = draft.name.trim().toLowerCase();
   const sameName = others.find((item) => item.name.toLowerCase() === name);
-  if (sameName) throw new AccessError(`An MCP server called ${sameName.name} already exists.`);
+  if (sameName)
+    throw new AccessError(
+      "This name is taken",
+      `An MCP server called ${sameName.name} already exists. Choose another name.`,
+    );
   const sameUrl = others.find((item) => item.connection?.url === draft.url.trim());
-  if (sameUrl) throw new AccessError(`${sameUrl.name} already uses this address.`);
+  if (sameUrl)
+    throw new AccessError(
+      "This address is taken",
+      `${sameUrl.name} already uses it. Check the address, or edit that server instead.`,
+    );
 }
 
 function checkServer(state: AccessState, draft: ServerDraft, tools: Tool[], editing?: string) {
-  if (!draft.name.trim()) throw new AccessError("Give the server a name.");
-  if (!draft.country) throw new AccessError("Say where its data is kept.");
+  if (!draft.name.trim())
+    throw new AccessError(
+      "Give the server a name",
+      "People look for it by name when they choose an agent's tools.",
+    );
+  if (!draft.country)
+    throw new AccessError(
+      "Say where its data is kept",
+      "Choose the country, in the connection details.",
+    );
   checkAddress(state.items, draft, editing);
-  if (tools.length === 0) throw new AccessError("Choose at least one tool.");
-  if (tools.some((tool) => !tool.data)) {
-    throw new AccessError("Say what kind of data each tool touches.");
+  if (tools.length === 0)
+    throw new AccessError("Choose a tool", "Tick at least one, so agents have something to use.");
+  if (tools.some((tool) => tool.data.length === 0)) {
+    throw new AccessError(
+      "Choose the kinds of data",
+      "Tick at least one for each tool, so your policies know when they apply.",
+    );
   }
 }
 
@@ -282,21 +344,27 @@ function connectionOf(draft: ServerDraft, tools: Tool[]) {
 }
 
 function sameTools(a: Tool[], b: Tool[]) {
+  const sameData = (one: Tool, other: Tool) =>
+    one.data.length === other.data.length && one.data.every((kind) => other.data.includes(kind));
   return (
     a.length === b.length &&
-    a.every((tool) => b.some((other) => other.name === tool.name && other.data === tool.data))
+    a.every((tool) => b.some((other) => other.name === tool.name && sameData(tool, other)))
   );
 }
 
 function itemOf(state: AccessState, id: string) {
   const item = state.items.find((one) => one.id === id);
-  if (!item) throw new AccessError("That item isn't here any more.");
+  if (!item) throw new AccessError("This item is gone", "Close this panel to see what's left.");
   return item;
 }
 
 function activeItemOf(state: AccessState, id: string) {
   const item = itemOf(state, id);
-  if (item.status !== "active") throw new AccessError(`${item.name} isn't approved.`);
+  if (item.status !== "active")
+    throw new AccessError(
+      `${item.name} isn't approved`,
+      "Approve it first, then make this change.",
+    );
   return item;
 }
 

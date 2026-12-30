@@ -1,15 +1,18 @@
 import { Button } from "@astryxdesign/core/Button";
+import { Icon } from "@astryxdesign/core/Icon";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
-import { Tab, TabList } from "@astryxdesign/core/TabList";
-import { Text } from "@astryxdesign/core/Text";
+import { Tab } from "@astryxdesign/core/TabList";
 import { TextArea } from "@astryxdesign/core/TextArea";
 import { useState } from "react";
 import { HistoryList } from "../../../shared/components/astryx/HistoryList";
+import { AllowedIcon, CrossIcon } from "../../../shared/components/astryx/icons";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
-import { requestTones, StatusMark } from "../../../shared/components/astryx/StatusMark";
+import { PanelTabs } from "../../../shared/components/astryx/PanelTabs";
+import { requestTones, StatusBadge } from "../../../shared/components/astryx/StatusBadge";
 import { requestStatusLabels } from "../../../shared/constants/access-labels";
 import type { AccessRequest } from "../../../shared/services/access/access-types";
 import { formatExpiresIn, formatTime } from "../../../shared/utils/format";
+import type { Refusal } from "../../../shared/utils/refusal";
 
 export type RequestPanelProps = {
   request: AccessRequest;
@@ -17,7 +20,7 @@ export type RequestPanelProps = {
   /** Whether this person's role could decide requests sent to them. */
   canChange: boolean;
   isSaving: boolean;
-  error?: string;
+  error?: Refusal;
   onClose: () => void;
   onDecide: (decision: "approved" | "denied", note: string) => void;
 };
@@ -30,36 +33,47 @@ export function RequestPanel(props: RequestPanelProps) {
   return (
     <PanelLayout
       title={request.tool}
-      subtitle={
-        <StatusMark
+      badge={
+        <StatusBadge
           tone={requestTones[request.status]}
           label={requestStatusLabels[request.status]}
         />
       }
       onClose={props.onClose}
+      notices={[
+        request.status === "waiting" && props.canChange && !props.canDecide
+          ? {
+              status: "info",
+              title: "This was not sent to you, so you can read it but not decide it.",
+            }
+          : undefined,
+      ]}
       error={props.error}
       footer={
         props.canDecide ? (
           <>
             <Button
-              label="Approve"
-              variant="primary"
-              isLoading={props.isSaving}
-              onClick={() => props.onDecide("approved", note)}
-            />
-            <Button
               label="Deny"
+              variant="destructive"
+              icon={<Icon icon={CrossIcon} size="xsm" />}
               isDisabled={props.isSaving}
               onClick={() => props.onDecide("denied", note)}
+            />
+            <Button
+              label="Approve"
+              variant="primary"
+              icon={<Icon icon={AllowedIcon} size="xsm" />}
+              isLoading={props.isSaving}
+              onClick={() => props.onDecide("approved", note)}
             />
           </>
         ) : undefined
       }
     >
-      <TabList value={tab} onChange={setTab} hasDivider edge="outset">
+      <PanelTabs value={tab} onChange={setTab}>
         <Tab value="details" label="Details" />
         <Tab value="history" label="Audit log" />
-      </TabList>
+      </PanelTabs>
       {tab === "history" ? (
         <HistoryList history={request.history} />
       ) : (
@@ -78,10 +92,6 @@ export function RequestPanel(props: RequestPanelProps) {
           </MetadataList>
           {props.canDecide ? (
             <TextArea label="Note" isOptional value={note} onChange={setNote} maxLength={500} />
-          ) : request.status === "waiting" && props.canChange ? (
-            <Text as="p" color="secondary">
-              This was not sent to you, so you can read it but not decide it.
-            </Text>
           ) : null}
         </>
       )}

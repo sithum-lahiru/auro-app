@@ -5,7 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { HistoryList } from "../../../shared/components/astryx/HistoryList";
 import { OwnerName } from "../../../shared/components/astryx/OwnerName";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
-import { itemTones, StatusMark } from "../../../shared/components/astryx/StatusMark";
+import { itemTones, StatusBadge } from "../../../shared/components/astryx/StatusBadge";
 import { itemStatusLabels, kindLabels } from "../../../shared/constants/access-labels";
 import type { AccessItem } from "../../../shared/services/access/access-types";
 import type { Use } from "../../../shared/services/demo/usage";
@@ -31,7 +31,7 @@ export function InventoryPanel({ item, items, uses, onClose, onOpenAccess }: Inv
   return (
     <PanelLayout
       title={item.name}
-      subtitle={<StatusMark tone={itemTones[item.status]} label={itemStatusLabels[item.status]} />}
+      badge={<StatusBadge tone={itemTones[item.status]} label={itemStatusLabels[item.status]} />}
       onClose={onClose}
       footer={<Button label="Open in Access Control" onClick={onOpenAccess} />}
     >
@@ -86,7 +86,7 @@ export function InventoryPanel({ item, items, uses, onClose, onOpenAccess }: Inv
               <li key={tool.name} className="flex flex-col py-2.5">
                 <Text>{tool.name}</Text>
                 <Text type="supporting" color="secondary">
-                  {tool.data}
+                  {tool.data.join(", ")}
                 </Text>
               </li>
             ))}

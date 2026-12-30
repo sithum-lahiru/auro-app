@@ -79,6 +79,7 @@ export function AccessScreen({ search, onFilter, onOpen }: AccessScreenProps) {
         target={target}
         onTarget={go}
         onClose={close}
+        onCancel={() => setFlow(undefined)}
         onServerAdded={(id) => {
           setFlow(undefined);
           onFilter({ status: "active", open: id });
