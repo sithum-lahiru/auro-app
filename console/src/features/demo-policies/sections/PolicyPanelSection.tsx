@@ -11,10 +11,12 @@ import { checksOf, coveredAgents, effectOf } from "../../../shared/services/demo
 import type { DemoPolicy, PolicyMode } from "../../../shared/services/demo/policy-types";
 import { refusalOf } from "../../../shared/utils/refusal";
 import { saveText } from "../../../shared/utils/save-file";
+import { modeMeanings } from "../constants/choices";
 import { policyFile } from "../utils/policy-file";
 import type { Build, PolicyView } from "../utils/search-params";
 import { ExportPanel } from "../views/ExportPanel";
 import { ModeChip } from "../views/ModeChip";
+import { ModeMenu } from "../views/ModeMenu";
 import { ModePanel } from "../views/ModePanel";
 import { PolicyPanel } from "../views/PolicyPanel";
 
@@ -132,6 +134,12 @@ function PanelBody(props: PolicyPanelSectionProps & { policyId: string }) {
       title={policy.name}
       badge={<ModeChip mode={policy.mode} />}
       onClose={onClose}
+      about={{
+        text: modeMeanings[policy.mode],
+        action: isAdmin ? (
+          <ModeMenu mode={policy.mode} onChange={(mode) => setAside({ kind: "mode", mode })} />
+        ) : undefined,
+      }}
       notices={[
         isNew
           ? { status: "info", title: "The last change takes effect within 5 minutes." }
@@ -158,7 +166,6 @@ function PanelBody(props: PolicyPanelSectionProps & { policyId: string }) {
         hasSettings={source !== undefined && source.needs.length > 0}
         view={view}
         onViewChange={onViewChange}
-        onModeChange={isAdmin ? (mode) => setAside({ kind: "mode", mode }) : undefined}
       />
     </PanelLayout>
   );

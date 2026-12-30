@@ -9,6 +9,18 @@ describe("Chip", () => {
     expect(screen.getByText("Blocked")).toBeVisible();
   });
 
+  it("starts with a circle, hidden from screen readers", () => {
+    render(<Chip tone="success">On</Chip>);
+    const circle = screen.getByText("On").firstElementChild;
+    expect(circle).toHaveAttribute("aria-hidden", "true");
+    expect(circle).toHaveClass("rounded-full", "bg-current", "text-positive-text");
+  });
+
+  it("shows an icon after the text, hidden from screen readers", () => {
+    render(<Chip icon="info">Failed</Chip>);
+    expect(screen.getByText("Failed").querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
   it.each<ChipTone>(["neutral", "success", "warning", "danger"])(
     "shows its text in the %s tone",
     (tone) => {
@@ -21,6 +33,8 @@ describe("Chip", () => {
   it.each<[ChipTone, string, string, string]>([
     ["success", "Allowed", "bg-positive-soft", "text-positive-text"],
     ["warning", "Pending", "bg-warn-tint", "text-warn-text"],
+    ["info", "Changed", "bg-info-soft", "text-info-text"],
+    ["asked", "Sent for approval", "bg-asked-soft", "text-asked-text"],
     ["danger", "Blocked", "bg-danger-soft", "text-danger-text"],
     ["neutral", "Logged", "bg-surface-2", "text-ink-muted"],
   ])("maps the %s tone onto Auro's roles", (tone, text, fill, ink) => {
@@ -29,6 +43,12 @@ describe("Chip", () => {
     const chip = screen.getByText(text);
     expect(chip).toBeVisible();
     expect(chip).toHaveClass(fill, ink);
+  });
+
+  it("is in the console's own font, never mono", () => {
+    render(<Chip>Allowed</Chip>);
+
+    expect(screen.getByText("Allowed")).not.toHaveClass("font-mono");
   });
 
   // "a long result".

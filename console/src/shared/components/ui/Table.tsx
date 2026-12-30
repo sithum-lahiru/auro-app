@@ -127,7 +127,7 @@ export function Table<T>({
               // The ring is the row's, whether the row or one of its cells has keyboard focus.
               // It's an outline, drawn inside the row, because WebKit paints no box shadow on a table row.
               className={cx(
-                "group outline-none data-focus-visible:outline-2 data-focus-visible:-outline-offset-2 data-focus-visible:outline-focus data-focus-visible:outline-solid data-focus-visible-within:outline-2 data-focus-visible-within:-outline-offset-2 data-focus-visible-within:outline-focus data-focus-visible-within:outline-solid data-hovered:bg-row-hover data-selected:bg-accent-soft",
+                "group outline-none data-focus-visible:outline-2 data-focus-visible:-outline-offset-2 data-focus-visible:outline-focus data-focus-visible:outline-solid data-focus-visible-within:outline-2 data-focus-visible-within:-outline-offset-2 data-focus-visible-within:outline-focus data-focus-visible-within:outline-solid data-hovered:bg-table-hover data-selected:bg-accent-soft",
                 onRowAction ? "cursor-pointer" : "cursor-default",
               )}
             >

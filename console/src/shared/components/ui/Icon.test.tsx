@@ -36,7 +36,7 @@ describe("Icon", () => {
   });
 
   // "no copies": every icon is drawn here. The others are pictures, not icons: the
-  // Brand mark, and in evidence, a chart and a page of the report.
+  // Brand mark, the sun on Overview, and in evidence, a chart and a page of the report.
   it("is the only place the console draws an icon", () => {
     const sources = import.meta.glob<string>("/src/**/*.tsx", {
       query: "?raw",
@@ -51,6 +51,7 @@ describe("Icon", () => {
     expect(drawing).toEqual([
       "/src/features/demo-evidence/views/MonthBars.tsx",
       "/src/features/demo-evidence/views/PageView.tsx",
+      "/src/features/demo-overview/views/Sunrise.tsx",
       "/src/features/session/views/Brand.tsx",
       "/src/shared/components/ui/Icon.tsx",
     ]);

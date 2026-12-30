@@ -3,7 +3,6 @@ import { Icon } from "@astryxdesign/core/Icon";
 import { Selector } from "@astryxdesign/core/Selector";
 import { AgentIcon, PlusIcon, ServerIcon } from "../../../shared/components/astryx/icons";
 import { LoadState } from "../../../shared/components/astryx/LoadState";
-import { SearchBox } from "../../../shared/components/astryx/SearchBox";
 import { itemTones } from "../../../shared/components/astryx/StatusBadge";
 import { StatusFilter } from "../../../shared/components/astryx/StatusFilter";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
@@ -63,10 +62,9 @@ export function PermissionsSection(props: PermissionsSectionProps) {
           }))}
         />
       }
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 pb-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <SearchBox label="Search by name" value={props.q} onChange={props.onSearchChange} />
+      bar={{
+        search: { label: "Search by name", value: props.q, onChange: props.onSearchChange },
+        filters: (
           <Selector
             label="Type"
             isLabelHidden
@@ -78,16 +76,17 @@ export function PermissionsSection(props: PermissionsSectionProps) {
               if (kind) props.onKindChange(kind);
             }}
           />
-        </div>
-        {canChange ? (
+        ),
+        action: canChange ? (
           <Button
-            label="New Connector"
+            label="Create New"
             variant="primary"
             icon={<Icon icon={PlusIcon} size="xsm" />}
             onClick={props.onAdd}
           />
-        ) : null}
-      </div>
+        ) : undefined,
+      }}
+    >
       <PermissionTable
         status={props.status}
         items={shown}

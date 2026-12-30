@@ -1,28 +1,33 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
+import { proportional } from "@astryxdesign/core/Table";
 import { ServerIcon } from "../../../shared/components/astryx/icons";
-import { PersonPicture } from "../../../shared/components/astryx/PersonPicture";
+import { PersonAvatar } from "../../../shared/components/astryx/PersonAvatar";
 import { RowName } from "../../../shared/components/astryx/RowName";
+import { type SortedColumn, SortedTable } from "../../../shared/components/astryx/SortedTable";
 import type { AccessRequest, RequestStatus } from "../../../shared/services/access/access-types";
 import { formatTime } from "../../../shared/utils/format";
+import { timeOf } from "../../../shared/utils/sort-rows";
 
 export type RequestTableProps = {
   status: RequestStatus;
   requests: AccessRequest[];
   /** The signed-in person's name, shown as "You". */
   viewer: string;
+  emptyTitle: string;
   onOpen: (id: string) => void;
 };
 
 /** Requests for a person to approve one use of a tool. The tool's name opens one. */
-export function RequestTable({ status, requests, viewer, onOpen }: RequestTableProps) {
-  const pictureOf = (person: string) => (
-    <PersonPicture name={person} label={person === viewer ? "You" : person} />
+export function RequestTable(props: RequestTableProps) {
+  const { status, requests, viewer, emptyTitle, onOpen } = props;
+  const avatarOf = (person: string) => (
+    <PersonAvatar name={person} label={person === viewer ? "You" : person} />
   );
-  const columns: TableColumn<AccessRequest>[] = [
+  const columns: SortedColumn<AccessRequest>[] = [
     {
       key: "tool",
       header: "Request",
+      sortBy: ({ tool }) => tool,
       width: proportional(2, { minWidth: 200 }),
       renderCell: (request) => (
         // The tool's server, with the icon it has under Permissions.
@@ -34,22 +39,24 @@ export function RequestTable({ status, requests, viewer, onOpen }: RequestTableP
         />
       ),
     },
-    { key: "agent", header: "Asked by" },
+    { key: "agent", header: "Asked by", sortBy: ({ agent }) => agent },
     {
       key: "askedAt",
       header: "Asked",
+      sortBy: ({ askedAt }) => timeOf(askedAt),
       renderCell: (request) => formatTime(request.askedAt),
     },
     status === "waiting"
       ? {
           key: "askedOf",
           header: "Sent to",
+          sortBy: ({ askedOf }) => askedOf.join(", "),
           renderCell: (request) => (
-            <ul className="flex -space-x-2">
+            <ul className="flex -space-x-1">
               {request.askedOf.map((person) => (
-                // Positioned, so its stroke is drawn over the picture before it.
-                <li key={person} className="relative rounded-full ring-2 ring-surface">
-                  {pictureOf(person)}
+                // Positioned, so its stroke is drawn over the initials before it.
+                <li key={person} className="relative rounded-md ring-2 ring-surface">
+                  {avatarOf(person)}
                 </li>
               ))}
             </ul>
@@ -58,17 +65,18 @@ export function RequestTable({ status, requests, viewer, onOpen }: RequestTableP
       : {
           key: "decidedBy",
           header: "Decided by",
-          renderCell: (request) => (request.decidedBy ? pictureOf(request.decidedBy) : "Nobody"),
+          sortBy: ({ decidedBy }) => decidedBy,
+          renderCell: (request) => (request.decidedBy ? avatarOf(request.decidedBy) : "Nobody"),
         },
   ];
   return (
-    <Table
+    <SortedTable
       aria-label="Approval requests"
       data={requests}
+      defaultSort={{ key: "askedAt", direction: "descending" }}
       columns={columns}
       idKey="id"
-      hasHover
-      emptyState={<EmptyState title="No requests here" isCompact />}
+      emptyState={<EmptyState title={emptyTitle} isCompact />}
     />
   );
 }

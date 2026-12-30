@@ -32,8 +32,7 @@ const rowKey = (decision: DecisionSummary) => decision.id;
 function renderCell(decision: DecisionSummary, columnId: string) {
   switch (columnId) {
     case "time":
-      // Today's rows read the time alone, as the prototype's screen 03 does, and the title gives the date.
-      return <Time at={decision.at} format="recent" variant="mono" />;
+      return <Time at={decision.at} variant="mono" />;
     case "who":
       return <Who actor={decision.actor} onBehalfOf={decision.onBehalfOf} />;
     case "did":

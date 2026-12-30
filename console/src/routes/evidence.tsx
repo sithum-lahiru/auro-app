@@ -44,8 +44,11 @@ function EvidencePage() {
     <PacksScreen
       search={search}
       // Opening a pack adds a history entry, so Back returns to the list. Its tabs,
-      // and the form for a new one, replace it.
-      onChange={(next) => navigate({ search: validate(next), replace: next.pack === search.pack })}
+      // its search and the form for a new one replace it.
+      onChange={(next) => {
+        const isSame = next.pack === search.pack;
+        navigate({ search: validate(next), replace: isSame, resetScroll: !isSame });
+      }}
     />
   );
 }

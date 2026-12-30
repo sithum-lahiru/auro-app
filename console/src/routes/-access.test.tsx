@@ -86,6 +86,19 @@ describe("/access", () => {
     expect(within(section).getByRole("button", { name: tab, current: true })).toBeVisible();
   });
 
+  it("searches the requests, and keeps the search in the URL", async () => {
+    const { router, user } = renderAt("/access?tab=approvals");
+    const search = await screen.findByRole("searchbox", { name: "Search by tool or agent" }, slow);
+    const table = () => within(screen.getByRole("table", { name: "Approval requests" }));
+    expect(table().getAllByRole("button", { name: "Update a case" })).toHaveLength(2);
+    await user.type(search, "zzz");
+    expect(screen.getByRole("heading", { name: "No request matches that search" })).toBeVisible();
+    expect(router.state.location.search).toEqual({ tab: "approvals", q: "zzz" });
+    await user.clear(search);
+    await user.type(search, "INTAKE");
+    expect(table().getAllByRole("button", { name: "Update a case" })).toHaveLength(2);
+  });
+
   it("says on the Approvals tab how many requests are waiting", async () => {
     renderAt("/access");
     expect(
@@ -252,14 +265,14 @@ describe("/access", () => {
     expect(dialog.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(dialog.queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
     await user.click(dialog.getByRole("button", { name: /close/i }));
-    expect(screen.queryByRole("button", { name: "New Connector" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create New" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
   it("says why a server can't be added, then lets the person go on", async () => {
     const { user } = renderAt("/access?status=active&kind=servers");
     await row("Case system");
-    await user.click(screen.getByRole("button", { name: "New Connector" }));
+    await user.click(screen.getByRole("button", { name: "Create New" }));
     const dialog = within(await panel());
     // It asks what to add first, and shows no form until that's chosen.
     expect(dialog.queryByRole("textbox")).not.toBeInTheDocument();
@@ -291,7 +304,7 @@ describe("/access", () => {
   it("fills in made-up details that connect", async () => {
     const { user } = renderAt("/access?status=active&kind=servers");
     await row("Case system");
-    await user.click(screen.getByRole("button", { name: "New Connector" }));
+    await user.click(screen.getByRole("button", { name: "Create New" }));
     const dialog = within(await panel());
     await user.click(dialog.getByRole("combobox", { name: "What do you want to add?" }));
     await user.click(await screen.findByRole("option", { name: "MCP server" }));
@@ -320,7 +333,7 @@ describe("/access", () => {
   it("closes a form on a click outside, and keeps what was typed", async () => {
     const { router, user } = renderAt("/access?status=active&kind=servers");
     await row("Case system");
-    await user.click(screen.getByRole("button", { name: "New Connector" }));
+    await user.click(screen.getByRole("button", { name: "Create New" }));
     const drawer = await panel();
     const dialog = within(drawer);
     expect(dialog.getByRole("heading", { name: "Add Connector" })).toBeInTheDocument();
@@ -331,7 +344,7 @@ describe("/access", () => {
     await user.click(drawer);
     await waitFor(() => expect(drawer).not.toHaveAttribute("open"));
     expect(router.state.location.pathname).toBe("/access");
-    await user.click(screen.getByRole("button", { name: "New Connector" }));
+    await user.click(screen.getByRole("button", { name: "Create New" }));
     const again = within(await panel());
     expect(again.getByRole("textbox", { name: /^Name/ })).toHaveValue("Lease files");
   });

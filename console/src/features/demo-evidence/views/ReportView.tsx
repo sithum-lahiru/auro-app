@@ -1,20 +1,12 @@
 import { useId } from "react";
-import { formatDate } from "../../../shared/utils/format";
-import { periodText } from "../../../shared/utils/pack-label";
 import { countOf } from "../../../shared/utils/plural";
-import { organization, policyNameOf, type Report } from "../utils/report";
+import { factsOf, organization, type Report } from "../utils/report";
 import { ReportBlock } from "./ReportBlock";
 
 /** The report, with its contents beside it. */
 export function ReportView({ report }: { report: Report }) {
   const id = useId();
   const { pack, sections, gapCount } = report;
-  const facts = [
-    ["Policy", policyNameOf(pack)],
-    ["Created", formatDate(pack.createdAt)],
-    ["Created by", pack.createdBy],
-    ["Times", "UTC"],
-  ];
   return (
     <div className="@container">
       <div className="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
@@ -49,10 +41,11 @@ export function ReportView({ report }: { report: Report }) {
         <article className="min-w-0 flex-1 overflow-clip rounded-panel border border-line bg-surface">
           <header className="flex flex-col gap-1 bg-accent px-8 py-7 text-accent-ink">
             <p className="text-accent-ink">{organization}</p>
-            <h2 className="font-display text-2xl font-light text-accent-ink">AI evidence pack</h2>
-            <p className="text-md text-accent-ink">{periodText(pack)}</p>
-            <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3">
-              {facts.map(([label, value]) => (
+            <h2 className="font-display text-2xl font-semibold text-accent-ink">
+              AI evidence pack
+            </h2>
+            <dl className="mt-4 grid grid-cols-2 gap-x-8 gap-y-3 @xl:grid-cols-3 @6xl:grid-cols-6">
+              {factsOf(pack).map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-sm">{label}</dt>
                   <dd className="font-medium">{value}</dd>

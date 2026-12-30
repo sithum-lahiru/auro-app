@@ -1,38 +1,52 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
-import { Text } from "@astryxdesign/core/Text";
 import { useToast } from "@astryxdesign/core/Toast";
 import { PlusIcon } from "../../../shared/components/astryx/icons";
 import { LoadState } from "../../../shared/components/astryx/LoadState";
-import { PageTabs } from "../../../shared/components/astryx/PageTabs";
+import { StatusFilter, type StatusTone } from "../../../shared/components/astryx/StatusFilter";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
 import { PageHeader } from "../../../shared/components/layout/PageHeader";
 import { packChips } from "../../../shared/constants/pack-chips";
 import { useDemoMutation, useIsAdmin, useTrailQuery } from "../../../shared/hooks/use-demo-query";
 import { countResults, packGaps, packRecords } from "../../../shared/services/demo/pack-summary";
+import { periodText } from "../../../shared/utils/pack-label";
 import { countOf } from "../../../shared/utils/plural";
 import { useDownloadPack } from "../hooks/use-download-pack";
 import { makePackFiles } from "../services/pack-files";
+import { policyNameOf } from "../utils/report";
 import { PackTab } from "../utils/search-params";
 import { PackTable } from "../views/PackTable";
 import { CreatePackSection } from "./CreatePackSection";
 
-const tabs = [
-  { value: PackTab.all, label: "All", emptyTitle: "No evidence pack yet" },
-  { value: PackTab.ready, label: packChips.ready.label, emptyTitle: "No pack is ready" },
-  { value: PackTab.failed, label: packChips.failed.label, emptyTitle: "No pack has failed" },
+const tabs: { value: PackTab; label: string; tone: StatusTone; emptyTitle: string }[] = [
+  { value: PackTab.all, label: "All", tone: "over", emptyTitle: "No evidence pack yet" },
+  {
+    value: PackTab.ready,
+    label: packChips.ready.label,
+    tone: "allowed",
+    emptyTitle: "No pack is ready",
+  },
+  {
+    value: PackTab.failed,
+    label: packChips.failed.label,
+    tone: "refused",
+    emptyTitle: "No pack has failed",
+  },
 ];
 
 export type PacksSectionProps = {
   tab: PackTab;
   onTabChange: (tab: PackTab) => void;
+  q: string;
+  onSearchChange: (q: string) => void;
   isCreating: boolean;
   onCreatingChange: (isCreating: boolean) => void;
+  onCreated: () => void;
   onOpen: (id: string) => void;
 };
 
 export function PacksSection(props: PacksSectionProps) {
-  const { tab, onTabChange, isCreating, onCreatingChange, onOpen } = props;
+  const { tab, onTabChange, q, onSearchChange, isCreating, onCreatingChange, onOpen } = props;
   const { data, isError, refetch } = useTrailQuery();
   const isAdmin = useIsAdmin();
   const toast = useToast();
@@ -51,65 +65,70 @@ export function PacksSection(props: PacksSectionProps) {
     }
   };
 
-  const listedOn = (one: PackTab) =>
-    data?.packs.filter((pack) => one === "all" || pack.status === one) ?? [];
+  // "Jun 2026" finds "1 Jun, 2026".
+  const searchable = (text: string) => text.replaceAll(",", "").trim().toLowerCase();
+  const needle = searchable(q);
+  const found =
+    data?.packs.filter((pack) =>
+      searchable(`${periodText(pack)} ${policyNameOf(pack)}`).includes(needle),
+    ) ?? [];
+  const listedOn = (one: PackTab) => found.filter((pack) => one === "all" || pack.status === one);
   const listed = listedOn(tab);
 
   return (
-    <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-5">
-        <PageHeader
-          title="Evidence"
-          actions={
-            isAdmin ? (
+    <div className="flex flex-col gap-6">
+      <PageHeader title="Evidence" />
+      {data ? (
+        <StatusSection
+          label={countOf(listed.length, "evidence pack")}
+          tabs={
+            <StatusFilter
+              value={tab}
+              onChange={onTabChange}
+              options={tabs.map(({ value, label, tone }) => ({
+                value,
+                label,
+                tone,
+                count: listedOn(value).length,
+              }))}
+            />
+          }
+          bar={{
+            search: { label: "Search by period or policy", value: q, onChange: onSearchChange },
+            action: isAdmin ? (
               <Button
-                label="Create evidence pack"
+                label="Create New"
                 variant="primary"
                 icon={<Icon icon={PlusIcon} size="xsm" />}
                 onClick={() => onCreatingChange(true)}
               />
-            ) : undefined
-          }
-        />
-        <PageTabs
-          label="Status"
-          value={tab}
-          onChange={onTabChange}
-          tabs={tabs.map(({ value, label }) => ({
-            value,
-            label,
-            count: data ? listedOn(value).length : undefined,
-          }))}
-        />
-      </div>
-      {data ? (
-        <div className="flex flex-col gap-3">
-          <StatusSection label={countOf(listed.length, "evidence pack")}>
-            <PackTable
-              emptyTitle={tabs.find(({ value }) => value === tab)?.emptyTitle ?? ""}
-              packs={listed.map((pack) => {
-                const records = pack.status === "ready" ? packRecords(pack, data.trail) : [];
-                return {
-                  ...pack,
-                  actionCount: countResults(records).all,
-                  gapCount: pack.status === "ready" ? packGaps(pack, records).length : 0,
-                };
-              })}
-              canRetry={isAdmin}
-              onOpen={onOpen}
-              onDownload={(id) => void saveZip(id)}
-              onRetry={(id) => {
-                retry.mutate(id);
-                // It's being made again, so it leaves Failed. All still shows it.
-                if (tab !== "all") onTabChange("all");
-              }}
-            />
-          </StatusSection>
-          <Text as="p" type="supporting" color="secondary">
-            Packs hold actions, times and who was involved. They never hold prompts, answers or file
-            contents.
-          </Text>
-        </div>
+            ) : undefined,
+          }}
+        >
+          <PackTable
+            emptyTitle={
+              needle
+                ? "No pack matches that search"
+                : (tabs.find(({ value }) => value === tab)?.emptyTitle ?? "")
+            }
+            packs={listed.map((pack) => {
+              const records = pack.status === "ready" ? packRecords(pack, data.trail) : [];
+              return {
+                ...pack,
+                actionCount: countResults(records).all,
+                gapCount: pack.status === "ready" ? packGaps(pack, records).length : 0,
+              };
+            })}
+            canRetry={isAdmin}
+            onOpen={onOpen}
+            onDownload={(id) => void saveZip(id)}
+            onRetry={(id) => {
+              retry.mutate(id);
+              // It's being made again, so it leaves Failed. All still shows it.
+              if (tab !== "all") onTabChange("all");
+            }}
+          />
+        </StatusSection>
       ) : (
         <LoadState what="evidence" isError={isError} onRetry={refetch} />
       )}
@@ -117,8 +136,7 @@ export function PacksSection(props: PacksSectionProps) {
         <CreatePackSection
           isOpen={isCreating}
           onClose={() => onCreatingChange(false)}
-          // All is the only tab that shows a pack while it's being made.
-          onCreated={() => onTabChange("all")}
+          onCreated={props.onCreated}
           policies={data.policies}
           items={data.access.items}
           oldestRecord={data.actions.at(-1)?.at ?? new Date().toISOString()}

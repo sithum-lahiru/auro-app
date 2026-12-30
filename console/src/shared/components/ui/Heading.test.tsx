@@ -26,6 +26,7 @@ describe("Heading", () => {
 
   it.each<[HeadingSize, string, string]>([
     ["page", "text-2xl", "font-normal"],
+    ["xl", "text-xl", "font-normal"],
     ["lg", "text-lg", "font-medium"],
     ["base", "text-base", "font-medium"],
     ["sm", "text-sm", "font-medium"],

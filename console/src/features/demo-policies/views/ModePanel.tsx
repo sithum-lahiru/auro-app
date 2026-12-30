@@ -47,9 +47,7 @@ export function ModePanel(props: ModePanelProps) {
             role: "alert",
           },
         ]}
-      >
-        <Text as="p">{policy.purpose}</Text>
-      </PanelLayout>
+      />
     );
   }
   return (

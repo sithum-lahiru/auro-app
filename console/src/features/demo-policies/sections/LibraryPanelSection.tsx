@@ -51,7 +51,6 @@ export function LibraryPanelSection({ libraryId, onClose, onBuild }: LibraryPane
             ) : undefined
           }
         >
-          <Text as="p">{shown.purpose}</Text>
           <Text as="p" color="secondary">
             Applies to {whoText({ scope: shown.scope, agents: [] })}.
             {shown.needs.length > 0

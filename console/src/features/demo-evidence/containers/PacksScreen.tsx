@@ -10,7 +10,7 @@ export type PacksScreenProps = {
 
 /** The evidence packs, or the open one. */
 export function PacksScreen({ search, onChange }: PacksScreenProps) {
-  const { status, pack, view, create } = search;
+  const { status, q, pack, view, create } = search;
   return (
     <AstryxTheme>
       {pack ? (
@@ -25,11 +25,15 @@ export function PacksScreen({ search, onChange }: PacksScreenProps) {
       ) : (
         <PacksSection
           tab={status ?? "all"}
-          onTabChange={(next) => onChange(next === "all" ? {} : { status: next })}
+          onTabChange={(next) => onChange({ q, status: next === "all" ? undefined : next })}
+          q={q ?? ""}
+          onSearchChange={(next) => onChange({ status, q: next || undefined })}
           isCreating={create === true}
           onCreatingChange={(isCreating) =>
-            onChange({ status, ...(isCreating ? { create: true } : {}) })
+            onChange({ status, q, ...(isCreating ? { create: true } : {}) })
           }
+          // With no tab or search, so the new pack is sure to be listed.
+          onCreated={() => onChange({})}
           onOpen={(id) => onChange({ pack: id })}
         />
       )}

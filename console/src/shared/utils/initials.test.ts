@@ -5,7 +5,7 @@ describe("initials", () => {
   it.each([
     ["Megan Carter", "MC"],
     ["Ana Maria de Souza", "AS"],
-    ["  paige  ", "P"],
+    ["  paige  ", "PA"],
     ["Élodie Őry", "ÉŐ"],
     ["", ""],
   ])("turns %j into %j", (name, expected) => {

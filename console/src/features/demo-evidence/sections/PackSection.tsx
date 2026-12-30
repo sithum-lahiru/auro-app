@@ -2,6 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Text } from "@astryxdesign/core/Text";
+import { DownloadIcon } from "../../../shared/components/astryx/icons";
 import { LoadState } from "../../../shared/components/astryx/LoadState";
 import { PageTabs } from "../../../shared/components/astryx/PageTabs";
 import { PageHeader } from "../../../shared/components/layout/PageHeader";
@@ -63,7 +64,9 @@ function ReadyPack({ pack, trail, view, onViewChange, onBack }: ReadyPackProps) 
           actions={
             <Button
               label="Download ZIP"
-              variant="primary"
+              tooltip="Download ZIP"
+              icon={<Icon icon={DownloadIcon} size="xsm" />}
+              isIconOnly
               isLoading={files.isPending}
               isDisabled={files.isError}
               onClick={() => {
@@ -75,7 +78,7 @@ function ReadyPack({ pack, trail, view, onViewChange, onBack }: ReadyPackProps) 
           }
         />
         <Text as="p" color="secondary">
-          {policyNameOf(pack)}. Created by {pack.createdBy}, {formatDate(pack.createdAt)}
+          {policyNameOf(pack)}. Created by {pack.createdBy} on {formatDate(pack.createdAt)}
         </Text>
         <PageTabs
           tabs={[

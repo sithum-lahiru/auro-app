@@ -2,6 +2,7 @@ import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@astryxdesign/core/Button";
 import { DrawerHeader } from "@astryxdesign/core/Drawer";
 import { Layout, LayoutContent, LayoutFooter } from "@astryxdesign/core/Layout";
+import { Text } from "@astryxdesign/core/Text";
 import type { ReactNode } from "react";
 import type { Refusal } from "../../utils/refusal";
 
@@ -22,6 +23,8 @@ export type PanelLayoutProps = {
   onBack?: () => void;
   /** While something is being saved. */
   isBackDisabled?: boolean;
+  /** What its status means, in a plain strip under the header, with what can change it at the right end. */
+  about?: { text: string; action?: ReactNode };
   /** What just worked, or what to know first. They stay in view, under the header. */
   notices?: (PanelNotice | undefined)[];
   /** What the choices so far will do. Above the actions, so it doesn't move what's being ticked. */
@@ -30,7 +33,8 @@ export type PanelLayoutProps = {
   error?: Refusal;
   /** The actions, with the main one last, so it's at the right end. */
   footer?: ReactNode;
-  children: ReactNode;
+  /** Absent when a notice says it all. */
+  children?: ReactNode;
 };
 
 /** The side panel's frame: a header that stays, a body that scrolls, and actions that stay. */
@@ -45,6 +49,12 @@ export function PanelLayout(props: PanelLayoutProps) {
             onOpenChange={() => props.onClose()}
             hasDivider
           />
+          {props.about ? (
+            <div className="flex min-h-14 items-center gap-3 bg-ground px-6 py-3">
+              <Text className="min-w-0 flex-1">{props.about.text}</Text>
+              {props.about.action}
+            </div>
+          ) : null}
           {props.notices?.map((notice) =>
             notice ? <Banner key={notice.title} container="section" {...notice} /> : null,
           )}

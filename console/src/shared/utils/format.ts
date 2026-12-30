@@ -1,61 +1,51 @@
 import type { PrincipalRef, ResourceRef } from "../services/ref-types";
 
-// Times are written in the console's own forms, not the browser's locale, so
-// every viewer reads the same text, as the prototype writes it. Only the time
-// zone is the viewer's own. Nothing here uses Intl (AURO-190).
+// The one place that writes a date or a time, so they read the same everywhere:
+// "26 Dec, 2026", and "26 Dec, 2026 - 6:32PM". They never follow the browser's
+// locale, only the viewer's time zone. Nothing here uses Intl (AURO-190).
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-const twoDigits = (n: number) => String(n).padStart(2, "0");
-
-/** The time of day on a 24-hour clock, with a two-digit hour, such as "09:26". */
-function timeOfDay(at: Date) {
-  return `${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}`;
+function dateText(year: number, month: number, date: number) {
+  return `${date} ${months[month]}, ${year}`;
 }
 
-function sameDay(a: Date, b: Date) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
+/** The time of day on a 12-hour clock, such as "6:32PM". Midnight is "12:00AM". */
+function clockText(hours: number, minutes: number) {
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")}${hours < 12 ? "AM" : "PM"}`;
+}
+
+/** A timestamp from the API, in the viewer's time zone, such as "26 Dec, 2026 - 6:32PM". */
+export function formatTime(iso: string) {
+  const at = new Date(iso);
+  return `${formatDay(iso)} - ${clockText(at.getHours(), at.getMinutes())}`;
 }
 
 /**
- * A timestamp from the API, in the viewer's time zone, such as "24 Nov, 10:39".
- * Outside the current year it gives the year too: "24 Nov 2025, 10:39".
- */
-export function formatTime(iso: string, now = new Date()) {
-  const at = new Date(iso);
-  const year = at.getFullYear() === now.getFullYear() ? "" : ` ${at.getFullYear()}`;
-  return `${at.getDate()} ${months[at.getMonth()]}${year}, ${timeOfDay(at)}`;
-}
-
-/** A recent time: the time alone, "10:39", for one from today, and a timestamp otherwise. */
-export function formatRecent(iso: string, now = new Date()) {
-  const at = new Date(iso);
-  return sameDay(at, now) ? timeOfDay(at) : formatTime(iso, now);
-}
-
-/**
- * A date from the API, with no time, such as "1 Nov 2026". A plain date, such as
+ * A date from the API, with no time, such as "26 Dec, 2026". A plain date, such as
  * a pack's period, names the same day in every time zone, so it's read in UTC.
  */
 export function formatDate(isoDate: string) {
   const at = new Date(isoDate);
-  return `${at.getUTCDate()} ${months[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
+  return dateText(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
 }
 
-/** The day a timestamp from the API falls on, in the viewer's time zone, such as "1 Nov 2026". */
+/** The day a timestamp from the API falls on, in the viewer's time zone, such as "26 Dec, 2026". */
 export function formatDay(iso: string) {
   const at = new Date(iso);
-  return `${at.getDate()} ${months[at.getMonth()]} ${at.getFullYear()}`;
+  return dateText(at.getFullYear(), at.getMonth(), at.getDate());
 }
 
-/** A timestamp in UTC, as evidence writes it, such as "1 Nov 2026, 10:39 UTC". */
+/** A whole month, such as "Dec 2026", read in UTC as a plain date is. */
+export function formatMonth(isoDate: string) {
+  const at = new Date(isoDate);
+  return `${months[at.getUTCMonth()]} ${at.getUTCFullYear()}`;
+}
+
+/** A timestamp in UTC, as evidence writes it, such as "26 Dec, 2026 - 6:32PM UTC". */
 export function formatUtc(iso: string) {
   const at = new Date(iso);
-  return `${formatDate(iso)}, ${twoDigits(at.getUTCHours())}:${twoDigits(at.getUTCMinutes())} UTC`;
+  return `${formatDate(iso)} - ${clockText(at.getUTCHours(), at.getUTCMinutes())} UTC`;
 }
 
 /** A principal or resource by name, or by ID when the registry has no name for it. */

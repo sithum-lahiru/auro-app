@@ -15,6 +15,7 @@
    own origin. Nothing is fetched from outside the client's boundary. */
 @import "@fontsource/funnel-display/300.css";
 @import "@fontsource/funnel-display/400.css";
+@import "@fontsource/funnel-display/600.css";
 @import "@fontsource/funnel-sans/400.css";
 @import "@fontsource/funnel-sans/500.css";
 @import "@fontsource/funnel-sans/600.css";
@@ -54,7 +55,8 @@
   --color-field-line: var(
     --color-neutral-500
   ); /* text boxes, dropdowns, checkboxes: soft by choice, 1.6:1. The system has neutral-600 */
-  --color-row-hover: var(--color-neutral-200); /* surface-subtle, a step lighter */
+  --color-row-hover: var(--color-neutral-200); /* menus, lists and buttons under the mouse */
+  --color-table-hover: var(--color-neutral-100); /* a table's row: softer, as it's a wide band */
   --color-ink: var(--color-neutral-950); /* ink */
   --color-ink-muted: var(--color-neutral-700); /* ink-muted, 6:1 or more on every ground */
   --color-ink-subtle: var(--color-neutral-600); /* table headers, 4.6:1, and only on white */
@@ -96,6 +98,8 @@
   --color-warn-tint: var(--color-copper-100); /* warning-bg */
   --color-info-text: var(--color-blue-500); /* info */
   --color-info-soft: var(--color-blue-100); /* info-bg */
+  --color-asked-text: var(--color-plum-500); /* sent to a person for an answer */
+  --color-asked-soft: var(--color-plum-100);
 
   --color-scrim: rgb(20 41 45 / 0.5); /* behind a modal: ink at 50% */
   --color-toast: var(--color-neutral-950);
@@ -117,6 +121,14 @@
     radial-gradient(340px 34% at -20px 62%, rgb(238 183 135 / 0.32), transparent),
     radial-gradient(320px 30% at 290px 80%, rgb(235 192 200 / 0.38), transparent),
     radial-gradient(380px 32% at 20px 104%, rgb(227 160 106 / 0.42), transparent);
+
+  /* First light: the sky behind what's waiting on Overview, and nothing else. */
+  --background-image-dawn: linear-gradient(
+    180deg,
+    var(--color-copper-100),
+    rgb(248 220 195) 55%,
+    rgb(240 200 188)
+  );
 
   /* ── The system's ramps, light to dark. For roles and charts; avoid in screens. ── */
   --color-teal-50: #eff7f7;
@@ -185,6 +197,9 @@
   --color-blue-800: #123349;
   --color-blue-900: #0b2130;
   --color-blue-950: #050f17;
+  /* Ours: the system has no fifth status colour. */
+  --color-plum-100: #f0e7f6;
+  --color-plum-500: #74459a;
 
   /* ── Type: a dense console scale, 13px body ── */
   --font-sans: "Funnel Sans", ui-sans-serif, system-ui, sans-serif;
@@ -211,7 +226,7 @@
   --radius-pill: 9999px; /* chips, counts */
   /* Cards have a hairline and no shadow. Only what floats has one, tinted with ink. */
   --shadow-tab: 0 0 14px rgb(20 41 45 / 0.14); /* the open folder tab, over the others */
-  /* Glass, for the account circle only: a bright upper rim, a glow along the bottom,
+  /* Glass, for the account initials only: a bright upper rim, a glow along the bottom,
      and a soft shadow below. */
   --shadow-glass:
     inset 0 1px 1px rgb(255 255 255 / 0.95), inset 0 -3px 5px rgb(255 255 255 / 0.4),
@@ -223,6 +238,14 @@
   --animate-pop-in: pop-in 0.14s ease-out;
   --animate-drawer-in: drawer-in 0.18s ease-out;
   --animate-toast-in: toast-in 0.18s ease-out;
+  /* Overview's sun, once as the page opens. */
+  --animate-sunrise: sunrise 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  @keyframes sunrise {
+    from {
+      opacity: 0;
+      translate: 0 56px;
+    }
+  }
   @keyframes fade-in {
     from {
       opacity: 0;

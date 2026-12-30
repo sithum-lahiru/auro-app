@@ -1,15 +1,11 @@
 import { Heading } from "@astryxdesign/core/Heading";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Tab } from "@astryxdesign/core/TabList";
-import { Text } from "@astryxdesign/core/Text";
 import { PanelTabs } from "../../../shared/components/astryx/PanelTabs";
 import { DescriptionList } from "../../../shared/components/ui";
-import { modeLabels } from "../../../shared/services/demo/demo-service";
 import { capitalize, whoText } from "../../../shared/services/demo/policy-rules";
-import { type DemoPolicy, PolicyMode } from "../../../shared/services/demo/policy-types";
+import type { DemoPolicy } from "../../../shared/services/demo/policy-types";
 import { formatDay } from "../../../shared/utils/format";
 import { countOf } from "../../../shared/utils/plural";
-import { modeMeanings } from "../constants/choices";
 import { PolicyView } from "../utils/search-params";
 import { ChangeList } from "./ChangeList";
 import { RuleList } from "./RuleList";
@@ -22,8 +18,6 @@ export type PolicyPanelProps = {
   hasSettings: boolean;
   view: PolicyView;
   onViewChange: (view: PolicyView) => void;
-  /** Without it, the person can't change policies. */
-  onModeChange?: (mode: PolicyMode) => void;
 };
 
 function originText({ libraryId, isFromFile }: DemoPolicy, hasSettings: boolean) {
@@ -35,32 +29,10 @@ function originText({ libraryId, isFromFile }: DemoPolicy, hasSettings: boolean)
 
 /** What a policy does and what has happened to it. */
 export function PolicyPanel(props: PolicyPanelProps) {
-  const { policy, agentCount, hasSettings, view, onViewChange, onModeChange } = props;
+  const { policy, agentCount, hasSettings, view, onViewChange } = props;
   const last = policy.history[0]?.at;
   return (
     <>
-      <Text as="p">{policy.purpose}</Text>
-      <div className="flex flex-col gap-2">
-        {onModeChange ? (
-          <SegmentedControl
-            label="Status"
-            size="sm"
-            className="self-start"
-            value={policy.mode}
-            onChange={(value) => {
-              const mode = Object.values(PolicyMode).find((one) => one === value);
-              if (mode && mode !== policy.mode) onModeChange(mode);
-            }}
-          >
-            {Object.values(PolicyMode).map((mode) => (
-              <SegmentedControlItem key={mode} value={mode} label={modeLabels[mode]} />
-            ))}
-          </SegmentedControl>
-        ) : null}
-        <Text as="p" color="secondary">
-          {modeMeanings[policy.mode]}
-        </Text>
-      </div>
       <PanelTabs
         aria-label="Policy"
         value={view}
@@ -83,7 +55,7 @@ export function PolicyPanel(props: PolicyPanelProps) {
               { label: "Where it came from", value: originText(policy, hasSettings) },
               {
                 label: "Version",
-                value: `${policy.version}${last ? `, ${formatDay(last)}` : ""}`,
+                value: `${policy.version}${last ? `, changed ${formatDay(last)}` : ""}`,
               },
             ]}
           />

@@ -25,7 +25,7 @@ describe("EvidencePackTable", () => {
 
     expect(screen.getByText("privacy-act-starter")).toBeInTheDocument();
     // Written out, so the table can't agree with a wrong day, in any browser's locale.
-    expect(screen.getByText("1 Nov 2026 – 30 Nov 2026")).toBeInTheDocument();
+    expect(screen.getByText("1 Nov, 2026 – 30 Nov, 2026")).toBeInTheDocument();
     expect(screen.getByText("Ready")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Download" })).toHaveAttribute(
       "href",

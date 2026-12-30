@@ -40,6 +40,8 @@ export type IconName =
   | "warning"
   | "caution"
   | "copy"
+  | "download"
+  | "retry"
   | "collapse"
   | "expand";
 export type IconTone = "current" | "muted";
@@ -91,6 +93,8 @@ const drawings: Record<IconName, CoreName> = {
   warning: "warning-triangle",
   caution: "warning-octagon",
   copy: "copy-paste",
+  download: "inbox-tray-1",
+  retry: "arrow-round-right",
   collapse: "move-left",
   expand: "move-right",
 };

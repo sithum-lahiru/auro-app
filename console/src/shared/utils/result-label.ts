@@ -21,6 +21,6 @@ export function resultLabel(kind: DecisionKind, result: Result): ResultLabel {
     case "deny":
       return { label: "Blocked", tone: "danger" };
     case "pending":
-      return { label: "Sent for approval", tone: "warning" };
+      return { label: "Sent for approval", tone: "asked" };
   }
 }

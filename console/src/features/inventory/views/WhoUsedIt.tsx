@@ -1,11 +1,9 @@
-import { Heading } from "@astryxdesign/core/Heading";
 import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
-import { PersonIcon } from "../../../shared/components/astryx/icons";
-import { PersonPicture } from "../../../shared/components/astryx/PersonPicture";
-import { peoplePictures } from "../../../shared/constants/people-pictures";
+import { InitialsTile } from "../../../shared/components/astryx/PersonAvatar";
 import type { Use } from "../../../shared/services/demo/usage";
+import { isVendorId } from "../../../shared/utils/initials";
 import { countOf } from "../../../shared/utils/plural";
 import { type UseSummary, usesIn } from "../utils/uses";
 
@@ -19,7 +17,7 @@ function summaryText({ count, people, isAllRefused }: UseSummary) {
   return `${countOf(people.length, "person", "people")}, ${countOf(count, "use")}.`;
 }
 
-/** Who used an item, most first, over a week, two weeks or a month. */
+/** Who used an item, most first, over a week, two weeks or a month. Its tab is its heading. */
 export function WhoUsedIt({ uses }: { uses: Use[] }) {
   const [days, setDays] = useState("7");
   const summary = usesIn(uses, Number(days));
@@ -27,34 +25,23 @@ export function WhoUsedIt({ uses }: { uses: Use[] }) {
   const hidden = summary.people.length - shown.length;
   return (
     <section className="flex flex-col gap-3">
-      <span className="flex flex-wrap items-center justify-between gap-2">
-        <Heading level={3}>Who used it</Heading>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="status">
+          <Text as="p" color="secondary">
+            {summaryText(summary)}
+          </Text>
+        </div>
         <SegmentedControl label="Period" size="sm" value={days} onChange={setDays}>
           {periods.map((period) => (
             <SegmentedControlItem key={period} value={period} label={`${period} days`} />
           ))}
         </SegmentedControl>
-      </span>
-      <div role="status">
-        <Text as="p" color="secondary">
-          {summaryText(summary)}
-        </Text>
       </div>
       {shown.length > 0 ? (
         <ul className="flex flex-col divide-y divide-line">
           {shown.map(({ name, count }) => (
             <li key={name} className="flex items-center gap-3 py-2">
-              {/* The name is beside it, so the picture says nothing more. */}
-              <span
-                aria-hidden="true"
-                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink-muted"
-              >
-                {peoplePictures.has(name) ? (
-                  <PersonPicture name={name} />
-                ) : (
-                  <PersonIcon className="size-3.5" />
-                )}
-              </span>
+              <InitialsTile name={name} />
               <Text className="flex-1">{name}</Text>
               <Text color="secondary">{count.toLocaleString("en")}</Text>
             </li>
@@ -66,7 +53,7 @@ export function WhoUsedIt({ uses }: { uses: Use[] }) {
           And {countOf(hidden, "other")}.
         </Text>
       ) : null}
-      {shown.some(({ name }) => name.startsWith("ID ")) ? (
+      {shown.some(({ name }) => isVendorId(name)) ? (
         <Text type="supporting" color="secondary">
           The vendor sends an ID, not a name.
         </Text>

@@ -3,7 +3,7 @@ import type { MonthCounts } from "../utils/report";
 const parts = [
   { key: "blocked", label: "Blocked", color: "var(--color-chart-3)" },
   { key: "flagged", label: "Flagged", color: "var(--color-chart-2)" },
-  { key: "pending", label: "Sent for approval", color: "var(--color-chart-1)" },
+  { key: "pending", label: "Sent for approval", color: "var(--color-asked-text)" },
 ] as const;
 
 /** A bar for each month. Its numbers are in words too, for anyone who can't see the bars. */

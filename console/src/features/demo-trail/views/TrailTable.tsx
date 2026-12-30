@@ -1,101 +1,99 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { Link } from "@astryxdesign/core/Link";
-import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
-import { Text } from "@astryxdesign/core/Text";
+import { proportional } from "@astryxdesign/core/Table";
+import { PersonAvatar } from "../../../shared/components/astryx/PersonAvatar";
 import { ResultMark } from "../../../shared/components/astryx/ResultMark";
-import { rowClick } from "../../../shared/components/astryx/row-click";
-import { trailEntryLabels } from "../../../shared/constants/trail-labels";
+import { RowName } from "../../../shared/components/astryx/RowName";
+import { type SortedColumn, SortedTable } from "../../../shared/components/astryx/SortedTable";
+import { trailEntryLabels, trailResultLabels } from "../../../shared/constants/trail-labels";
 import type { DemoPolicy } from "../../../shared/services/demo/policy-types";
 import type { TrailRecord } from "../../../shared/services/demo/trail-types";
 import { formatTime } from "../../../shared/utils/format";
+import { timeOf } from "../../../shared/utils/sort-rows";
+import { actionIcon } from "../utils/action-icon";
 import { whoOf } from "../utils/who";
 
 export type TrailTableProps = {
   records: TrailRecord[];
+  /** How many of them show. */
+  limit: number;
   /** To name the policy behind each record. */
   policies: DemoPolicy[];
   emptyTitle: string;
   onOpen: (id: string) => void;
 };
 
-/** The records, newest first. A row opens its details. */
-export function TrailTable({ records, policies, emptyTitle, onOpen }: TrailTableProps) {
+/** The records, newest first until a heading is pressed. A row opens its details. */
+export function TrailTable({ records, limit, policies, emptyTitle, onOpen }: TrailTableProps) {
   const names = new Map(policies.map((policy) => [policy.id, policy.name]));
+  const policyOf = ({ policyId, result }: TrailRecord) =>
+    (policyId && names.get(policyId)) ?? (result === "changed" ? "" : "None");
   // Each share matches its smallest width. Otherwise the table grows to keep the shares,
-  // and Result goes off the edge.
-  const columns: TableColumn<TrailRecord>[] = [
-    {
-      key: "at",
-      header: "Date and time",
-      width: proportional(1.18, { minWidth: 118 }),
-      renderCell: ({ at }) => <time dateTime={at}>{formatTime(at)}</time>,
-    },
-    {
-      key: "who",
-      header: "Who",
-      width: proportional(1.4, { minWidth: 140 }),
-      renderCell: (record) => {
-        const { name, detail } = whoOf(record);
-        return <TwoLines text={name} detail={detail} />;
-      },
-    },
+  // and the last column goes off the edge.
+  const columns: SortedColumn<TrailRecord>[] = [
     {
       key: "did",
-      header: "Did what",
-      width: proportional(1.4, { minWidth: 140 }),
-      renderCell: ({ id, did, on }) => (
-        <span className="flex flex-col items-start">
-          <Link color="primary" weight="medium" onClick={() => onOpen(id)}>
-            {did}
-          </Link>
-          {on ? (
-            <Text type="supporting" color="secondary">
-              {on}
-            </Text>
-          ) : null}
-        </span>
+      header: "Action taken",
+      sortBy: ({ did }) => did,
+      width: proportional(1.8, { minWidth: 180 }),
+      renderCell: (record) => (
+        <RowName
+          icon={actionIcon(record)}
+          name={record.did}
+          detail={record.on}
+          onOpen={() => onOpen(record.id)}
+        />
       ),
+    },
+    {
+      key: "result",
+      header: "Result",
+      sortBy: ({ result }) => trailResultLabels[result],
+      width: proportional(1.68, { minWidth: 168 }),
+      renderCell: (record) => <ResultMark record={record} />,
     },
     {
       key: "entry",
       header: "Entry point",
-      width: proportional(0.96, { minWidth: 96 }),
+      sortBy: ({ entry }) => trailEntryLabels[entry],
+      width: proportional(0.88, { minWidth: 88 }),
       renderCell: ({ entry }) => trailEntryLabels[entry],
     },
     {
       key: "rule",
       header: "Policy",
-      width: proportional(1.4, { minWidth: 140 }),
-      renderCell: ({ policyId, result }) =>
-        (policyId && names.get(policyId)) ?? (result === "changed" ? "" : "None"),
+      // A person's change has no policy.
+      sortBy: (record) => policyOf(record) || undefined,
+      width: proportional(1.13, { minWidth: 113 }),
+      renderCell: policyOf,
     },
     {
-      key: "result",
-      header: "Result",
-      width: proportional(1.62, { minWidth: 162 }),
-      renderCell: (record) => <ResultMark record={record} />,
+      key: "at",
+      header: "Date & time",
+      sortBy: ({ at }) => timeOf(at),
+      width: proportional(1.73, { minWidth: 173 }),
+      renderCell: ({ at }) => (
+        <time dateTime={at} className="whitespace-nowrap">
+          {formatTime(at)}
+        </time>
+      ),
+    },
+    {
+      key: "who",
+      header: "Origin",
+      sortBy: (record) => whoOf(record).name,
+      width: proportional(0.83, { minWidth: 83 }),
+      renderCell: (record) => <PersonAvatar {...whoOf(record)} />,
     },
   ];
   return (
-    <Table
+    <SortedTable
       aria-label="Audit Trail"
       data={records}
+      limit={limit}
+      defaultSort={{ key: "at", direction: "descending" }}
       columns={columns}
       idKey="id"
-      hasHover
-      plugins={{ rowClick }}
       emptyState={<EmptyState title={emptyTitle} isCompact />}
     />
-  );
-}
-
-function TwoLines({ text, detail }: { text: string; detail: string }) {
-  return (
-    <span className="flex flex-col">
-      <Text>{text}</Text>
-      <Text type="supporting" color="secondary">
-        {detail}
-      </Text>
-    </span>
   );
 }

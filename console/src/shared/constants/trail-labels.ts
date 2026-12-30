@@ -1,3 +1,4 @@
+import type { ChipTone } from "../components/ui";
 import type { PolicyMode } from "../services/demo/policy-types";
 import type { TrailEntry, TrailResult } from "../services/demo/trail-types";
 
@@ -9,12 +10,13 @@ export const trailResultLabels: Record<TrailResult, string> = {
   changed: "Changed",
 };
 
-export const trailResultTones: Record<TrailResult, "success" | "danger" | "warning" | "neutral"> = {
+/** One colour each, so two results never look alike. The tabs have the same. */
+export const trailResultTones: Record<TrailResult, ChipTone> = {
   allowed: "success",
   blocked: "danger",
   flagged: "warning",
-  pending: "warning",
-  changed: "neutral",
+  pending: "asked",
+  changed: "info",
 };
 
 /** How a record reached Auro, named by what it is and never by vendor (ADR-009). */

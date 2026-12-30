@@ -3,12 +3,12 @@ import type { AccessItem } from "../../../shared/services/access/access-types";
 import { type ReviewState, reviewState, reviewText } from "../../../shared/utils/review";
 
 const colors: Record<ReviewState, string | undefined> = {
-  overdue: "text-danger-text",
-  soon: "text-warn-text",
+  overdue: "text-asked-text",
+  soon: "text-info-text",
   later: undefined,
 };
 
-/** When an item's next review is due: red once it's late, amber in its last month. */
+/** When an item's next review is due: plum once it's late, blue in its last month, as on the tabs. */
 export function ReviewDate({ item }: { item: AccessItem }) {
   return <Text className={colors[reviewState(item)]}>{reviewText(item)}</Text>;
 }

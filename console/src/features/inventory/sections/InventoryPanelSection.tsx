@@ -31,6 +31,8 @@ export function InventoryPanelSection(props: InventoryPanelSectionProps) {
     >
       {item && data ? (
         <InventoryPanel
+          // So another item starts on its own details, and its own first week of use.
+          key={item.id}
           item={item}
           items={data.items}
           uses={data.uses?.get(item.id)}

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Menu } from "../../../shared/components/ui";
-import { initials } from "../utils/initials";
+import { initials } from "../../../shared/utils/initials";
 
 export type CurrentUserProps = {
   displayName: string;
@@ -9,8 +9,8 @@ export type CurrentUserProps = {
 };
 
 /**
- * Who is signed in, for the sidebar's footer: their initials in a circle, since
- * the API has no picture, and their name. It opens a menu. Settings and Account
+ * Who is signed in, for the sidebar's footer: their initials, since the API
+ * has no picture, and their name. It opens a menu. Settings and Account
  * have no screens yet, so they show but can't be chosen. Logging out is a plain
  * form POST, because the Go server ends the session and sends the browser on to
  * the issuer.
@@ -37,7 +37,7 @@ export function CurrentUser({ displayName, isCollapsed }: CurrentUserProps) {
         <span
           aria-hidden="true"
           title={isCollapsed ? displayName : undefined}
-          className="flex size-8 flex-none items-center justify-center rounded-full border border-neutral-50/70 bg-linear-to-br from-neutral-50/75 via-neutral-50/25 to-neutral-50/50 text-sm font-medium text-accent-text shadow-(--shadow-glass) backdrop-blur-md"
+          className="flex size-8 flex-none items-center justify-center rounded-md border border-neutral-50/70 bg-linear-to-br from-neutral-50/75 via-neutral-50/25 to-neutral-50/50 text-sm font-medium text-accent-text shadow-(--shadow-glass) backdrop-blur-md"
         >
           {initials(displayName)}
         </span>

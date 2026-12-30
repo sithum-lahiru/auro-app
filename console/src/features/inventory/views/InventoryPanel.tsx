@@ -1,10 +1,13 @@
 import { Button } from "@astryxdesign/core/Button";
 import { Heading } from "@astryxdesign/core/Heading";
 import { MetadataList, MetadataListItem } from "@astryxdesign/core/MetadataList";
+import { Tab } from "@astryxdesign/core/TabList";
 import { Text } from "@astryxdesign/core/Text";
+import { useState } from "react";
 import { HistoryList } from "../../../shared/components/astryx/HistoryList";
 import { OwnerName } from "../../../shared/components/astryx/OwnerName";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
+import { PanelTabs } from "../../../shared/components/astryx/PanelTabs";
 import { itemTones, StatusBadge } from "../../../shared/components/astryx/StatusBadge";
 import { itemStatusLabels, kindLabels } from "../../../shared/constants/access-labels";
 import type { AccessItem } from "../../../shared/services/access/access-types";
@@ -26,8 +29,10 @@ export type InventoryPanelProps = {
 
 /** One item's details, read-only. Changing it happens on Access Control. */
 export function InventoryPanel({ item, items, uses, onClose, onOpenAccess }: InventoryPanelProps) {
+  const [tab, setTab] = useState("details");
   const reviews = item.history.filter(({ kind }) => kind === "allowed" || kind === "refused");
   const isNew = item.status === "new";
+  const hasUses = uses !== undefined && uses.length > 0;
   return (
     <PanelLayout
       title={item.name}
@@ -35,10 +40,58 @@ export function InventoryPanel({ item, items, uses, onClose, onOpenAccess }: Inv
       onClose={onClose}
       footer={<Button label="Open in Access Control" onClick={onOpenAccess} />}
     >
+      {isNew && !hasUses ? null : (
+        <PanelTabs value={tab} onChange={setTab}>
+          <Tab value="details" label="Details" />
+          <Tab value="uses" label="Who used it" />
+          {isNew ? null : <Tab value="reviews" label="Review log" />}
+        </PanelTabs>
+      )}
+      {tab === "details" ? (
+        <Details item={item} items={items} />
+      ) : tab === "uses" ? (
+        hasUses ? (
+          <WhoUsedIt uses={uses} />
+        ) : (
+          <UseCounts item={item} />
+        )
+      ) : reviews.length > 0 ? (
+        <HistoryList history={reviews} />
+      ) : (
+        <Text as="p" color="secondary">
+          {item.lastReviewed
+            ? `Last reviewed ${formatDay(item.lastReviewed)}, before Auro kept a log of who.`
+            : "No review yet."}
+        </Text>
+      )}
+    </PanelLayout>
+  );
+}
+
+/** How much an item was used, when Auro has no record of each use. */
+function UseCounts({ item }: Pick<InventoryPanelProps, "item">) {
+  return (
+    <section className="flex flex-col gap-3">
+      <Heading level={3}>Use in the last 30 days</Heading>
+      <MetadataList columns={2}>
+        <MetadataListItem label="People">{item.usage?.people ?? 0}</MetadataListItem>
+        <MetadataListItem label="Uses">
+          {(item.usage?.runs ?? 0).toLocaleString("en")}
+        </MetadataListItem>
+        <MetadataListItem label="Last used">{lastUsed(item)}</MetadataListItem>
+      </MetadataList>
+    </section>
+  );
+}
+
+function Details({ item, items }: Pick<InventoryPanelProps, "item" | "items">) {
+  const isNew = item.status === "new";
+  return (
+    <>
       <MetadataList columns={2}>
         <MetadataListItem label="Type">{kindLabels[item.kind]}</MetadataListItem>
         <MetadataListItem label="Platform">{item.platform}</MetadataListItem>
-        <MetadataListItem label="Created by">{item.createdBy}</MetadataListItem>
+        <MetadataListItem label="Creator">{item.createdBy}</MetadataListItem>
         {isNew ? null : (
           <>
             <MetadataListItem label="Owner">
@@ -63,21 +116,6 @@ export function InventoryPanel({ item, items, uses, onClose, onOpenAccess }: Inv
           </>
         ) : null}
       </MetadataList>
-      {uses && uses.length > 0 ? (
-        // Keyed, so another item starts on its own first week.
-        <WhoUsedIt key={item.id} uses={uses} />
-      ) : isNew ? null : (
-        <section className="flex flex-col gap-3">
-          <Heading level={3}>Use in the last 30 days</Heading>
-          <MetadataList columns={2}>
-            <MetadataListItem label="People">{item.usage?.people ?? 0}</MetadataListItem>
-            <MetadataListItem label="Uses">
-              {(item.usage?.runs ?? 0).toLocaleString("en")}
-            </MetadataListItem>
-            <MetadataListItem label="Last used">{lastUsed(item)}</MetadataListItem>
-          </MetadataList>
-        </section>
-      )}
       <section className="flex flex-col gap-2">
         <Heading level={3}>{item.connection ? "Tools it offers" : "Can reach"}</Heading>
         {item.connection ? (
@@ -95,20 +133,6 @@ export function InventoryPanel({ item, items, uses, onClose, onOpenAccess }: Inv
           <Text as="p">{canReach(item, items)}</Text>
         )}
       </section>
-      {isNew ? null : (
-        <section className="flex flex-col gap-3">
-          <Heading level={3}>Review log</Heading>
-          {reviews.length > 0 ? (
-            <HistoryList history={reviews} />
-          ) : (
-            <Text as="p" color="secondary">
-              {item.lastReviewed
-                ? `Last reviewed ${formatDay(item.lastReviewed)}, before Auro kept a log of who.`
-                : "No review yet."}
-            </Text>
-          )}
-        </section>
-      )}
-    </PanelLayout>
+    </>
   );
 }

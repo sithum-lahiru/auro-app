@@ -1,10 +1,11 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
+import { proportional } from "@astryxdesign/core/Table";
 import { LibraryIcon, PolicyIcon } from "../../../shared/components/astryx/icons";
 import { RowName } from "../../../shared/components/astryx/RowName";
-import { rowClick } from "../../../shared/components/astryx/row-click";
-import type { DemoPolicy } from "../../../shared/services/demo/policy-types";
+import { type SortedColumn, SortedTable } from "../../../shared/components/astryx/SortedTable";
+import { type DemoPolicy, PolicyMode } from "../../../shared/services/demo/policy-types";
 import { formatDay } from "../../../shared/utils/format";
+import { timeOf } from "../../../shared/utils/sort-rows";
 import { ModeChip } from "./ModeChip";
 
 export type PoliciesTableProps = {
@@ -13,12 +14,16 @@ export type PoliciesTableProps = {
   onOpen: (id: string) => void;
 };
 
+const modes = Object.values(PolicyMode);
+
 /** A click anywhere on a row opens its policy, as its name does. */
 export function PoliciesTable({ policies, emptyTitle, onOpen }: PoliciesTableProps) {
-  const columns: TableColumn<DemoPolicy>[] = [
+  const sourceOf = ({ libraryId }: DemoPolicy) => (libraryId ? "Auro library" : "Your own");
+  const columns: SortedColumn<DemoPolicy>[] = [
     {
       key: "name",
       header: "Policy name",
+      sortBy: ({ name }) => name,
       width: proportional(2, { minWidth: 220 }),
       renderCell: ({ id, name, version, libraryId }) => (
         <RowName
@@ -30,26 +35,38 @@ export function PoliciesTable({ policies, emptyTitle, onOpen }: PoliciesTablePro
       ),
     },
     {
+      key: "mode",
+      header: "Status",
+      // On first, as the tabs have them.
+      sortBy: ({ mode }) => modes.indexOf(mode),
+      renderCell: ({ mode }) => <ModeChip mode={mode} />,
+    },
+    {
       key: "libraryId",
       header: "Source",
-      renderCell: ({ libraryId }) => (libraryId ? "Auro library" : "Your own"),
+      sortBy: sourceOf,
+      renderCell: sourceOf,
     },
-    { key: "rules", header: "Rules", renderCell: ({ rules }) => rules.length },
-    { key: "mode", header: "Status", renderCell: ({ mode }) => <ModeChip mode={mode} /> },
+    {
+      key: "rules",
+      header: "Rules",
+      sortBy: ({ rules }) => rules.length,
+      renderCell: ({ rules }) => rules.length,
+    },
     {
       key: "history",
       header: "Last changed",
+      sortBy: ({ history }) => timeOf(history[0]?.at),
       renderCell: ({ history }) => (history[0] ? formatDay(history[0].at) : ""),
     },
   ];
   return (
-    <Table
+    <SortedTable
       aria-label="Policies"
       data={policies}
+      defaultSort={{ key: "mode", direction: "ascending" }}
       columns={columns}
       idKey="id"
-      hasHover
-      plugins={{ rowClick }}
       emptyState={<EmptyState title={emptyTitle} isCompact />}
     />
   );
