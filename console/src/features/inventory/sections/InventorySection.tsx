@@ -1,24 +1,15 @@
 import { Selector } from "@astryxdesign/core/Selector";
-import { ExportMenu } from "../../../shared/components/astryx/ExportMenu";
 import { LoadState } from "../../../shared/components/astryx/LoadState";
-import { SearchBox } from "../../../shared/components/astryx/SearchBox";
-import { StatusFilter, type StatusTone } from "../../../shared/components/astryx/StatusFilter";
+import { StatusFilter } from "../../../shared/components/astryx/StatusFilter";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
 import type { AccessItem } from "../../../shared/services/access/access-types";
+import { statuses } from "../constants/statuses";
 import { useInventoryQuery } from "../hooks/use-inventory-query";
 import { isOnPlatform, isOnTab } from "../utils/describe";
 import { ExportFormat, exportText, saveInventory } from "../utils/export-file";
 import { hasStatus } from "../utils/review";
 import { InventoryStatus, InventoryTab, Platform } from "../utils/search-params";
 import { InventoryTable } from "../views/InventoryTable";
-
-const statuses: Record<InventoryStatus, { label: string; tone: StatusTone }> = {
-  approved: { label: "Approved", tone: "allowed" },
-  overdue: { label: "Review overdue", tone: "refused" },
-  soon: { label: "Review due soon", tone: "waiting" },
-  new: { label: "Not reviewed", tone: "waiting" },
-  blocked: { label: "Blocked", tone: "refused" },
-};
 
 const platforms = [
   { value: Platform.all, label: "All platforms" },
@@ -67,10 +58,9 @@ export function InventorySection(props: InventorySectionProps) {
           }))}
         />
       }
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 pb-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <SearchBox label="Search by name" value={props.q} onChange={props.onSearchChange} />
+      bar={{
+        search: { label: "Search by name", value: props.q, onChange: props.onSearchChange },
+        filters: (
           <Selector
             label="Platform"
             isLabelHidden
@@ -82,16 +72,17 @@ export function InventorySection(props: InventorySectionProps) {
               if (platform) props.onPlatformChange(platform);
             }}
           />
-        </div>
-        {/* It saves what's listed, so there's nothing to save from an empty list. */}
-        <ExportMenu
-          isDisabled={shown.length === 0}
-          items={[
+        ),
+        // It saves what's listed, so there's nothing to save from an empty list.
+        exportAs: {
+          isDisabled: shown.length === 0,
+          items: [
             { label: "CSV file", onClick: () => save(ExportFormat.csv) },
             { label: "Markdown file", onClick: () => save(ExportFormat.markdown) },
-          ]}
-        />
-      </div>
+          ],
+        },
+      }}
+    >
       <InventoryTable
         // A tab has its own columns, so it starts with its own sort.
         key={`${props.tab}-${props.status === "new"}`}

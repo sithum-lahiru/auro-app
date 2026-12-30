@@ -162,7 +162,7 @@ function Details(props: ItemPanelProps & { canEdit: boolean }) {
     <MetadataList columns={2}>
       <MetadataListItem label="Type">{kindLabels[item.kind]}</MetadataListItem>
       <MetadataListItem label="Platform">{item.platform}</MetadataListItem>
-      <MetadataListItem label="Created by">{item.createdBy}</MetadataListItem>
+      <MetadataListItem label="Creator">{item.createdBy}</MetadataListItem>
       {item.status === "new" ? null : (
         <MetadataListItem label="Owner">
           {isChoosingOwner ? (

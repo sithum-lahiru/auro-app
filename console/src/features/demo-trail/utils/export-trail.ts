@@ -14,7 +14,7 @@ const columns = [
   "Time (UTC)",
   "Agent",
   "Person",
-  "Did what",
+  "Action taken",
   "On",
   "Data",
   "Entry point",

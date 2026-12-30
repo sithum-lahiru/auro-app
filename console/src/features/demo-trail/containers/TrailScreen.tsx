@@ -17,7 +17,7 @@ export function TrailScreen({ search, onFilter, onOpen }: TrailScreenProps) {
   const { record, ...filters } = search;
   return (
     <AstryxTheme>
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-6">
         <PageHeader title="Audit Trail" />
         <TrailSection filters={filters} onFilter={onFilter} onOpen={onOpen} />
       </div>

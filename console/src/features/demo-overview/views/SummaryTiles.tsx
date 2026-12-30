@@ -1,6 +1,7 @@
-import { Link, Text, type TextTone } from "../../../shared/components/ui";
+import { RouterLink, Text, type TextTone } from "../../../shared/components/ui";
 import { countOf } from "../../../shared/utils/plural";
 import type { OverviewSummary } from "../utils/summary";
+import { LeadChevron } from "./LeadChevron";
 
 type TileProps = {
   label: string;
@@ -13,19 +14,28 @@ type TileProps = {
 
 function Tile({ label, value, detail, tone, href }: TileProps) {
   return (
-    <li className="flex flex-col gap-1 rounded-panel border border-line bg-surface px-4.5 py-4">
-      <Link href={href} className="self-start">
-        {label}
-      </Link>
-      <Text variant="number" tone={tone}>
-        {value.toLocaleString("en")}
-      </Text>
-      <Text variant="caption">{detail}</Text>
+    <li>
+      <RouterLink
+        href={href}
+        className="group/lead flex h-full flex-col gap-1 rounded-panel border border-line bg-surface px-4.5 py-4 transition-colors duration-200 outline-none hover:border-control-line focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2"
+      >
+        <Text variant="number" tone={tone}>
+          {value.toLocaleString("en")}
+        </Text>
+        <Text>{label}</Text>
+        <span className="flex flex-1 justify-between gap-1">
+          <Text variant="caption">{detail}</Text>
+          {/* In the card's bottom corner. */}
+          <span className="self-end">
+            <LeadChevron />
+          </span>
+        </span>
+      </RouterLink>
     </li>
   );
 }
 
-/** The four numbers along the top. Each names the page that lists what it counts. */
+/** The four numbers along the top. Each opens the page that lists what it counts. */
 export function SummaryTiles({ summary }: { summary: OverviewSummary }) {
   const { today } = summary;
   return (

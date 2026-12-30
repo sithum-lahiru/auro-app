@@ -43,7 +43,7 @@ describe("a pack's days", () => {
   const limits = { first: "2026-05-30", last: "2026-12-29" };
   it.each([
     [{ from: "2026-11-01" }, "Choose both days."],
-    [{ from: "2026-05-01", to: "2026-06-01" }, "Auro has no records before 30 May 2026."],
+    [{ from: "2026-05-01", to: "2026-06-01" }, "Auro has no records before 30 May, 2026."],
     [{ from: "2026-12-01", to: "2026-12-30" }, "The last day can be yesterday at the latest."],
     [{ from: "2026-12-02", to: "2026-12-01" }, "The last day must come after the first."],
     [{ from: "2026-06-01", to: "2026-09-01" }, "Choose 3 months or less."],
@@ -180,6 +180,8 @@ describe("validatePacksSearch", () => {
     expect(validatePacksSearch({ create: true })).toEqual({ create: true });
     expect(validatePacksSearch({ status: "failed" })).toEqual({ status: "failed" });
     expect(validatePacksSearch({ status: "all" })).toEqual({});
+    expect(validatePacksSearch({ q: 2026 })).toEqual({ q: "2026" });
+    expect(validatePacksSearch({ q: "" })).toEqual({});
     expect(validatePacksSearch({ status: "building" })).toEqual({});
   });
 });

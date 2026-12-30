@@ -1,18 +1,13 @@
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import {
-  proportional,
-  Table,
-  type TableColumn,
-  useTableSortable,
-  useTableSortableState,
-} from "@astryxdesign/core/Table";
+import { proportional } from "@astryxdesign/core/Table";
 import { ItemName } from "../../../shared/components/astryx/ItemName";
 import { OwnerName } from "../../../shared/components/astryx/OwnerName";
-import { PersonPicture } from "../../../shared/components/astryx/PersonPicture";
-import { rowClick } from "../../../shared/components/astryx/row-click";
+import { PersonAvatar } from "../../../shared/components/astryx/PersonAvatar";
+import { type SortedColumn, SortedTable } from "../../../shared/components/astryx/SortedTable";
 import type { AccessItem } from "../../../shared/services/access/access-types";
 import { formatDay } from "../../../shared/utils/format";
 import { reviewDue } from "../../../shared/utils/review";
+import { timeOf } from "../../../shared/utils/sort-rows";
 import { canReach, lastUsed, modelOf } from "../utils/describe";
 import { InventoryTab } from "../utils/search-params";
 import { ReviewDate } from "./ReviewDate";
@@ -29,59 +24,30 @@ export type InventoryTableProps = {
   onOpen: (id: string) => void;
 };
 
-type Column = TableColumn<AccessItem>;
-
-const byTime = (at: (item: AccessItem) => string | Date | undefined) => {
-  const time = (item: AccessItem) => new Date(at(item) ?? 0).getTime();
-  return (a: AccessItem, b: AccessItem) => time(a) - time(b);
-};
-const byCount = (count: (item: AccessItem) => number) => (a: AccessItem, b: AccessItem) =>
-  count(a) - count(b);
-const byText = (text: (item: AccessItem) => string) => (a: AccessItem, b: AccessItem) =>
-  text(a).localeCompare(text(b), "en");
-
-const comparators = {
-  name: byText((item) => item.name),
-  owner: byText((item) => item.owner ?? ""),
-  createdBy: byText((item) => item.createdBy),
-  model: byText(modelOf),
-  review: byTime(reviewDue),
-  lastUsed: byTime((item) => item.usage?.lastAt),
-  users: byCount((item) => item.usage?.people ?? 0),
-  found: byTime((item) => item.found?.at),
-  through: byText((item) => item.found?.through ?? ""),
-};
+type Column = SortedColumn<AccessItem>;
 
 /** The items on a tab. A row opens its details, and a heading sorts by its column. */
 export function InventoryTable(props: InventoryTableProps) {
-  const { sortedData, sortConfig } = useTableSortableState<AccessItem>({
-    data: props.items,
-    defaultSort: [{ sortKey: "name", direction: "ascending" }],
-    comparators,
-    allowUnsortedState: false,
-  });
-  const sort = useTableSortable<AccessItem>(sortConfig);
   return (
-    <Table
+    <SortedTable
       aria-label="Inventory"
-      data={sortedData}
+      data={props.items}
+      defaultSort={{ key: "name", direction: "ascending" }}
       columns={props.isNew ? newColumns(props) : columnsFor(props)}
       idKey="id"
-      hasHover
-      plugins={{ sort, rowClick }}
       emptyState={<EmptyState {...props.empty} isCompact />}
     />
   );
 }
 
-/** Wide enough for a heading and its arrows with no word broken. A small window scrolls the table. */
-const narrow = proportional(1, { minWidth: 92 });
+/** Wide enough for a heading and its chevrons with no word broken. A small window scrolls the table. */
+const narrow = proportional(1, { minWidth: 96 });
 
 function nameColumn(onOpen: (id: string) => void): Column {
   return {
     key: "name",
     header: "Name",
-    sortable: true,
+    sortBy: (item) => item.name,
     width: proportional(2, { minWidth: 170 }),
     renderCell: (item) => <ItemName item={item} onOpen={onOpen} />,
   };
@@ -91,31 +57,32 @@ function newColumns({ onOpen }: InventoryTableProps): Column[] {
   return [
     nameColumn(onOpen),
     {
-      key: "createdBy",
-      header: "Created by",
-      sortable: true,
-      width: narrow,
-      renderCell: (item) => <PersonPicture name={item.createdBy} />,
-    },
-    {
       key: "found",
       header: "First seen",
-      sortable: true,
+      sortBy: (item) => timeOf(item.found?.at),
       width: narrow,
       renderCell: (item) => (item.found ? formatDay(item.found.at) : "Not known"),
     },
     {
       key: "through",
       header: "Found through",
-      sortable: true,
+      sortBy: (item) => item.found?.through,
       width: narrow,
       renderCell: (item) => item.found?.through ?? "Not known",
     },
     {
       key: "activity",
       header: "Last 7 days",
+      sortBy: (item) => item.found?.activity,
       width: narrow,
       renderCell: (item) => item.found?.activity ?? "Not known",
+    },
+    {
+      key: "createdBy",
+      header: "Creator",
+      sortBy: (item) => item.createdBy,
+      width: narrow,
+      renderCell: (item) => <PersonAvatar name={item.createdBy} />,
     },
   ];
 }
@@ -124,15 +91,9 @@ function columnsFor({ tab, allItems, onOpen }: InventoryTableProps): Column[] {
   const columns: Column[] = [
     nameColumn(onOpen),
     {
-      key: "owner",
-      header: "Owner",
-      sortable: true,
-      width: narrow,
-      renderCell: (item) => <OwnerName item={item} hasPicture />,
-    },
-    {
       key: "canReach",
       header: tab === InventoryTab.servers ? "Offers" : "Can reach",
+      sortBy: (item) => canReach(item, allItems),
       width: narrow,
       renderCell: (item) => canReach(item, allItems),
     },
@@ -142,7 +103,7 @@ function columnsFor({ tab, allItems, onOpen }: InventoryTableProps): Column[] {
     columns.push({
       key: "model",
       header: "Model",
-      sortable: true,
+      sortBy: modelOf,
       width: narrow,
       renderCell: modelOf,
     });
@@ -151,23 +112,30 @@ function columnsFor({ tab, allItems, onOpen }: InventoryTableProps): Column[] {
     {
       key: "review",
       header: "Review",
-      sortable: true,
+      sortBy: reviewDue,
       width: narrow,
       renderCell: (item) => <ReviewDate item={item} />,
     },
     {
       key: "lastUsed",
       header: "Last used",
-      sortable: true,
+      sortBy: (item) => timeOf(item.usage?.lastAt),
       width: narrow,
       renderCell: (item) => lastUsed(item),
     },
     {
       key: "users",
       header: "Users",
-      sortable: true,
+      sortBy: (item) => item.usage?.people ?? 0,
       width: proportional(1, { minWidth: 80 }),
       renderCell: (item) => item.usage?.people ?? 0,
+    },
+    {
+      key: "owner",
+      header: "Owner",
+      sortBy: (item) => item.owner,
+      width: narrow,
+      renderCell: (item) => <OwnerName item={item} hasAvatar />,
     },
   );
   return columns;

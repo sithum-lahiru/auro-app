@@ -5,9 +5,8 @@ import {
   textWidth,
   wrapText,
 } from "../../../shared/services/files/pdf";
-import { formatDate } from "../../../shared/utils/format";
-import { packText, periodText } from "../../../shared/utils/pack-label";
-import { type Block, organization, policyNameOf, type Report } from "./report";
+import { packText } from "../../../shared/utils/pack-label";
+import { type Block, factsOf, organization, type Report } from "./report";
 
 // Lays the report out on A4 pages.
 
@@ -153,7 +152,10 @@ export function pagesOf(report: Report) {
         makeRoom(56);
         const width = inner / block.items.length;
         for (const [index, { value, label }] of block.items.entries()) {
-          put(value.toLocaleString("en"), margin + index * width, y + 24, { size: 22 });
+          put(value.toLocaleString("en"), margin + index * width, y + 24, {
+            size: 22,
+            isBold: true,
+          });
           put(label, margin + index * width, y + 40, { size: 8.5, color: colors.muted });
         }
         y += 56;
@@ -212,23 +214,28 @@ export function pagesOf(report: Report) {
   };
 
   addPage();
-  box(0, 0, pageSize.width, 188, colors.accent);
-  put(organization, margin, 52, { size: 10, color: colors.paper });
-  put("AI evidence pack", margin, 86, { size: 24, color: colors.paper });
-  put(periodText(pack), margin, 108, { size: 12, color: colors.paper });
-  const facts = [
-    ["Policy", policyNameOf(pack)],
-    ["Created", formatDate(pack.createdAt)],
-    ["Created by", pack.createdBy],
-    ["Times", "UTC"],
-  ];
+  // The facts go on to another line when a policy has a long name, so the box is as tall
+  // as they need.
   let factX = margin;
-  for (const [label = "", value = ""] of facts) {
-    put(label, factX, 144, { size: 8, color: colors.paper });
-    put(value, factX, 158, { size: 9.5, isBold: true, color: colors.paper });
-    factX += Math.max(90, textWidth(value, 9.5, true) + 28);
+  let factY = 118;
+  const facts = factsOf(pack).map(([label, value]) => {
+    const width = Math.max(textWidth(label, 8), textWidth(value, 9.5, true));
+    if (factX > margin && factX + width > margin + inner) {
+      factX = margin;
+      factY += 34;
+    }
+    const x = factX;
+    factX += width + 24;
+    return { label, value, x, y: factY };
+  });
+  box(0, 0, pageSize.width, factY + 40, colors.accent);
+  put(organization, margin, 52, { size: 10, color: colors.paper });
+  put("AI evidence pack", margin, 86, { size: 24, isBold: true, color: colors.paper });
+  for (const { label, value, x, y: at } of facts) {
+    put(label, x, at, { size: 8, color: colors.paper });
+    put(value, x, at + 14, { size: 9.5, isBold: true, color: colors.paper });
   }
-  y = 212;
+  y = factY + 64;
   for (const [index, { title, blocks }] of report.sections.entries()) {
     // A heading never sits alone at the foot of a page.
     makeRoom(90);

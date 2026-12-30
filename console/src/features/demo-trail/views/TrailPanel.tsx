@@ -61,7 +61,7 @@ export function TrailPanel(props: TrailPanelProps) {
             </Text>
           </span>
         </MetadataListItem>
-        <MetadataListItem label="Who">
+        <MetadataListItem label="Origin">
           {record.person ?? "Nobody. It ran on its own"}
         </MetadataListItem>
         {record.agent ? <MetadataListItem label="Using">{record.agent}</MetadataListItem> : null}

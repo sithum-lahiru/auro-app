@@ -25,8 +25,8 @@ export function ReportBlock({ block }: { block: Block }) {
           {block.items.map(({ value, label }) => (
             <div key={label} className="flex flex-col-reverse justify-end">
               <dt className="text-sm text-ink-muted">{label}</dt>
-              <dd>
-                <Text variant="number">{value.toLocaleString("en")}</Text>
+              <dd className="font-display text-2xl font-semibold tracking-display text-ink">
+                {value.toLocaleString("en")}
               </dd>
             </div>
           ))}

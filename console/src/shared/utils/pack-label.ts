@@ -1,6 +1,6 @@
 import { formatDate } from "./format";
 
-/** The days a pack covers, such as "1 Nov 2026 to 30 Nov 2026". */
+/** The days a pack covers, such as "1 Nov, 2026 to 30 Nov, 2026". */
 export function periodText({ from, to }: { from: string; to: string }) {
   return from === to ? formatDate(from) : `${formatDate(from)} to ${formatDate(to)}`;
 }

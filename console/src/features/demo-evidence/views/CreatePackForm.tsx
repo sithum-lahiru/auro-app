@@ -5,6 +5,7 @@ import { Text } from "@astryxdesign/core/Text";
 import { useState } from "react";
 import { PanelLayout } from "../../../shared/components/astryx/PanelLayout";
 import type { DemoPolicy } from "../../../shared/services/demo/policy-types";
+import { formatDate } from "../../../shared/utils/format";
 import { daysProblem } from "../utils/pack-dates";
 
 type Day = NonNullable<DateInputProps["value"]>;
@@ -31,6 +32,7 @@ export function CreatePackForm(props: CreatePackFormProps) {
     max: limits.last as Day,
     isRequired: true,
     width: "100%",
+    format: formatDate,
   };
   return (
     <PanelLayout

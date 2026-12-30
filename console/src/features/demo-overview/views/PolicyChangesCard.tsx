@@ -1,10 +1,10 @@
-import { Card, Link, Text } from "../../../shared/components/ui";
+import { Card, Text } from "../../../shared/components/ui";
 import type { DemoPolicy } from "../../../shared/services/demo/policy-types";
 import { newestFirst } from "../../../shared/services/demo/trail-records";
 import { formatTime } from "../../../shared/utils/format";
-import { CardRow } from "./CardRow";
+import { LinkRow } from "./LinkRow";
 
-/** The last three changes to any policy, each a link to its audit log. */
+/** The last three changes to any policy. Each opens that policy's audit log. */
 export function PolicyChangesCard({ policies }: { policies: DemoPolicy[] }) {
   const changes = policies
     .flatMap((policy) => policy.history.map((change) => ({ ...change, policy })))
@@ -14,15 +14,15 @@ export function PolicyChangesCard({ policies }: { policies: DemoPolicy[] }) {
     <Card title="Latest policy changes">
       <ul className="flex flex-col">
         {changes.map(({ id, what, who, at, policy }) => (
-          <CardRow key={id}>
-            <Link href={`/policies?policy=${policy.id}&view=log`} className="self-start">
-              {policy.name}
-            </Link>
+          <LinkRow key={id} href={`/policies?policy=${policy.id}&view=log`}>
+            <span className="font-medium">
+              <Text>{policy.name}</Text>
+            </span>
             <Text>{what}</Text>
             <Text variant="caption">
-              {who}, {formatTime(at)}
+              {who} on {formatTime(at)}
             </Text>
-          </CardRow>
+          </LinkRow>
         ))}
       </ul>
     </Card>

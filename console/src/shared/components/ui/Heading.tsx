@@ -2,7 +2,7 @@ import type { PropsWithChildren, Ref } from "react";
 import { cx } from "./class-names";
 
 export type HeadingLevel = 1 | 2 | 3;
-export type HeadingSize = "page" | "lg" | "base" | "sm";
+export type HeadingSize = "page" | "xl" | "lg" | "base" | "sm";
 
 /**
  * A title. `level` picks the element, for the page's outline, and `size` picks
@@ -26,6 +26,7 @@ export type HeadingProps = PropsWithChildren<{
 
 const sizes: Record<HeadingSize, string> = {
   page: "font-display text-2xl font-normal tracking-display text-ink",
+  xl: "font-display text-xl font-normal tracking-display text-ink",
   lg: "text-lg font-medium text-ink",
   base: "text-base font-medium text-ink",
   sm: "text-sm font-medium text-ink",

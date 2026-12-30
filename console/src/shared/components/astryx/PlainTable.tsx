@@ -10,7 +10,10 @@ export type PlainTableProps = {
   isSheet?: boolean;
 };
 
-/** A table that's only read, in the report and in a file's preview. */
+/**
+ * A table that's only read, in the report and in a file's preview. Its headings
+ * don't sort, so it always shows the rows in the order the file has them.
+ */
 export function PlainTable({ label, columns, rows, numbers, isSheet }: PlainTableProps) {
   const cell = (index: number) =>
     cx(

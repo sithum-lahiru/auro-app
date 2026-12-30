@@ -143,7 +143,7 @@ describe("ApprovalTable's Waiting", () => {
     const row = approval({ status: "pending", requestedAt: local(30, 11, 51) });
     render(<ApprovalTable approvals={[row]} {...paging} />);
 
-    expect(screen.getByText("9 min")).toHaveAttribute("title", "Asked 30 Nov, 11:51");
+    expect(screen.getByText("9 min")).toHaveAttribute("title", "Asked 30 Nov, 2026 - 11:51AM");
   });
 
   // "Waiting".
@@ -164,9 +164,12 @@ describe("ApprovalTable's Waiting", () => {
     const nine = screen.getByText("9 min");
     const two = screen.getByText("2 min");
     expect(nine.tagName).toBe("SPAN");
-    expect(nine).toHaveAttribute("title", "Asked 30 Nov, 11:51");
+    expect(nine).toHaveAttribute("title", "Asked 30 Nov, 2026 - 11:51AM");
     expect(two.tagName).toBe("SPAN");
-    expect(two).toHaveAttribute("title", "Asked 24 Nov, 10:39 · decided 24 Nov, 10:41");
+    expect(two).toHaveAttribute(
+      "title",
+      "Asked 24 Nov, 2026 - 10:39AM · decided 24 Nov, 2026 - 10:41AM",
+    );
     expect(screen.getByRole("grid").querySelector("time")).toBeNull();
   });
 
@@ -178,7 +181,7 @@ describe("ApprovalTable's Waiting", () => {
 
       expect(screen.getByText("2 min")).toHaveAttribute(
         "title",
-        "Asked 24 Nov, 10:39 · decided 24 Nov, 10:41",
+        "Asked 24 Nov, 2026 - 10:39AM · decided 24 Nov, 2026 - 10:41AM",
       );
     },
   );
@@ -189,7 +192,7 @@ describe("ApprovalTable's Waiting", () => {
 
     expect(screen.getByText("1 day")).toHaveAttribute(
       "title",
-      "Asked 24 Nov, 10:39 · expired 25 Nov, 10:39",
+      "Asked 24 Nov, 2026 - 10:39AM · expired 25 Nov, 2026 - 10:39AM",
     );
   });
 
@@ -197,6 +200,6 @@ describe("ApprovalTable's Waiting", () => {
   it.each(["cancelled", "approved"] as const)("reads — for a %s row with no end", (status) => {
     render(<ApprovalTable approvals={[approval({ status, requestedAt: asked })]} {...paging} />);
 
-    expect(screen.getByText("—")).toHaveAttribute("title", "Asked 24 Nov, 10:39");
+    expect(screen.getByText("—")).toHaveAttribute("title", "Asked 24 Nov, 2026 - 10:39AM");
   });
 });

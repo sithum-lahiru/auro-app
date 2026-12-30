@@ -154,7 +154,10 @@ describe("Table", () => {
     expect(screen.getByRole("columnheader", { name: "Agent" })).not.toHaveClass("bg-surface-2");
     const [firstCell] = within(bodyRows()[0] as HTMLElement).getAllByRole("rowheader");
     expect(firstCell).toHaveClass("border-hairline");
-    expect(bodyRows()[0]).toHaveClass("data-hovered:bg-row-hover", "data-selected:bg-accent-soft");
+    expect(bodyRows()[0]).toHaveClass(
+      "data-hovered:bg-table-hover",
+      "data-selected:bg-accent-soft",
+    );
   });
 
   it("marks no row as selectable when rows can't be opened", () => {

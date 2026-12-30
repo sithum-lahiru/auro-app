@@ -40,38 +40,38 @@ const cells = (row: HTMLElement) =>
     .map((cell) => cell.textContent);
 
 describe("PolicyTable", () => {
-  it("shows each policy's name and version, source, rule count, status and last change", () => {
+  it("shows each policy's name and version, status, source, rule count and last change", () => {
     render(<PolicyTable policies={[starter, retention]} {...rest} />);
 
     const [, first, second] = screen.getAllByRole("row");
     if (!first || !second) throw new Error("expected two rows");
     expect(cells(first)).toEqual([
       "Privacy Act starterVersion 14",
+      "On",
       "Auro library",
       "12",
-      "On",
-      "2 Nov 2026",
+      "2 Nov, 2026",
     ]);
     // With no name it shows the key, and with no version the library's.
     expect(cells(second)).toEqual([
       "records-retentionVersion 2",
+      "Off",
       "Auro library",
       "5",
-      "Off",
       "Not yet",
     ]);
   });
 
-  it("names the columns as the prototype does", () => {
+  it("names the columns in order, with the status after the name", () => {
     render(<PolicyTable policies={[starter]} {...rest} />);
 
-    expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
-      "Policy name",
-      "Source",
-      "Rules",
-      "Status",
-      "Last changed",
-    ]);
+    // Each heading's sort button has the column's name.
+    const headers = screen.getAllByRole("columnheader");
+    const names = ["Policy name", "Status", "Source", "Rules", "Last changed"];
+    expect(headers).toHaveLength(names.length);
+    names.forEach((name, index) => {
+      expect(within(headers[index] as HTMLElement).getByRole("button", { name })).toBeVisible();
+    });
   });
 
   it("opens a policy from its name, by its key", async () => {
@@ -88,7 +88,7 @@ describe("PolicyTable", () => {
     const onOpen = vi.fn();
     render(<PolicyTable policies={[starter, retention]} {...rest} onOpen={onOpen} />);
 
-    await userEvent.click(screen.getByText("2 Nov 2026"));
+    await userEvent.click(screen.getByText("2 Nov, 2026"));
 
     expect(onOpen).toHaveBeenCalledExactlyOnceWith("privacy-act-starter");
     expect(screen.getByRole("button", { name: "Privacy Act starter" })).toHaveFocus();

@@ -1,13 +1,17 @@
-import { Link as TextLink } from "@astryxdesign/core/Link";
-import { proportional, Table, type TableColumn } from "@astryxdesign/core/Table";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { proportional } from "@astryxdesign/core/Table";
 import { ResultMark } from "../../../shared/components/astryx/ResultMark";
-import { rowClick } from "../../../shared/components/astryx/row-click";
+import { RowLink } from "../../../shared/components/astryx/RowLink";
+import { type SortedColumn, SortedTable } from "../../../shared/components/astryx/SortedTable";
 import { Card, Link, Text } from "../../../shared/components/ui";
+import { trailResultLabels } from "../../../shared/constants/trail-labels";
 import type { DemoPolicy } from "../../../shared/services/demo/policy-types";
 import type { TrailRecord } from "../../../shared/services/demo/trail-types";
-import { formatRecent, formatTime } from "../../../shared/utils/format";
+import { formatTime } from "../../../shared/utils/format";
+import { timeOf } from "../../../shared/utils/sort-rows";
 
 export type RecentDecisionsCardProps = {
+  /** Every action, newest first. The newest 8 show. */
   records: TrailRecord[];
   policies: DemoPolicy[];
   onOpen: (id: string) => void;
@@ -15,21 +19,25 @@ export type RecentDecisionsCardProps = {
 
 /** The newest things AI did. A row opens its record in Audit Trail. */
 export function RecentDecisionsCard({ records, policies, onOpen }: RecentDecisionsCardProps) {
-  const columns: TableColumn<TrailRecord>[] = [
+  const whyOf = ({ policyId, reason }: TrailRecord) =>
+    policies.find((policy) => policy.id === policyId)?.name ?? reason;
+  const columns: SortedColumn<TrailRecord>[] = [
     {
       key: "at",
-      header: "Time",
-      width: proportional(1, { minWidth: 84 }),
+      header: "Date & time",
+      sortBy: ({ at }) => timeOf(at),
+      width: proportional(1.7, { minWidth: 170 }),
       renderCell: ({ at }) => (
-        <time dateTime={at} title={formatTime(at)}>
-          {formatRecent(at)}
+        <time dateTime={at} className="whitespace-nowrap">
+          {formatTime(at)}
         </time>
       ),
     },
     {
       key: "agent",
-      header: "Who",
-      width: proportional(1.6, { minWidth: 116 }),
+      header: "Origin",
+      sortBy: ({ agent }) => agent,
+      width: proportional(1.16, { minWidth: 116 }),
       renderCell: ({ agent, person }) => (
         <span className="flex flex-col">
           <Text>{agent}</Text>
@@ -39,13 +47,12 @@ export function RecentDecisionsCard({ records, policies, onOpen }: RecentDecisio
     },
     {
       key: "did",
-      header: "Did what",
-      width: proportional(1.6, { minWidth: 116 }),
+      header: "Action taken",
+      sortBy: ({ did }) => did,
+      width: proportional(1.16, { minWidth: 116 }),
       renderCell: ({ id, did, on }) => (
         <span className="flex flex-col items-start">
-          <TextLink color="primary" onClick={() => onOpen(id)}>
-            {did}
-          </TextLink>
+          <RowLink onOpen={() => onOpen(id)}>{did}</RowLink>
           {on ? <Text variant="caption">{on}</Text> : null}
         </span>
       ),
@@ -53,15 +60,16 @@ export function RecentDecisionsCard({ records, policies, onOpen }: RecentDecisio
     {
       key: "result",
       header: "Result",
-      width: proportional(1.7, { minWidth: 142 }),
+      sortBy: ({ result }) => trailResultLabels[result],
+      width: proportional(1.7, { minWidth: 170 }),
       renderCell: (record) => <ResultMark record={record} />,
     },
     {
       key: "reason",
       header: "Why",
-      width: proportional(1.8, { minWidth: 126 }),
-      renderCell: ({ policyId, reason }) =>
-        policies.find((policy) => policy.id === policyId)?.name ?? reason,
+      sortBy: whyOf,
+      width: proportional(1.26, { minWidth: 126 }),
+      renderCell: whyOf,
     },
   ];
   return (
@@ -69,15 +77,16 @@ export function RecentDecisionsCard({ records, policies, onOpen }: RecentDecisio
       title="Recent decisions"
       aside={<Link href="/decisions">Show all</Link>}
       padding="none"
-      className="overflow-clip pb-1"
+      // The title lines up with the table's first column, not with the other cards' text.
+      className="overflow-clip pb-1 [&>div:first-child]:px-3"
     >
-      <Table
+      <SortedTable
         aria-label="Recent decisions"
-        data={records}
+        data={records.slice(0, 8)}
+        defaultSort={{ key: "at", direction: "descending" }}
         columns={columns}
         idKey="id"
-        hasHover
-        plugins={{ rowClick }}
+        emptyState={<EmptyState title="No decision yet" isCompact />}
       />
     </Card>
   );

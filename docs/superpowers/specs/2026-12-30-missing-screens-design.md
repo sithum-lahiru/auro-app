@@ -8,11 +8,11 @@ Overview, Audit Trail and Evidence were skeletons, and Policies had no way to wr
 
 | Screen | What it has |
 |---|---|
-| Overview | Four tiles, Waiting for you, recent decisions, active policies, latest policy changes, evidence |
-| Audit Trail | A tab for each result, counts in the table's own tabs, search, entry point, time range, a record's panel with a copy button beside its ID, people's changes, CSV and Excel export |
+| Overview | Waiting for you, a sunrise with a button for each kind of thing to review and its count, which is there only when something waits. The sun is the requests and each ring an agent, and a button lights its part. Below it, four cards that open what they count, each with its number at the top and, in the bottom corner, a chevron that moves under the mouse, then recent decisions at full width, then active policies and latest policy changes, always side by side. Each row in them is a link to the policy or its audit log, with the same chevron |
+| Audit Trail | A tab for each result, counts in the table's own tabs, the action first, with an icon for what it was done to, then its result, entry point, policy, time and who, search, entry point, time range, a record's panel with a copy button beside its ID, people's changes, CSV and Excel export |
 | Evidence | The packs, creating one, its report in 8 sections, its files with previews, and a real ZIP |
 | Policies | The builder (library, own, file), On, Record only and Off, change, copy, export, and each policy's audit log |
-| Inventory | Who used an item, over 7, 14 or 30 days, and its review log |
+| Inventory | Who used an item, over 7, 14 or 30 days, and its review log, each in a tab |
 
 ## Decisions
 

@@ -22,7 +22,7 @@ export function reviewState(item: AccessItem, now = Date.now()): ReviewState {
   return due - now <= soon ? "soon" : "later";
 }
 
-/** The review in words, such as "Due 15 Jun 2027", or "Was due" once it's late. */
+/** The review in words, such as "Due 15 Jun, 2027", or "Was due" once it's late. */
 export function reviewText(item: AccessItem, now = Date.now()) {
   const due = reviewDue(item);
   if (!due) return "Not set";

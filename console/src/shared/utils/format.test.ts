@@ -3,9 +3,10 @@ import {
   formatDate,
   formatDay,
   formatExpiresIn,
-  formatRecent,
+  formatMonth,
   formatSpan,
   formatTime,
+  formatUtc,
 } from "./format";
 
 // Local times, in the suite's own zone (vitest.config.ts), as a viewer sees them.
@@ -19,47 +20,25 @@ const hour = 60 * minute;
 const day = 24 * hour;
 
 describe("formatTime", () => {
-  const now = local(2026, 11, 30, 12, 0);
-
   it.each([
-    [local(2026, 11, 24, 10, 39), "24 Nov, 10:39"],
-    [local(2026, 11, 28, 9, 26), "28 Nov, 09:26"],
-    [local(2026, 11, 28, 14, 2), "28 Nov, 14:02"],
-    [local(2026, 1, 1, 0, 0), "1 Jan, 00:00"],
-    [local(2025, 11, 24, 14, 2), "24 Nov 2025, 14:02"],
-  ])("writes %s as %s on 30 Nov 2026", (at, text) => {
-    expect(formatTime(iso(at), now)).toBe(text);
-  });
-
-  it("gives the old year once the year turns", () => {
-    const newYear = local(2027, 1, 1, 0, 5);
-
-    expect(formatTime(iso(local(2026, 12, 31, 23, 50)), newYear)).toBe("31 Dec 2026, 23:50");
-    expect(formatTime(iso(local(2027, 1, 1, 0, 1)), newYear)).toBe("1 Jan, 00:01");
-  });
-});
-
-describe("formatRecent", () => {
-  const now = local(2026, 11, 30, 12, 0);
-
-  it.each([
-    [local(2026, 11, 30, 9, 26), "09:26"],
-    [local(2026, 11, 30, 0, 0), "00:00"],
-    [local(2026, 11, 29, 23, 59), "29 Nov, 23:59"],
-    [local(2026, 11, 28, 14, 2), "28 Nov, 14:02"],
-  ])("writes %s as %s at noon on 30 Nov", (at, text) => {
-    expect(formatRecent(iso(at), now)).toBe(text);
-  });
-
-  it("gives the year for last night once the year turns", () => {
-    expect(formatRecent(iso(local(2026, 12, 31, 23, 50)), local(2027, 1, 1, 0, 5))).toBe(
-      "31 Dec 2026, 23:50",
-    );
+    [local(2026, 12, 26, 18, 32), "26 Dec, 2026 - 6:32PM"],
+    [local(2026, 11, 28, 9, 6), "28 Nov, 2026 - 9:06AM"],
+    [local(2026, 1, 1, 0, 0), "1 Jan, 2026 - 12:00AM"],
+    [local(2026, 1, 1, 12, 0), "1 Jan, 2026 - 12:00PM"],
+    [local(2025, 11, 24, 14, 2), "24 Nov, 2025 - 2:02PM"],
+  ])("writes %s as %s", (at, text) => {
+    expect(formatTime(iso(at))).toBe(text);
   });
 
   it("goes by the viewer's day, not UTC's", () => {
-    // 05:00 UTC on the 25th is still 21:00 on the 24th in the suite's zone.
-    expect(formatRecent("2026-11-25T05:00:00Z", local(2026, 11, 25, 14, 0))).toBe("24 Nov, 21:00");
+    // 05:00 UTC on the 25th is still 9PM on the 24th in the suite's zone.
+    expect(formatTime("2026-11-25T05:00:00Z")).toBe("24 Nov, 2026 - 9:00PM");
+  });
+});
+
+describe("formatUtc", () => {
+  it("reads the same form in UTC, and says so", () => {
+    expect(formatUtc("2026-11-25T05:00:00Z")).toBe("25 Nov, 2026 - 5:00AM UTC");
   });
 });
 
@@ -111,16 +90,38 @@ describe("formatExpiresIn", () => {
 describe("formatDate", () => {
   // The suite runs west of UTC, where a local reading would be the day before.
   it("names the same day in every time zone", () => {
-    expect(formatDate("2026-11-01")).toBe("1 Nov 2026");
-    expect(formatDate("2026-11-30")).toBe("30 Nov 2026");
+    expect(formatDate("2026-11-01")).toBe("1 Nov, 2026");
+    expect(formatDate("2026-11-30")).toBe("30 Nov, 2026");
+  });
+});
+
+describe("formatMonth", () => {
+  it("names the month, with no day", () => {
+    expect(formatMonth("2026-11-01")).toBe("Nov 2026");
   });
 });
 
 describe("formatDay", () => {
   // The suite runs west of UTC, where a late evening is already the next day in UTC.
   it("names the viewer's own day", () => {
-    expect(formatDay(iso(local(2026, 11, 1, 23, 30)))).toBe("1 Nov 2026");
-    expect(formatDay(iso(local(2026, 11, 2, 0, 5)))).toBe("2 Nov 2026");
+    expect(formatDay(iso(local(2026, 11, 1, 23, 30)))).toBe("1 Nov, 2026");
+    expect(formatDay(iso(local(2026, 11, 2, 0, 5)))).toBe("2 Nov, 2026");
+  });
+});
+
+describe("the console's dates", () => {
+  it("are written here and nowhere else", () => {
+    const sources = import.meta.glob<string>("/src/**/*.{ts,tsx}", {
+      eager: true,
+      import: "default",
+      query: "?raw",
+    });
+    const writing = Object.entries(sources)
+      .filter(([path]) => !path.includes(".test."))
+      .filter(([, source]) => /DateTimeFormat|toLocale(Date|Time)String|"Jan"/.test(source))
+      .map(([path]) => path);
+
+    expect(writing).toEqual(["/src/shared/utils/format.ts"]);
   });
 });
 
@@ -167,12 +168,10 @@ describe.each(["en-GB", "en-US", "fr"])("in a browser set to %s", (locale) => {
     expect(format.formatSpan(iso(local(2026, 11, 30, 9, 0)), undefined, now.getTime())).toBe(
       "3 hr",
     );
-    expect(format.formatRecent(iso(local(2026, 11, 30, 14, 2)), now)).toBe("14:02");
-    expect(format.formatRecent(iso(local(2026, 11, 28, 9, 26)), now)).toBe("28 Nov, 09:26");
-    expect(format.formatTime(iso(local(2026, 11, 24, 10, 39)), now)).toBe("24 Nov, 10:39");
+    expect(format.formatTime(iso(local(2026, 11, 24, 10, 39)))).toBe("24 Nov, 2026 - 10:39AM");
     expect(format.formatExpiresIn(iso(local(2026, 12, 1, 11, 0)), now.getTime())).toBe(
       "Expires in 23 hours",
     );
-    expect(format.formatDate("2026-11-01")).toBe("1 Nov 2026");
+    expect(format.formatDate("2026-11-01")).toBe("1 Nov, 2026");
   });
 });

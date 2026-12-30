@@ -14,7 +14,7 @@ const headings = [
   "Platform",
   "Status",
   "Owner",
-  "Created by",
+  "Creator",
   "Can reach",
   "Model",
   "Review",

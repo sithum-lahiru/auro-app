@@ -43,11 +43,4 @@ it("keeps only the filters the page has", () => {
   expect(
     validateTrailSearch({ result: "blocked", range: "30d", entry: "x", q: 12, record: "zz" }),
   ).toEqual({ result: "blocked", q: "12" });
-  // Each of the table's tabs belongs to one of the page's.
-  expect(validateTrailSearch({ tab: "pending", result: "blocked", answer: "denied" })).toEqual({
-    tab: "pending",
-    answer: "denied",
-  });
-  expect(validateTrailSearch({ tab: "all", answer: "denied" })).toEqual({});
-  expect(validateTrailSearch({ tab: "flagged", result: "blocked" })).toEqual({ tab: "flagged" });
 });

@@ -1,6 +1,6 @@
 import type { ItemStatus, RequestStatus } from "../../services/access/access-types";
-import { Chip, type ChipTone } from "../ui";
-import type { StatusTone } from "./StatusFilter";
+import { Chip } from "../ui";
+import { chipTones, type StatusTone } from "./StatusFilter";
 
 export const itemTones: Record<ItemStatus, StatusTone> = {
   new: "waiting",
@@ -13,13 +13,6 @@ export const requestTones: Record<RequestStatus, StatusTone> = {
   approved: "allowed",
   denied: "refused",
   expired: "over",
-};
-
-const chipTones: Record<StatusTone, ChipTone> = {
-  waiting: "warning",
-  allowed: "success",
-  refused: "danger",
-  over: "neutral",
 };
 
 /** An item's or request's status, for its side panel's header. */

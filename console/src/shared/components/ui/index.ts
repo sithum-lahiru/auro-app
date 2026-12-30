@@ -26,6 +26,7 @@ export { IconButton, type IconButtonProps } from "./IconButton";
 export { Link, type LinkProps, type LinkVariant } from "./Link";
 export { Menu, type MenuOption, type MenuProps } from "./Menu";
 export { RouterBridge, type RouterBridgeProps } from "./RouterBridge";
+export { RouterLink } from "./RouterLink";
 export {
   SegmentedControl,
   type SegmentedControlProps,
@@ -48,5 +49,5 @@ export {
 } from "./Tabs";
 export { Text, type TextProps, type TextTone, type TextVariant } from "./Text";
 export { TextArea, type TextAreaProps } from "./TextArea";
-export { Time, type TimeFormat, type TimeProps, type TimeVariant } from "./Time";
+export { Time, type TimeProps, type TimeVariant } from "./Time";
 export { Tooltip, type TooltipProps } from "./Tooltip";

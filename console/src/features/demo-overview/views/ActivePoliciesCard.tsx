@@ -1,9 +1,9 @@
-import { Card, Chip, Link, Text } from "../../../shared/components/ui";
+import { Card, Chip, Text } from "../../../shared/components/ui";
 import type { DemoPolicy } from "../../../shared/services/demo/policy-types";
 import { countOf } from "../../../shared/utils/plural";
-import { CardRow } from "./CardRow";
+import { LinkRow } from "./LinkRow";
 
-/** The policies that are on, each a link to its rules. */
+/** The policies that are on. Each opens its rules. */
 export function ActivePoliciesCard({ policies }: { policies: DemoPolicy[] }) {
   return (
     <Card title="Active policies" aside={policies.length}>
@@ -14,14 +14,18 @@ export function ActivePoliciesCard({ policies }: { policies: DemoPolicy[] }) {
       ) : (
         <ul className="flex flex-col">
           {policies.map(({ id, name, libraryId, rules }) => (
-            <CardRow key={id} aside={<Chip tone="success">On</Chip>}>
-              <Link href={`/policies?policy=${id}`} className="self-start">
-                {name}
-              </Link>
+            <LinkRow
+              key={id}
+              href={`/policies?policy=${id}`}
+              aside={<Chip tone="success">On</Chip>}
+            >
+              <span className="font-medium">
+                <Text>{name}</Text>
+              </span>
               <Text variant="caption">
                 {libraryId ? "Auro library" : "Your own"}, {countOf(rules.length, "rule")}
               </Text>
-            </CardRow>
+            </LinkRow>
           ))}
         </ul>
       )}

@@ -93,7 +93,7 @@ export const auroTheme = defineTheme({
     // The row's hover colour is solid, so it stops at the cells. Buttons in a row would
     // be painted over with it.
     "table-cell": { base: { paddingBlock: "10px", "--color-overlay-hover": "rgb(0 0 0 / 5%)" } },
-    "table-row": { base: { "--color-overlay-hover": "var(--color-row-hover)" } },
+    "table-row": { base: { "--color-overlay-hover": "var(--color-table-hover)" } },
     // Side panels slide in and out, and the page behind dims with them. Astryx's curve
     // is mostly over in the first 0.1s, too quick to notice. Set as tokens, so the
     // panel still doesn't slide for people who ask for less motion.

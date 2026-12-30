@@ -2,9 +2,7 @@ import { Button } from "@astryxdesign/core/Button";
 import { Icon } from "@astryxdesign/core/Icon";
 import { Selector } from "@astryxdesign/core/Selector";
 import { LibraryIcon, PlusIcon, PolicyIcon } from "../../../shared/components/astryx/icons";
-import { SearchBox } from "../../../shared/components/astryx/SearchBox";
 import { StatusSection } from "../../../shared/components/astryx/StatusSection";
-import type { PolicySummary } from "../services/policy-types";
 import { matchesName } from "../utils/matches-name";
 import { SourceFilter } from "../utils/search-params";
 import { PolicyTable } from "../views/PolicyTable";
@@ -19,8 +17,6 @@ const sources = [
   },
   { value: SourceFilter.own, label: "Your own", icon: <Icon icon={PolicyIcon} size="sm" /> },
 ];
-
-const isOn = (policy: PolicySummary) => policy.status === "active";
 
 export type PolicyListSectionProps = {
   source: SourceFilter;
@@ -39,18 +35,13 @@ export function PolicyListSection(props: PolicyListSectionProps) {
           (policy) =>
             props.source === "all" || (props.source === "own") === (policy.origin === "custom"),
         );
-        const shown = fromSource
-          .filter((policy) => matchesName(policy, props.q))
-          .sort((a, b) => Number(isOn(b)) - Number(isOn(a)));
+        const shown = fromSource.filter((policy) => matchesName(policy, props.q));
         return (
-          <StatusSection label={`${shown.length} ${shown.length === 1 ? "policy" : "policies"}`}>
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-2">
-              <div className="flex flex-wrap items-center gap-3">
-                <SearchBox
-                  label="Search policies"
-                  value={props.q}
-                  onChange={props.onSearchChange}
-                />
+          <StatusSection
+            label={`${shown.length} ${shown.length === 1 ? "policy" : "policies"}`}
+            bar={{
+              search: { label: "Search policies", value: props.q, onChange: props.onSearchChange },
+              filters: (
                 <Selector
                   label="Source"
                   isLabelHidden
@@ -62,15 +53,18 @@ export function PolicyListSection(props: PolicyListSectionProps) {
                     if (source) props.onSourceChange(source);
                   }}
                 />
-              </div>
-              {/* Policies are written in Git for now, so this can't be used yet. */}
-              <Button
-                label="New Policy"
-                variant="primary"
-                isDisabled
-                icon={<Icon icon={PlusIcon} size="xsm" />}
-              />
-            </div>
+              ),
+              // Policies are written in Git for now, so this can't be used yet.
+              action: (
+                <Button
+                  label="Create New"
+                  variant="primary"
+                  isDisabled
+                  icon={<Icon icon={PlusIcon} size="xsm" />}
+                />
+              ),
+            }}
+          >
             <PolicyTable
               policies={shown}
               emptyTitle={props.q.trim() ? "Nothing matches that name" : "Nothing here"}

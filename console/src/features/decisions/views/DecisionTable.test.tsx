@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { getDecisionsListResponseMock } from "../../../shared/api/mocks/index.msw";
 import type { DecisionSummary } from "../services/decision-types";
 import { DecisionTable } from "./DecisionTable";
@@ -178,15 +178,7 @@ describe("DecisionTable", () => {
 });
 
 describe("DecisionTable's Time", () => {
-  // 16:00 on 30 Nov. Only Date is faked, so React Aria's own timers run as usual.
-  beforeEach(() => {
-    vi.useFakeTimers({ now: new Date(2026, 10, 30, 16, 0), toFake: ["Date"] });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("reads today's rows by the time alone, in mono, with the date in the title", () => {
+  it("reads each row's date and time, in mono", () => {
     const today = new Date(2026, 10, 30, 9, 26).toISOString();
     const rows = [
       decision({ id: "d1", at: today }),
@@ -202,11 +194,10 @@ describe("DecisionTable's Time", () => {
       />,
     );
 
-    const time = screen.getByText("09:26");
+    const time = screen.getByText("30 Nov, 2026 - 9:26AM");
     expect(time.tagName).toBe("TIME");
     expect(time).toHaveAttribute("datetime", today);
-    expect(time).toHaveAttribute("title", "30 Nov, 09:26");
     expect(time).toHaveClass("font-mono");
-    expect(screen.getByText("28 Nov, 14:02")).toHaveClass("font-mono");
+    expect(screen.getByText("28 Nov, 2026 - 2:02PM")).toHaveClass("font-mono");
   });
 });

@@ -106,7 +106,8 @@ describe("PolicyListSection", () => {
   describe("with policies from both sources", () => {
     const names = () =>
       within(screen.getByRole("table", { name: "Policies" }))
-        .getAllByRole("button")
+        .getAllByRole("cell")
+        .flatMap((cell) => within(cell).queryAllByRole("button"))
         .map((button) => button.textContent);
     beforeEach(() =>
       answer(() =>

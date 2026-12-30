@@ -20,7 +20,7 @@ import {
   TrailEntry,
   type TrailRecord,
 } from "../../../shared/services/demo/trail-types";
-import { formatDate, formatSpan } from "../../../shared/utils/format";
+import { formatDate, formatMonth, formatSpan } from "../../../shared/utils/format";
 import { countOf } from "../../../shared/utils/plural";
 
 // The report as data. The page and the PDF both draw it, so they can't differ.
@@ -40,6 +40,16 @@ export type Report = { pack: DemoPack; gapCount: number; sections: Section[] };
 
 export const organization = "Northwind Housing Agency";
 export const policyNameOf = (pack: DemoPack) => pack.policy?.name ?? "All policies";
+
+/** What the top of the report says about the pack, on the page and in the PDF. */
+export const factsOf = (pack: DemoPack): [label: string, value: string][] => [
+  ["From", formatDate(pack.from)],
+  ["To", formatDate(pack.to)],
+  ["Policy", policyNameOf(pack)],
+  ["Created", formatDate(pack.createdAt)],
+  ["Created by", pack.createdBy],
+  ["Times", "UTC"],
+];
 
 const number = (value: number) => value.toLocaleString("en");
 const day = (iso: string) => formatDate(iso);
@@ -156,7 +166,7 @@ function monthsOf({ pack, records }: PackContents): MonthCounts[] {
   for (const record of records) months.get(record.at.slice(0, 7))?.push(record);
   return Array.from(months, ([month, inMonth]) => {
     const { blocked, flagged, pending } = countResults(inMonth);
-    return { label: day(`${month}-01`).slice(2), blocked, flagged, pending };
+    return { label: formatMonth(`${month}-01`), blocked, flagged, pending };
   });
 }
 

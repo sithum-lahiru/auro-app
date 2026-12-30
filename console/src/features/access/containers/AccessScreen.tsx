@@ -51,9 +51,11 @@ export function AccessScreen({ search, onFilter, onOpen }: AccessScreenProps) {
         {search.tab === "approvals" ? (
           <RequestsSection
             status={search.request ?? "waiting"}
+            q={search.q ?? ""}
             onStatusChange={(status) =>
               onFilter({ ...filters, request: status === "waiting" ? undefined : status })
             }
+            onSearchChange={(q) => onFilter({ ...filters, q: q || undefined })}
             onOpen={onOpen}
           />
         ) : (

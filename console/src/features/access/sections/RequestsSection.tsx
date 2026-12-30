@@ -10,7 +10,9 @@ import { RequestTable } from "../views/RequestTable";
 
 export type RequestsSectionProps = {
   status: RequestStatus;
+  q: string;
   onStatusChange: (status: RequestStatus) => void;
+  onSearchChange: (q: string) => void;
   onOpen: (id: string) => void;
 };
 
@@ -21,7 +23,12 @@ export function RequestsSection(props: RequestsSectionProps) {
     return <LoadState what="access" isError={query.isError} onRetry={() => query.refetch()} />;
 
   const { requests } = query.data;
-  const shown = requests.filter((request) => request.status === props.status);
+  const needle = props.q.trim().toLowerCase();
+  const shown = requests.filter(
+    ({ status, tool, server, agent }) =>
+      status === props.status &&
+      [tool, server, agent].some((text) => text.toLowerCase().includes(needle)),
+  );
   return (
     <StatusSection
       label={`${shown.length} ${requestStatusLabels[props.status].toLowerCase()}`}
@@ -37,11 +44,19 @@ export function RequestsSection(props: RequestsSectionProps) {
           }))}
         />
       }
+      bar={{
+        search: {
+          label: "Search by tool or agent",
+          value: props.q,
+          onChange: props.onSearchChange,
+        },
+      }}
     >
       <RequestTable
         status={props.status}
         requests={shown}
         viewer={actor.name}
+        emptyTitle={needle ? "No request matches that search" : "No requests here"}
         onOpen={props.onOpen}
       />
     </StatusSection>
